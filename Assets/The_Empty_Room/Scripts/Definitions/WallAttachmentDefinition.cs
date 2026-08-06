@@ -4,7 +4,7 @@ namespace TER.Definitions
 {
     [CreateAssetMenu(
         fileName = "WallAttachmentDefinition",
-        menuName = "TER/Definitions/Wall Attachment")]
+        menuName = "Scriptable Objects/Wall Attachment")]
     public class WallAttachmentDefinition : ScriptableObject
     {
         [Header("Identity")]
