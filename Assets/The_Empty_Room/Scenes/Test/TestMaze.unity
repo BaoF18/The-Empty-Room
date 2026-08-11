@@ -404,7 +404,6 @@ GameObject:
   - component: {fileID: 432432461}
   - component: {fileID: 432432460}
   - component: {fileID: 432432463}
-  - component: {fileID: 432432462}
   m_Layer: 0
   m_Name: Sky and Fog Volume
   m_TagString: Untagged
@@ -444,22 +443,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &432432462
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 432432459}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a4cd7c5631904e04884bf42444519a1a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.GridVisualizer
-  generator: {fileID: 432432463}
-  cellSize: 5
-  floorHeight: 6
-  debugCellScale: 0.95
 --- !u!114 &432432463
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -477,11 +460,11 @@ MonoBehaviour:
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
-  wallBuilder: {fileID: 449521633}
   defaultWall: {fileID: 11400000, guid: ff503cc2da8d33a44ae5f74070d962e8, type: 2}
   defaultFloor: {fileID: 11400000, guid: 67d325ad71186c8488d770a0e93fc9b5, type: 2}
-  floorBuilder: {fileID: 1493625473}
   defaultCeiling: {fileID: 11400000, guid: 0a5e0ff76d4a3364c8a5099b0d855f67, type: 2}
+  wallBuilder: {fileID: 449521633}
+  floorBuilder: {fileID: 1493625473}
   ceilingBuilder: {fileID: 1441115435}
 --- !u!1 &449521631
 GameObject:

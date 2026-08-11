@@ -1,39 +1,89 @@
 using System;
-using System.Collections.Generic;
 using TER.Data;
+using TER.Utilities;
 
 namespace TER.Generator
 {
     public class RoomGenerator
     {
-        /// <summary>
-        /// Creates an empty room.
-        /// </summary>
-        public RoomData CreateRoom(int roomId)
+        private readonly int roomSize;
+
+        public RoomGenerator(int roomSize)
         {
-            return new RoomData(roomId);
+            if (roomSize <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(roomSize));
+            }
+
+            this.roomSize = roomSize;
         }
-        /// <summary>
-        /// Adds every cell into the room.
-        /// </summary>
-        public void AddCells(
-            RoomData room,
-            IEnumerable<CellData> cells)
+
+        //==================================================
+        // Generate Rooms
+        //==================================================
+
+        public void Generate(GridData grid)
         {
-            if (room == null)
+            if (grid == null)
             {
-                throw new ArgumentNullException(nameof(room));
+                throw new ArgumentNullException(nameof(grid));
             }
 
-            if (cells == null)
+            grid.ClearRooms();
+
+            int roomId = 0;
+
+            for (int startX = 0; startX < grid.GridWidth; startX += roomSize)
             {
-                throw new ArgumentNullException(nameof(cells));
+                for (int startY = 0; startY < grid.GridHeight; startY += roomSize)
+                {
+                    RoomData room = CreateRoom( grid, roomId, startX, startY);
+
+                    if (room != null)
+                    {
+                        grid.AddRoom(room);
+                        roomId++;
+                    }
+                }
+            }
+        }
+
+        //==================================================
+        // Create Room
+        //==================================================
+
+        private RoomData CreateRoom( GridData grid, int roomId, int startX, int startY)
+        {
+            RoomData room = new RoomData(roomId);
+
+            int endX =
+                Math.Min(startX + roomSize, grid.GridWidth);
+
+            int endY =
+                Math.Min(startY + roomSize, grid.GridHeight);
+
+            for (int x = startX; x < endX; x++)
+            {
+                for (int y = startY; y < endY; y++)
+                {
+                    CellData cell =
+                        GridUtility.GetCellSafe(grid, x, y);
+
+                    if (cell == null)
+                    {
+                        continue;
+                    }
+
+                    room.AddCell(cell);
+                }
             }
 
-            foreach (CellData cell in cells)
+            if (room.Cells.Count == 0)
             {
-                room.AddCell(cell);
+                return null;
             }
+
+            return room;
         }
     }
 }

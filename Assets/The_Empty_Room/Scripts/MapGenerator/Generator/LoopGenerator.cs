@@ -14,7 +14,7 @@ namespace TER.Generator
         private readonly System.Random random;
         private readonly float loopChance;
 
-        public LoopGenerator( int seed, float loopChance = 0.15f)
+        public LoopGenerator( int seed, float loopChance = 0.35f)
         {
             random = new System.Random(seed);
 
