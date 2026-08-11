@@ -40,6 +40,14 @@ namespace TER.Data
         public IReadOnlyList<WallData> Walls => walls;
 
         //==================================================
+        // Room
+        //==================================================
+
+        private readonly List<RoomData> rooms;
+
+        public IReadOnlyList<RoomData> Rooms => rooms;
+
+        //==================================================
         // Constructor
         //==================================================
 
@@ -61,6 +69,8 @@ namespace TER.Data
             cells = new CellData[gridWidth, gridHeight];
 
             walls = new List<WallData>();
+
+            rooms = new List<RoomData>();
 
             CreateCells();
         }
@@ -137,6 +147,29 @@ namespace TER.Data
         public void ClearWalls()
         {
             walls.Clear();
+        }
+
+        //==================================================
+        // Room Management
+        //==================================================
+        public void AddRoom(RoomData room)
+        {
+            if (room == null)
+            {
+                throw new ArgumentNullException(nameof(room));
+            }
+
+            if (rooms.Contains(room))
+            {
+                return;
+            }
+
+            rooms.Add(room);
+        }
+
+        public void ClearRooms()
+        {
+            rooms.Clear();
         }
     }
 }
