@@ -77,7 +77,7 @@ namespace TER.Builder
 
                     position = center + new Vector3(0, 0, cellSize * 0.5f);
                     rotation = Quaternion.identity;
-                    
+
                     break;
 
                 case Direction.South:

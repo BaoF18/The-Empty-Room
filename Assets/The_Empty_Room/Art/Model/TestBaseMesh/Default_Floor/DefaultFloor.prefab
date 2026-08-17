@@ -52,8 +52,65 @@ PrefabInstance:
       propertyPath: m_Name
       value: DefaultFloor
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
+      propertyPath: m_TagString
+      value: Floor
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5792105269512595935}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 875346224902555318}
   m_SourcePrefab: {fileID: 100100000, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
+--- !u!1 &765445678272757590 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
+  m_PrefabInstance: {fileID: 458805414902039047}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &5792105269512595935
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 765445678272757590}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.01, y: 0.010000003, z: 0}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &875346224902555318
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 765445678272757590}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f879fff9db629da4ea0fc74738943eb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectSpawner
+  spawnObjects:
+  - {fileID: 1796460009948385799, guid: ae797c843ea78c040b9118def0f89b47, type: 3}
+  minAmount: 1
+  maxAmount: 3
+  spawnArea: {fileID: 5792105269512595935}
+  surfaceLayer:
+    serializedVersion: 2
+    m_Bits: 0
+  raycastHeight: 10

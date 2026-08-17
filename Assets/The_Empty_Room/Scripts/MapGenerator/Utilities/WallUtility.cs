@@ -131,17 +131,21 @@ namespace TER.Utilities
 
             return wall;
         }
-        public static void RemoveWall(CellData cell, Direction direction)
+        public static bool RemoveWall(
+            CellData cell,
+            Direction direction)
         {
-            WallData wall = GetWall(cell, direction);
+            WallData wall =
+                GetWall(cell, direction);
 
             if (wall == null)
             {
-                throw new System.InvalidOperationException(
-                    "Wall does not exist.");
+                return false;
             }
 
             wall.Exists = false;
+
+            return true;
         }
     }
 }
