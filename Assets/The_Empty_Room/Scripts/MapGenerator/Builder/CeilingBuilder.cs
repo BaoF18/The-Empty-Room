@@ -13,6 +13,9 @@ namespace TER.Builder
 
         public void Build(GridData grid)
         {
+            if (grid == null)
+                return;
+
             for (int y = 0; y < grid.GridHeight; y++)
             {
                 for (int x = 0; x < grid.GridWidth; x++)
@@ -32,19 +35,41 @@ namespace TER.Builder
 
             if (cell.Ceiling.Prefab == null)
             {
-                Debug.LogWarning( $"Ceiling '{cell.Ceiling.Id}' has no prefab.");
+                Debug.LogWarning(
+                    $"Ceiling '{cell.Ceiling.Id}' has no prefab."
+                );
+
                 return;
             }
 
-            GameObject ceiling = Instantiate( cell.Ceiling.Prefab, transform);
+            GameObject ceiling =
+                Instantiate(
+                    cell.Ceiling.Prefab,
+                    transform
+                );
 
-            ceiling.name = $"Ceiling_{cell.CellX}_{cell.CellY}";
+            ceiling.name =
+                $"Ceiling_{cell.CellX}_{cell.CellY}";
 
-            ceiling.transform.localPosition = new Vector3(cell.CellX * cellSize, ceilingHeight, cell.CellY * cellSize);
+            //==================================================
+            // Cell center
+            //==================================================
 
-            ceiling.transform.localRotation = cell.Ceiling.Prefab.transform.localRotation;
+            float halfCell =
+                cellSize * 0.5f;
 
-            ceiling.transform.localScale = cell.Ceiling.Prefab.transform.localScale;
+            ceiling.transform.localPosition =
+                new Vector3(
+                    cell.CellX * cellSize + halfCell,
+                    ceilingHeight,
+                    cell.CellY * cellSize + halfCell
+                );
+
+            ceiling.transform.localRotation =
+                cell.Ceiling.Prefab.transform.localRotation;
+
+            ceiling.transform.localScale =
+                cell.Ceiling.Prefab.transform.localScale;
         }
     }
 }

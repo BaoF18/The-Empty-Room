@@ -455,8 +455,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3fc61f82d692dc24ab3fe67522367db0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.WorldGenerator
-  seed: 1601
+  seed: 6969
   floorCount: 1
+  cellSize: 5
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
@@ -510,9 +511,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cf632ff413b52d2479ef276aab562b6e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Builder.WallBuilder
+  wallSet: {fileID: 11400000, guid: db80f40da9c75054e8752a5200b64b8b, type: 2}
   cellSize: 5
-  wallHeight: 3
-  wallThickness: 0.2
+  floorHeight: 6
+  oneConnectionAtPositiveX: 1
+  seed: 12345
 --- !u!1 &1441115433
 GameObject:
   m_ObjectHideFlags: 0

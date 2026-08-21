@@ -6,20 +6,101 @@ namespace TER.Definitions
 {
     [CreateAssetMenu(
         fileName = "WallDefinition",
-        menuName = "Scriptable Objects/Wall Definition")]
+        menuName = "TER/Definitions/Wall Definition"
+    )]
     public class WallDefinition : ScriptableObject
     {
-        [Header("Identity")]
-        public string Id;
+        //==================================================
+        // Wall Variants
+        //==================================================
 
-        [Header("Prefab")]
-        public GameObject Prefab;
+        [Header("Wall Variants")]
+        [SerializeField]
+        private List<WallVariant> variants =
+            new List<WallVariant>();
 
-        [Header("Gameplay")]
-        public bool Walkable = false;
+        public IReadOnlyList<WallVariant> Variants
+            => variants;
 
-        public bool BlocksVision = true;
+        //==================================================
+        // Select Variant
+        //==================================================
 
-        public bool BlocksSound = true;
+        public GameObject GetRandomPrefab(System.Random random)
+        {
+            if (variants == null ||
+                variants.Count == 0)
+            {
+                return null;
+            }
+
+            int totalWeight = 0;
+
+            foreach (WallVariant variant in variants)
+            {
+                if (variant == null)
+                    continue;
+
+                if (variant.Prefab == null)
+                    continue;
+
+                if (variant.Weight <= 0)
+                    continue;
+
+                totalWeight += variant.Weight;
+            }
+
+            if (totalWeight <= 0)
+            {
+                return null;
+            }
+
+            int value =
+                random.Next(0, totalWeight);
+
+            int accumulated = 0;
+
+            foreach (WallVariant variant in variants)
+            {
+                if (variant == null)
+                    continue;
+
+                if (variant.Prefab == null)
+                    continue;
+
+                if (variant.Weight <= 0)
+                    continue;
+
+                accumulated += variant.Weight;
+
+                if (value < accumulated)
+                {
+                    return variant.Prefab;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    //======================================================
+    // Wall Variant
+    //======================================================
+
+    [Serializable]
+    public class WallVariant
+    {
+        [SerializeField]
+        private GameObject prefab;
+
+        [SerializeField]
+        [Min(1)]
+        private int weight = 1;
+
+        public GameObject Prefab
+            => prefab;
+
+        public int Weight
+            => weight;
     }
 }
