@@ -65,4 +65,8 @@ public class UserRepository : IUserRepository
         await _context.Users.InsertOneAsync(user);
         return user;
     }
+    public async Task UpdateAsync(User user)
+    {
+        await _context.Users.ReplaceOneAsync(u => u.Id == user.Id, user);
+    }
 }

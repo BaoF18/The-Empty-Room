@@ -21,4 +21,18 @@ public class User
     [BsonElement("createdAt")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    //OTP
+    [BsonElement("resetPasswordOTP")]
+    public string? ResetPasswordOTP { get; set; }
+
+    [BsonElement("otpExpiryTime")]
+    public DateTime? OTPExpiryTime { get; set; }
+    [BsonElement("isEmailVerified")]
+    public bool IsEmailVerified { get; set; } = false;
+
+    [BsonElement("verificationOTP")]
+    public string? VerificationOTP { get; set; }
+
+    [BsonElement("verificationOTPExpiryTime")]
+    public DateTime? VerificationOTPExpiryTime { get; set; }
 }
