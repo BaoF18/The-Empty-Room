@@ -27,7 +27,24 @@ UserSettings/
 *.opendb
 *.VC.db
 
+## Antigravity / Gemini local configs with credentials (keep templates if any)
+.codex
+
 .DS_Store
 Thumbs.db
 Assets/The_Empty_Room/Team/
 Assets/The_Empty_Room/Team.meta
+
+## Backend build, IDE, environment, and test artifacts
+[Ll]og/
+*.sln.docstates
+*.ide
+.gemini/config/
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/appsettings.Production.json
+TestResults/
+*.log
+*.tmp
+*.bak
+*.cache

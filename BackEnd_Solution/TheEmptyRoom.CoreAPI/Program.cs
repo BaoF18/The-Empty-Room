@@ -6,6 +6,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("PayOSCallbacks", policy => policy
+        .AllowAnyOrigin()
+        .AllowAnyHeader()
+        .AllowAnyMethod());
+});
 
 // Configure Swagger with JWT Support
 builder.Services.AddSwaggerGen(options =>
@@ -59,11 +66,37 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+app.UseCors("PayOSCallbacks");
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
+var payOSSettings = builder.Configuration.GetSection("PayOS").Get<TheEmptyRoom.Infrastructure.Data.PayOSSettings>();
+if (payOSSettings?.IsConfigured == true && !string.IsNullOrWhiteSpace(payOSSettings.WebhookUrl))
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        _ = RegisterPayOSWebhookAsync(app.Services, payOSSettings.WebhookUrl);
+    });
+}
+
 app.Run();
+
+static async Task RegisterPayOSWebhookAsync(IServiceProvider services, string webhookUrl)
+{
+    try
+    {
+        using var scope = services.CreateScope();
+        var client = scope.ServiceProvider.GetRequiredService<PayOS.PayOSClient>();
+        await client.Webhooks.ConfirmAsync(webhookUrl);
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("PayOS");
+        logger.LogWarning(ex, "PayOS webhook registration failed for {WebhookUrl}.", webhookUrl);
+    }
+}
