@@ -66,6 +66,18 @@ namespace TER.Data
         }
 
         //==================================================
+        // Resolve State
+        //==================================================
+
+        private bool isResolved;
+
+        public bool IsResolved
+        {
+            get => isResolved;
+            set => isResolved = value;
+        }
+
+        //==================================================
         // Attachments
         //==================================================
 
@@ -91,6 +103,8 @@ namespace TER.Data
             exists = true;
 
             isBuilt = false;
+
+            isResolved = false;
 
             definition = null;
 

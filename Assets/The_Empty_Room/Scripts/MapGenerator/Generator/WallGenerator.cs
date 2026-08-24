@@ -1,28 +1,27 @@
 using System;
 using TER.Data;
-using TER.Definitions;
 using TER.Utilities;
+using TER.Definitions;
 
 namespace TER.Generator
 {
     /// <summary>
-    /// Generates every shared wall inside a grid.
-    /// This class only creates WallData.
-    /// It does NOT spawn GameObjects.
+    /// Generates every wall required by the grid.
+    /// Each shared wall is created only once.
     /// </summary>
     public class WallGenerator
     {
         private readonly WallDefinition defaultWall;
 
-
-        public WallGenerator (WallDefinition wall)
+        public WallGenerator(WallDefinition wall)
         {
             defaultWall = wall;
         }
 
-        /// <summary>
-        /// Generates every wall in the grid.
-        /// </summary>
+        //==================================================
+        // Generate
+        //==================================================
+
         public void Generate(GridData grid)
         {
             if (grid == null)
@@ -41,42 +40,109 @@ namespace TER.Generator
             }
         }
 
-        /// <summary>
-        /// Generates the required walls for one cell.
-        /// Only North and East are processed to avoid duplicates.
-        /// </summary>
-        private void BuildCellWalls(GridData grid, CellData cell)
+        //==================================================
+        // Build Cell Walls
+        //==================================================
+
+        private void BuildCellWalls(
+            GridData grid,
+            CellData cell)
         {
-            BuildDirection(grid, cell, Direction.North);
-            BuildDirection(grid, cell, Direction.East);
+            //==================================================
+            // North
+            //==================================================
+
+            BuildDirection(
+                grid,
+                cell,
+                Direction.North
+            );
+
+            //==================================================
+            // East
+            //==================================================
+
+            BuildDirection(
+                grid,
+                cell,
+                Direction.East
+            );
+
+            //==================================================
+            // West Boundary
+            //==================================================
+
+            if (cell.CellX == 0)
+            {
+                BuildDirection(
+                    grid,
+                    cell,
+                    Direction.West
+                );
+            }
+
+            //==================================================
+            // South Boundary
+            //==================================================
+
+            if (cell.CellY == 0)
+            {
+                BuildDirection(
+                    grid,
+                    cell,
+                    Direction.South
+                );
+            }
         }
 
-        /// <summary>
-        /// Generates one wall in the specified direction if needed.
-        /// </summary>
-        private void BuildDirection(GridData grid, CellData cell, Direction direction)
+        //==================================================
+        // Build Direction
+        //==================================================
+
+        private void BuildDirection(
+            GridData grid,
+            CellData cell,
+            Direction direction)
         {
-            CellData neighbour = GridUtility.GetNeighbour(grid, cell, direction);
-            WallData wall;
-            // Outside world -> outer wall
+            CellData neighbour =
+                GridUtility.GetNeighbour(
+                    grid,
+                    cell,
+                    direction
+                );
+
+            //==================================================
+            // Outside Grid
+            //==================================================
+
             if (neighbour == null)
             {
-                wall = WallUtility.CreateWall(grid, cell, null, direction);
-                wall.Definition = defaultWall;
+                WallData boundaryWall =
+                    WallUtility.CreateWall(
+                        grid,
+                        cell,
+                        null,
+                        direction
+                    );
+
+                boundaryWall.Definition = defaultWall;
+
                 return;
             }
-            else
-            {
-                // Different room -> separating wall
-                //if (cell.RoomId != neighbour.RoomId)
-                //{
-                wall = WallUtility.CreateWall(grid, cell, neighbour, direction);
-                wall.Definition = defaultWall;
-                //}
-            }
+
+            //==================================================
+            // Inside Grid
+            //==================================================
+
+            WallData wall =
+                WallUtility.CreateWall(
+                    grid,
+                    cell,
+                    neighbour,
+                    direction
+                );
+
             wall.Definition = defaultWall;
-
-
         }
     }
 }
