@@ -10,14 +10,14 @@ namespace TER.Auth
     /// Handles Login, Register, and client-side Logout.
     /// Free of UI references for clean architecture and reusability.
     ///
-    /// Base URL: http://localhost:5000
+    /// Base URL: https://localhost:5001 (HTTP fallback: http://localhost:5000)
     ///   POST /api/Auth/login    → { usernameOrEmail, password }
     ///   POST /api/Auth/register → { username, email, password }
     /// </summary>
     public class AuthManager : MonoBehaviour
     {
         // ── Configuration ────────────────────────────────────────────────────
-        private const string BaseUrl = "http://localhost:5000";
+        public const string ApiBaseUrl = "https://localhost:5001";
 
         // ── Singleton ────────────────────────────────────────────────────────
         public static AuthManager Instance { get; private set; }
@@ -32,7 +32,7 @@ namespace TER.Auth
         // ── Events ───────────────────────────────────────────────────────────
         public event Action<AuthResponse> OnLoginSuccess;
         public event Action<AuthResponse> OnRegisterSuccess;
-        public event Action<string>       OnAuthError;   // string message instead of PlayFabError
+        public event Action<string>       OnAuthError;
         public event Action               OnLoggedOut;
 
         // ── Lifecycle ────────────────────────────────────────────────────────
@@ -69,7 +69,7 @@ namespace TER.Auth
             };
 
             StartCoroutine(PostRequest<AuthApiResponse>(
-                $"{BaseUrl}/api/Auth/register",
+                $"{ApiBaseUrl}/api/Auth/register",
                 body,
                 response =>
                 {
@@ -113,7 +113,7 @@ namespace TER.Auth
             };
 
             StartCoroutine(PostRequest<AuthApiResponse>(
-                $"{BaseUrl}/api/Auth/login",
+                $"{ApiBaseUrl}/api/Auth/login",
                 body,
                 response =>
                 {

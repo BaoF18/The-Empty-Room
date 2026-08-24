@@ -15,6 +15,7 @@ namespace TER.Auth
 
         [Header("Panel Navigation")]
         [SerializeField] private GameObject loginPanel;
+        [SerializeField] private GameObject storePanel;
 
         [Header("Unity Events")]
         public UnityEvent OnLogoutEvent;
@@ -66,6 +67,24 @@ namespace TER.Auth
             {
                 Debug.LogWarning("[HomeUI] loginPanel reference is null!");
             }
+        }
+
+        public void OnGoToStoreButtonClicked()
+        {
+            if (AuthManager.Instance == null || !AuthManager.Instance.IsLoggedIn)
+            {
+                Debug.LogWarning("[HomeUI] A logged-in user is required to open the store.");
+                return;
+            }
+
+            if (storePanel == null)
+            {
+                Debug.LogWarning("[HomeUI] storePanel reference is not assigned.");
+                return;
+            }
+
+            storePanel.SetActive(true);
+            gameObject.SetActive(false);
         }
 
         private void SetText(TMP_Text tmpComponent, string textValue)

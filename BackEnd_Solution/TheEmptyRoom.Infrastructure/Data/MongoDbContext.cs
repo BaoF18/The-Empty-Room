@@ -20,6 +20,15 @@ public class MongoDbContext
     public IMongoCollection<User> Users => 
         _database.GetCollection<User>(_settings.UsersCollectionName);
 
+    public IMongoCollection<Models.Payment> Payments =>
+        _database.GetCollection<Models.Payment>(_settings.PaymentsCollectionName);
+
+    public IMongoCollection<PaidItem> PaidItems =>
+        _database.GetCollection<PaidItem>(_settings.PaidItemsCollectionName);
+
+    public IMongoCollection<UserPaidItem> UserPaidItems =>
+        _database.GetCollection<UserPaidItem>(_settings.UserPaidItemsCollectionName);
+
     public IMongoDatabase Database => _database;
 
     private void InitializeIndexes()
@@ -37,6 +46,23 @@ public class MongoDbContext
             var emailIndexModel = new CreateIndexModel<User>(emailIndexKeys, emailIndexOptions);
 
             usersCollection.Indexes.CreateMany(new[] { usernameIndexModel, emailIndexModel });
+
+            var paymentOrderCodeIndex = Builders<Models.Payment>.IndexKeys.Ascending(p => p.OrderCode);
+            Payments.Indexes.CreateOne(new CreateIndexModel<Models.Payment>(
+                paymentOrderCodeIndex,
+                new CreateIndexOptions { Unique = true, Name = "ux_payments_order_code" }));
+
+            var paidItemKeyIndex = Builders<PaidItem>.IndexKeys.Ascending(item => item.ItemKey);
+            PaidItems.Indexes.CreateOne(new CreateIndexModel<PaidItem>(
+                paidItemKeyIndex,
+                new CreateIndexOptions { Unique = true, Name = "ux_paid_items_key" }));
+
+            var ownershipIndex = Builders<UserPaidItem>.IndexKeys
+                .Ascending(item => item.UserId)
+                .Ascending(item => item.PaidItemId);
+            UserPaidItems.Indexes.CreateOne(new CreateIndexModel<UserPaidItem>(
+                ownershipIndex,
+                new CreateIndexOptions { Unique = true, Name = "ux_user_paid_items_owner_item" }));
         }
         catch
         {

@@ -20,6 +20,19 @@ public static class ServiceCollectionExtensions
             configuration.GetSection(MongoDbSettings.SectionName));
         services.AddSingleton<MongoDbContext>();
 
+        services.Configure<PayOSSettings>(
+            configuration.GetSection(PayOSSettings.SectionName));
+        services.AddSingleton<PayOS.PayOSClient>(sp =>
+        {
+            var settings = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PayOSSettings>>().Value;
+            return new PayOS.PayOSClient(new PayOS.PayOSOptions
+            {
+                ClientId = settings.ClientId,
+                ApiKey = settings.ApiKey,
+                ChecksumKey = settings.ChecksumKey
+            });
+        });
+
         // JWT Configuration
         services.Configure<JwtSettings>(
             configuration.GetSection(JwtSettings.SectionName));
@@ -28,6 +41,10 @@ public static class ServiceCollectionExtensions
         // Repositories & Services
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IPaidItemRepository, PaidItemRepository>();
+        services.AddScoped<IUserPaidItemRepository, UserPaidItemRepository>();
+        services.AddScoped<IPayOSPaymentService, PayOSPaymentService>();
 
         // JWT Authentication
         var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>();
