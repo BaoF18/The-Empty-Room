@@ -1,5 +1,6 @@
 ﻿using System;
 using UnityEngine;
+using UnityEngine.InputSystem; // Thêm namespace này
 
 namespace TER.Player.Input
 {
@@ -23,35 +24,49 @@ namespace TER.Player.Input
 
         private void Update()
         {
-            // Trục di chuyển
-            MoveForward = UnityEngine.Input.GetAxis("Vertical");
-            MoveRight = UnityEngine.Input.GetAxis("Horizontal");
+            var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
 
-            // Trục chuột
-            MouseX = UnityEngine.Input.GetAxis("Mouse X");
-            MouseY = UnityEngine.Input.GetAxis("Mouse Y");
+            // Kiểm tra thiết bị có sẵn không (tránh crash)
+            if (keyboard == null || mouse == null) return;
 
-            // Đè Shift để chạy
-            IsRunning = UnityEngine.Input.GetKey(KeyCode.LeftShift);
+            // 1. Trục di chuyển (W/S, A/D)
+            float moveW = keyboard.wKey.isPressed ? 1f : 0f;
+            float moveS = keyboard.sKey.isPressed ? 1f : 0f;
+            float moveD = keyboard.dKey.isPressed ? 1f : 0f;
+            float moveA = keyboard.aKey.isPressed ? 1f : 0f;
 
-            // Bấm C để Khom/Đứng
-            if (UnityEngine.Input.GetKeyDown(KeyCode.C))
+            MoveForward = moveW - moveS;
+            MoveRight = moveD - moveA;
+
+            // 2. Trục chuột (Delta)
+            Vector2 mouseDelta = mouse.delta.ReadValue();
+            MouseX = mouseDelta.x;
+            MouseY = mouseDelta.y;
+
+            // 3. Đè Shift để chạy
+            IsRunning = keyboard.leftShiftKey.isPressed;
+
+            // 4. Bấm C để Khom/Đứng
+            if (keyboard.cKey.wasPressedThisFrame)
             {
                 IsCrouching = !IsCrouching;
             }
 
-            // Bấm Space để Nhảy
-            if (UnityEngine.Input.GetKeyDown(KeyCode.Space))
+            // 5. Bấm Space để Nhảy
+            if (keyboard.spaceKey.wasPressedThisFrame)
             {
                 OnJumpPressed?.Invoke();
             }
 
-            if (UnityEngine.Input.GetKeyDown(KeyCode.E))
+            // 6. Bấm E để Tương tác
+            if (keyboard.eKey.wasPressedThisFrame)
             {
                 OnInteractPressed?.Invoke();
             }
 
-            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape))
+            // 7. Bấm Escape để Hủy
+            if (keyboard.escapeKey.wasPressedThisFrame)
             {
                 OnCancelPressed?.Invoke();
             }
