@@ -1,0 +1,235 @@
+using TER.Flags;
+using TER.Interaction;
+using TER.Player.Core;
+using TER.Player.Input;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class LockpickInteraction : MonoBehaviour, IInteractable
+{
+    [Header("Minigame")]
+    [SerializeField] private GameObject minigameRoot;
+    [SerializeField] private GameObject minigamePrefab;
+    [SerializeField] private string unlockFlag = "team_lock_open";
+    [SerializeField] private string prompt = "Nhấn E — Cạy khóa";
+
+    [Header("UI (optional)")]
+    [SerializeField] private GameObject interactUiRoot;
+    [SerializeField] private Button interactButton;
+    [SerializeField] private bool showCursorWhenMinigameOpen = true;
+
+    private LockPick lockPick;
+    private Canvas minigameCanvas;
+    private PlayerInputReader inputReader;
+    private GameFlagStore flags;
+    private bool isMinigameOpen;
+    private bool solved;
+    private int openedFrame = -1;
+
+    public string Prompt
+    {
+        get
+        {
+            if (solved)
+                return "Đã mở khóa";
+
+            return prompt;
+        }
+    }
+
+    public void BindMinigame(GameObject prefab, string flag)
+    {
+        minigamePrefab = prefab;
+
+        if (!string.IsNullOrEmpty(flag))
+            unlockFlag = flag;
+
+        EnsureMinigame();
+
+        if (minigameRoot != null && !isMinigameOpen)
+            minigameRoot.SetActive(false);
+    }
+
+    private void Awake()
+    {
+        EnsureWorldCollider();
+        EnsureMinigame();
+
+        if (interactUiRoot != null)
+            interactUiRoot.SetActive(false);
+
+        if (minigameRoot != null)
+            minigameRoot.SetActive(false);
+
+        if (interactButton != null)
+            interactButton.onClick.AddListener(OpenFromUi);
+    }
+
+    private void OnDestroy()
+    {
+        if (interactButton != null)
+            interactButton.onClick.RemoveListener(OpenFromUi);
+
+        UnsubscribeCancel();
+
+        if (lockPick != null)
+            lockPick.Unlocked -= HandleUnlocked;
+    }
+
+    public bool CanInteract(InteractionContext context)
+    {
+        return !solved && !isMinigameOpen && minigameRoot != null;
+    }
+
+    public void Interact(InteractionContext context)
+    {
+        if (!CanInteract(context))
+            return;
+
+        flags = context.Flags;
+        OpenMinigame(context.Player);
+    }
+
+    public void OpenMinigame(GameObject player = null)
+    {
+        if (solved || isMinigameOpen)
+            return;
+
+        EnsureMinigame();
+        if (minigameRoot == null)
+            return;
+
+        isMinigameOpen = true;
+        openedFrame = Time.frameCount;
+
+        if (interactUiRoot != null)
+            interactUiRoot.SetActive(false);
+
+        PrepareCanvas();
+        minigameRoot.SetActive(true);
+
+        PlayerInteractionLock.SetBusy(true);
+        SetCursor(showCursorWhenMinigameOpen);
+
+        if (player != null)
+        {
+            inputReader = player.GetComponent<PlayerInputReader>();
+            flags = player.GetComponent<GameFlagStore>();
+            SubscribeCancel();
+        }
+
+        if (lockPick != null)
+            lockPick.BeginPlay();
+    }
+
+    public void CloseMinigame()
+    {
+        if (!isMinigameOpen)
+            return;
+
+        isMinigameOpen = false;
+
+        if (lockPick != null)
+            lockPick.EndPlay();
+
+        if (minigameRoot != null)
+            minigameRoot.SetActive(false);
+
+        UnsubscribeCancel();
+        PlayerInteractionLock.SetBusy(false);
+        SetCursor(false);
+    }
+
+    private void OpenFromUi()
+    {
+        PlayerMovementController player = FindFirstObjectByType<PlayerMovementController>();
+        OpenMinigame(player != null ? player.gameObject : null);
+    }
+
+    private void HandleUnlocked()
+    {
+        solved = true;
+
+        if (!string.IsNullOrEmpty(unlockFlag) && flags != null)
+            flags.Set(unlockFlag);
+
+        CloseMinigame();
+    }
+
+    private void HandleCancel()
+    {
+        if (!isMinigameOpen)
+            return;
+
+        if (Time.frameCount <= openedFrame)
+            return;
+
+        CloseMinigame();
+    }
+
+    private void EnsureMinigame()
+    {
+        if (minigameRoot == null && minigamePrefab != null)
+            minigameRoot = Instantiate(minigamePrefab);
+
+        if (minigameRoot == null)
+            return;
+
+        if (minigameCanvas == null)
+            minigameCanvas = minigameRoot.GetComponent<Canvas>();
+
+        if (lockPick == null)
+        {
+            lockPick = minigameRoot.GetComponentInChildren<LockPick>(true);
+            if (lockPick != null)
+                lockPick.Unlocked += HandleUnlocked;
+        }
+    }
+
+    private void EnsureWorldCollider()
+    {
+        if (GetComponent<Collider>() != null)
+            return;
+
+        if (GetComponent<RectTransform>() != null)
+            return;
+
+        BoxCollider box = gameObject.AddComponent<BoxCollider>();
+        box.size = Vector3.one;
+    }
+
+    private void PrepareCanvas()
+    {
+        if (minigameCanvas == null)
+            return;
+
+        // minigameCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        // minigameCanvas.sortingOrder = 100;
+
+        if (lockPick != null && lockPick.cam == null)
+            lockPick.cam = Camera.main;
+    }
+
+    private void SubscribeCancel()
+    {
+        if (inputReader == null)
+            return;
+
+        inputReader.OnCancelPressed -= HandleCancel;
+        inputReader.OnCancelPressed += HandleCancel;
+    }
+
+    private void UnsubscribeCancel()
+    {
+        if (inputReader == null)
+            return;
+
+        inputReader.OnCancelPressed -= HandleCancel;
+    }
+
+    private static void SetCursor(bool visible)
+    {
+        Cursor.lockState = visible ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = visible;
+    }
+}

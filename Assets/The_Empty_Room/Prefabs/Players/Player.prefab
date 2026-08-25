@@ -377,6 +377,12 @@ GameObject:
   - component: {fileID: 934587322518590120}
   - component: {fileID: 6217126927575552207}
   - component: {fileID: 8579238711519330556}
+  - component: {fileID: 6140143346896283221}
+  - component: {fileID: -3235610607311343848}
+  - component: {fileID: 8495108546650292337}
+  - component: {fileID: -5866914011772585219}
+  - component: {fileID: 1815829160397736800}
+  - component: {fileID: -8993281957888842550}
   m_Layer: 6
   m_Name: Player
   m_TagString: Untagged
@@ -513,6 +519,83 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Audio.PlayerAudioController
   data: {fileID: 11400000, guid: bf3987323aabb514981371301cee300b, type: 2}
   footstepAudioSource: {fileID: 8509841457707134967}
+--- !u!114 &6140143346896283221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8590782033662682561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 882fb65a80cd0884e824b6c8dd4c4d25, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Inventory
+--- !u!114 &-3235610607311343848
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8590782033662682561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a2b3db7925a17d4ab720c75b897996d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Flags.GameFlagStore
+--- !u!114 &8495108546650292337
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8590782033662682561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3681887fb09a73479193951b50ec5bb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Interaction.InteractionPromptUI
+--- !u!114 &-5866914011772585219
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8590782033662682561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c6c23234d225c343a8aff68adc75c6a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.StoryInspectUI
+--- !u!114 &1815829160397736800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8590782033662682561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 343a81a931d002d4db2a0e2516d895c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Puzzles.PuzzleSession
+--- !u!114 &-8993281957888842550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8590782033662682561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c76dc49c5099dbe4b849ea0ffc5302e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Interaction.PlayerInteractor
+  range: 3
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  view: {fileID: 0}
 --- !u!1001 &8604376667284677890
 PrefabInstance:
   m_ObjectHideFlags: 0
