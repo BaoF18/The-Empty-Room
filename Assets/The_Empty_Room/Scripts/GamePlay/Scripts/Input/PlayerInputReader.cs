@@ -18,6 +18,8 @@ namespace TER.Player.Input
         public bool IsCrouching { get; private set; }
 
         public event Action OnJumpPressed;
+        public event Action OnInteractPressed;
+        public event Action OnCancelPressed;
 
         private void Update()
         {
@@ -42,6 +44,16 @@ namespace TER.Player.Input
             if (UnityEngine.Input.GetKeyDown(KeyCode.Space))
             {
                 OnJumpPressed?.Invoke();
+            }
+
+            if (UnityEngine.Input.GetKeyDown(KeyCode.E))
+            {
+                OnInteractPressed?.Invoke();
+            }
+
+            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape))
+            {
+                OnCancelPressed?.Invoke();
             }
         }
     }

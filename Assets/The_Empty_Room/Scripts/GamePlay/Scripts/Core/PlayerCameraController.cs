@@ -26,6 +26,7 @@ namespace TER.Player.Core
         private void LateUpdate()
         {
             if (data == null || cameraTransform == null) return;
+            if (PlayerInteractionLock.IsBusy) return;
 
             // 1. Xoay TRÁI/PHẢI (Tác động lên toàn bộ cơ thể nhân vật)
             float mouseX = inputReader.MouseX * data.MouseSensitivity * Time.deltaTime;
