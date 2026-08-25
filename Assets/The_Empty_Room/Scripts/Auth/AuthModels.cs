@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+
+namespace TER.Auth
+{
+    // ─────────────────────────────────────────────
+    // Request Models
+    // ─────────────────────────────────────────────
+
+    [Serializable]
+    public class LoginRequest
+    {
+        public string usernameOrEmail;
+        public string password;
+    }
+
+    [Serializable]
+    public class RegisterRequest
+    {
+        public string username;
+        public string email;
+        public string password;
+    }
+
+    // ─────────────────────────────────────────────
+    // Response Models
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Matches the AuthResponse data object returned by /api/Auth/login and /api/Auth/register.
+    /// </summary>
+    [Serializable]
+    public class AuthResponse
+    {
+        public string id;
+        public string username;
+        public string email;
+        public string token;
+        public string createdAt;
+    }
+
+    /// <summary>
+    /// Generic API wrapper returned by all endpoints:
+    /// { success, message, data, errors[] }
+    /// </summary>
+    [Serializable]
+    public class ApiResponse<T>
+    {
+        public bool success;
+        public string message;
+        public T data;
+        public List<string> errors;
+
+        /// <summary>
+        /// Returns the first error string, or the message, or a fallback.
+        /// </summary>
+        public string GetErrorMessage()
+        {
+            if (errors != null && errors.Count > 0)
+                return string.Join(", ", errors);
+            if (!string.IsNullOrEmpty(message))
+                return message;
+            return "An unknown error occurred.";
+        }
+    }
+
+    /// <summary>
+    /// Concrete specialization used for JSON deserialization of auth endpoints.
+    /// Unity's JsonUtility does not support open generic types, so we define
+    /// a closed version for the auth endpoints.
+    /// </summary>
+    [Serializable]
+    public class AuthApiResponse : ApiResponse<AuthResponse> { }
+}
