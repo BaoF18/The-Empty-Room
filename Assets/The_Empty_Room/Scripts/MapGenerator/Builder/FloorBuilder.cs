@@ -10,6 +10,9 @@ namespace TER.Builder
 
         public void Build(GridData grid)
         {
+            if (grid == null)
+                return;
+
             for (int y = 0; y < grid.GridHeight; y++)
             {
                 for (int x = 0; x < grid.GridWidth; x++)
@@ -18,6 +21,7 @@ namespace TER.Builder
                 }
             }
         }
+
         private void BuildCell(CellData cell)
         {
             if (cell == null)
@@ -28,19 +32,49 @@ namespace TER.Builder
 
             if (cell.Floor.Prefab == null)
             {
-                Debug.LogWarning( $"Floor '{cell.Floor.Id}' has no prefab.");
+                Debug.LogWarning(
+                    $"Floor '{cell.Floor.Id}' has no prefab."
+                );
+
                 return;
             }
 
-            GameObject floor = Instantiate(cell.Floor.Prefab, transform);
-            
-            floor.name = $"Floor_{cell.CellX}_{cell.CellY}";
+            GameObject floor =
+                Instantiate(
+                    cell.Floor.Prefab,
+                    transform
+                );
 
-            floor.transform.localPosition = new Vector3(cell.CellX * cellSize, 0f, cell.CellY * cellSize);
+            floor.name =
+                $"Floor_{cell.CellX}_{cell.CellY}";
 
-            floor.transform.localRotation = cell.Floor.Prefab.transform.localRotation;
+            //==================================================
+            // IMPORTANT
+            //
+            // Cell 0,0 represents a 5x5 cell.
+            // Therefore its CENTER is:
+            //
+            // X = 2.5
+            // Z = 2.5
+            //
+            // not 0,0.
+            //==================================================
 
-            floor.transform.localScale = cell.Floor.Prefab.transform.localScale;
+            float halfCell =
+                cellSize * 0.5f;
+
+            floor.transform.localPosition =
+                new Vector3(
+                    cell.CellX * cellSize + halfCell,
+                    0f,
+                    cell.CellY * cellSize + halfCell
+                );
+
+            floor.transform.localRotation =
+                cell.Floor.Prefab.transform.localRotation;
+
+            floor.transform.localScale =
+                cell.Floor.Prefab.transform.localScale;
         }
     }
 }

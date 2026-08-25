@@ -1,32 +1,72 @@
+using System.Collections.Generic;
+
 namespace TER.Data
 {
     /// <summary>
-    /// Logical topology information for one wall segment.
+    /// Complete topology information for one wall segment.
     /// </summary>
     public class WallTopologyData
     {
+        //==================================================
+        // Segment
+        //==================================================
+
         public WallSegmentData Segment { get; }
+
+        //==================================================
+        // Type
+        //==================================================
 
         public WallTopologyType Type { get; }
 
-        public bool StartConnected { get; }
+        //==================================================
+        // Connections
+        //==================================================
 
-        public bool EndConnected { get; }
+        public IReadOnlyList<WallConnectionDirection>
+            StartConnections
+        { get; }
 
-        public int BranchCount { get; }
+        public IReadOnlyList<WallConnectionDirection>
+            EndConnections
+        { get; }
+
+        //==================================================
+        // Convenience
+        //==================================================
+
+        public bool StartConnected =>
+            StartConnections.Count > 0;
+
+        public bool EndConnected =>
+            EndConnections.Count > 0;
+
+        public int BranchCount =>
+            StartConnections.Count +
+            EndConnections.Count;
+
+        //==================================================
+        // Constructor
+        //==================================================
 
         public WallTopologyData(
             WallSegmentData segment,
             WallTopologyType type,
-            bool startConnected,
-            bool endConnected,
-            int branchCount)
+            List<WallConnectionDirection> startConnections,
+            List<WallConnectionDirection> endConnections)
         {
             Segment = segment;
             Type = type;
-            StartConnected = startConnected;
-            EndConnected = endConnected;
-            BranchCount = branchCount;
+
+            StartConnections =
+                new List<WallConnectionDirection>(
+                    startConnections
+                );
+
+            EndConnections =
+                new List<WallConnectionDirection>(
+                    endConnections
+                );
         }
     }
 }

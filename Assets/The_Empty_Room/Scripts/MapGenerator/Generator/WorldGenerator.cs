@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TER.Builder;
 using TER.Data;
 using TER.Definitions;
@@ -14,17 +14,22 @@ namespace TER.Generator
         //==================================================
 
         [Header("World")]
+
         [SerializeField]
         private int seed = 12345;
 
         [SerializeField]
         private int floorCount = 1;
 
+        [SerializeField]
+        private float cellSize = 5f;
+
         //==================================================
         // Chunk Settings
         //==================================================
 
         [Header("Chunks")]
+
         [SerializeField]
         private int chunkSize = 20;
 
@@ -39,6 +44,7 @@ namespace TER.Generator
         //==================================================
 
         [Header("Default Definitions")]
+
         [SerializeField]
         private WallDefinition defaultWall;
 
@@ -53,6 +59,7 @@ namespace TER.Generator
         //==================================================
 
         [Header("Builders")]
+
         [SerializeField]
         private WallBuilder wallBuilder;
 
@@ -68,7 +75,8 @@ namespace TER.Generator
 
         private WorldData world;
 
-        public WorldData World => world;
+        public WorldData World =>
+            world;
 
         //==================================================
         // Unity
@@ -80,90 +88,141 @@ namespace TER.Generator
         }
 
         //==================================================
-        // World Generation
+        // Generate World
         //==================================================
 
         private void GenerateWorld()
         {
-            // ---------------------------------------------
-            // 1. Create WorldData
-            // ---------------------------------------------
+            //==================================================
+            // Create World
+            //==================================================
 
-            world = new WorldData(seed);
+            world =
+                new WorldData(seed);
 
-            Debug.Log("=== WORLD GENERATION START ===");
+            Debug.Log(
+                "=== WORLD GENERATION START ==="
+            );
 
-            // ---------------------------------------------
-            // 2. Create Floors
-            // ---------------------------------------------
+            //==================================================
+            // Create Floors
+            //==================================================
 
-            for (int floorIndex = 0; floorIndex < floorCount; floorIndex++)
+            for (
+                int floorIndex = 0;
+                floorIndex < floorCount;
+                floorIndex++)
             {
-                FloorData floor = new FloorData(floorIndex);
+                FloorData floor =
+                    new FloorData(
+                        floorIndex
+                    );
 
-                // -----------------------------------------
-                // 3. Create Chunks
-                // -----------------------------------------
+                //==================================================
+                // Create Chunks
+                //==================================================
 
-                for (int chunkX = 0; chunkX < chunkCountX; chunkX++)
+                for (
+                    int chunkX = 0;
+                    chunkX < chunkCountX;
+                    chunkX++)
                 {
-                    for (int chunkY = 0; chunkY < chunkCountY; chunkY++)
+                    for (
+                        int chunkY = 0;
+                        chunkY < chunkCountY;
+                        chunkY++)
                     {
-                        ChunkData chunk =  new ChunkData(chunkX, chunkY, chunkSize);
+                        ChunkData chunk =
+                            new ChunkData(
+                                chunkX,
+                                chunkY,
+                                chunkSize
+                            );
 
                         floor.AddChunk(chunk);
                     }
                 }
 
-                // -----------------------------------------
-                // 4. Add Floor to World
-                // -----------------------------------------
+                //==================================================
+                // Add Floor
+                //==================================================
 
                 world.AddFloor(floor);
             }
 
-            Debug.Log( $"World created: {world.Floors.Count} floor(s)" );
+            Debug.Log(
+                $"World created: " +
+                $"{world.Floors.Count} floor(s)"
+            );
 
-            // ---------------------------------------------
-            // 5. Generate each Floor
-            // ---------------------------------------------
+            //==================================================
+            // Generate Every Floor
+            //==================================================
 
-            foreach (FloorData floor in world.Floors)
+            foreach (
+                FloorData floor
+                in world.Floors)
             {
                 GenerateFloor(floor);
             }
 
-            Debug.Log("=== WORLD GENERATION COMPLETE ===");
+            //==================================================
+            // Spawn Objects
+            //
+            // IMPORTANT:
+            //
+            // Do this ONCE after all chunks are generated.
+            //==================================================
+
+            SpawnObjects();
+
+            Debug.Log(
+                "=== WORLD GENERATION COMPLETE ==="
+            );
         }
 
         //==================================================
-        // Floor Generation
+        // Generate Floor
         //==================================================
 
-        private void GenerateFloor(FloorData floor)
+        private void GenerateFloor(
+            FloorData floor)
         {
-            Debug.Log( $"Generating Floor {floor.FloorIndex}");
+            Debug.Log(
+                $"Generating Floor " +
+                $"{floor.FloorIndex}"
+            );
 
-            foreach (ChunkData chunk in floor.Chunks)
+            foreach (
+                ChunkData chunk
+                in floor.Chunks)
             {
-                GenerateChunk(chunk);
+                GenerateChunk(
+                    chunk,
+                    floor.FloorIndex
+                );
             }
         }
 
         //==================================================
-        // Chunk Generation
+        // Generate Chunk
         //==================================================
 
-        private void GenerateChunk(ChunkData chunk)
+        private void GenerateChunk(
+            ChunkData chunk,
+            int floorIndex)
         {
-            GridData grid = chunk.Grid;
+            GridData grid =
+                chunk.Grid;
 
             Debug.Log(
-                $"Generating Chunk ({chunk.ChunkX}, {chunk.ChunkY})"
+                $"Generating Chunk " +
+                $"({chunk.ChunkX}, {chunk.ChunkY}) " +
+                $"Floor={floorIndex}"
             );
 
             //==================================================
-            // 1. Assign Floor
+            // 1. Generate Floor Data
             //==================================================
 
             FloorGenerator floorGenerator =
@@ -175,7 +234,7 @@ namespace TER.Generator
             );
 
             //==================================================
-            // 2. Assign Ceiling
+            // 2. Generate Ceiling Data
             //==================================================
 
             CeilingGenerator ceilingGenerator =
@@ -191,100 +250,238 @@ namespace TER.Generator
             //==================================================
 
             RoomGenerator roomGenerator =
-                new RoomGenerator(1, 4, 1, 4, 1234);
+                new RoomGenerator(
+                    1,
+                    4,
+                    1,
+                    4,
+                    seed
+                );
 
-            roomGenerator.Generate(grid);
+            roomGenerator.Generate(
+                grid
+            );
 
             //==================================================
             // 4. Generate Initial Walls
             //==================================================
 
             WallGenerator wallGenerator =
-                new WallGenerator(defaultWall);
+                new WallGenerator(
+                    defaultWall
+                );
 
-            wallGenerator.Generate(grid);
+            wallGenerator.Generate(
+                grid
+            );
+
+            Debug.Log(
+                $"Initial walls: " +
+                $"{grid.Walls.Count}"
+            );
 
             //==================================================
             // 5. Generate Maze
             //==================================================
 
             MazeGenerator mazeGenerator =
-                new MazeGenerator(seed);
+                new MazeGenerator(
+                    seed
+                );
 
-            mazeGenerator.Generate(grid);
-
-            //==================================================
-            // 6. Generate Loops
-            //==================================================
-
-            //LoopGenerator loopGenerator =
-            //    new LoopGenerator(seed);
-
-            //loopGenerator.Generate(grid);
-
-            //==================================================
-            // 7. Resolve Walls
-            //==================================================
-
-            //WallResolver wallResolver =
-            //    new WallResolver();
-
-            //List<WallSegmentData> wallSegments =
-            //    wallResolver.Resolve(grid);
-
-            //Debug.Log(
-            //    $"WallResolver: {wallSegments.Count} segment(s)"
-            //);
-
-            //==================================================
-            // 8. Resolve Wall Topology
-            //==================================================
-
-            //WallTopologyResolver topologyResolver =
-            //    new WallTopologyResolver();
-
-            //List<WallTopologyData> topologies =
-            //    topologyResolver.Resolve(
-            //        grid,
-            //        wallSegments
-            //    );
-
-            //Debug.Log(
-            //    $"WallTopologyResolver: {topologies.Count} topology(s)"
-            //);
-
-            //foreach (WallTopologyData topology in topologies)
-            //{
-            //    Debug.Log(
-            //        $"Wall Segment Length={topology.Segment.Length} " +
-            //        $"Type={topology.Type} " +
-            //        $"Start={topology.StartConnected} " +
-            //        $"End={topology.EndConnected} " +
-            //        $"Branches={topology.BranchCount}"
-            //    );
-            //}
-
-            //==================================================
-            // 7. Build Scene
-            //==================================================
-
-            floorBuilder.Build(grid);
-
-            wallBuilder.Build(grid);
-
-            ceilingBuilder.Build(grid);
+            mazeGenerator.Generate(
+                grid
+            );
 
             Debug.Log(
-                $"Chunk ({chunk.ChunkX}, {chunk.ChunkY}) complete. " +
+                $"Maze generated. " +
                 $"Walls: {grid.Walls.Count}"
             );
 
             //==================================================
-            GameObject[] floors = GameObject.FindGameObjectsWithTag("Floor");
-            Debug.Log(floors.Length);
-            foreach (GameObject floor in floors)
+            // 6. Resolve Walls
+            //
+            // WallData
+            //      ↓
+            // WallSegmentData
+            //==================================================
+
+            WallResolver wallResolver =
+                new WallResolver();
+
+            List<WallSegmentData> wallSegments =
+                wallResolver.Resolve(
+                    grid
+                );
+
+            Debug.Log(
+                $"WallResolver: " +
+                $"{wallSegments.Count} segment(s)"
+            );
+
+            //==================================================
+            // Debug Segments
+            //==================================================
+
+            foreach (
+                WallSegmentData segment
+                in wallSegments)
             {
-                ObjectSpawner spawner = floor.GetComponent<ObjectSpawner>();
+                if (segment == null)
+                {
+                    continue;
+                }
+
+                Debug.Log(
+                    $"Segment: " +
+                    $"Start={segment.Start} " +
+                    $"End={segment.End} " +
+                    $"Length={segment.Length} " +
+                    $"Horizontal={segment.IsHorizontal}"
+                );
+            }
+
+            //==================================================
+            // 7. Resolve Wall Topology
+            //
+            // WallSegmentData
+            //      ↓
+            // WallTopologyData
+            //==================================================
+
+            WallTopologyResolver topologyResolver =
+                new WallTopologyResolver();
+
+            List<WallTopologyData> topologies =
+                topologyResolver.Resolve(
+                    grid,
+                    wallSegments
+                );
+
+            Debug.Log(
+                $"WallTopologyResolver: " +
+                $"{topologies.Count} topology(s)"
+            );
+
+            //==================================================
+            // Debug Topology
+            //==================================================
+
+            foreach (
+                WallTopologyData topology
+                in topologies)
+            {
+                if (topology == null ||
+                    topology.Segment == null)
+                {
+                    continue;
+                }
+
+                Debug.Log(
+                    $"Topology: " +
+                    $"Type={topology.Type} " +
+                    $"Start={topology.Segment.Start} " +
+                    $"End={topology.Segment.End} " +
+                    $"StartConnected={topology.StartConnected} " +
+                    $"EndConnected={topology.EndConnected} " +
+                    $"Branches={topology.BranchCount}"
+                );
+            }
+
+            //==================================================
+            // 8. Build Floor
+            //==================================================
+
+            if (floorBuilder != null)
+            {
+                floorBuilder.Build(
+                    grid
+                );
+            }
+
+            //==================================================
+            // 9. Build Walls
+            //
+            // IMPORTANT:
+            //
+            // WallBuilder itself handles:
+            //
+            // - chunk X offset
+            // - chunk Y offset
+            // - floor height
+            // - wall position
+            // - wall rotation
+            // - prefab original rotation
+            // - OneConnection
+            // - TwoConnections
+            // - Junction
+            //
+            // Therefore WorldGenerator must NOT
+            // calculate the wall position here.
+            //==================================================
+
+            if (wallBuilder != null)
+            {
+                wallBuilder.Build(
+                    grid,
+                    chunk.ChunkX,
+                    chunk.ChunkY,
+                    floorIndex
+                );
+            }
+
+            //==================================================
+            // 10. Build Ceiling
+            //==================================================
+
+            if (ceilingBuilder != null)
+            {
+                ceilingBuilder.Build(
+                    grid
+                );
+            }
+
+            //==================================================
+            // Chunk Complete
+            //==================================================
+
+            Debug.Log(
+                $"Chunk " +
+                $"({chunk.ChunkX}, {chunk.ChunkY}) " +
+                $"Floor={floorIndex} complete. " +
+                $"Walls={grid.Walls.Count} " +
+                $"Segments={wallSegments.Count} " +
+                $"Topologies={topologies.Count}"
+            );
+        }
+
+        //==================================================
+        // Spawn Objects
+        //==================================================
+
+        private void SpawnObjects()
+        {
+            GameObject[] floors =
+                GameObject.FindGameObjectsWithTag(
+                    "Floor"
+                );
+
+            Debug.Log(
+                $"Floor objects found: " +
+                $"{floors.Length}"
+            );
+
+            foreach (
+                GameObject floor
+                in floors)
+            {
+                if (floor == null)
+                {
+                    continue;
+                }
+
+                ObjectSpawner spawner =
+                    floor.GetComponent<ObjectSpawner>();
 
                 if (spawner != null)
                 {

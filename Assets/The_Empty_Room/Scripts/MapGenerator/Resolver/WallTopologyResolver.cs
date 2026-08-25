@@ -5,19 +5,20 @@ using TER.Data;
 namespace TER.Resolver
 {
     /// <summary>
-    /// Resolves topology of continuous wall segments.
+    /// Resolves the topology of continuous wall segments.
     ///
-    /// WallResolver:
-    ///     WallData -> WallSegmentData
+    /// A connection exists whenever another wall segment
+    /// touches the endpoint.
     ///
-    /// WallTopologyResolver:
-    ///     WallSegmentData -> WallTopologyData
+    /// This includes:
     ///
-    /// Topology is determined from actual wall connections
-    /// at the endpoints of a segment.
+    /// - straight continuation
+    /// - corner
+    /// - T junction
+    /// - cross junction
     ///
-    /// A perpendicular wall crossing the middle of a long
-    /// segment is NOT counted as a branch of the whole segment.
+    /// Perpendicular directions are stored separately so
+    /// the topology information remains available.
     /// </summary>
     public class WallTopologyResolver
     {
@@ -31,12 +32,16 @@ namespace TER.Resolver
         {
             if (grid == null)
             {
-                throw new ArgumentNullException(nameof(grid));
+                throw new ArgumentNullException(
+                    nameof(grid)
+                );
             }
 
             if (segments == null)
             {
-                throw new ArgumentNullException(nameof(segments));
+                throw new ArgumentNullException(
+                    nameof(segments)
+                );
             }
 
             List<WallTopologyData> result =
@@ -55,7 +60,10 @@ namespace TER.Resolver
                         segments
                     );
 
-                result.Add(topology);
+                if (topology != null)
+                {
+                    result.Add(topology);
+                }
             }
 
             return result;
@@ -69,62 +77,31 @@ namespace TER.Resolver
             WallSegmentData segment,
             List<WallSegmentData> allSegments)
         {
-            //==================================================
-            // Endpoint connections
-            //==================================================
-
-            List<WallConnectionDirection> startConnections =
-                GetConnectionsAtPoint(
+            EndpointInfo startInfo =
+                AnalyzeEndpoint(
                     segment.Start,
                     segment,
                     allSegments
                 );
 
-            List<WallConnectionDirection> endConnections =
-                GetConnectionsAtPoint(
+            EndpointInfo endInfo =
+                AnalyzeEndpoint(
                     segment.End,
                     segment,
                     allSegments
                 );
 
-            bool startConnected =
-                startConnections.Count > 0;
-
-            bool endConnected =
-                endConnections.Count > 0;
-
-            //==================================================
-            // Branch count
-            //
-            // IMPORTANT:
-            //
-            // Count branches at the ENDPOINTS only.
-            //
-            // We do NOT count every segment intersecting
-            // the middle of a long wall.
-            //==================================================
-
-            int branchCount =
-                startConnections.Count +
-                endConnections.Count;
-
-            //==================================================
-            // Determine topology
-            //==================================================
-
             WallTopologyType type =
                 DetermineTopology(
-                    segment,
-                    startConnections,
-                    endConnections
+                    startInfo,
+                    endInfo
                 );
 
             return new WallTopologyData(
                 segment,
                 type,
-                startConnected,
-                endConnected,
-                branchCount
+                startInfo.PerpendicularConnections,
+                endInfo.PerpendicularConnections
             );
         }
 
@@ -133,37 +110,27 @@ namespace TER.Resolver
         //==================================================
 
         private WallTopologyType DetermineTopology(
-            WallSegmentData segment,
-            List<WallConnectionDirection> startConnections,
-            List<WallConnectionDirection> endConnections)
+            EndpointInfo start,
+            EndpointInfo end)
         {
-            int startCount =
-                startConnections.Count;
-
-            int endCount =
-                endConnections.Count;
-
             //==================================================
             // Cross
             //
-            // Four directions meet at one endpoint.
+            // At least 3 perpendicular branches at one end.
             //==================================================
 
-            if (startCount >= 3 ||
-                endCount >= 3)
+            if (start.PerpendicularConnections.Count >= 3 ||
+                end.PerpendicularConnections.Count >= 3)
             {
                 return WallTopologyType.Cross;
             }
 
             //==================================================
             // T
-            //
-            // Two additional directions meet the endpoint
-            // of this segment.
             //==================================================
 
-            if (startCount == 2 ||
-                endCount == 2)
+            if (start.PerpendicularConnections.Count >= 2 ||
+                end.PerpendicularConnections.Count >= 2)
             {
                 return WallTopologyType.T;
             }
@@ -171,133 +138,107 @@ namespace TER.Resolver
             //==================================================
             // Corner
             //
-            // Both endpoints connect to perpendicular walls.
-            //
-            // Example:
-            //
-            // ─────┐
-            //      │
-            //
+            // One perpendicular branch.
             //==================================================
 
-            if (startCount == 1 &&
-                endCount == 1)
+            if (start.PerpendicularConnections.Count == 1 ||
+                end.PerpendicularConnections.Count == 1)
             {
-                WallConnectionDirection startDirection =
-                    startConnections[0];
-
-                WallConnectionDirection endDirection =
-                    endConnections[0];
-
-                if (ArePerpendicular(
-                    GetSegmentDirection(segment),
-                    startDirection))
-                {
-                    return WallTopologyType.Corner;
-                }
-
-                if (ArePerpendicular(
-                    GetSegmentDirection(segment),
-                    endDirection))
-                {
-                    return WallTopologyType.Corner;
-                }
+                return WallTopologyType.Corner;
             }
 
             //==================================================
             // Straight
             //
-            // Examples:
-            //
-            // ─────────────
-            //
-            // ────────┬────
-            //
+            // Connections may still exist at both endpoints.
+            // They are collinear continuations.
             //==================================================
 
             return WallTopologyType.Straight;
         }
 
         //==================================================
-        // Get Connections At Point
+        // Analyze Endpoint
         //==================================================
 
-        private List<WallConnectionDirection>
-            GetConnectionsAtPoint(
-                GridPoint point,
-                WallSegmentData currentSegment,
-                List<WallSegmentData> allSegments)
+        private EndpointInfo AnalyzeEndpoint(
+            GridPoint point,
+            WallSegmentData currentSegment,
+            List<WallSegmentData> allSegments)
         {
-            List<WallConnectionDirection> connections =
-                new List<WallConnectionDirection>();
+            EndpointInfo result =
+                new EndpointInfo();
 
-            foreach (WallSegmentData segment in allSegments)
+            foreach (WallSegmentData candidate in allSegments)
             {
-                if (segment == null)
+                if (candidate == null)
                 {
                     continue;
                 }
 
                 if (ReferenceEquals(
-                    segment,
+                    candidate,
                     currentSegment))
                 {
                     continue;
                 }
 
-                //==================================================
-                // Segment starts at this point
-                //==================================================
-
-                if (PointsEqual(
-                    segment.Start,
+                if (!TouchesPoint(
+                    candidate,
                     point))
                 {
-                    AddConnectionDirection(
-                        point,
-                        segment,
-                        connections
-                    );
+                    continue;
                 }
 
                 //==================================================
-                // Segment ends at this point
+                // Every touching segment is a connection.
                 //==================================================
 
-                if (PointsEqual(
-                    segment.End,
-                    point))
+                result.ConnectionCount++;
+
+                //==================================================
+                // Store perpendicular direction separately.
+                //==================================================
+
+                if (candidate.IsHorizontal !=
+                    currentSegment.IsHorizontal)
                 {
-                    AddConnectionDirection(
-                        point,
-                        segment,
-                        connections
-                    );
+                    WallConnectionDirection direction =
+                        GetDirectionFromPoint(
+                            point,
+                            candidate
+                        );
+
+                    if (!result.PerpendicularConnections.Contains(
+                        direction))
+                    {
+                        result.PerpendicularConnections.Add(
+                            direction
+                        );
+                    }
                 }
             }
 
-            return connections;
+            return result;
         }
 
         //==================================================
-        // Add Connection Direction
+        // Touches Point
         //==================================================
 
-        private void AddConnectionDirection(
-            GridPoint point,
+        private bool TouchesPoint(
             WallSegmentData segment,
-            List<WallConnectionDirection> connections)
+            GridPoint point)
         {
-            WallConnectionDirection direction =
-                GetDirectionFromPoint(
-                    point,
-                    segment
-                );
-
-            if (!connections.Contains(direction))
-            {
-                connections.Add(direction);
-            }
+            return PointsEqual(
+                       segment.Start,
+                       point
+                   )
+                   ||
+                   PointsEqual(
+                       segment.End,
+                       point
+                   );
         }
 
         //==================================================
@@ -309,61 +250,76 @@ namespace TER.Resolver
                 GridPoint point,
                 WallSegmentData segment)
         {
+            //==================================================
+            // Horizontal
+            //
+            // Grid X+
+            //     = East
+            //
+            // Grid X-
+            //     = West
+            //==================================================
+
             if (segment.IsHorizontal)
             {
-                // Segment goes right from point
-                if (segment.Start.X == point.X)
+                if (segment.Start.X > point.X)
                 {
                     return WallConnectionDirection.East;
                 }
 
-                // Segment goes left from point
-                return WallConnectionDirection.West;
+                if (segment.End.X > point.X)
+                {
+                    return WallConnectionDirection.East;
+                }
+
+                if (segment.Start.X < point.X)
+                {
+                    return WallConnectionDirection.West;
+                }
+
+                if (segment.End.X < point.X)
+                {
+                    return WallConnectionDirection.West;
+                }
             }
 
-            // Segment goes up from point
-            if (segment.Start.Y == point.Y)
+            //==================================================
+            // Vertical
+            //
+            // Grid Y+
+            //     = North
+            //
+            // Grid Y-
+            //     = South
+            //==================================================
+
+            else
             {
-                return WallConnectionDirection.North;
+                if (segment.Start.Y > point.Y)
+                {
+                    return WallConnectionDirection.North;
+                }
+
+                if (segment.End.Y > point.Y)
+                {
+                    return WallConnectionDirection.North;
+                }
+
+                if (segment.Start.Y < point.Y)
+                {
+                    return WallConnectionDirection.South;
+                }
+
+                if (segment.End.Y < point.Y)
+                {
+                    return WallConnectionDirection.South;
+                }
             }
 
-            // Segment goes down from point
-            return WallConnectionDirection.South;
-        }
-
-        //==================================================
-        // Segment Direction
-        //==================================================
-
-        private WallConnectionDirection
-            GetSegmentDirection(
-                WallSegmentData segment)
-        {
-            if (segment.IsHorizontal)
-            {
-                return WallConnectionDirection.East;
-            }
-
-            return WallConnectionDirection.North;
-        }
-
-        //==================================================
-        // Perpendicular
-        //==================================================
-
-        private bool ArePerpendicular(
-            WallConnectionDirection a,
-            WallConnectionDirection b)
-        {
-            bool aHorizontal =
-                a == WallConnectionDirection.East ||
-                a == WallConnectionDirection.West;
-
-            bool bHorizontal =
-                b == WallConnectionDirection.East ||
-                b == WallConnectionDirection.West;
-
-            return aHorizontal != bHorizontal;
+            throw new InvalidOperationException(
+                $"Could not determine connection direction " +
+                $"from point {point} to segment."
+            );
         }
 
         //==================================================
@@ -379,15 +335,16 @@ namespace TER.Resolver
         }
 
         //==================================================
-        // Connection Direction
+        // Endpoint Info
         //==================================================
 
-        private enum WallConnectionDirection
+        private class EndpointInfo
         {
-            North,
-            South,
-            East,
-            West
+            public int ConnectionCount;
+
+            public List<WallConnectionDirection>
+                PerpendicularConnections =
+                new List<WallConnectionDirection>();
         }
     }
 }

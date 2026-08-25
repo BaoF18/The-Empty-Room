@@ -36,6 +36,13 @@ namespace TER.Player.Core
             if (data == null) return;
 
             CheckGrounded();
+
+            if (PlayerInteractionLock.IsBusy)
+            {
+                ApplyGravity();
+                return;
+            }
+
             HandleMovement();
             ApplyGravity();
         }
@@ -89,6 +96,9 @@ namespace TER.Player.Core
 
         private void HandleJump()
         {
+            if (PlayerInteractionLock.IsBusy)
+                return;
+
             if (isGrounded && !inputReader.IsCrouching)
             {
                 velocity.y = Mathf.Sqrt(data.JumpForce * -2f * (data.Gravity * data.GravityMultiplier));
