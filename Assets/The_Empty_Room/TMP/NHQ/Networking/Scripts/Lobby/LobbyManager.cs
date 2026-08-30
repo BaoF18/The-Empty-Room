@@ -70,7 +70,16 @@ namespace TER.Networking.Lobby
         public override void OnJoinedRoom()
         {
             OnJoinedRoomAction?.Invoke();
-            OnPlayerListUpdatedAction?.Invoke(); 
+            OnPlayerListUpdatedAction?.Invoke();
+
+            if (TER.Voice.VivoxManager.Instance != null)
+            {
+                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(PhotonNetwork.CurrentRoom.Name);
+            }
+            else
+            {
+                Debug.LogWarning("[LobbyManager] Không tìm thấy Vivox!");
+            }
         }
 
         public override void OnPlayerEnteredRoom(Photon.Realtime.Player newPlayer)
@@ -90,6 +99,11 @@ namespace TER.Networking.Lobby
 
         public override void OnLeftRoom()
         {
+            if (TER.Voice.VivoxManager.Instance != null)
+            {
+                TER.Voice.VivoxManager.Instance.LeaveCurrentChannel();
+            }
+
             TypedLobby customLobby = new TypedLobby("MainLobby", LobbyType.Default);
             PhotonNetwork.JoinLobby(customLobby);
         }

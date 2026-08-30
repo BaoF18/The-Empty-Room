@@ -33,15 +33,19 @@ namespace TER.Networking.UI
 
         [Header("Inside Room - Trong Phòng")]
         public TextMeshProUGUI insideRoomNameText;
-        public Transform playerListContent;
-        public GameObject playerItemPrefab;
         public Button leaveRoomBtn;
+        public Button startGameBtn;
 
         [Header("Password Popup - Bảng Nhập Pass")]
-        public GameObject passwordPopupPanel;    
-        public TMP_InputField passwordPopupInput; 
-        public Button confirmPasswordBtn;         
+        public GameObject passwordPopupPanel;
+        public TMP_InputField passwordPopupInput;
+        public Button confirmPasswordBtn;
         public Button cancelPasswordBtn;
+
+        [Header("3D Lobby Setup")]
+        public string playerPrefabName = "Player";
+        private GameObject my3DAvatar;
+        public GameObject lobbyFloor;
 
         private Dictionary<string, RoomInfo> cachedRoomList = new Dictionary<string, RoomInfo>();
 
@@ -55,6 +59,9 @@ namespace TER.Networking.UI
 
         void Start()
         {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
             SwitchPanel(lobbyPanel);
 
             if (passwordPopupPanel != null) passwordPopupPanel.SetActive(false);
@@ -67,8 +74,21 @@ namespace TER.Networking.UI
 
             leaveRoomBtn.onClick.AddListener(() =>
             {
+                if (my3DAvatar != null)
+                {
+                    PhotonNetwork.Destroy(my3DAvatar);
+                }
+
                 LobbyManager.Instance.LeaveRoom();
                 SwitchPanel(lobbyPanel);
+            });
+
+            startGameBtn.onClick.AddListener(() =>
+            {
+                if (PhotonNetwork.IsMasterClient)
+                {
+                    PhotonNetwork.LoadLevel("TestMaze");
+                }
             });
 
             cancelPasswordBtn.onClick.AddListener(() => passwordPopupPanel.SetActive(false));
@@ -92,6 +112,9 @@ namespace TER.Networking.UI
                 int maxP = PhotonNetwork.CurrentRoom.MaxPlayers;
 
                 insideRoomNameText.text = $"PHÒNG: {dName}\n<size=70%><color=#A0A0A0>ID: {roomID} | Tối đa: {maxP} người</color></size>";
+
+                Vector3 spawnPos = new Vector3((PhotonNetwork.CurrentRoom.PlayerCount - 1) * 1.5f, 0f, 0);
+                my3DAvatar = PhotonNetwork.Instantiate(playerPrefabName, spawnPos, Quaternion.Euler(0, 180, 0));
             };
         }
 
@@ -100,22 +123,21 @@ namespace TER.Networking.UI
             pendingJoinRoomID = roomID;
             pendingRoomPassword = correctPassword;
 
-            passwordPopupInput.text = ""; 
-            passwordPopupPanel.SetActive(true); 
+            passwordPopupInput.text = "";
+            passwordPopupPanel.SetActive(true);
         }
 
         private void OnConfirmPasswordClicked()
         {
-     
             if (passwordPopupInput.text == pendingRoomPassword)
             {
                 passwordPopupPanel.SetActive(false);
-                LobbyManager.Instance.JoinRoom(pendingJoinRoomID); 
+                LobbyManager.Instance.JoinRoom(pendingJoinRoomID);
             }
             else
             {
                 Debug.LogWarning("SAI MẬT KHẨU!");
-                passwordPopupInput.text = ""; 
+                passwordPopupInput.text = "";
             }
         }
 
@@ -129,9 +151,9 @@ namespace TER.Networking.UI
                 if (room.CustomProperties.ContainsKey("Password")) pass = (string)room.CustomProperties["Password"];
 
                 if (!string.IsNullOrEmpty(pass))
-                    PromptPasswordForRoom(targetID, pass); 
+                    PromptPasswordForRoom(targetID, pass);
                 else
-                    LobbyManager.Instance.JoinRoom(targetID); 
+                    LobbyManager.Instance.JoinRoom(targetID);
             }
             else
             {
@@ -144,6 +166,11 @@ namespace TER.Networking.UI
             lobbyPanel.SetActive(targetPanel == lobbyPanel);
             createRoomPanel.SetActive(targetPanel == createRoomPanel);
             insideRoomPanel.SetActive(targetPanel == insideRoomPanel);
+
+            if (lobbyFloor != null)
+            {
+                lobbyFloor.SetActive(targetPanel == insideRoomPanel);
+            }
         }
 
         private void OnConfirmCreateClicked()
@@ -179,7 +206,6 @@ namespace TER.Networking.UI
 
         private void RenderRoomList(string filter)
         {
-            
             foreach (Transform child in roomListContent) Destroy(child.gameObject);
 
             foreach (KeyValuePair<string, RoomInfo> entry in cachedRoomList)
@@ -204,19 +230,11 @@ namespace TER.Networking.UI
 
         private void UpdatePlayerListUI()
         {
-            foreach (Transform child in playerListContent) Destroy(child.gameObject);
-
             if (PhotonNetwork.CurrentRoom == null) return;
 
-            foreach (Photon.Realtime.Player player in PhotonNetwork.CurrentRoom.Players.Values)
+            if (startGameBtn != null)
             {
-                GameObject newPlayerItem = Instantiate(playerItemPrefab, playerListContent);
-                TextMeshProUGUI nameText = newPlayerItem.GetComponent<TextMeshProUGUI>();
-
-                string masterMark = player.IsMasterClient ? " <color=yellow>●</color>" : "";
-                string isMe = player.IsLocal ? " (Bạn)" : "";
-
-                nameText.text = player.NickName + isMe + masterMark;
+                startGameBtn.gameObject.SetActive(PhotonNetwork.IsMasterClient);
             }
         }
     }

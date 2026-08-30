@@ -1,12 +1,13 @@
-﻿using UnityEngine;
+﻿using Photon.Pun;
 using TER.Player.Data;
 using TER.Player.Input;
+using UnityEngine;
 
 namespace TER.Player.Core
 {
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(PlayerInputReader))]
-    public class PlayerMovementController : MonoBehaviour
+    public class PlayerMovementController : MonoBehaviourPun
     {
         [SerializeField] private PlayerMovementData data;
 
@@ -23,16 +24,32 @@ namespace TER.Player.Core
         {
             controller = GetComponent<CharacterController>();
             inputReader = GetComponent<PlayerInputReader>();
-            inputReader.OnJumpPressed += HandleJump;
+
+            if (photonView.IsMine)
+            {
+                inputReader.OnJumpPressed += HandleJump;
+            }
+            else
+            {
+                if (controller != null)
+                {
+                    controller.enabled = false;
+                }
+            }
         }
 
         private void OnDestroy()
         {
-            inputReader.OnJumpPressed -= HandleJump;
+            if (photonView.IsMine && inputReader != null)
+            {
+                inputReader.OnJumpPressed -= HandleJump;
+            }
         }
 
         private void Update()
         {
+            if (!photonView.IsMine) return;
+
             if (data == null) return;
 
             CheckGrounded();
@@ -96,6 +113,8 @@ namespace TER.Player.Core
 
         private void HandleJump()
         {
+            if (!photonView.IsMine) return;
+
             if (PlayerInteractionLock.IsBusy)
                 return;
 
