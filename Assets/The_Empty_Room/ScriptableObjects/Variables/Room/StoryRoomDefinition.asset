@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52a28ef41444a924b9935abdc30be8b3, type: 3}
+  m_Name: StoryRoomDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Definitions.StoryRoomDefinition
+  id: 'StoryRoom_2x3 '
+  prefab: {fileID: 1796460009948385799, guid: ae797c843ea78c040b9118def0f89b47, type: 3}
+  width: 5
+  height: 3
+  minSpawnCount: 1
+  maxSpawnCount: 5
+  randomPosition: 1
+  targetFloor: 0
+  randomChunk: 1
+  chunkX: 0
+  chunkY: 0
+  type: 0
+  spawnOnlyOnce: 0
+  replaceFloorAndCeiling: 1
+  removeInternalWalls: 1

@@ -18,9 +18,11 @@ namespace TER.Data
 
         public int CellX => cellX;
         public int CellY => cellY;
+
         //==================================================
         // Visited
         //==================================================
+
         private bool visited;
 
         public bool Visited
@@ -78,8 +80,8 @@ namespace TER.Data
 
         private readonly List<SpecialDefinition> specials;
 
-        public IReadOnlyList<SpecialDefinition> Specials
-            => specials;
+        public IReadOnlyList<SpecialDefinition> Specials =>
+            specials;
 
         //==================================================
         // Shared Walls
@@ -115,6 +117,20 @@ namespace TER.Data
         }
 
         //==================================================
+        // Special Room
+        //==================================================
+
+        private bool replacedBySpecial;
+
+        public bool ReplacedBySpecial =>
+            replacedBySpecial;
+
+        public void SetReplacedBySpecial(bool value)
+        {
+            replacedBySpecial = value;
+        }
+
+        //==================================================
         // Constructor
         //==================================================
 
@@ -131,24 +147,32 @@ namespace TER.Data
             floor = null;
             ceiling = null;
 
-            specials = new List<SpecialDefinition>();
+            specials =
+                new List<SpecialDefinition>();
         }
 
         //==================================================
         // Special Management
         //==================================================
 
-        public void AddSpecial(SpecialDefinition special)
+        public void AddSpecial(
+            SpecialDefinition special)
         {
             if (special == null)
                 return;
 
             if (!specials.Contains(special))
+            {
                 specials.Add(special);
+            }
         }
 
-        public void RemoveSpecial(SpecialDefinition special)
+        public void RemoveSpecial(
+            SpecialDefinition special)
         {
+            if (special == null)
+                return;
+
             specials.Remove(special);
         }
 
@@ -157,8 +181,12 @@ namespace TER.Data
             specials.Clear();
         }
 
-        public bool HasSpecial(SpecialDefinition special)
+        public bool HasSpecial(
+            SpecialDefinition special)
         {
+            if (special == null)
+                return false;
+
             return specials.Contains(special);
         }
     }

@@ -5,7 +5,6 @@ namespace TER.Data
 {
     /// <summary>
     /// Represents one shared wall between two cells.
-    /// Contains only logical world data.
     /// </summary>
     public class WallData
     {
@@ -20,15 +19,16 @@ namespace TER.Data
         public CellData CellB => cellB;
 
         //==================================================
-        // Direction (from CellA)
+        // Direction
         //==================================================
 
         private readonly Direction direction;
 
-        public Direction Direction => direction;
+        public Direction Direction =>
+            direction;
 
         //==================================================
-        // Wall Type
+        // Definition
         //==================================================
 
         private WallDefinition definition;
@@ -43,9 +43,6 @@ namespace TER.Data
         // State
         //==================================================
 
-        /// <summary>
-        /// Does this wall physically exist?
-        /// </summary>
         private bool exists;
 
         public bool Exists
@@ -54,9 +51,6 @@ namespace TER.Data
             set => exists = value;
         }
 
-        /// <summary>
-        /// Generated into scene.
-        /// </summary>
         private bool isBuilt;
 
         public bool IsBuilt
@@ -64,10 +58,6 @@ namespace TER.Data
             get => isBuilt;
             set => isBuilt = value;
         }
-
-        //==================================================
-        // Resolve State
-        //==================================================
 
         private bool isResolved;
 
@@ -81,10 +71,12 @@ namespace TER.Data
         // Attachments
         //==================================================
 
-        private readonly List<WallAttachmentDefinition> attachments;
+        private readonly List<WallAttachmentDefinition>
+            attachments;
 
-        public IReadOnlyList<WallAttachmentDefinition> Attachments
-            => attachments;
+        public IReadOnlyList<WallAttachmentDefinition>
+            Attachments =>
+                attachments;
 
         //==================================================
         // Constructor
@@ -97,23 +89,20 @@ namespace TER.Data
         {
             this.cellA = cellA;
             this.cellB = cellB;
-
             this.direction = direction;
 
-            exists = true;
-
-            isBuilt = false;
-
-            isResolved = false;
-
             definition = null;
+
+            exists = true;
+            isBuilt = false;
+            isResolved = false;
 
             attachments =
                 new List<WallAttachmentDefinition>();
         }
 
         //==================================================
-        // Attachment
+        // Attachments
         //==================================================
 
         public void AddAttachment(
@@ -131,6 +120,9 @@ namespace TER.Data
         public void RemoveAttachment(
             WallAttachmentDefinition attachment)
         {
+            if (attachment == null)
+                return;
+
             attachments.Remove(attachment);
         }
 

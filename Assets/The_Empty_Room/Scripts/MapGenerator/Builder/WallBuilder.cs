@@ -28,7 +28,7 @@ namespace TER.Builder
         private float wallHeight = 3f;
 
         [SerializeField]
-        private float floorHeight = 6f;
+        private float floorHeight = 5f;
 
         //==================================================
         // Prefab Convention

@@ -1,0 +1,58 @@
+using UnityEngine;
+
+namespace TER.Definitions
+{
+    [CreateAssetMenu(
+        fileName = "StoryRoomDefinition",
+        menuName = "TER/Definitions/Story Room Definition"
+    )]
+    public class StoryRoomDefinition : SpecialDefinition
+    {
+        //==================================================
+        // Type
+        //==================================================
+
+        [Header("Story Room")]
+
+        [SerializeField]
+        private TER.Data.SpecialRoomType type =
+            TER.Data.SpecialRoomType.StoryRoom;
+
+        public override TER.Data.SpecialRoomType Type =>
+            type;
+
+        //==================================================
+        // Spawn Only Once
+        //==================================================
+
+        [Header("Story Room Spawn")]
+
+        [SerializeField]
+        private bool spawnOnlyOnce = false;
+
+        public bool SpawnOnlyOnce =>
+            spawnOnlyOnce;
+
+        //==================================================
+        // Replace Floor / Ceiling
+        //==================================================
+
+        [Header("Story Room Replacement")]
+
+        [SerializeField]
+        private bool replaceFloorAndCeiling = true;
+
+        public bool ReplaceFloorAndCeiling =>
+            replaceFloorAndCeiling;
+
+        //==================================================
+        // Remove Internal Walls
+        //==================================================
+
+        [SerializeField]
+        private bool removeInternalWalls = true;
+
+        public bool RemoveInternalWalls =>
+            removeInternalWalls;
+    }
+}

@@ -136,7 +136,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!108 &157207113
 Light:
   m_ObjectHideFlags: 0
@@ -368,6 +368,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 322203106}
+  - component: {fileID: 322203107}
   m_Layer: 0
   m_Name: WorldBuilder
   m_TagString: Untagged
@@ -393,6 +394,33 @@ Transform:
   - {fileID: 1441115434}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &322203107
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322203105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fc61f82d692dc24ab3fe67522367db0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.WorldGenerator
+  seed: 6969
+  floorCount: 1
+  cellSize: 5
+  floorHeight: 5
+  chunkSize: 20
+  chunkCountX: 1
+  chunkCountY: 1
+  defaultWall: {fileID: 11400000, guid: ff503cc2da8d33a44ae5f74070d962e8, type: 2}
+  defaultFloor: {fileID: 11400000, guid: 67d325ad71186c8488d770a0e93fc9b5, type: 2}
+  defaultCeiling: {fileID: 11400000, guid: 0a5e0ff76d4a3364c8a5099b0d855f67, type: 2}
+  wallBuilder: {fileID: 449521633}
+  floorBuilder: {fileID: 1493625473}
+  ceilingBuilder: {fileID: 1441115435}
+  storyRoomDefinitions:
+  - {fileID: 11400000, guid: f7b220014d802204ebc463957bf4458c, type: 2}
 --- !u!1 &432432459
 GameObject:
   m_ObjectHideFlags: 0
@@ -403,7 +431,6 @@ GameObject:
   m_Component:
   - component: {fileID: 432432461}
   - component: {fileID: 432432460}
-  - component: {fileID: 432432463}
   m_Layer: 0
   m_Name: Sky and Fog Volume
   m_TagString: Untagged
@@ -443,30 +470,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &432432463
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 432432459}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3fc61f82d692dc24ab3fe67522367db0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.WorldGenerator
-  seed: 6969
-  floorCount: 1
-  cellSize: 5
-  chunkSize: 20
-  chunkCountX: 1
-  chunkCountY: 1
-  defaultWall: {fileID: 11400000, guid: ff503cc2da8d33a44ae5f74070d962e8, type: 2}
-  defaultFloor: {fileID: 11400000, guid: 67d325ad71186c8488d770a0e93fc9b5, type: 2}
-  defaultCeiling: {fileID: 11400000, guid: 0a5e0ff76d4a3364c8a5099b0d855f67, type: 2}
-  wallBuilder: {fileID: 449521633}
-  floorBuilder: {fileID: 1493625473}
-  ceilingBuilder: {fileID: 1441115435}
 --- !u!1 &449521631
 GameObject:
   m_ObjectHideFlags: 0
@@ -514,7 +517,7 @@ MonoBehaviour:
   wallSet: {fileID: 11400000, guid: db80f40da9c75054e8752a5200b64b8b, type: 2}
   cellSize: 5
   wallHeight: 3
-  floorHeight: 6
+  floorHeight: 5
   oneConnectionAtPositiveX: 1
   seed: 12345
 --- !u!1001 &831171147
@@ -756,7 +759,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Builder.CeilingBuilder
   cellSize: 5
-  ceilingHeight: 3
+  floorHeight: 4
 --- !u!1 &1493625471
 GameObject:
   m_ObjectHideFlags: 0
@@ -802,6 +805,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Builder.FloorBuilder
   cellSize: 5
+  floorHeight: 5
 --- !u!1001 &1604540384
 PrefabInstance:
   m_ObjectHideFlags: 0

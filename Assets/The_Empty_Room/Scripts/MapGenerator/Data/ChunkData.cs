@@ -1,22 +1,27 @@
-using UnityEngine;
 namespace TER.Data
 {
     public class ChunkData
     {
-        private int chunkX;
-        private int chunkY;
-        private GridData grid;
-
+        private readonly int chunkX;
+        private readonly int chunkY;
+        private readonly GridData grid;
 
         public int ChunkX => chunkX;
         public int ChunkY => chunkY;
         public GridData Grid => grid;
-        //Constructor
-        public ChunkData(int chunkX, int chunkY, int size)
+
+        public ChunkData(
+            int chunkX,
+            int chunkY,
+            int size)
         {
             this.chunkX = chunkX;
             this.chunkY = chunkY;
-            grid = new GridData(size,size);
+
+            grid =
+                new GridData(
+                    size,
+                    size);
         }
     }
 }

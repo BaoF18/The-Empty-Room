@@ -8,21 +8,35 @@ namespace TER.Builder
         [SerializeField]
         private float cellSize = 5f;
 
-        public void Build(GridData grid)
+        [SerializeField]
+        private float floorHeight = 5f;
+
+        public void Build(
+            GridData grid,
+            int floorIndex)
         {
             if (grid == null)
                 return;
 
-            for (int y = 0; y < grid.GridHeight; y++)
+            for (int y = 0;
+                 y < grid.GridHeight;
+                 y++)
             {
-                for (int x = 0; x < grid.GridWidth; x++)
+                for (int x = 0;
+                     x < grid.GridWidth;
+                     x++)
                 {
-                    BuildCell(grid.GetCell(x, y));
+                    BuildCell(
+                        grid.GetCell(x, y),
+                        floorIndex
+                    );
                 }
             }
         }
 
-        private void BuildCell(CellData cell)
+        private void BuildCell(
+            CellData cell,
+            int floorIndex)
         {
             if (cell == null)
                 return;
@@ -33,7 +47,8 @@ namespace TER.Builder
             if (cell.Floor.Prefab == null)
             {
                 Debug.LogWarning(
-                    $"Floor '{cell.Floor.Id}' has no prefab."
+                    $"Floor '{cell.Floor.Id}' " +
+                    $"has no prefab."
                 );
 
                 return;
@@ -46,28 +61,22 @@ namespace TER.Builder
                 );
 
             floor.name =
-                $"Floor_{cell.CellX}_{cell.CellY}";
-
-            //==================================================
-            // IMPORTANT
-            //
-            // Cell 0,0 represents a 5x5 cell.
-            // Therefore its CENTER is:
-            //
-            // X = 2.5
-            // Z = 2.5
-            //
-            // not 0,0.
-            //==================================================
+                $"Floor_{cell.CellX}_{cell.CellY}" +
+                $"_F{floorIndex}";
 
             float halfCell =
                 cellSize * 0.5f;
 
             floor.transform.localPosition =
                 new Vector3(
-                    cell.CellX * cellSize + halfCell,
-                    0f,
-                    cell.CellY * cellSize + halfCell
+                    cell.CellX * cellSize +
+                    halfCell,
+
+                    floorIndex *
+                    floorHeight,
+
+                    cell.CellY * cellSize +
+                    halfCell
                 );
 
             floor.transform.localRotation =
