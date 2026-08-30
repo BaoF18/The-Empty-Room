@@ -1,6 +1,7 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
-using TMPro;
+using UnityEngine.SceneManagement;
 
 namespace TER.Auth
 {
@@ -85,6 +86,18 @@ namespace TER.Auth
 
             storePanel.SetActive(true);
             gameObject.SetActive(false);
+        }
+
+        public void OnLoadSceneMultiplayerClicked()
+        {
+            if (string.IsNullOrEmpty("Multiplayer"))
+            {
+                Debug.LogWarning("[HomeUI] Scene name to load is not specified!");
+                return;
+            }
+
+            Debug.Log($"[HomeUI] Loading scene: {"Multiplayer"}");
+            SceneManager.LoadScene("Multiplayer");
         }
 
         private void SetText(TMP_Text tmpComponent, string textValue)

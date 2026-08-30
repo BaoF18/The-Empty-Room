@@ -1,3 +1,4 @@
+using Photon.Pun;
 using System;
 using TER.Flags;
 using TER.Items;
@@ -7,7 +8,7 @@ using UnityEngine;
 
 namespace TER.Interaction
 {
-    public class PlayerInteractor : MonoBehaviour
+    public class PlayerInteractor : MonoBehaviourPun
     {
         [SerializeField] private float range = 3f;
         [SerializeField] private LayerMask hitMask = ~0;
@@ -26,6 +27,8 @@ namespace TER.Interaction
             inventory = GetComponent<Inventory>();
             flags = GetComponent<GameFlagStore>();
             promptUi = GetComponent<InteractionPromptUI>();
+
+            if (!photonView.IsMine) return;
 
             if (view == null)
             {
@@ -51,6 +54,8 @@ namespace TER.Interaction
 
         private void Update()
         {
+            if (!photonView.IsMine) return;
+
             if (PlayerInteractionLock.IsBusy)
             {
                 current = null;

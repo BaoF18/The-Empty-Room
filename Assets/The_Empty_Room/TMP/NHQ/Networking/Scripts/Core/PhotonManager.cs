@@ -1,6 +1,7 @@
-﻿using UnityEngine;
-using Photon.Pun;
+﻿using Photon.Pun;
 using Photon.Realtime;
+using TER.Auth;
+using UnityEngine;
 
 namespace TER.Networking.Core
 {
@@ -21,14 +22,15 @@ namespace TER.Networking.Core
 
         void Start()
         {
-            
-            PhotonNetwork.NickName = "Player_" + Random.Range(1000, 9999);
+            PhotonNetwork.SendRate = 30;
+            PhotonNetwork.SerializationRate = 30;
+
+            PhotonNetwork.NickName = AuthManager.Instance.Username;
 
             PhotonNetwork.GameVersion = "1.0.0";
 
             Debug.Log($"[{PhotonNetwork.NickName}] Đang kết nối tới Server Photon.");
 
-            // Tự động đồng bộ Scene
             PhotonNetwork.AutomaticallySyncScene = true;
             PhotonNetwork.ConnectUsingSettings();
         }

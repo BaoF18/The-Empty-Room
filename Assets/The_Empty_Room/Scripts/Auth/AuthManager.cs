@@ -17,7 +17,8 @@ namespace TER.Auth
     public class AuthManager : MonoBehaviour
     {
         // ── Configuration ────────────────────────────────────────────────────
-        public const string ApiBaseUrl = "https://localhost:5001";
+        //public const string ApiBaseUrl = "https://localhost:5001";
+        public const string ApiBaseUrl = "https://be-the-empty-room.onrender.com";
 
         // ── Singleton ────────────────────────────────────────────────────────
         public static AuthManager Instance { get; private set; }
@@ -128,6 +129,7 @@ namespace TER.Auth
 
                     ApplySession(response.data);
                     Debug.Log($"[AuthManager] Login successful. Username: {Username}, Id: {UserId}");
+                    TER.Voice.VivoxManager.Instance.InitializeAndLogin(Username);
                     onSuccess?.Invoke(response.data);
                     OnLoginSuccess?.Invoke(response.data);
                 },

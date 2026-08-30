@@ -1,12 +1,13 @@
-using UnityEngine;
+using Photon.Pun;
 using TER.Player.Core;
 using TER.Player.Input;
+using UnityEngine;
 
 namespace TER.Player.Animation
 {
     [RequireComponent(typeof(Animator))]
     [RequireComponent(typeof(PlayerMovementController))]
-    public class PlayerAnimationController : MonoBehaviour
+    public class PlayerAnimationController : MonoBehaviourPun
     {
         private Animator animator;
         private PlayerMovementController movementController;
@@ -33,6 +34,8 @@ namespace TER.Player.Animation
 
         private void Update()
         {
+            if (!photonView.IsMine) return;
+
             float currentAnimSpeed = animator.GetFloat(speedHash);
             animator.SetFloat(speedHash, Mathf.Lerp(currentAnimSpeed, movementController.CurrentAnimatorSpeed, Time.deltaTime * 10f));
 
