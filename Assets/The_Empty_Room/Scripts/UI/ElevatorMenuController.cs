@@ -1,0 +1,129 @@
+using UnityEngine;
+
+public class ElevatorMenuController : MonoBehaviour
+{
+    public static ElevatorMenuController Instance { get; private set; }
+
+    [Header("Main Screen")]
+    [SerializeField] private GameObject mainScreen;
+
+    [Header("Secondary Screen")]
+    [SerializeField] private GameObject secondaryScreen;
+
+    [Header("Panels")]
+    [SerializeField] private GameObject playPanel;
+    [SerializeField] private GameObject quitPanel;
+    [SerializeField] private GameObject settingsPanel;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+
+        ShowMainScreen();
+    }
+
+    public void ShowMainScreen()
+    {
+        mainScreen.SetActive(true);
+
+        secondaryScreen.SetActive(false);
+
+        playPanel.SetActive(false);
+        quitPanel.SetActive(false);
+        settingsPanel.SetActive(false);
+    }
+
+    public void ShowPlayPanel()
+    {
+        mainScreen.SetActive(false);
+
+        secondaryScreen.SetActive(true);
+
+        playPanel.SetActive(true);
+        quitPanel.SetActive(false);
+        settingsPanel.SetActive(false);
+    }
+
+    public void ShowQuitPanel()
+    {
+        mainScreen.SetActive(false);
+
+        secondaryScreen.SetActive(true);
+
+        playPanel.SetActive(false);
+        quitPanel.SetActive(true);
+        settingsPanel.SetActive(false);
+    }
+
+    public void ShowSettingsPanel()
+    {
+        mainScreen.SetActive(false);
+
+        secondaryScreen.SetActive(true);
+
+        playPanel.SetActive(false);
+        quitPanel.SetActive(false);
+        settingsPanel.SetActive(true);
+    }
+
+    public void HandleAction(ElevatorMenuOption.MenuAction action)
+    {
+        switch (action)
+        {
+            case ElevatorMenuOption.MenuAction.Play:
+                ShowPlayPanel();
+                break;
+
+            case ElevatorMenuOption.MenuAction.Settings:
+                ShowSettingsPanel();
+                break;
+
+            case ElevatorMenuOption.MenuAction.Quit:
+                ShowQuitPanel();
+                break;
+
+            case ElevatorMenuOption.MenuAction.SinglePlayer:
+                StartSinglePlayer();
+                break;
+
+            case ElevatorMenuOption.MenuAction.Multiplayer:
+                StartMultiplayer();
+                break;
+
+            case ElevatorMenuOption.MenuAction.Yes:
+                QuitGame();
+                break;
+
+            case ElevatorMenuOption.MenuAction.No:
+                ShowMainScreen();
+                break;
+
+            case ElevatorMenuOption.MenuAction.Back:
+                ShowMainScreen();
+                break;
+        }
+    }
+
+    private void StartSinglePlayer()
+    {
+        Debug.Log("Start Single Player");
+    }
+
+    private void StartMultiplayer()
+    {
+        Debug.Log("Start Multiplayer");
+    }
+
+    private void QuitGame()
+    {
+        Debug.Log("Quit Game");
+
+        Application.Quit();
+    }
+}

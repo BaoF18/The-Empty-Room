@@ -9,23 +9,34 @@ namespace TER.Builder
         private float cellSize = 5f;
 
         [SerializeField]
-        private float ceilingHeight = 5f;
+        private float floorHeight = 5f;
 
-        public void Build(GridData grid)
+        public void Build(
+            GridData grid,
+            int floorIndex)
         {
             if (grid == null)
                 return;
 
-            for (int y = 0; y < grid.GridHeight; y++)
+            for (int y = 0;
+                 y < grid.GridHeight;
+                 y++)
             {
-                for (int x = 0; x < grid.GridWidth; x++)
+                for (int x = 0;
+                 x < grid.GridWidth;
+                 x++)
                 {
-                    BuildCell(grid.GetCell(x, y));
+                    BuildCell(
+                        grid.GetCell(x, y),
+                        floorIndex
+                    );
                 }
             }
         }
 
-        private void BuildCell(CellData cell)
+        private void BuildCell(
+            CellData cell,
+            int floorIndex)
         {
             if (cell == null)
                 return;
@@ -36,7 +47,8 @@ namespace TER.Builder
             if (cell.Ceiling.Prefab == null)
             {
                 Debug.LogWarning(
-                    $"Ceiling '{cell.Ceiling.Id}' has no prefab."
+                    $"Ceiling '{cell.Ceiling.Id}' " +
+                    $"has no prefab."
                 );
 
                 return;
@@ -49,20 +61,23 @@ namespace TER.Builder
                 );
 
             ceiling.name =
-                $"Ceiling_{cell.CellX}_{cell.CellY}";
-
-            //==================================================
-            // Cell center
-            //==================================================
+                $"Ceiling_{cell.CellX}_{cell.CellY}" +
+                $"_F{floorIndex}";
 
             float halfCell =
                 cellSize * 0.5f;
 
             ceiling.transform.localPosition =
                 new Vector3(
-                    cell.CellX * cellSize + halfCell,
-                    ceilingHeight,
-                    cell.CellY * cellSize + halfCell
+                    cell.CellX * cellSize +
+                    halfCell,
+
+                    floorIndex *
+                    floorHeight +
+                    floorHeight,
+
+                    cell.CellY * cellSize +
+                    halfCell
                 );
 
             ceiling.transform.localRotation =

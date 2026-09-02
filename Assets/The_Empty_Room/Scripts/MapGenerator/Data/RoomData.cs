@@ -4,28 +4,28 @@ namespace TER.Data
 {
     public class RoomData
     {
-        //====================================
+        //==================================================
         // Identity
-        //====================================
+        //==================================================
 
         private readonly int roomId;
 
         public int RoomId => roomId;
 
-        //====================================
+        //==================================================
         // Cells
-        //====================================
+        //==================================================
 
         private readonly List<CellData> cells;
 
-        public IReadOnlyList<CellData> Cells => cells;
+        public IReadOnlyList<CellData> Cells =>
+            cells;
 
-        //====================================
+        //==================================================
         // Flags
-        //====================================
+        //==================================================
 
         private bool isStoryRoom;
-
         private bool isLocked;
 
         public bool IsStoryRoom
@@ -40,24 +40,24 @@ namespace TER.Data
             set => isLocked = value;
         }
 
-        //====================================
+        //==================================================
         // Constructor
-        //====================================
+        //==================================================
 
         public RoomData(int roomId)
         {
             this.roomId = roomId;
 
-            cells = new List<CellData>();
+            cells =
+                new List<CellData>();
 
             isStoryRoom = false;
-
             isLocked = false;
         }
 
-        //====================================
-        // Methods
-        //====================================
+        //==================================================
+        // Add Cell
+        //==================================================
 
         public void AddCell(CellData cell)
         {
