@@ -22,6 +22,18 @@ namespace TER.Definitions
             type;
 
         //==================================================
+        // Prefab
+        //==================================================
+
+        [Header("Story Room Prefab")]
+
+        [SerializeField]
+        private GameObject prefab;
+
+        public GameObject Prefab =>
+            prefab;
+
+        //==================================================
         // Spawn Only Once
         //==================================================
 
@@ -54,5 +66,20 @@ namespace TER.Definitions
 
         public bool RemoveInternalWalls =>
             removeInternalWalls;
+
+        //==================================================
+        // Validation
+        //==================================================
+
+        public override bool IsValid()
+        {
+            if (!base.IsValid())
+                return false;
+
+            if (prefab == null)
+                return false;
+
+            return true;
+        }
     }
 }

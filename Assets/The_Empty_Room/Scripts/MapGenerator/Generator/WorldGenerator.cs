@@ -81,7 +81,16 @@ namespace TER.Generator
         [SerializeField]
         private List<StoryRoomDefinition>
             storyRoomDefinitions =
-            new List<StoryRoomDefinition>();
+                new List<StoryRoomDefinition>();
+
+        //==================================================
+        // Story Room Parent
+        //==================================================
+
+        [Header("Story Room Runtime")]
+
+        [SerializeField]
+        private Transform storyRoomParent;
 
         //==================================================
         // World Data
@@ -107,38 +116,19 @@ namespace TER.Generator
 
         private void GenerateWorld()
         {
-            Debug.Log(
-                "========================================"
-            );
-
-            Debug.Log(
-                "=== WORLD GENERATION START ==="
-            );
-
-            Debug.Log(
-                "========================================"
-            );
-
             //==================================================
-            // 1. Create World Data
+            // WORLD DATA
             //==================================================
 
             world =
                 new WorldData(seed);
 
-            //==================================================
-            // 2. Create Floors
-            //==================================================
-
             CreateFloors();
 
-            Debug.Log(
-                $"World created: " +
-                $"{world.Floors.Count} floor(s)."
-            );
-
             //==================================================
-            // 3. Generate Normal World
+            // NORMAL WORLD GENERATION
+            //
+            // No debug logs here.
             //==================================================
 
             foreach (
@@ -149,26 +139,56 @@ namespace TER.Generator
             }
 
             //==================================================
-            // 4. Generate Story Rooms
-            //
-            // IMPORTANT:
-            //
-            // Story rooms modify logical GridData.
-            //
-            // Therefore they MUST be generated
-            // BEFORE BuildWorld().
+            // STORY ROOM LOGICAL GENERATION
             //==================================================
+
+            Debug.Log(
+                "========================================"
+            );
+
+            Debug.Log(
+                "=== STORY ROOM LOGICAL GENERATION ==="
+            );
+
+            Debug.Log(
+                $"Seed={seed} " +
+                $"CellSize={cellSize} " +
+                $"FloorHeight={floorHeight}"
+            );
 
             GenerateStoryRooms();
 
             //==================================================
-            // 5. Build World
+            // BUILD WORLD
+            //
+            // No debug logs here.
             //==================================================
 
             BuildWorld();
 
             //==================================================
-            // 6. Spawn Objects
+            // STORY ROOM PREFAB SPAWN
+            //==================================================
+
+            Debug.Log(
+                "========================================"
+            );
+
+            Debug.Log(
+                "=== STORY ROOM PREFAB SPAWN ==="
+            );
+
+            Debug.Log(
+                $"CellSize={cellSize} " +
+                $"FloorHeight={floorHeight}"
+            );
+
+            SpawnStoryRoomPrefabs();
+
+            //==================================================
+            // NORMAL OBJECTS
+            //
+            // No debug logs here.
             //==================================================
 
             SpawnObjects();
@@ -178,7 +198,7 @@ namespace TER.Generator
             );
 
             Debug.Log(
-                "=== WORLD GENERATION COMPLETE ==="
+                "=== STORY ROOM PIPELINE COMPLETE ==="
             );
 
             Debug.Log(
@@ -246,13 +266,8 @@ namespace TER.Generator
         {
             int floorSeed =
                 seed +
-                floor.FloorIndex * 1000003;
-
-            Debug.Log(
-                $"Generating Floor " +
-                $"{floor.FloorIndex} " +
-                $"Seed={floorSeed}"
-            );
+                floor.FloorIndex *
+                1000003;
 
             foreach (
                 ChunkData chunk
@@ -284,14 +299,8 @@ namespace TER.Generator
             if (grid == null)
                 return;
 
-            Debug.Log(
-                $"Generating Chunk " +
-                $"({chunk.ChunkX},{chunk.ChunkY}) " +
-                $"Floor={floorIndex}"
-            );
-
             //==================================================
-            // 1. Floor
+            // FLOOR
             //==================================================
 
             FloorGenerator floorGenerator =
@@ -303,7 +312,7 @@ namespace TER.Generator
             );
 
             //==================================================
-            // 2. Ceiling
+            // CEILING
             //==================================================
 
             CeilingGenerator ceilingGenerator =
@@ -315,7 +324,7 @@ namespace TER.Generator
             );
 
             //==================================================
-            // 3. Room
+            // ROOM
             //==================================================
 
             RoomGenerator roomGenerator =
@@ -332,7 +341,7 @@ namespace TER.Generator
             );
 
             //==================================================
-            // 4. Initial Walls
+            // INITIAL WALLS
             //==================================================
 
             WallGenerator wallGenerator =
@@ -344,13 +353,8 @@ namespace TER.Generator
                 grid
             );
 
-            Debug.Log(
-                $"Initial walls: " +
-                $"{grid.Walls.Count}"
-            );
-
             //==================================================
-            // 5. Maze
+            // MAZE
             //==================================================
 
             MazeGenerator mazeGenerator =
@@ -362,13 +366,8 @@ namespace TER.Generator
                 grid
             );
 
-            Debug.Log(
-                $"Maze generated. " +
-                $"Walls: {grid.Walls.Count}"
-            );
-
             //==================================================
-            // 6. Resolve Wall Segments
+            // WALL SEGMENTS
             //==================================================
 
             WallResolver wallResolver =
@@ -380,29 +379,17 @@ namespace TER.Generator
                         grid
                     );
 
-            Debug.Log(
-                $"WallResolver: " +
-                $"{wallSegments.Count} segment(s)"
-            );
-
             //==================================================
-            // 7. Resolve Wall Topology
+            // WALL TOPOLOGY
             //==================================================
 
             WallTopologyResolver
                 topologyResolver =
                     new WallTopologyResolver();
 
-            List<WallTopologyData>
-                topologies =
-                    topologyResolver.Resolve(
-                        grid,
-                        wallSegments
-                    );
-
-            Debug.Log(
-                $"WallTopologyResolver: " +
-                $"{topologies.Count} topology(s)"
+            topologyResolver.Resolve(
+                grid,
+                wallSegments
             );
         }
 
@@ -417,15 +404,12 @@ namespace TER.Generator
                 storyRoomDefinitions.Count == 0)
             {
                 Debug.Log(
+                    "[STORY LOGICAL] " +
                     "No Story Room definitions assigned."
                 );
 
                 return;
             }
-
-            Debug.Log(
-                "=== GENERATING STORY ROOMS ==="
-            );
 
             SpecialRoomGenerator
                 specialRoomGenerator =
@@ -448,10 +432,6 @@ namespace TER.Generator
 
         private void BuildWorld()
         {
-            Debug.Log(
-                "=== BUILDING WORLD ==="
-            );
-
             foreach (
                 FloorData floor
                 in world.Floors)
@@ -486,7 +466,7 @@ namespace TER.Generator
                 return;
 
             //==================================================
-            // Floor
+            // FLOOR
             //==================================================
 
             if (floorBuilder != null)
@@ -498,7 +478,7 @@ namespace TER.Generator
             }
 
             //==================================================
-            // Walls
+            // WALLS
             //==================================================
 
             if (wallBuilder != null)
@@ -512,7 +492,7 @@ namespace TER.Generator
             }
 
             //==================================================
-            // Ceiling
+            // CEILING
             //==================================================
 
             if (ceilingBuilder != null)
@@ -525,24 +505,48 @@ namespace TER.Generator
         }
 
         //==================================================
+        // Spawn Story Room Prefabs
+        //==================================================
+
+        private void SpawnStoryRoomPrefabs()
+        {
+            if (world == null)
+            {
+                Debug.LogError(
+                    "[STORY SPAWN] " +
+                    "WorldData is null."
+                );
+
+                return;
+            }
+
+            Transform parent =
+                storyRoomParent != null
+                    ? storyRoomParent
+                    : transform;
+
+            StoryRoomPrefabSpawner spawner =
+                new StoryRoomPrefabSpawner(
+                    cellSize,
+                    floorHeight,
+                    parent
+                );
+
+            spawner.Spawn(
+                world
+            );
+        }
+
+        //==================================================
         // Spawn Objects
         //==================================================
 
         private void SpawnObjects()
         {
-            Debug.Log(
-                "=== SPAWNING OBJECTS ==="
-            );
-
             GameObject[] floors =
                 GameObject.FindGameObjectsWithTag(
                     "Floor"
                 );
-
-            Debug.Log(
-                $"Floor objects found: " +
-                $"{floors.Length}"
-            );
 
             foreach (
                 GameObject floor

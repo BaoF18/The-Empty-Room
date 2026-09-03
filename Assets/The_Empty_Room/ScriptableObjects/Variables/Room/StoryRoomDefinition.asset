@@ -13,17 +13,19 @@ MonoBehaviour:
   m_Name: StoryRoomDefinition
   m_EditorClassIdentifier: Assembly-CSharp::TER.Definitions.StoryRoomDefinition
   id: 'StoryRoom_2x3 '
-  prefab: {fileID: 1796460009948385799, guid: ae797c843ea78c040b9118def0f89b47, type: 3}
   width: 5
   height: 3
   minSpawnCount: 1
   maxSpawnCount: 5
-  randomPosition: 1
+  randomPosition: 0
+  cellX: 0
+  cellY: 0
   targetFloor: 0
-  randomChunk: 1
+  randomChunk: 0
   chunkX: 0
   chunkY: 0
   type: 0
+  prefab: {fileID: 6445681916799955231, guid: 61a8ac92e3e85c44b8f0ce854dd9d77d, type: 3}
   spawnOnlyOnce: 0
   replaceFloorAndCeiling: 1
   removeInternalWalls: 1

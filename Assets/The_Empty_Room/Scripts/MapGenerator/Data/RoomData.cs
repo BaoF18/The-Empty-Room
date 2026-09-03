@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TER.Definitions;
 
 namespace TER.Data
 {
@@ -38,6 +39,63 @@ namespace TER.Data
         {
             get => isLocked;
             set => isLocked = value;
+        }
+
+        //==================================================
+        // Story Room
+        //==================================================
+
+        private StoryRoomDefinition storyRoomDefinition;
+
+        public StoryRoomDefinition StoryRoomDefinition =>
+            storyRoomDefinition;
+
+        public void SetStoryRoomDefinition(
+            StoryRoomDefinition definition)
+        {
+            storyRoomDefinition = definition;
+        }
+
+        //==================================================
+        // Origin
+        //==================================================
+
+        private int originX;
+        private int originY;
+
+        public int OriginX =>
+            originX;
+
+        public int OriginY =>
+            originY;
+
+        public void SetOrigin(
+            int x,
+            int y)
+        {
+            originX = x;
+            originY = y;
+        }
+
+        //==================================================
+        // Size
+        //==================================================
+
+        private int width;
+        private int height;
+
+        public int Width =>
+            width;
+
+        public int Height =>
+            height;
+
+        public void SetSize(
+            int roomWidth,
+            int roomHeight)
+        {
+            width = roomWidth;
+            height = roomHeight;
         }
 
         //==================================================

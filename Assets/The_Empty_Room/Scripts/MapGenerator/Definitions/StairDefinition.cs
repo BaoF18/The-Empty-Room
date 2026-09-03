@@ -23,6 +23,18 @@ namespace TER.Definitions
             type;
 
         //==================================================
+        // Prefab
+        //==================================================
+
+        [Header("Stair Prefab")]
+
+        [SerializeField]
+        private GameObject prefab;
+
+        public GameObject Prefab =>
+            prefab;
+
+        //==================================================
         // Adjacent Floor
         //==================================================
 
@@ -42,6 +54,15 @@ namespace TER.Definitions
         {
             if (!base.IsValid())
                 return false;
+
+            if (prefab == null)
+            {
+                Debug.LogWarning(
+                    $"StairDefinition '{Id}' has no prefab assigned."
+                );
+
+                return false;
+            }
 
             if (Width != 1 || Height != 1)
             {
