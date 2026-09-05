@@ -2,6 +2,7 @@ using TER.Flags;
 using TER.Interaction;
 using TER.Items;
 using TER.Puzzles;
+using TER.Puzzles.Pouring;
 using TER.Story;
 using UnityEngine;
 
@@ -19,6 +20,7 @@ namespace TER.Player.Core
             Require<InteractionPromptUI>(player);
             Require<StoryInspectUI>(player);
             Require<PuzzleSession>(player);
+            Require<PouringPuzzleHub>(player);
             Require<PlayerInteractor>(player);
         }
 
