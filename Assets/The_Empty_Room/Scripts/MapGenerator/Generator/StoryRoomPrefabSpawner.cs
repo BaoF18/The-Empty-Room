@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+ï»¿using System.Collections.Generic;
 using TER.Data;
 using TER.Definitions;
 using UnityEngine;
@@ -30,11 +30,10 @@ namespace TER.Generator
         }
 
         //==================================================
-        // Spawn All
+        // Spawn All Story Rooms
         //==================================================
 
-        public void Spawn(
-            WorldData world)
+        public void Spawn(WorldData world)
         {
             if (world == null)
             {
@@ -50,16 +49,12 @@ namespace TER.Generator
                 $"World Floors={world.Floors.Count}"
             );
 
-            foreach (
-                FloorData floor
-                in world.Floors)
+            foreach (FloorData floor in world.Floors)
             {
                 if (floor == null)
                     continue;
 
-                foreach (
-                    ChunkData chunk
-                    in floor.Chunks)
+                foreach (ChunkData chunk in floor.Chunks)
                 {
                     if (chunk == null)
                         continue;
@@ -95,9 +90,7 @@ namespace TER.Generator
 
             int storyRoomCount = 0;
 
-            foreach (
-                RoomData room
-                in chunk.Grid.Rooms)
+            foreach (RoomData room in chunk.Grid.Rooms)
             {
                 if (room == null)
                     continue;
@@ -134,6 +127,10 @@ namespace TER.Generator
             StoryRoomDefinition definition =
                 room.StoryRoomDefinition;
 
+            //==================================================
+            // VALIDATE DEFINITION
+            //==================================================
+
             if (definition == null)
             {
                 Debug.LogError(
@@ -145,6 +142,10 @@ namespace TER.Generator
                 return;
             }
 
+            //==================================================
+            // VALIDATE PREFAB
+            //==================================================
+
             if (definition.Prefab == null)
             {
                 Debug.LogError(
@@ -155,6 +156,10 @@ namespace TER.Generator
 
                 return;
             }
+
+            //==================================================
+            // VALIDATE CELLS
+            //==================================================
 
             if (
                 room.Cells == null ||
@@ -171,15 +176,7 @@ namespace TER.Generator
             }
 
             //==================================================
-            // READ ACTUAL ROOM FOOTPRINT
-            //
-            // IMPORTANT:
-            //
-            // We intentionally calculate the footprint from
-            // the actual CellData stored inside RoomData.
-            //
-            // This guarantees that the prefab is centered on
-            // the cells that were actually replaced/deleted.
+            // FIND ACTUAL CELL BOUNDS
             //==================================================
 
             int minCellX = int.MaxValue;
@@ -190,9 +187,7 @@ namespace TER.Generator
 
             int validCellCount = 0;
 
-            foreach (
-                CellData cell
-                in room.Cells)
+            foreach (CellData cell in room.Cells)
             {
                 if (cell == null)
                     continue;
@@ -211,6 +206,10 @@ namespace TER.Generator
                 if (cell.CellY > maxCellY)
                     maxCellY = cell.CellY;
             }
+
+            //==================================================
+            // VALIDATE CELL RESULT
+            //==================================================
 
             if (validCellCount == 0)
             {
@@ -239,7 +238,7 @@ namespace TER.Generator
                 1;
 
             //==================================================
-            // CHECK AGAINST ROOM METADATA
+            // CHECK ROOM METADATA
             //==================================================
 
             if (
@@ -258,17 +257,19 @@ namespace TER.Generator
             }
 
             //==================================================
-            // LOCAL CELL-SPACE CENTER
+            // ROOM CENTER IN CELL SPACE
             //
-            // Each cell occupies:
+            // Example:
             //
-            // X:
-            // [cellX * cellSize,
-            //  (cellX + 1) * cellSize]
+            // Cells X = 2,3,4
             //
-            // Therefore the center of all occupied cells is:
+            // Center =
             //
-            // (min + max + 1) / 2
+            // (2 + 4 + 1) / 2
+            // = 3.5
+            //
+            // This represents the physical center of
+            // the occupied cell area.
             //==================================================
 
             float roomCenterCellX =
@@ -286,7 +287,7 @@ namespace TER.Generator
                 ) * 0.5f;
 
             //==================================================
-            // LOCAL WORLD CENTER
+            // ROOM CENTER IN LOCAL WORLD SPACE
             //==================================================
 
             float roomCenterLocalX =
@@ -345,20 +346,15 @@ namespace TER.Generator
                 );
 
             //==================================================
-            // PREFAB AUTHORED ROTATION
+            // READ PREFAB ORIGINAL ROTATION
             //
-            // Keep X and Y from the prefab.
+            // IMPORTANT:
             //
-            // Ignore prefab Z.
+            // This is the rotation authored on the prefab.
             //
-            // StoryRoom convention:
+            // We DO NOT overwrite its Y.
             //
-            // X = prefab X
-            // Y = prefab Y
-            // Z = 0 or 180
-            //
-            // This prevents an authored Z=90 from causing
-            // the 5x3 room footprint to rotate incorrectly.
+            // Random rotation will be ADDED to this Y.
             //==================================================
 
             Vector3 prefabEuler =
@@ -367,29 +363,117 @@ namespace TER.Generator
                     .eulerAngles;
 
             //==================================================
-            // RANDOM Z ROTATION
+            // DETERMINE RANDOM ROTATION
+            //==================================================
             //
-            // ONLY:
+            // RECTANGULAR ROOM
             //
-            // 0°
-            // 180°
+            // Example:
             //
-            // Never 90° or 270°.
+            // 5 x 3
+            //
+            // Allowed:
+            //
+            // Original Y
+            // Original Y + 180
+            //
+            // NOT:
+            //
+            // Original Y + 90
+            // Original Y + 270
+            //
+            //==================================================
+            //
+            // SQUARE ROOM
+            //
+            // Example:
+            //
+            // 3 x 3
+            //
+            // Allowed:
+            //
+            // Original Y
+            // Original Y + 90
+            // Original Y + 180
+            // Original Y + 270
+            //
             //==================================================
 
-            int rotationIndex =
-                Random.Range(0, 2);
+            int rotationIndex;
 
-            float rotationZ =
-                rotationIndex == 0
-                    ? 0f
-                    : 180f;
+            if (actualWidth == actualHeight)
+            {
+                //==============================================
+                // SQUARE
+                //==============================================
+
+                rotationIndex =
+                    Random.Range(0, 4);
+            }
+            else
+            {
+                //==============================================
+                // RECTANGULAR
+                //==============================================
+                //
+                // ONLY:
+                //
+                // 0
+                // 180
+                //
+                //==============================================
+
+                rotationIndex =
+                    Random.Range(0, 2);
+            }
+
+            float randomRotationY =
+                rotationIndex * 180f;
+
+            //==================================================
+            // FINAL ROTATION
+            //
+            // IMPORTANT:
+            //
+            // Random Y is ADDED to prefab Y.
+            //
+            // Example prefab:
+            //
+            // X = 270
+            // Y = 30
+            // Z = 0
+            //
+            // Rectangular room:
+            //
+            // Random = 0
+            //
+            // Final:
+            //
+            // X = 270
+            // Y = 30
+            // Z = 0
+            //
+            // OR
+            //
+            // Random = 180
+            //
+            // Final:
+            //
+            // X = 270
+            // Y = 210
+            // Z = 0
+            //
+            //==================================================
+
+            float finalRotationY =
+                prefabEuler.y +
+                randomRotationY;
 
             Quaternion finalRotation =
                 Quaternion.Euler(
                     prefabEuler.x,
-                    prefabEuler.y,
-                    rotationZ
+                    finalRotationY,
+                    prefabEuler.z
                 );
 
             //==================================================
@@ -485,10 +569,20 @@ namespace TER.Generator
 
             Debug.Log(
                 "[STORY SPAWN] " +
+                $"Random Rotation Y=" +
+                $"{randomRotationY}"
+            );
+
+            Debug.Log(
+                "[STORY SPAWN] " +
+                $"Final Rotation Y=" +
+                $"{finalRotationY}"
+            );
+
+            Debug.Log(
+                "[STORY SPAWN] " +
                 $"FINAL ROTATION=" +
-                $"({finalRotation.eulerAngles.x}," +
-                $"{finalRotation.eulerAngles.y}," +
-                $"{finalRotation.eulerAngles.z})"
+                $"{finalRotation.eulerAngles}"
             );
 
             //==================================================
@@ -518,7 +612,7 @@ namespace TER.Generator
             //==================================================
             // SET PARENT
             //
-            // true = preserve WORLD transform.
+            // true = preserve world transform.
             //==================================================
 
             if (parent != null)
@@ -532,12 +626,8 @@ namespace TER.Generator
             //==================================================
             // FORCE FINAL WORLD TRANSFORM
             //
-            // This is intentionally repeated after parenting.
-            //
-            // Even though SetParent(..., true) should preserve
-            // the world transform, explicitly assigning it here
-            // guarantees that a parent transform cannot change
-            // the StoryRoom position/rotation.
+            // Parent transform cannot alter the intended
+            // world position and rotation.
             //==================================================
 
             instance.transform.SetPositionAndRotation(
