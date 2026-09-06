@@ -1,4 +1,5 @@
 using TER.Interaction;
+using TER.Radar;
 using TER.Story;
 using UnityEngine;
 
@@ -12,7 +13,11 @@ namespace TER.Items
         public ItemDefinition Item
         {
             get => item;
-            set => item = value;
+            set
+            {
+                item = value;
+                EnsureRadarPing();
+            }
         }
 
         public string Prompt
@@ -24,6 +29,11 @@ namespace TER.Items
 
                 return $"Nhấn E — Nhặt {item.DisplayName}";
             }
+        }
+
+        private void Awake()
+        {
+            EnsureRadarPing();
         }
 
         public bool CanInteract(InteractionContext context)
@@ -46,6 +56,32 @@ namespace TER.Items
 
             if (destroyOnPickup)
                 Destroy(gameObject);
+        }
+
+        private void EnsureRadarPing()
+        {
+            if (item != null && item.Id == RadarHoldGate.DefaultItemId)
+            {
+                RadarPing existing = GetComponent<RadarPing>();
+                if (existing != null)
+                    Destroy(existing);
+                return;
+            }
+
+            RadarPing ping = GetComponent<RadarPing>();
+            if (ping == null)
+                ping = gameObject.AddComponent<RadarPing>();
+
+            if (item == null)
+                return;
+
+            ping.Label = item.DisplayName;
+            if (item.Kind == ItemKind.Key)
+                ping.Category = RadarCategory.Key;
+            else if (item.Kind == ItemKind.Story)
+                ping.Category = RadarCategory.Story;
+            else
+                ping.Category = RadarCategory.Item;
         }
     }
 }
