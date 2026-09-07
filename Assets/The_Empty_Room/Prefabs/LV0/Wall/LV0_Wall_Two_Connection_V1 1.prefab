@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6455903437285271254}
   - component: {fileID: 6466710502498554833}
   - component: {fileID: 6853905273900103510}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: Cube
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -168,16 +168,49 @@ PrefabInstance:
       propertyPath: m_Name
       value: LV0_Wall_Two_Connection_V1 1
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: f82fe141ccd10a74194dd53847f89214, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f82fe141ccd10a74194dd53847f89214, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6332131736239940727}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: f82fe141ccd10a74194dd53847f89214, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6213627643122353338}
   m_SourcePrefab: {fileID: 100100000, guid: f82fe141ccd10a74194dd53847f89214, type: 3}
 --- !u!4 &1399005273795669096 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f82fe141ccd10a74194dd53847f89214, type: 3}
   m_PrefabInstance: {fileID: 1504477836914740099}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1738832897677031122 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: f82fe141ccd10a74194dd53847f89214, type: 3}
+  m_PrefabInstance: {fileID: 1504477836914740099}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &6213627643122353338
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1738832897677031122}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.0088842865, y: 0.0025432003, z: 0.010000003}
+  m_Center: {x: 0, y: -0.0007137433, z: 0.0050000013}
