@@ -41,7 +41,7 @@ namespace TER.Items
 
         private void Awake()
         {
-            if (lootObject != null)
+            if (lootObject != null && IsSceneObject(lootObject))
                 lootObject.SetActive(false);
         }
 
@@ -101,10 +101,7 @@ namespace TER.Items
             GameObject spawned = null;
             if (lootObject != null)
             {
-                spawned = lootObject;
-                spawned.transform.SetParent(null, true);
-                spawned.transform.SetPositionAndRotation(position, rotation);
-                spawned.SetActive(true);
+                spawned = SpawnFromLootObject(position, rotation);
             }
             else if (lootPickupPrefab != null)
             {
@@ -129,6 +126,22 @@ namespace TER.Items
             ApplyPop(spawned);
             RegisterHoldTemplate(pickup);
             lootGiven = true;
+        }
+
+        private GameObject SpawnFromLootObject(Vector3 position, Quaternion rotation)
+        {
+            if (!IsSceneObject(lootObject))
+                return Instantiate(lootObject, position, rotation);
+
+            lootObject.transform.SetParent(null, true);
+            lootObject.transform.SetPositionAndRotation(position, rotation);
+            lootObject.SetActive(true);
+            return lootObject;
+        }
+
+        private static bool IsSceneObject(GameObject go)
+        {
+            return go != null && go.scene.IsValid();
         }
 
         private void GetSpawnPose(out Vector3 position, out Quaternion rotation)
