@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using ItemDefinition = TER.Items.ItemDefinition;
+using UnityEngine;
+
+namespace TER.TDKHOA.Items
+{
+    public class Inventory : TER.Items.Inventory
+    {
+        public const int MaxItems = 6;
+
+        public int SelectedSlot { get; private set; }
+        public ItemDefinition SelectedItem => SelectedSlot >= 0 && SelectedSlot < Items.Count
+            ? Items[SelectedSlot]
+            : null;
+        public bool IsFull => Items.Count >= MaxItems;
+        public int RemainingSlots =>
+            Mathf.Max(0, MaxItems - Items.Count);
+        public bool TryAdd(ItemDefinition item)
+        {
+            if(item == null || IsFull)
+            {
+                return false;
+            }
+            Add(item);
+            return true;
+        }
+        public void SelectSlot(int index)
+        {
+            SelectedSlot =
+                Mathf.Clamp(index, 0, MaxItems - 1);
+        }
+        public void ClearInventory()
+        {
+            while (Items.Count > 0)
+                Remove(Items[Items.Count - 1]);
+
+            SelectedSlot = 0;
+        }
+
+        public void ReplaceItems(IEnumerable<ItemDefinition> newItems)
+        {
+            ClearInventory();
+            if (newItems == null) return;
+
+            foreach(ItemDefinition item in newItems)
+            {
+                if (IsFull) break;
+
+                TryAdd(item);
+            }
+            ValidateSelectedSlot();
+        }
+
+        private void ValidateSelectedSlot()
+        {
+            SelectedSlot =
+                Mathf.Clamp(SelectedSlot, 0, MaxItems - 1);
+        }
+
+        public bool RemoveSelectedItem(
+    out ItemDefinition removedItem)
+        {
+            // Remember the selected item before removing it.
+            removedItem = SelectedItem;
+
+            // The selected slot is empty.
+            if (removedItem == null)
+                return false;
+
+            // Remove() is inherited from TER.Items.Inventory.
+            if (!Remove(removedItem))
+            {
+                removedItem = null;
+                return false;
+            }
+
+            // Keep the selected slot within the remaining items.
+            // If the inventory is empty, return to slot zero.
+            if (Items.Count == 0)
+            {
+                SelectedSlot = 0;
+            }
+            else
+            {
+                SelectedSlot = Mathf.Clamp(
+                    SelectedSlot,
+                    0,
+                    Items.Count - 1);
+            }
+
+            return true;
+        }
+    }
+}

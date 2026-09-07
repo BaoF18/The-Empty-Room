@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7636884670274110334}
   - component: {fileID: 3604601457162548999}
   - component: {fileID: 6312168439404060990}
-  - component: {fileID: 2015341616542256563}
+  - component: {fileID: 8205947540275808196}
   m_Layer: 0
   m_Name: Cut
   m_TagString: Untagged
@@ -113,7 +113,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &2015341616542256563
+--- !u!114 &8205947540275808196
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -122,8 +122,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 8938550142268275800}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
+  m_Script: {fileID: 11500000, guid: 0bd4a9f4425dc454f9ad7b0b306c82ec, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
-  item: {fileID: 11400000, guid: 952f50416ae1a214e95c8e7b260c0a14, type: 2}
+  m_EditorClassIdentifier: Assembly-CSharp::LimiteditemPickup
+  item: {fileID: 11400000, guid: 603b10cf9212c9742adac3978e7d2ead, type: 2}
   destroyOnPickup: 1
+  destroyWhenCollected: 1
