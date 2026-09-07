@@ -1,4 +1,5 @@
 using TER.Interaction;
+using TER.Radar;
 using UnityEngine;
 
 namespace TER.Story
@@ -10,10 +11,31 @@ namespace TER.Story
         public StoryEntryDefinition Story
         {
             get => story;
-            set => story = value;
+            set
+            {
+                story = value;
+                ApplyRadarPing();
+            }
         }
 
         public string Prompt => "Nhấn E — Đọc";
+
+        private void Awake()
+        {
+            ApplyRadarPing();
+        }
+
+        private void ApplyRadarPing()
+        {
+            RadarPing ping = GetComponent<RadarPing>();
+            if (ping == null)
+                ping = gameObject.AddComponent<RadarPing>();
+
+            ping.Category = RadarCategory.Story;
+            ping.Label = story != null && !string.IsNullOrEmpty(story.Title)
+                ? story.Title
+                : "Story";
+        }
 
         public bool CanInteract(InteractionContext context)
         {

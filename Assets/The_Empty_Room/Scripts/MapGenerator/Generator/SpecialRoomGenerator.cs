@@ -7,12 +7,30 @@ using UnityEngine;
 namespace TER.Generator
 {
     /// <summary>
-    /// Generates special rooms into the logical WorldData.
+    /// Generates special rooms into logical WorldData.
     ///
     /// Current responsibility:
     /// - Story Rooms
     ///
-    /// Stair generation will be added later.
+    /// Story Room priority:
+    /// - Definitions are processed from first to last.
+    /// - Earlier definitions always have priority.
+    /// - A later Story Room cannot occupy cells already used
+    ///   by an earlier Story Room.
+    ///
+    /// Position rules:
+    /// - RandomPosition = true:
+    ///     Search random valid cells.
+    ///
+    /// - RandomPosition = false:
+    ///     Use exactly CellX / CellY.
+    ///
+    /// Chunk rules:
+    /// - RandomChunk = true:
+    ///     Search chunks randomly.
+    ///
+    /// - RandomChunk = false:
+    ///     Use exactly ChunkX / ChunkY.
     /// </summary>
     public class SpecialRoomGenerator
     {
@@ -36,7 +54,8 @@ namespace TER.Generator
             this.cellSize = cellSize;
             this.floorHeight = floorHeight;
 
-            random = new System.Random(seed);
+            random =
+                new System.Random(seed);
         }
 
         //==================================================
@@ -59,10 +78,30 @@ namespace TER.Generator
             if (definitions == null)
                 return;
 
-            foreach (
-                StoryRoomDefinition definition
-                in definitions)
+            Debug.Log(
+                "=== STORY ROOM GENERATION ==="
+            );
+
+            //==================================================
+            // IMPORTANT:
+            //
+            // Do NOT shuffle definitions.
+            //
+            // List order = priority.
+            //
+            // Index 0 has highest priority.
+            // Index 1 comes after index 0.
+            // etc.
+            //==================================================
+
+            for (
+                int definitionIndex = 0;
+                definitionIndex < definitions.Count;
+                definitionIndex++)
             {
+                StoryRoomDefinition definition =
+                    definitions[definitionIndex];
+
                 if (definition == null)
                     continue;
 
@@ -70,7 +109,8 @@ namespace TER.Generator
                 {
                     Debug.LogWarning(
                         $"SpecialRoomGenerator: " +
-                        $"Invalid StoryRoomDefinition '{definition.name}'."
+                        $"Invalid StoryRoomDefinition " +
+                        $"'{definition.name}'."
                     );
 
                     continue;
@@ -82,9 +122,20 @@ namespace TER.Generator
                     continue;
                 }
 
+                if (definition.Prefab == null)
+                {
+                    Debug.LogWarning(
+                        $"StoryRoom '{definition.Id}': " +
+                        $"Prefab is not assigned."
+                    );
+
+                    continue;
+                }
+
                 GenerateStoryRoom(
                     world,
-                    definition
+                    definition,
+                    definitionIndex
                 );
             }
         }
@@ -95,7 +146,8 @@ namespace TER.Generator
 
         private void GenerateStoryRoom(
             WorldData world,
-            StoryRoomDefinition definition)
+            StoryRoomDefinition definition,
+            int definitionIndex)
         {
             FloorData floor =
                 FindFloor(
@@ -116,7 +168,6 @@ namespace TER.Generator
 
             int spawnCount;
 
-            // SpawnOnlyOnce means exactly one attempt.
             if (definition.SpawnOnlyOnce)
             {
                 spawnCount = 1;
@@ -147,7 +198,8 @@ namespace TER.Generator
                     Debug.LogWarning(
                         $"StoryRoom '{definition.Id}': " +
                         $"No valid position remains " +
-                        $"for another {definition.Width}x" +
+                        $"for another " +
+                        $"{definition.Width}x" +
                         $"{definition.Height} room."
                     );
 
@@ -165,7 +217,8 @@ namespace TER.Generator
             }
 
             Debug.Log(
-                $"StoryRoom '{definition.Id}': " +
+                $"StoryRoom Priority={definitionIndex} " +
+                $"'{definition.Id}': " +
                 $"Spawned {spawned}/{spawnCount}."
             );
         }
@@ -185,6 +238,10 @@ namespace TER.Generator
             selectedX = 0;
             selectedY = 0;
 
+            //==================================================
+            // 1. Get candidate chunks
+            //==================================================
+
             List<ChunkData> candidateChunks =
                 GetCandidateChunks(
                     floor,
@@ -194,18 +251,88 @@ namespace TER.Generator
             if (candidateChunks.Count == 0)
                 return false;
 
-            // Random chunk order.
-            Shuffle(candidateChunks);
+            //==================================================
+            // 2. Random Chunk
+            //
+            // Only shuffle when RandomChunk = true.
+            //
+            // If false:
+            // exactly one chunk is returned.
+            //==================================================
+
+            if (definition.RandomChunk)
+            {
+                Shuffle(candidateChunks);
+            }
+
+            //==================================================
+            // 3. Search chunks
+            //==================================================
 
             foreach (
                 ChunkData chunk
                 in candidateChunks)
             {
+                if (chunk == null)
+                    continue;
+
                 GridData grid =
                     chunk.Grid;
 
-                // Room must completely fit inside
-                // this chunk.
+                if (grid == null)
+                    continue;
+
+                //==================================================
+                // 4. Fixed Position
+                //
+                // RandomPosition = false
+                //
+                // Do NOT generate all positions.
+                //
+                // Use exactly CellX / CellY.
+                //==================================================
+
+                if (!definition.RandomPosition)
+                {
+                    int fixedX =
+                        definition.CellX;
+
+                    int fixedY =
+                        definition.CellY;
+
+                    if (!CanPlaceStoryRoom(
+                            grid,
+                            fixedX,
+                            fixedY,
+                            definition.Width,
+                            definition.Height))
+                    {
+                        Debug.LogWarning(
+                            $"StoryRoom '{definition.Id}' " +
+                            $"cannot spawn at fixed position " +
+                            $"Floor={definition.TargetFloor}, " +
+                            $"Chunk=({chunk.ChunkX}," +
+                            $"{chunk.ChunkY}), " +
+                            $"Cell=({fixedX}," +
+                            $"{fixedY}), " +
+                            $"Size={definition.Width}x" +
+                            $"{definition.Height}."
+                        );
+
+                        continue;
+                    }
+
+                    selectedChunk = chunk;
+                    selectedX = fixedX;
+                    selectedY = fixedY;
+
+                    return true;
+                }
+
+                //==================================================
+                // 5. Random Position
+                //==================================================
+
                 int maxX =
                     grid.GridWidth -
                     definition.Width;
@@ -242,12 +369,8 @@ namespace TER.Generator
                     }
                 }
 
-                // RandomPosition controls whether
-                // candidate positions are shuffled.
-                if (definition.RandomPosition)
-                {
-                    Shuffle(positions);
-                }
+                // Randomize cell order.
+                Shuffle(positions);
 
                 foreach (
                     Vector2Int position
@@ -285,10 +408,22 @@ namespace TER.Generator
             List<ChunkData> result =
                 new List<ChunkData>();
 
+            if (floor == null)
+                return result;
+
             foreach (
                 ChunkData chunk
                 in floor.Chunks)
             {
+                if (chunk == null)
+                    continue;
+
+                //==================================================
+                // Random Chunk = false
+                //
+                // Only the selected chunk is allowed.
+                //==================================================
+
                 if (!definition.RandomChunk)
                 {
                     if (chunk.ChunkX !=
@@ -311,7 +446,7 @@ namespace TER.Generator
         }
 
         //==================================================
-        // Can Place
+        // Can Place Story Room
         //==================================================
 
         private bool CanPlaceStoryRoom(
@@ -330,21 +465,25 @@ namespace TER.Generator
                 return false;
             }
 
-            //==================================================
-            // Bounds
-            //==================================================
-
             if (startX < 0 ||
                 startY < 0)
             {
                 return false;
             }
 
+            //==================================================
+            // Check right boundary
+            //==================================================
+
             if (startX + width >
                 grid.GridWidth)
             {
                 return false;
             }
+
+            //==================================================
+            // Check top boundary
+            //==================================================
 
             if (startY + height >
                 grid.GridHeight)
@@ -353,7 +492,7 @@ namespace TER.Generator
             }
 
             //==================================================
-            // Existing Special Rooms
+            // Check every cell
             //==================================================
 
             for (
@@ -375,15 +514,17 @@ namespace TER.Generator
                     if (cell == null)
                         return false;
 
-                    // This is the important rule:
-                    //
-                    // A Story Room cannot occupy
-                    // a cell already occupied by
+                    //==================================================
+                    // This cell has already been occupied by
                     // another special room.
+                    //
+                    // Because definitions are processed from
+                    // first -> last, this automatically gives
+                    // earlier definitions priority.
+                    //==================================================
+
                     if (cell.ReplacedBySpecial)
-                    {
                         return false;
-                    }
                 }
             }
 
@@ -421,6 +562,24 @@ namespace TER.Generator
             room.IsStoryRoom = true;
 
             //==================================================
+            // Story Room Metadata
+            //==================================================
+
+            room.SetStoryRoomDefinition(
+                definition
+            );
+
+            room.SetOrigin(
+                startX,
+                startY
+            );
+
+            room.SetSize(
+                definition.Width,
+                definition.Height
+            );
+
+            //==================================================
             // Apply To Cells
             //==================================================
 
@@ -443,33 +602,32 @@ namespace TER.Generator
                     if (cell == null)
                         continue;
 
-                    // Mark cell as occupied by
-                    // a special room.
-                    cell.SetReplacedBySpecial(true);
+                    cell.SetReplacedBySpecial(
+                        true
+                    );
 
-                    // This cell belongs to this
-                    // Story Room.
                     cell.AddSpecial(
                         definition
                     );
 
-                    // Story Room can optionally
-                    // replace normal floor/ceiling.
                     if (definition.ReplaceFloorAndCeiling)
                     {
                         cell.Floor = null;
                         cell.Ceiling = null;
                     }
 
-                    // Add cell to RoomData.
-                    room.AddCell(cell);
+                    room.AddCell(
+                        cell
+                    );
                 }
             }
 
-            grid.AddRoom(room);
+            grid.AddRoom(
+                room
+            );
 
             //==================================================
-            // Walls
+            // Remove Internal Walls
             //==================================================
 
             if (definition.RemoveInternalWalls)
@@ -512,10 +670,6 @@ namespace TER.Generator
             HashSet<CellData> roomCells =
                 new HashSet<CellData>();
 
-            //==================================================
-            // Build Cell Set
-            //==================================================
-
             for (
                 int x = startX;
                 x < startX + width;
@@ -534,14 +688,12 @@ namespace TER.Generator
 
                     if (cell != null)
                     {
-                        roomCells.Add(cell);
+                        roomCells.Add(
+                            cell
+                        );
                     }
                 }
             }
-
-            //==================================================
-            // Remove Only Internal Walls
-            //==================================================
 
             foreach (
                 WallData wall
@@ -563,18 +715,11 @@ namespace TER.Generator
                         wall.CellB
                     );
 
-                // IMPORTANT:
-                //
-                // Both cells must belong to the
-                // Story Room.
-                //
-                // Therefore:
-                //
-                // inside + inside = remove
-                //
-                // inside + outside = keep
-                //
-                // outside + outside = keep
+                //==================================================
+                // Both cells belong to this Story Room.
+                // Therefore this wall is internal.
+                //==================================================
+
                 if (cellAInside &&
                     cellBInside)
                 {
@@ -593,10 +738,16 @@ namespace TER.Generator
             WorldData world,
             int floorIndex)
         {
+            if (world == null)
+                return null;
+
             foreach (
                 FloorData floor
                 in world.Floors)
             {
+                if (floor == null)
+                    continue;
+
                 if (floor.FloorIndex ==
                     floorIndex)
                 {
@@ -608,26 +759,15 @@ namespace TER.Generator
         }
 
         //==================================================
-        // Find Chunk
+        // Get Floor Index
+        //
+        // Used only for debug.
         //==================================================
 
-        private ChunkData FindChunk(
-            FloorData floor,
-            int chunkX,
-            int chunkY)
+        private int GetFloorIndex(
+            ChunkData targetChunk)
         {
-            foreach (
-                ChunkData chunk
-                in floor.Chunks)
-            {
-                if (chunk.ChunkX == chunkX &&
-                    chunk.ChunkY == chunkY)
-                {
-                    return chunk;
-                }
-            }
-
-            return null;
+            return -1;
         }
 
         //==================================================

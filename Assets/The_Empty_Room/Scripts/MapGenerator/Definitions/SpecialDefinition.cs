@@ -1,144 +1,137 @@
 using UnityEngine;
 
-namespace TER.Definitions
+public abstract class SpecialDefinition : ScriptableObject
 {
-    /// <summary>
-    /// Base definition for special rooms and special structures.
-    /// </summary>
-    public abstract class SpecialDefinition : ScriptableObject
+    //==================================================
+    // Identity
+    //==================================================
+
+    [Header("Identity")]
+
+    [SerializeField]
+    private string id;
+
+    public string Id => id;
+
+    public abstract TER.Data.SpecialRoomType Type
     {
-        //==================================================
-        // Identity
-        //==================================================
+        get;
+    }
 
-        [Header("Identity")]
+    //==================================================
+    // Size
+    //==================================================
 
-        [SerializeField]
-        private string id;
+    [Header("Size")]
 
-        public string Id => id;
+    [Min(1)]
+    [SerializeField]
+    private int width = 1;
 
-        //==================================================
-        // Type
-        //==================================================
+    [Min(1)]
+    [SerializeField]
+    private int height = 1;
 
-        public abstract TER.Data.SpecialRoomType Type
-        {
-            get;
-        }
+    public int Width => width;
+    public int Height => height;
 
-        //==================================================
-        // Prefab
-        //==================================================
+    //==================================================
+    // Spawn Count
+    //==================================================
 
-        [Header("Prefab")]
+    [Header("Spawn Count")]
 
-        [SerializeField]
-        private GameObject prefab;
+    [Min(1)]
+    [SerializeField]
+    private int minSpawnCount = 1;
 
-        public GameObject Prefab => prefab;
+    [Min(1)]
+    [SerializeField]
+    private int maxSpawnCount = 1;
 
-        //==================================================
-        // Size
-        //==================================================
+    public int MinSpawnCount => minSpawnCount;
+    public int MaxSpawnCount => maxSpawnCount;
 
-        [Header("Size")]
+    //==================================================
+    // Position
+    //==================================================
 
-        [Min(1)]
-        [SerializeField]
-        private int width = 1;
+    [Header("Position")]
 
-        [Min(1)]
-        [SerializeField]
-        private int height = 1;
+    [SerializeField]
+    private bool randomPosition = true;
 
-        public int Width => width;
+    public bool RandomPosition => randomPosition;
 
-        public int Height => height;
+    //==================================================
+    // Fixed Cell Position
+    //==================================================
 
-        //==================================================
-        // Spawn Count
-        //==================================================
+    [SerializeField]
+    [Min(0)]
+    private int cellX = 0;
 
-        [Header("Spawn Count")]
+    [SerializeField]
+    [Min(0)]
+    private int cellY = 0;
 
-        [Min(1)]
-        [SerializeField]
-        private int minSpawnCount = 1;
+    public int CellX => cellX;
+    public int CellY => cellY;
 
-        [Min(1)]
-        [SerializeField]
-        private int maxSpawnCount = 1;
+    //==================================================
+    // Floor
+    //==================================================
 
-        public int MinSpawnCount => minSpawnCount;
+    [Header("Floor")]
 
-        public int MaxSpawnCount => maxSpawnCount;
+    [SerializeField]
+    private int targetFloor = 0;
 
-        //==================================================
-        // Random Position
-        //==================================================
+    public int TargetFloor => targetFloor;
 
-        [Header("Position")]
+    //==================================================
+    // Chunk
+    //==================================================
 
-        [SerializeField]
-        private bool randomPosition = true;
+    [Header("Chunk")]
 
-        public bool RandomPosition => randomPosition;
+    [SerializeField]
+    private bool randomChunk = true;
 
-        //==================================================
-        // Target Floor
-        //==================================================
+    [SerializeField]
+    private int chunkX;
 
-        [Header("Floor")]
+    [SerializeField]
+    private int chunkY;
 
-        [SerializeField]
-        private int targetFloor = 0;
+    public bool RandomChunk => randomChunk;
+    public int ChunkX => chunkX;
+    public int ChunkY => chunkY;
 
-        public int TargetFloor => targetFloor;
+    //==================================================
+    // Validation
+    //==================================================
 
-        //==================================================
-        // Target Chunk
-        //==================================================
+    public virtual bool IsValid()
+    {
+        if (width <= 0)
+            return false;
 
-        [Header("Chunk")]
+        if (height <= 0)
+            return false;
 
-        [SerializeField]
-        private bool randomChunk = true;
+        if (minSpawnCount <= 0)
+            return false;
 
-        [SerializeField]
-        private int chunkX;
+        if (maxSpawnCount < minSpawnCount)
+            return false;
 
-        [SerializeField]
-        private int chunkY;
+        if (cellX < 0)
+            return false;
 
-        public bool RandomChunk => randomChunk;
+        if (cellY < 0)
+            return false;
 
-        public int ChunkX => chunkX;
-
-        public int ChunkY => chunkY;
-
-        //==================================================
-        // Validation
-        //==================================================
-
-        public virtual bool IsValid()
-        {
-            if (prefab == null)
-                return false;
-
-            if (width <= 0)
-                return false;
-
-            if (height <= 0)
-                return false;
-
-            if (minSpawnCount <= 0)
-                return false;
-
-            if (maxSpawnCount < minSpawnCount)
-                return false;
-
-            return true;
-        }
+        return true;
     }
 }

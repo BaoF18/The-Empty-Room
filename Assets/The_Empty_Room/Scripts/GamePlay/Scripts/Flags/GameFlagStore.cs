@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -5,6 +6,8 @@ namespace TER.Flags
 {
     public class GameFlagStore : MonoBehaviour
     {
+        public static event Action<string> FlagSet;
+
         private readonly HashSet<string> flags = new HashSet<string>();
 
         public bool Has(string flag)
@@ -20,7 +23,10 @@ namespace TER.Flags
             if (string.IsNullOrEmpty(flag))
                 return;
 
-            flags.Add(flag);
+            if (!flags.Add(flag))
+                return;
+
+            FlagSet?.Invoke(flag);
         }
 
         public void Clear(string flag)

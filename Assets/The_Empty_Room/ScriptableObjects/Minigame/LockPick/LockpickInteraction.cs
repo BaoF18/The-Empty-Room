@@ -86,7 +86,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (!CanInteract(context))
             return;
 
-        flags = context.Flags;
+        BindPlayer(context.Player);
         OpenMinigame(context.Player);
     }
 
@@ -113,8 +113,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
 
         if (player != null)
         {
-            inputReader = player.GetComponent<PlayerInputReader>();
-            flags = player.GetComponent<GameFlagStore>();
+            BindPlayer(player);
             SubscribeCancel();
         }
 
@@ -150,10 +149,24 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     {
         solved = true;
 
-        if (!string.IsNullOrEmpty(unlockFlag) && flags != null)
-            flags.Set(unlockFlag);
+        if (!string.IsNullOrEmpty(unlockFlag))
+        {
+            if (flags == null)
+                flags = FindFirstObjectByType<GameFlagStore>();
+
+            flags?.Set(unlockFlag);
+        }
 
         CloseMinigame();
+    }
+
+    private void BindPlayer(GameObject player)
+    {
+        if (player == null)
+            return;
+
+        inputReader = player.GetComponent<PlayerInputReader>();
+        flags = player.GetComponent<GameFlagStore>();
     }
 
     private void HandleCancel()
@@ -202,9 +215,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     {
         if (minigameCanvas == null)
             return;
-
-        // minigameCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        // minigameCanvas.sortingOrder = 100;
 
         if (lockPick != null && lockPick.cam == null)
             lockPick.cam = Camera.main;
