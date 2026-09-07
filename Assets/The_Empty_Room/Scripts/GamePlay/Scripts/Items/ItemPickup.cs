@@ -46,6 +46,10 @@ namespace TER.Items
             if (!CanInteract(context))
                 return;
 
+            TER.TDKHOA.Items.HeldItemController held =
+                context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>();
+            held?.RegisterTemplate(this);
+
             context.Inventory.Add(item);
 
             if (item.Kind == ItemKind.Story && item.Story != null)

@@ -1,6 +1,5 @@
 using TER.Flags;
 using TER.Interaction;
-using TER.Items;
 using TER.Player.Core;
 using TER.Player.Input;
 using UnityEngine;
@@ -14,19 +13,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     [SerializeField] private string unlockFlag = "team_lock_open";
     [SerializeField] private string prompt = "Nhấn E — Cạy khóa";
 
-    [Header("Chest")]
-    [SerializeField] private ItemDefinition loot;
-    [SerializeField] private Animator animator;
-    [SerializeField] private string openTrigger = "Open";
-    [Tooltip("Item đặt sẵn trong hòm (tắt sẵn). Mở khóa sẽ bật và nhả ra.")]
-    [SerializeField] private GameObject lootObject;
-    [Tooltip("Nếu không có Loot Object thì spawn prefab này.")]
-    [SerializeField] private GameObject lootPickupPrefab;
-    [SerializeField] private Transform lootSpawnPoint;
-    [SerializeField] private Vector3 lootSpawnOffset = new Vector3(0f, 0.35f, 0.25f);
-    [SerializeField] private Vector3 lootPopVelocity = new Vector3(0f, 2.2f, 0.35f);
-    [SerializeField] private float lootSpawnDelay = 2f;
-
     [Header("UI (optional)")]
     [SerializeField] private GameObject interactUiRoot;
     [SerializeField] private Button interactButton;
@@ -38,7 +24,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     private GameFlagStore flags;
     private bool isMinigameOpen;
     private bool solved;
-    private bool lootGiven;
     private int openedFrame = -1;
 
     public string Prompt
@@ -78,9 +63,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
 
         if (interactButton != null)
             interactButton.onClick.AddListener(OpenFromUi);
-
-        if (lootObject != null)
-            lootObject.SetActive(false);
     }
 
     private void OnDestroy()
@@ -92,8 +74,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
 
         if (lockPick != null)
             lockPick.Unlocked -= HandleUnlocked;
-
-        CancelInvoke(nameof(SpawnLoot));
     }
 
     public bool CanInteract(InteractionContext context)
@@ -169,16 +149,15 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     {
         solved = true;
 
-        if (!string.IsNullOrEmpty(unlockFlag) && flags != null)
-            flags.Set(unlockFlag);
+        if (!string.IsNullOrEmpty(unlockFlag))
+        {
+            if (flags == null)
+                flags = FindFirstObjectByType<GameFlagStore>();
 
-        PlayOpenAnimation();
+            flags?.Set(unlockFlag);
+        }
+
         CloseMinigame();
-
-        if (lootSpawnDelay <= 0f)
-            SpawnLoot();
-        else
-            Invoke(nameof(SpawnLoot), lootSpawnDelay);
     }
 
     private void BindPlayer(GameObject player)
@@ -188,99 +167,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
 
         inputReader = player.GetComponent<PlayerInputReader>();
         flags = player.GetComponent<GameFlagStore>();
-    }
-
-    private void PlayOpenAnimation()
-    {
-        if (animator == null)
-            animator = GetComponentInChildren<Animator>();
-
-        if (animator == null || string.IsNullOrEmpty(openTrigger))
-            return;
-
-        animator.SetTrigger(openTrigger);
-    }
-
-    private void SpawnLoot()
-    {
-        if (lootGiven)
-            return;
-
-        GetSpawnPose(out Vector3 position, out Quaternion rotation);
-
-        GameObject spawned = null;
-        if (lootObject != null)
-        {
-            spawned = lootObject;
-            spawned.transform.SetParent(null, true);
-            spawned.transform.SetPositionAndRotation(position, rotation);
-            spawned.SetActive(true);
-        }
-        else if (lootPickupPrefab != null)
-        {
-            spawned = Instantiate(lootPickupPrefab, position, rotation);
-        }
-        else if (loot != null)
-        {
-            spawned = CreateFallbackPickup(position, rotation);
-        }
-
-        if (spawned == null)
-            return;
-
-        ItemPickup pickup = spawned.GetComponent<ItemPickup>();
-        if (pickup == null)
-            pickup = spawned.AddComponent<ItemPickup>();
-
-        if (loot != null)
-            pickup.Item = loot;
-
-        EnsurePickupCollider(spawned);
-        ApplyPop(spawned);
-        lootGiven = true;
-    }
-
-    private void GetSpawnPose(out Vector3 position, out Quaternion rotation)
-    {
-        if (lootSpawnPoint != null)
-        {
-            position = lootSpawnPoint.position;
-            rotation = lootSpawnPoint.rotation;
-            return;
-        }
-
-        position = transform.position + transform.TransformVector(lootSpawnOffset);
-        rotation = transform.rotation;
-    }
-
-    private GameObject CreateFallbackPickup(Vector3 position, Quaternion rotation)
-    {
-        GameObject spawned = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        spawned.name = loot != null ? loot.DisplayName : "Loot";
-        spawned.transform.SetPositionAndRotation(position, rotation);
-        spawned.transform.localScale = Vector3.one * 0.2f;
-        return spawned;
-    }
-
-    private static void EnsurePickupCollider(GameObject spawned)
-    {
-        if (spawned.GetComponentInChildren<Collider>() != null)
-            return;
-
-        SphereCollider sphere = spawned.AddComponent<SphereCollider>();
-        sphere.radius = 0.25f;
-    }
-
-    private void ApplyPop(GameObject spawned)
-    {
-        if (lootPopVelocity.sqrMagnitude < 0.0001f)
-            return;
-
-        Rigidbody body = spawned.GetComponent<Rigidbody>();
-        if (body == null)
-            return;
-
-        body.AddForce(transform.TransformDirection(lootPopVelocity), ForceMode.VelocityChange);
     }
 
     private void HandleCancel()
@@ -329,9 +215,6 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     {
         if (minigameCanvas == null)
             return;
-
-        // minigameCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        // minigameCanvas.sortingOrder = 100;
 
         if (lockPick != null && lockPick.cam == null)
             lockPick.cam = Camera.main;

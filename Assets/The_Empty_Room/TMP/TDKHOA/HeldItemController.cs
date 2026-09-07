@@ -66,28 +66,31 @@ namespace TER.TDKHOA.Items
             armTarget.rotation = cameraTransform.rotation * Quaternion.Euler(armTargetRotation);
         }
 
+        public bool RegisterTemplate(ItemPickup pickup)
+        {
+            if (pickup == null || pickup.Item == null || string.IsNullOrWhiteSpace(pickup.Item.Id))
+                return false;
+
+            string id = pickup.Item.Id;
+            if (templates.ContainsKey(id) && templates[id] != null)
+                return false;
+
+            GameObject template = Instantiate(pickup.gameObject, transform);
+            template.name = $"HeldTemplate_{id}";
+            PrepareVisual(template);
+            template.SetActive(false);
+            templates[id] = template;
+            return true;
+        }
+
         private void BuildTemplateCatalog()
         {
             ItemPickup[] pickups = FindObjectsByType<ItemPickup>(
-                FindObjectsInactive.Exclude,
+                FindObjectsInactive.Include,
                 FindObjectsSortMode.None);
 
             for (int i = 0; i < pickups.Length; i++)
-            {
-                ItemPickup pickup = pickups[i];
-                if (pickup == null || pickup.Item == null || string.IsNullOrWhiteSpace(pickup.Item.Id))
-                    continue;
-
-                string id = pickup.Item.Id;
-                if (templates.ContainsKey(id))
-                    continue;
-
-                GameObject template = Instantiate(pickup.gameObject, transform);
-                template.name = $"HeldTemplate_{id}";
-                PrepareVisual(template);
-                template.SetActive(false);
-                templates.Add(id, template);
-            }
+                RegisterTemplate(pickups[i]);
         }
 
         private void EnsureHoldPoint()
