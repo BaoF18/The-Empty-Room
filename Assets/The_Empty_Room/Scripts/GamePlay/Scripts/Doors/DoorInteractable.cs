@@ -105,7 +105,7 @@ namespace TER.Doors
             if (blockingCollider != null)
                 blockingCollider.enabled = false;
 
-            transform.rotation *= Quaternion.Euler(0f, 90f, 0f);
+            transform.rotation *= Quaternion.Euler(0f, 0f, 90f);
             Debug.Log("Door opened");
         }
     }
