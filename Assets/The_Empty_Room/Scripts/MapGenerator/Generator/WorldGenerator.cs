@@ -496,12 +496,11 @@ namespace TER.Generator
             //==================================================
 
             if (ceilingBuilder != null)
-            {
                 ceilingBuilder.Build(
                     grid,
-                    floorIndex
+                    floorIndex,
+                    seed
                 );
-            }
         }
 
         //==================================================

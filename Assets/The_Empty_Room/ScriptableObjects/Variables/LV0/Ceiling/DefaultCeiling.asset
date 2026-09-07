@@ -12,5 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 950b33e4511faa245ba04bb2ecd835e7, type: 3}
   m_Name: DefaultCeiling
   m_EditorClassIdentifier: Assembly-CSharp::TER.Definitions.CeilingDefinition
-  Id: 
-  Prefab: {fileID: 8988416101617848746, guid: dd0b67cc91de35c43a2f910114952bbd, type: 3}
+  variants:
+  - prefab: {fileID: 8988416101617848746, guid: dd0b67cc91de35c43a2f910114952bbd, type: 3}
+    weight: 100
