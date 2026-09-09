@@ -4450,19 +4450,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.021717371
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.021717371
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.7067732
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.7067732
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -4470,7 +4470,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: -86.48
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -6331375978770066736, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -4790,7 +4790,7 @@ MonoBehaviour:
   requiredKey: {fileID: 0}
   requiredFlag: 
   locked: 0
-  blockingCollider: {fileID: 0}
+  blockingCollider: {fileID: 5056922944116805260}
 --- !u!65 &5056922944116805260
 BoxCollider:
   m_ObjectHideFlags: 0
