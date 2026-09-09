@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using TER.EnemyAI.Base;
 
 namespace TER.EnemyAI
@@ -16,6 +17,13 @@ namespace TER.EnemyAI
         public float centerScreenTolerance = 0.2f;
         public LayerMask obstacleMask;
 
+        [Header("Wander Settings (Idle)")]
+        public float wanderRadius = 15f;
+        public float wanderTime = 6f;
+        public float idleWaitTime = 4f;
+        private float wanderTimer = 0f;
+        private bool isWandering = false;
+
         [Header("Audio Settings")]
         public AudioClip lookClip;
         public AudioClip crackClip;
@@ -24,7 +32,7 @@ namespace TER.EnemyAI
 
         public AudioSource buildUpSource;
         public AudioSource screamSource;
-        public AudioSource musicSource; 
+        public AudioSource musicSource;
 
         public bool isObservedByDevice = false;
         public float DangerPercentage => currentAnger / maxToleranceTime;
@@ -95,6 +103,31 @@ namespace TER.EnemyAI
             }
 
             currentAnger = Mathf.Clamp(currentAnger, 0f, maxToleranceTime);
+
+            // Process idle wandering while not super chasing
+            if (!isSuperChasing) ProcessWandering();
+        }
+
+        private void ProcessWandering()
+        {
+            wanderTimer -= Time.deltaTime;
+            if (wanderTimer <= 0)
+            {
+                isWandering = !isWandering;
+                wanderTimer = isWandering ? wanderTime : idleWaitTime;
+
+                if (isWandering && agent.isOnNavMesh)
+                {
+                    Vector3 randomPoint = transform.position + UnityEngine.Random.insideUnitSphere * wanderRadius;
+                    if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, wanderRadius, NavMesh.AllAreas))
+                    {
+                        agent.SetDestination(hit.position);
+                        agent.isStopped = false;
+                    }
+                    else isWandering = false;
+                }
+                else if (agent.isOnNavMesh) agent.isStopped = true;
+            }
         }
 
         private bool CheckDirectStare()
@@ -112,10 +145,11 @@ namespace TER.EnemyAI
 
                 if (Physics.Raycast(startPos, dir, out RaycastHit hit, dist, obstacleMask))
                 {
+                    // Ignore self or main camera collisions
                     if (hit.collider.transform.IsChildOf(this.transform) || hit.collider.gameObject == this.gameObject) return true;
                     if (hit.collider.transform.root == mainCam.transform.root) return true;
 
-                    return false;
+                    return false; // View blocked by environment
                 }
                 return true;
             }
@@ -135,7 +169,6 @@ namespace TER.EnemyAI
             }
 
             StartCoroutine(PlayChaseAudioRoutine());
-
             OnSuperChaseTriggered?.Invoke(true);
         }
 

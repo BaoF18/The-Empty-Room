@@ -16,6 +16,13 @@ namespace TER.EnemyAI
         public float blindSearchRadius = 8.0f;
         public float blindSearchDuration = 6.0f;
 
+        [Header("Wander Settings (Idle)")]
+        public float wanderRadius = 15f;
+        public float wanderTime = 6f;
+        public float idleWaitTime = 4f;
+        private float wanderTimer = 0f;
+        private bool isWandering = false;
+
         [Header("Proximity Attack & Combat")]
         public float proximityAttackRadius = 1.5f;
         public int attackDamage = 25;
@@ -25,14 +32,14 @@ namespace TER.EnemyAI
         [Tooltip("The MeshRenderer of the enemy to toggle visibility.")]
         public SkinnedMeshRenderer enemyRenderer;
         private Animator animator;
-        public Material[] originalMaterial; 
-        public Material[] transparentMaterial; 
+        public Material[] originalMaterial;
+        public Material[] transparentMaterial;
 
         [Header("Audio (2D Chase Sounds)")]
         public AudioClip voiceClip;
         public AudioClip musicClip;
 
-        // Global Audio Management for all StaticDistanceEnemies
+        // Global Audio Management
         private static AudioSource globalVoiceSource;
         private static AudioSource globalMusicSource;
         private static int activeAttackers = 0;
@@ -61,7 +68,7 @@ namespace TER.EnemyAI
         {
             RadarSystem.OnRadarSignalBroadcast -= HandleIncomingSignal;
 
-            // Failsafe: If enemy is destroyed/disabled while attacking, remove its contribution
+            // Failsafe: Remove audio contribution if disabled
             if (isContributingToAudio)
             {
                 activeAttackers--;
@@ -74,7 +81,7 @@ namespace TER.EnemyAI
         {
             base.ChangeState(newState);
 
-            // Trigger global 2D audio ONLY when entering or leaving the Attacking state
+            // Trigger global 2D audio strictly on attack state changes
             if (newState == EnemyState.Attacking)
             {
                 if (!isContributingToAudio)
@@ -97,21 +104,19 @@ namespace TER.EnemyAI
 
         private void EvaluateGlobalAudio()
         {
-            // Initialize global audio sources dynamically if they don't exist
             if (globalVoiceSource == null || globalMusicSource == null)
             {
                 GameObject audioObj = new GameObject("StaticDistance_GlobalAudioPlayer");
 
                 globalVoiceSource = audioObj.AddComponent<AudioSource>();
                 globalVoiceSource.spatialBlend = 0f;
-                globalVoiceSource.loop = false;  
+                globalVoiceSource.loop = false;
 
                 globalMusicSource = audioObj.AddComponent<AudioSource>();
                 globalMusicSource.spatialBlend = 0f;
-                globalMusicSource.loop = true;    
+                globalMusicSource.loop = true;
             }
 
-            // Play or Stop based on active attackers
             if (activeAttackers > 0)
             {
                 if (!globalVoiceSource.isPlaying && voiceClip != null)
@@ -136,10 +141,7 @@ namespace TER.EnemyAI
         private void HandleIncomingSignal(bool isActive, Vector3 origin)
         {
             isReceivingSignal = isActive;
-            if (isActive)
-            {
-                signalOrigin = origin;
-            }
+            if (isActive) signalOrigin = origin;
         }
 
         protected override void HandleStateMachine()
@@ -222,8 +224,29 @@ namespace TER.EnemyAI
 
         private void ProcessIdleState()
         {
-            agent.isStopped = true;
-            UpdateAnimation(0f);
+            // Wander logic while idle
+            wanderTimer -= Time.deltaTime;
+            if (wanderTimer <= 0)
+            {
+                isWandering = !isWandering;
+                wanderTimer = isWandering ? wanderTime : idleWaitTime;
+
+                if (isWandering && agent.isOnNavMesh)
+                {
+                    Vector3 randomPoint = transform.position + UnityEngine.Random.insideUnitSphere * wanderRadius;
+                    if (UnityEngine.AI.NavMesh.SamplePosition(randomPoint, out UnityEngine.AI.NavMeshHit hit, wanderRadius, UnityEngine.AI.NavMesh.AllAreas))
+                    {
+                        agent.SetDestination(hit.position);
+                        agent.isStopped = false;
+                    }
+                    else isWandering = false;
+                }
+                else if (agent.isOnNavMesh) agent.isStopped = true;
+            }
+
+            // Sync animation with movement
+            if (agent.isStopped || agent.velocity.sqrMagnitude < 0.1f) UpdateAnimation(0f);
+            else UpdateAnimation(0.5f); // Walking speed
         }
 
         private void ProcessEstimatingState()
@@ -291,10 +314,7 @@ namespace TER.EnemyAI
         {
             lastAttackTime = Time.time;
 
-            if (animator != null)
-            {
-                animator.SetTrigger("Attack");
-            }
+            if (animator != null) animator.SetTrigger("Attack");
 
             var playerHealth = playerTransform.GetComponent<Collider>();
             if (playerHealth != null)
@@ -325,12 +345,9 @@ namespace TER.EnemyAI
             if (enemyRenderer != null && originalMaterial != null && transparentMaterial != null)
             {
                 enemyRenderer.enabled = true;
-
                 bool shouldShowTrueForm = (currentState == EnemyState.Attacking);
-
                 enemyRenderer.materials = shouldShowTrueForm ? originalMaterial : transparentMaterial;
             }
         }
-
     }
 }
