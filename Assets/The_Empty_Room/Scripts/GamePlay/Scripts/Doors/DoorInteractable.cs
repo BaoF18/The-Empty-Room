@@ -1,5 +1,6 @@
 using TER.Interaction;
 using TER.Items;
+using TER.Story;
 using UnityEngine;
 
 namespace TER.Doors
@@ -10,6 +11,13 @@ namespace TER.Doors
         [SerializeField] private string requiredFlag;
         [SerializeField] private bool locked = true;
         [SerializeField] private Collider blockingCollider;
+
+        [Header("Dialogue")]
+        [SerializeField] private DialogueLine lockedDialogue = new DialogueLine
+        {
+            title = "Cửa khóa",
+            body = "Cửa đang khóa. Cần chìa hoặc mở khóa trước."
+        };
 
         private bool isOpen;
 
@@ -63,7 +71,13 @@ namespace TER.Doors
 
             if (locked && !CanUnlock(context))
             {
-                Debug.Log("Door locked");
+                DialogueLine line = lockedDialogue.HasContent
+                    ? lockedDialogue
+                    : new DialogueLine
+                    {
+                        title = "Cửa khóa",
+                        body = "Cửa đang khóa. Cần chìa hoặc mở khóa trước."
+                    };
                 return;
             }
 
