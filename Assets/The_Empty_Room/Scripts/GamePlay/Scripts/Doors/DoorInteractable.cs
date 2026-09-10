@@ -78,6 +78,7 @@ namespace TER.Doors
                         title = "Cửa khóa",
                         body = "Cửa đang khóa. Cần chìa hoặc mở khóa trước."
                     };
+                Dialogue.Show(context, line);
                 return;
             }
 
