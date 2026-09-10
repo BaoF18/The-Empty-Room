@@ -10,19 +10,13 @@ namespace TER.Story
     public class StoryInspectUI : MonoBehaviour
     {
         [Header("Custom UI")]
-        [Tooltip("Panel thoại/story (bật khi mở, tắt khi đóng). Kéo panel, không kéo cả Canvas nếu muốn Canvas luôn bật.")]
         [SerializeField] private GameObject panelRoot;
-        [Tooltip("TMP tiêu đề. Story và thoại đều ghi vào đây.")]
         [SerializeField] private TMP_Text tmpTitle;
-        [Tooltip("TMP nội dung. Bắt buộc nếu dùng UI tự làm.")]
         [SerializeField] private TMP_Text tmpBody;
-        [Tooltip("Unity UI Text tiêu đề. Chỉ dùng nếu không có TMP.")]
         [SerializeField] private Text uiTitle;
-        [Tooltip("Unity UI Text nội dung. Chỉ dùng nếu không có TMP.")]
         [SerializeField] private Text uiBody;
 
         [Header("Fallback")]
-        [Tooltip("Tắt khi đã gán Panel Root + chữ, tránh canvas mặc định chồng lên.")]
         [SerializeField] private bool createDefaultIfUnassigned = true;
 
         private PlayerInputReader inputReader;
@@ -40,11 +34,8 @@ namespace TER.Story
                 voiceSource = gameObject.AddComponent<AudioSource>();
             voiceSource.playOnAwake = false;
 
-            if (!HasCustomUi() && createDefaultIfUnassigned)
+            if (!HasAssignedBody() && createDefaultIfUnassigned)
                 CreateDefault();
-
-            if (HasCustomUi() && !HasAssignedBody())
-                Debug.LogWarning("StoryInspectUI: đã có Panel Root nhưng chưa gán Tmp Body / Ui Body.", this);
 
             SetVisible(false);
         }
@@ -116,11 +107,6 @@ namespace TER.Story
             Close();
         }
 
-        private bool HasCustomUi()
-        {
-            return panelRoot != null || HasAssignedBody();
-        }
-
         private bool HasAssignedBody()
         {
             return tmpBody != null || uiBody != null;
@@ -147,22 +133,7 @@ namespace TER.Story
         private void SetVisible(bool visible)
         {
             if (panelRoot != null)
-            {
                 panelRoot.SetActive(visible);
-                return;
-            }
-
-            if (tmpTitle != null)
-                tmpTitle.gameObject.SetActive(visible);
-
-            if (tmpBody != null)
-                tmpBody.gameObject.SetActive(visible);
-
-            if (uiTitle != null)
-                uiTitle.enabled = visible;
-
-            if (uiBody != null)
-                uiBody.enabled = visible;
         }
 
         private void CreateDefault()
