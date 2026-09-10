@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -65,11 +66,20 @@ namespace TER.TDKHOA.Items
 
         private Inventory inventory;
         private InventoryToolbarUI toolbarUI;
+        [Header("Drop Animation")]
+        [SerializeField, Range(0f, 1f)] private float releaseNormalizedTime = 0.5f;
+        private Animator animator;
+        private HeldItemController heldItems;
+        private Coroutine dropRoutine;
+        public bool IsDropping { get; private set; }
+        public bool HasReleased { get; private set; }
 
         private void Awake()
         {
             inventory = GetComponent<Inventory>();
             toolbarUI = GetComponent<InventoryToolbarUI>();
+            animator = GetComponentInChildren<Animator>();
+            heldItems = GetComponent<HeldItemController>();
 
             // If no drop point was assigned, use the player camera.
             if (dropPoint == null)
@@ -91,17 +101,92 @@ namespace TER.TDKHOA.Items
 
             // Drop the selected item when G is pressed.
             if (keyboard.gKey.wasPressedThisFrame)
-                DropSelectedItem();
+                BeginDrop();
         }
 
-        private void DropSelectedItem()
+        private void BeginDrop()
+        {
+            if (IsDropping || inventory.SelectedItem == null || (heldItems != null && heldItems.IsPickingUp))
+                return;
+            int layer = animator != null && animator.runtimeAnimatorController != null
+                ? animator.GetLayerIndex("DropLayer") : -1;
+            var movement = GetComponent<TER.TDKHOA.Gameplay.Modified_PlayerMovementController>();
+            bool crouching = movement != null && movement.IsCrouching;
+            int state = Animator.StringToHash(crouching
+                ? "DropLayer.DropItem_Crouching" : "DropLayer.DropItem_StandUp");
+            if (layer < 0 || !animator.HasState(layer, state))
+            {
+                Debug.LogWarning("Drop requires DropLayer with DropItem_StandUp and DropItem_Crouching states.", this);
+                return;
+            }
+            if (FindPickupPrefab(inventory.SelectedItem) == null)
+            {
+                Debug.LogWarning($"No drop prefab is configured for item '{inventory.SelectedItem.Id}'.", this);
+                return;
+            }
+            dropRoutine = StartCoroutine(AnimateDrop(layer, state, inventory.SelectedItem));
+        }
+
+        private IEnumerator AnimateDrop(int layer, int state, ItemDefinition item)
+        {
+            IsDropping = true;
+            HasReleased = false;
+            animator.SetLayerWeight(layer, 1f);
+            animator.CrossFadeInFixedTime(state, 0.1f, layer, 0f);
+            float deadline = Time.unscaledTime + 1f;
+            // Wait until the destination state becomes current before reading its time.
+            while (animator.GetCurrentAnimatorStateInfo(layer).fullPathHash != state)
+            {
+                if (Time.unscaledTime >= deadline) { FinishDrop(layer); yield break; }
+                yield return null;
+            }
+            bool releaseAttempted = false;
+            while (animator.GetCurrentAnimatorStateInfo(layer).fullPathHash == state)
+            {
+                var info = animator.GetCurrentAnimatorStateInfo(layer);
+                if (!releaseAttempted && info.normalizedTime >= releaseNormalizedTime)
+                {
+                    releaseAttempted = true;
+                    // A slot change must never cause a different item to be dropped.
+                    if (inventory.SelectedItem != item) { FinishDrop(layer); yield break; }
+                    HasReleased = DropSelectedItem();
+                }
+                if (info.normalizedTime >= 1f && !animator.IsInTransition(layer))
+                    break;
+                yield return null;
+            }
+            FinishDrop(layer);
+        }
+
+        private void FinishDrop(int layer)
+        {
+            animator.SetLayerWeight(layer, 0f);
+            IsDropping = false;
+            HasReleased = false;
+            dropRoutine = null;
+        }
+
+        private void OnDisable()
+        {
+            if (dropRoutine != null) StopCoroutine(dropRoutine);
+            dropRoutine = null;
+            IsDropping = false;
+            HasReleased = false;
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                int layer = animator.GetLayerIndex("DropLayer");
+                if (layer >= 0) animator.SetLayerWeight(layer, 0f);
+            }
+        }
+
+        private bool DropSelectedItem()
         {
             ItemDefinition selectedItem =
                 inventory.SelectedItem;
 
             // Do nothing when the selected slot is empty.
             if (selectedItem == null)
-                return;
+                return false;
 
             GameObject pickupPrefab =
                 FindPickupPrefab(selectedItem);
@@ -115,7 +200,7 @@ namespace TER.TDKHOA.Items
                     $"item '{selectedItem.Id}'.",
                     this);
 
-                return;
+                return false;
             }
 
             Transform origin =
@@ -128,7 +213,7 @@ namespace TER.TDKHOA.Items
                 Debug.LogWarning(
                     "Could not find ground in front of the player.",
                     this);
-                return;
+                return false;
             }
 
             // Spawn the pickup before removing the inventory
@@ -140,7 +225,7 @@ namespace TER.TDKHOA.Items
                 pickupPrefab.transform.rotation);
 
             if (droppedObject == null)
-                return;
+                return false;
 
             // Only remove the item after spawning succeeded.
             if (!inventory.RemoveSelectedItem(
@@ -149,7 +234,7 @@ namespace TER.TDKHOA.Items
                 // Inventory removal failed, so remove the
                 // accidentally spawned pickup.
                 Destroy(droppedObject);
-                return;
+                return false;
             }
 
             // Reveal the inventory UI after dropping.
@@ -159,6 +244,7 @@ namespace TER.TDKHOA.Items
             Debug.Log(
                 $"Dropped item: {removedItem.DisplayName}",
                 this);
+            return true;
         }
 
         private GameObject FindPickupPrefab(
