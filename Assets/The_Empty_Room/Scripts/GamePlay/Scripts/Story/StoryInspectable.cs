@@ -1,4 +1,5 @@
 using TER.Interaction;
+using TER.Items;
 using TER.Radar;
 using UnityEngine;
 
@@ -7,6 +8,7 @@ namespace TER.Story
     public class StoryInspectable : MonoBehaviour, IInteractable
     {
         [SerializeField] private StoryEntryDefinition story;
+        [SerializeField] private ItemDefinition addToInventory;
 
         public StoryEntryDefinition Story
         {
@@ -16,6 +18,12 @@ namespace TER.Story
                 story = value;
                 ApplyRadarPing();
             }
+        }
+
+        public ItemDefinition AddToInventory
+        {
+            get => addToInventory;
+            set => addToInventory = value;
         }
 
         public string Prompt => "Nhấn E — Đọc";
@@ -44,6 +52,12 @@ namespace TER.Story
 
         public void Interact(InteractionContext context)
         {
+            if (addToInventory != null && context != null && context.Inventory != null)
+            {
+                if (!context.Inventory.Has(addToInventory))
+                    context.Inventory.Add(addToInventory);
+            }
+
             StoryInspectUI inspect = context.Player.GetComponent<StoryInspectUI>();
             inspect?.Open(story);
         }

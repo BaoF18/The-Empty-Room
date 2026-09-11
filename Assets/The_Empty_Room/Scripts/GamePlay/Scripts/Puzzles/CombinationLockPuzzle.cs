@@ -140,7 +140,9 @@ namespace TER.Puzzles
             }
 
             input = string.Empty;
-            hint.text = "Sai mật mã.";
+            hint.text = !string.IsNullOrEmpty(definition.LockedMessage)
+                ? definition.LockedMessage
+                : "Sai mật mã.";
             RefreshDisplay();
         }
 

@@ -19,6 +19,7 @@ namespace TER.Player.Core
             Require<GameFlagStore>(player);
             Require<InteractionPromptUI>(player);
             Require<StoryInspectUI>(player);
+            Require<StorySubtitleUI>(player);
             Require<PuzzleSession>(player);
             Require<PouringPuzzleHub>(player);
             Require<PlayerInteractor>(player);
