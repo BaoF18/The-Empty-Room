@@ -1,8 +1,11 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ElevatorMenuController : MonoBehaviour
 {
     public static ElevatorMenuController Instance { get; private set; }
+
+    [Header("Scene Settings")]
+    [SerializeField] private string firstLevelName = "ElevatorTest";
 
     [Header("Main Screen")]
     [SerializeField] private GameObject mainScreen;
@@ -14,6 +17,7 @@ public class ElevatorMenuController : MonoBehaviour
     [SerializeField] private GameObject playPanel;
     [SerializeField] private GameObject quitPanel;
     [SerializeField] private GameObject settingsPanel;
+    [SerializeField] private GameObject loadingPannel;
 
     private void Awake()
     {
@@ -32,18 +36,20 @@ public class ElevatorMenuController : MonoBehaviour
     {
         mainScreen.SetActive(true);
 
-        secondaryScreen.SetActive(false);
+        secondaryScreen.SetActive(true);
+        loadingPannel.SetActive(false);
 
-        playPanel.SetActive(false);
-        quitPanel.SetActive(false);
-        settingsPanel.SetActive(false);
+        playPanel.SetActive(true);
+        quitPanel.SetActive(true);
+        settingsPanel.SetActive(true);
     }
 
     public void ShowPlayPanel()
     {
         mainScreen.SetActive(false);
 
-        secondaryScreen.SetActive(true);
+        secondaryScreen.SetActive(false);
+        loadingPannel.SetActive(true);
 
         playPanel.SetActive(true);
         quitPanel.SetActive(false);
@@ -52,7 +58,7 @@ public class ElevatorMenuController : MonoBehaviour
 
     public void ShowQuitPanel()
     {
-        mainScreen.SetActive(false);
+        mainScreen.SetActive(true);
 
         secondaryScreen.SetActive(true);
 
@@ -112,18 +118,33 @@ public class ElevatorMenuController : MonoBehaviour
 
     private void StartSinglePlayer()
     {
-        Debug.Log("Start Single Player");
+        Debug.Log("Start Single Player -> Loading Scene: " + firstLevelName);
+
+        // Gọi GameSceneManager để thực hiện chuyển Scene
+        if (GameSceneManager.Instance != null)
+        {
+            GameSceneManager.Instance.LoadScene(firstLevelName);
+        }
+        else
+        {
+            Debug.LogError("GameSceneManager Instance không tồn tại!");
+        }
     }
 
     private void StartMultiplayer()
     {
         Debug.Log("Start Multiplayer");
+        // Bổ sung logic load scene Multiplayer nếu cần
     }
 
     private void QuitGame()
     {
         Debug.Log("Quit Game");
 
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
     }
 }
