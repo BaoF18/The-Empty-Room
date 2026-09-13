@@ -52,6 +52,8 @@ namespace TER.Items
 
             context.Inventory.Add(item);
 
+            held?.PlayPickupAnimation();
+
             if (item.Kind == ItemKind.Story && item.Story != null)
             {
                 StoryInspectUI inspect = context.Player.GetComponent<StoryInspectUI>();
