@@ -49,6 +49,14 @@ namespace TER.TDKHOA.Items
 
         private void LateUpdate()
         {
+            // Let the authored hold pose control the arm when its layer is available.
+            if (heldItems != null && (heldItems.UsesHoldAnimation || heldItems.IsPickingUp || heldItems.IsDropping))
+            {
+                currentWeight = 0f;
+                targetInitialized = false;
+                return;
+            }
+
             float desiredWeight = heldItems != null && heldItems.IsHolding ? 1f : 0f;
             currentWeight = Mathf.MoveTowards(currentWeight, desiredWeight, blendSpeed * Time.deltaTime);
             if (currentWeight <= 0f || heldItems == null || heldItems.ArmTarget == null)

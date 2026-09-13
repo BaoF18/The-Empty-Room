@@ -16,9 +16,20 @@ namespace TER.TDKHOA.Items
         [SerializeField] private float armAimDistance = 1f;
         [SerializeField] private Vector2 armAimScreenOffset = Vector2.zero;
         [SerializeField] private Vector3 armTargetRotation = Vector3.zero;
+        [Header("Holding Animation")]
+        [SerializeField] private string holdAnimationLayer = "HoldItemLayer";
+        [SerializeField, Min(0.01f)] private float holdAnimationBlendSpeed = 6f;
+
+        private Animator holdAnimator;
+        private int holdLayerIndex = -1;
+        private int pickupLayerIndex = -1;
+        private static readonly int pickupStateHash = Animator.StringToHash("PickupLayer.PickupItem");
+        private bool pickupPending;
+        private float pickupStartDeadline;
 
         private readonly Dictionary<string, GameObject> templates = new Dictionary<string, GameObject>();
         private Inventory inventory;
+        private ItemDropController dropController;
         private GameObject heldObject;
         private Transform gripTarget;
         private Transform armTarget;
@@ -30,10 +41,54 @@ namespace TER.TDKHOA.Items
         public Transform GripTarget => gripTarget;
         public Transform ArmTarget => armTarget;
         public bool IsHolding => heldObject != null;
+        public bool IsDropping => dropController != null && dropController.IsDropping;
+        public bool IsPickingUp
+        {
+            get
+            {
+                if (holdAnimator == null || holdAnimator.runtimeAnimatorController == null || pickupLayerIndex < 0)
+                    return false;
+
+                return pickupPending
+                    || holdAnimator.GetCurrentAnimatorStateInfo(pickupLayerIndex).fullPathHash == pickupStateHash
+                    || (holdAnimator.IsInTransition(pickupLayerIndex)
+                        && holdAnimator.GetNextAnimatorStateInfo(pickupLayerIndex).fullPathHash == pickupStateHash);
+            }
+        }
+
+        public void PlayPickupAnimation()
+        {
+            if (IsDropping) return;
+            if (!isActiveAndEnabled || holdAnimator == null || !holdAnimator.isActiveAndEnabled
+                || holdAnimator.runtimeAnimatorController == null
+                || pickupLayerIndex < 0 || !holdAnimator.HasState(pickupLayerIndex, pickupStateHash))
+                return;
+
+            pickupPending = true;
+            pickupStartDeadline = Time.unscaledTime + 1f;
+            // Start immediately even when collecting from a crouch or during another pickup.
+            holdAnimator.CrossFadeInFixedTime(pickupStateHash, 0.1f, pickupLayerIndex, 0f);
+            if (holdLayerIndex >= 0)
+                holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
+            if (heldObject != null)
+                heldObject.SetActive(false);
+        }
+        public bool UsesHoldAnimation => isActiveAndEnabled && holdAnimator != null && holdLayerIndex >= 0;
 
         private void Awake()
         {
             inventory = GetComponent<Inventory>();
+            dropController = GetComponent<ItemDropController>();
+            holdAnimator = GetComponentInChildren<Animator>();
+            if (holdAnimator != null && holdAnimator.runtimeAnimatorController != null)
+            {
+                holdLayerIndex = holdAnimator.GetLayerIndex(holdAnimationLayer);
+                pickupLayerIndex = holdAnimator.GetLayerIndex("PickupLayer");
+                if (pickupLayerIndex < 0 || !holdAnimator.HasState(pickupLayerIndex, pickupStateHash))
+                    Debug.LogWarning("Pickup requires a PickupLayer containing a PickupItem state on the player Animator.", this);
+                else
+                    holdAnimator.SetLayerWeight(pickupLayerIndex, 1f);
+            }
             EnsureHoldPoint();
             EnsureArmTarget();
             BuildTemplateCatalog();
@@ -44,12 +99,42 @@ namespace TER.TDKHOA.Items
 
         private void Update()
         {
+            if (pickupPending)
+            {
+                bool enteredPickup = holdAnimator != null && holdAnimator.runtimeAnimatorController != null && pickupLayerIndex >= 0
+                    && (holdAnimator.GetCurrentAnimatorStateInfo(pickupLayerIndex).fullPathHash == pickupStateHash
+                        || (holdAnimator.IsInTransition(pickupLayerIndex)
+                            && holdAnimator.GetNextAnimatorStateInfo(pickupLayerIndex).fullPathHash == pickupStateHash));
+                // Wait for Animator evaluation, not just the frame the request was made.
+                if (enteredPickup || Time.unscaledTime >= pickupStartDeadline)
+                    pickupPending = false;
+            }
+
+            bool pickingUp = IsPickingUp;
             string selectedId = inventory != null && inventory.SelectedItem != null
                 ? inventory.SelectedItem.Id
                 : string.Empty;
 
-            if (selectedId != displayedItemId)
+            // Defer the equipped visual until pickup and its outgoing transition finish.
+            if (!pickingUp && !IsDropping && selectedId != displayedItemId)
                 Show(selectedId);
+
+            if (heldObject != null)
+                heldObject.SetActive(!pickingUp && !(IsDropping && dropController.HasReleased));
+
+            if (UsesHoldAnimation)
+            {
+                float weight = Mathf.MoveTowards(holdAnimator.GetLayerWeight(holdLayerIndex),
+                    IsHolding ? 1f : 0f, holdAnimationBlendSpeed * Time.deltaTime);
+                holdAnimator.SetLayerWeight(holdLayerIndex, pickingUp || IsDropping ? 0f : weight);
+            }
+        }
+
+        private void OnDisable()
+        {
+            pickupPending = false;
+            if (holdAnimator != null && holdLayerIndex >= 0)
+                holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
         }
 
         private void LateUpdate()
@@ -57,7 +142,7 @@ namespace TER.TDKHOA.Items
             if (holdPoint == null || armTarget == null)
                 return;
 
-            holdPoint.localPosition = handHoldPosition;
+            // holdPoint.localPosition = handHoldPosition;
 
             armTarget.position = armAnchor.position
                 + cameraTransform.forward * armAimDistance

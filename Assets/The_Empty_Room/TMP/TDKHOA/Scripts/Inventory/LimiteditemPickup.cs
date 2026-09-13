@@ -49,6 +49,8 @@ public class LimiteditemPickup : TER.Items.ItemPickup, IInteractable
             return;
         }
 
+        context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>()?.PlayPickupAnimation();
+
         if (Item.Kind == TER.Items.ItemKind.Story &&
             Item.Story != null)
         {
