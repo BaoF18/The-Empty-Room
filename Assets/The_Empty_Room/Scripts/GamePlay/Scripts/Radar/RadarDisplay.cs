@@ -23,6 +23,12 @@ namespace TER.Radar
         [SerializeField] private Color keyColor = new Color(0.95f, 0.55f, 0.2f);
         [SerializeField] private Color playerColor = new Color(0.95f, 0.95f, 1f);
 
+        [Header("Icons (trống = chấm tròn)")]
+        [SerializeField] private Sprite itemIcon;
+        [SerializeField] private Sprite storyIcon;
+        [SerializeField] private Sprite keyIcon;
+        [SerializeField] private Sprite playerIcon;
+
         [Header("Auto map (chỉ khi Map Root trống)")]
         [SerializeField] private bool createMapIfMissing = true;
         [SerializeField] private Vector2 autoMapAnchor = new Vector2(0.5f, 0.52f);
@@ -36,6 +42,7 @@ namespace TER.Radar
 
         private readonly List<Image> dots = new List<Image>();
         private Image playerDot;
+        private Sprite circleSprite;
 
         public RectTransform MapRoot => mapRoot;
 
@@ -103,8 +110,9 @@ namespace TER.Radar
                 Image dot = dots[used];
                 dot.gameObject.SetActive(true);
                 dot.rectTransform.anchoredPosition = anchored;
-                dot.rectTransform.sizeDelta = new Vector2(dotSize, dotSize);
-                dot.color = ColorFor(ping.Category);
+                float size = ping.IconSize > 0.01f ? ping.IconSize : dotSize;
+                dot.rectTransform.sizeDelta = new Vector2(size, size);
+                ApplyMarker(dot, SpriteFor(ping), ColorFor(ping));
                 used++;
             }
 
@@ -115,7 +123,7 @@ namespace TER.Radar
             {
                 playerDot.rectTransform.anchoredPosition = Vector2.zero;
                 playerDot.rectTransform.sizeDelta = new Vector2(playerDotSize, playerDotSize);
-                playerDot.color = playerColor;
+                ApplyMarker(playerDot, playerIcon != null ? playerIcon : GetCircleSprite(), playerColor);
             }
         }
 
@@ -126,6 +134,14 @@ namespace TER.Radar
 
             Rect rect = mapRoot.rect;
             return Mathf.Min(rect.width, rect.height) * 0.5f;
+        }
+
+        private Color ColorFor(RadarPing ping)
+        {
+            if (ping != null && ping.Icon != null)
+                return Color.white;
+
+            return ColorFor(ping != null ? ping.Category : RadarCategory.Item);
         }
 
         private Color ColorFor(RadarCategory category)
@@ -139,6 +155,39 @@ namespace TER.Radar
                 default:
                     return itemColor;
             }
+        }
+
+        private Sprite SpriteFor(RadarPing ping)
+        {
+            if (ping != null && ping.Icon != null)
+                return ping.Icon;
+
+            switch (ping != null ? ping.Category : RadarCategory.Item)
+            {
+                case RadarCategory.Story:
+                    if (storyIcon != null)
+                        return storyIcon;
+                    break;
+                case RadarCategory.Key:
+                    if (keyIcon != null)
+                        return keyIcon;
+                    break;
+                default:
+                    if (itemIcon != null)
+                        return itemIcon;
+                    break;
+            }
+
+            return GetCircleSprite();
+        }
+
+        private static void ApplyMarker(Image image, Sprite sprite, Color color)
+        {
+            if (image.sprite != sprite)
+                image.sprite = sprite;
+            image.preserveAspect = true;
+            if (image.color != color)
+                image.color = color;
         }
 
         private void ResolvePlayer()
@@ -219,9 +268,45 @@ namespace TER.Radar
             rect.sizeDelta = new Vector2(size, size);
 
             Image image = go.GetComponent<Image>();
+            image.sprite = GetCircleSprite();
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
             image.color = color;
             image.raycastTarget = false;
             return image;
+        }
+
+        private Sprite GetCircleSprite()
+        {
+            if (circleSprite != null)
+                return circleSprite;
+
+            const int size = 64;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+
+            float radius = (size - 1) * 0.5f;
+            Vector2 center = new Vector2(radius, radius);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float distance = Vector2.Distance(new Vector2(x, y), center);
+                    float alpha = Mathf.Clamp01((radius - 0.5f - distance) / 1.25f);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+
+            texture.Apply();
+            texture.hideFlags = HideFlags.HideAndDontSave;
+            circleSprite = Sprite.Create(
+                texture,
+                new Rect(0f, 0f, size, size),
+                new Vector2(0.5f, 0.5f),
+                100f);
+            circleSprite.hideFlags = HideFlags.HideAndDontSave;
+            return circleSprite;
         }
     }
 }

@@ -1,4 +1,5 @@
 using TER.Interaction;
+using TER.Story;
 using UnityEngine;
 
 namespace TER.Puzzles
@@ -6,6 +7,7 @@ namespace TER.Puzzles
     public class PuzzleInteractable : MonoBehaviour, IInteractable
     {
         [SerializeField] private PuzzleDefinition puzzle;
+        [SerializeField] private InteractionGate requirement;
 
         private bool solved;
 
@@ -13,6 +15,12 @@ namespace TER.Puzzles
         {
             get => puzzle;
             set => puzzle = value;
+        }
+
+        public InteractionGate Requirement
+        {
+            get => requirement;
+            set => requirement = value;
         }
 
         public string Prompt
@@ -40,6 +48,16 @@ namespace TER.Puzzles
         {
             if (!CanInteract(context))
                 return;
+
+            if (requirement.HasAnyCondition && !requirement.IsSatisfied(context))
+            {
+                string locked = puzzle != null ? puzzle.LockedMessage : null;
+                StoryFeedback.Notify(
+                    context,
+                    requirement.ResolveFailMessage(
+                        string.IsNullOrEmpty(locked) ? "Chưa đủ điều kiện." : locked));
+                return;
+            }
 
             PuzzleSession session = context.Player.GetComponent<PuzzleSession>();
             if (session == null)

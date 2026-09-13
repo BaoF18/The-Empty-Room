@@ -4,6 +4,7 @@ using TER.Flags;
 using TER.Items;
 using TER.Player.Core;
 using TER.Player.Input;
+using TER.Story;
 using UnityEngine;
 
 namespace TER.Interaction
@@ -18,6 +19,8 @@ namespace TER.Interaction
         private Inventory inventory;
         private GameFlagStore flags;
         private InteractionPromptUI promptUi;
+        private StorySubtitleUI subtitleUi;
+        private StoryInspectUI inspectUi;
         private InteractionContext context;
         private IInteractable current;
 
@@ -27,8 +30,13 @@ namespace TER.Interaction
             inventory = GetComponent<Inventory>();
             flags = GetComponent<GameFlagStore>();
             promptUi = GetComponent<InteractionPromptUI>();
+            inspectUi = GetComponent<StoryInspectUI>();
 
             if (!photonView.IsMine) return;
+
+            subtitleUi = StoryFeedback.EnsureUi(gameObject);
+            if (inspectUi == null)
+                inspectUi = gameObject.AddComponent<StoryInspectUI>();
 
             if (view == null)
             {
@@ -63,6 +71,13 @@ namespace TER.Interaction
                 return;
             }
 
+            if (subtitleUi != null && subtitleUi.IsSequencePlaying)
+            {
+                current = null;
+                promptUi?.Hide();
+                return;
+            }
+
             current = FindInteractable();
 
             if (current != null && current.CanInteract(context))
@@ -76,10 +91,26 @@ namespace TER.Interaction
             if (PlayerInteractionLock.IsBusy)
                 return;
 
-            if (current == null || !current.CanInteract(context))
+            if (subtitleUi != null && subtitleUi.TryAdvance())
                 return;
 
-            current.Interact(context);
+            if (current != null && current.CanInteract(context))
+            {
+                current.Interact(context);
+                return;
+            }
+
+            TryInspectSelectedStoryItem();
+        }
+
+        private void TryInspectSelectedStoryItem()
+        {
+            TER.TDKHOA.Items.Inventory hotbar = GetComponent<TER.TDKHOA.Items.Inventory>();
+            ItemDefinition selected = hotbar != null ? hotbar.SelectedItem : null;
+            if (selected == null || selected.Kind != ItemKind.Story || selected.Story == null)
+                return;
+
+            inspectUi?.Open(selected.Story);
         }
 
         private IInteractable FindInteractable()
