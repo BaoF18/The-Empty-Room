@@ -1,4 +1,5 @@
 using TER.Flags;
+using TER.Flashlight;
 using TER.Interaction;
 using TER.Items;
 using TER.Puzzles;
@@ -20,6 +21,7 @@ namespace TER.Player.Core
             Require<InteractionPromptUI>(player);
             Require<StoryInspectUI>(player);
             Require<StorySubtitleUI>(player);
+            Require<FlashlightController>(player);
             Require<PuzzleSession>(player);
             Require<PouringPuzzleHub>(player);
             Require<PlayerInteractor>(player);
