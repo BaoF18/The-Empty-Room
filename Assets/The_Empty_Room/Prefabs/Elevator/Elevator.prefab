@@ -545,6 +545,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4988566204924500496}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4171714784969747010}
     - targetCorrespondingSourceObject: {fileID: 2226256450759356391, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 605161953394378618}
@@ -587,6 +590,22 @@ MonoBehaviour:
   closeSpeed: 0.5
   delayAfterClose: 0.5
   triggerCollider: {fileID: 6733222468420771567}
+--- !u!114 &4171714784969747010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3249832516442468988}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 1
+  label: 
+  icon: {fileID: 21300000, guid: e57f51de45061984a9cd0b97a3688936, type: 3}
+  iconSize: 0
 --- !u!1 &4556957651739795658 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2226256450759356391, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
