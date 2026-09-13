@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using UnityEditor;
+using UnityEngine;
 
 public class ElevatorMenuController : MonoBehaviour
 {
@@ -11,13 +12,14 @@ public class ElevatorMenuController : MonoBehaviour
     [SerializeField] private GameObject mainScreen;
 
     [Header("Secondary Screen")]
-    [SerializeField] private GameObject secondaryScreen;
+    [SerializeField] private GameObject tittle;
 
     [Header("Panels")]
     [SerializeField] private GameObject playPanel;
     [SerializeField] private GameObject quitPanel;
     [SerializeField] private GameObject settingsPanel;
     [SerializeField] private GameObject loadingPannel;
+    [SerializeField] private GameObject playSettings;
 
     private void Awake()
     {
@@ -36,8 +38,9 @@ public class ElevatorMenuController : MonoBehaviour
     {
         mainScreen.SetActive(true);
 
-        secondaryScreen.SetActive(true);
+        tittle.SetActive(true);
         loadingPannel.SetActive(false);
+        playSettings.SetActive(false);
 
         playPanel.SetActive(true);
         quitPanel.SetActive(true);
@@ -48,8 +51,9 @@ public class ElevatorMenuController : MonoBehaviour
     {
         mainScreen.SetActive(false);
 
-        secondaryScreen.SetActive(false);
-        loadingPannel.SetActive(true);
+        tittle.SetActive(false);
+        playSettings.SetActive(true);
+        //loadingPannel.SetActive(true);
 
         playPanel.SetActive(true);
         quitPanel.SetActive(false);
@@ -60,7 +64,7 @@ public class ElevatorMenuController : MonoBehaviour
     {
         mainScreen.SetActive(true);
 
-        secondaryScreen.SetActive(true);
+        tittle.SetActive(true);
 
         playPanel.SetActive(false);
         quitPanel.SetActive(true);
@@ -71,11 +75,13 @@ public class ElevatorMenuController : MonoBehaviour
     {
         mainScreen.SetActive(false);
 
-        secondaryScreen.SetActive(true);
+        tittle.SetActive(false);
+        playSettings.SetActive(true);
+        //loadingPannel.SetActive(true);
 
-        playPanel.SetActive(false);
+        playPanel.SetActive(true);
         quitPanel.SetActive(false);
-        settingsPanel.SetActive(true);
+        settingsPanel.SetActive(false);
     }
 
     public void HandleAction(ElevatorMenuOption.MenuAction action)
@@ -94,9 +100,9 @@ public class ElevatorMenuController : MonoBehaviour
                 ShowQuitPanel();
                 break;
 
-            case ElevatorMenuOption.MenuAction.SinglePlayer:
-                StartSinglePlayer();
-                break;
+            //case ElevatorMenuOption.MenuAction.SinglePlayer:
+            //    StartSinglePlayer();
+            //    break;
 
             case ElevatorMenuOption.MenuAction.Multiplayer:
                 StartMultiplayer();
