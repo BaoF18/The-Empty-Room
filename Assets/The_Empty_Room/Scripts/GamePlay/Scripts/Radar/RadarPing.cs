@@ -6,6 +6,10 @@ namespace TER.Radar
     {
         [SerializeField] private RadarCategory category = RadarCategory.Item;
         [SerializeField] private string label;
+        [Tooltip("Để trống thì radar dùng icon theo Category trên RadarDisplay.")]
+        [SerializeField] private Sprite icon;
+        [Tooltip("0 = dùng Dot Size của RadarDisplay.")]
+        [SerializeField] private float iconSize;
 
         public RadarCategory Category
         {
@@ -17,6 +21,18 @@ namespace TER.Radar
         {
             get => label;
             set => label = value;
+        }
+
+        public Sprite Icon
+        {
+            get => icon;
+            set => icon = value;
+        }
+
+        public float IconSize
+        {
+            get => iconSize;
+            set => iconSize = value;
         }
 
         public Vector3 WorldPosition => transform.position;

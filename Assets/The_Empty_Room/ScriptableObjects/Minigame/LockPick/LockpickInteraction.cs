@@ -2,6 +2,7 @@ using TER.Flags;
 using TER.Interaction;
 using TER.Player.Core;
 using TER.Player.Input;
+using TER.Story;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,6 +13,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     [SerializeField] private GameObject minigamePrefab;
     [SerializeField] private string unlockFlag = "team_lock_open";
     [SerializeField] private string prompt = "Nhấn E — Cạy khóa";
+    [SerializeField] private InteractionGate requirement;
 
     [Header("UI (optional)")]
     [SerializeField] private GameObject interactUiRoot;
@@ -85,6 +87,14 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     {
         if (!CanInteract(context))
             return;
+
+        if (requirement.HasAnyCondition && !requirement.IsSatisfied(context))
+        {
+            StoryFeedback.Notify(
+                context,
+                requirement.ResolveFailMessage("Chưa đủ điều kiện để cạy khóa."));
+            return;
+        }
 
         BindPlayer(context.Player);
         OpenMinigame(context.Player);

@@ -1,5 +1,6 @@
 using TER.Interaction;
 using TER.Items;
+using TER.Story;
 using UnityEngine;
 
 namespace TER.Doors
@@ -8,6 +9,9 @@ namespace TER.Doors
     {
         [SerializeField] private ItemDefinition requiredKey;
         [SerializeField] private string requiredFlag;
+        [SerializeField] private string lockedPrompt;
+        [TextArea(1, 3)]
+        [SerializeField] private string failMessage;
         [SerializeField] private bool locked = true;
         [SerializeField] private Collider blockingCollider;
 
@@ -39,11 +43,19 @@ namespace TER.Doors
                     return string.Empty;
 
                 if (locked)
-                    return "Nhấn E — Mở cửa (đang khóa)";
+                    return Gate.ResolveLockedPrompt("Nhấn E — Cửa đang khóa");
 
                 return "Nhấn E — Mở cửa";
             }
         }
+
+        private InteractionGate Gate => new InteractionGate
+        {
+            requiredItem = requiredKey,
+            requiredFlag = requiredFlag,
+            lockedPrompt = lockedPrompt,
+            failMessage = failMessage
+        };
 
         private void Awake()
         {
@@ -61,10 +73,18 @@ namespace TER.Doors
             if (isOpen)
                 return;
 
-            if (locked && !CanUnlock(context))
+            InteractionGate gate = Gate;
+            if (locked)
             {
-                Debug.Log("Door locked");
-                return;
+                if (!gate.IsSatisfied(context))
+                {
+                    StoryFeedback.Notify(
+                        context,
+                        gate.ResolveFailMessage("Cửa đang khóa."));
+                    return;
+                }
+
+                gate.ConsumeItemIfNeeded(context);
             }
 
             Open();
@@ -73,28 +93,6 @@ namespace TER.Doors
         public void Unlock()
         {
             locked = false;
-        }
-
-        private bool CanUnlock(InteractionContext context)
-        {
-            if (!string.IsNullOrEmpty(requiredFlag) &&
-                context.Flags != null &&
-                context.Flags.Has(requiredFlag))
-            {
-                return true;
-            }
-
-            if (requiredKey != null &&
-                context.Inventory != null &&
-                context.Inventory.Has(requiredKey))
-            {
-                if (requiredKey.ConsumedOnUse)
-                    context.Inventory.Remove(requiredKey);
-
-                return true;
-            }
-
-            return false;
         }
 
         private void Open()
@@ -106,7 +104,6 @@ namespace TER.Doors
                 blockingCollider.enabled = false;
 
             transform.rotation *= Quaternion.Euler(0f, 0f, 90f);
-            Debug.Log("Door opened");
         }
     }
 }
