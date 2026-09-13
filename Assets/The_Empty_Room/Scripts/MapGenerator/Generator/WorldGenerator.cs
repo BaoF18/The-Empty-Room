@@ -107,6 +107,8 @@ namespace TER.Generator
 
         private void Start()
         {
+            seed = PlayerPrefs.GetInt("GameSeed", 123456);
+            Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
             GenerateWorld();
         }
 

@@ -25,6 +25,14 @@ namespace TER.Items
         private bool released;
         private bool lootGiven;
 
+        public bool IsReleased => released;
+
+        public ItemDefinition Loot
+        {
+            get => loot;
+            set => loot = value;
+        }
+
         public void Release()
         {
             if (released)

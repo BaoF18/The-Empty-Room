@@ -27,6 +27,7 @@ namespace TER.Player.Input
         public event Action OnInteractPressed;
         public event Action OnCancelPressed;
         public event Action OnMuteToggleAction;
+        public event Action OnFlashlightToggle;
 
         private void Start()
         {
@@ -116,6 +117,12 @@ namespace TER.Player.Input
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
                 OnCancelPressed?.Invoke();
+            }
+
+            // 9. Bấm F để bật/tắt đèn pin
+            if (keyboard.fKey.wasPressedThisFrame)
+            {
+                OnFlashlightToggle?.Invoke();
             }
 
             // 8. Bấm phím M để bật/tắt Micro (Đã sửa theo chuẩn Input System mới)
