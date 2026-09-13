@@ -1,8 +1,10 @@
-using System;
+﻿using System;
 using System.Collections;
 using UnityEngine;
 using TMPro;
 using TER.EnemyAI;
+using TER.EnemyAI.Network; 
+using Photon.Pun;
 
 namespace TER.Items
 {
@@ -31,10 +33,12 @@ namespace TER.Items
         public float shockwaveExpandSpeed = 30f;
         public float shockwaveMaxRadius = 50f;
 
+        public bool IsRadarActive => isActive;
         private bool isActive = false;
         private float pingTimer = 0f;
         private float currentPingInterval;
         private StaticDistanceEnemy[] activeEnemies;
+        private PhotonView pv;
 
         private void Awake()
         {
@@ -42,6 +46,7 @@ namespace TER.Items
             audioSource.spatialBlend = 0f;
             audioSource.playOnAwake = false;
             currentPingInterval = normalPingInterval;
+            pv = GetComponent<PhotonView>();
         }
 
         private void Start()
@@ -51,6 +56,8 @@ namespace TER.Items
 
         private void Update()
         {
+            if (pv != null && !pv.IsMine) return;
+
             HandleInput();
 
             if (isActive)
@@ -73,7 +80,7 @@ namespace TER.Items
                 }
                 else
                 {
-                    activeEnemies = FindObjectsOfType<StaticDistanceEnemy>();
+                    //activeEnemies = FindObjectsOfType<StaticDistanceEnemy>();
                     if (radarText != null)
                     {
                         radarText.text = "Initializing...";
@@ -101,6 +108,7 @@ namespace TER.Items
             OnRadarSignalBroadcast?.Invoke(true, transform.position);
         }
 
+        /*
         private void PingDistanceToPlayer()
         {
             pingTimer += Time.deltaTime;
@@ -126,6 +134,74 @@ namespace TER.Items
                     if (dist < closestDistance) closestDistance = dist;
                 }
 
+                if (closestDistance != float.MaxValue)
+                {
+                    if (radarText != null)
+                    {
+                        radarText.text = $"Closest enemy in distance: {closestDistance:F1}m";
+
+                        if (closestDistance <= 3f)
+                        {
+                            radarText.color = Color.red;
+                            currentPingInterval = redPingInterval;
+                            PlayPingSound(warningClip, 2.5f);
+                        }
+                        else if (closestDistance <= 8f)
+                        {
+                            radarText.color = Color.yellow;
+                            currentPingInterval = yellowPingInterval;
+                            PlayPingSound(warningClip, 1.5f);
+                        }
+                        else
+                        {
+                            radarText.color = Color.white;
+                            currentPingInterval = normalPingInterval;
+                            PlayPingSound(beepingClip, 1.0f);
+                        }
+                    }
+                }
+            }
+        }*/
+
+        private void PingDistanceToPlayer()
+        {
+            pingTimer += Time.deltaTime;
+
+            if (pingTimer >= currentPingInterval)
+            {
+                pingTimer = 0f;
+
+                // QUÉT TÌM CẢ 2 LOẠI QUÁI
+                var singleEnemies = FindObjectsOfType<StaticDistanceEnemy>();
+                var multiEnemies = FindObjectsOfType<StaticDistanceEnemy_Net>();
+
+                if (singleEnemies.Length == 0 && multiEnemies.Length == 0)
+                {
+                    if (radarText != null) radarText.text = "No Signal";
+                    PlayPingSound(beepingClip, 1.0f);
+                    currentPingInterval = normalPingInterval;
+                    return;
+                }
+
+                float closestDistance = float.MaxValue;
+
+                // Đo khoảng cách quái Single
+                foreach (var enemy in singleEnemies)
+                {
+                    if (enemy == null) continue;
+                    float dist = Vector3.Distance(transform.position, enemy.transform.position);
+                    if (dist < closestDistance) closestDistance = dist;
+                }
+
+                // Đo khoảng cách quái Multi
+                foreach (var enemy in multiEnemies)
+                {
+                    if (enemy == null) continue;
+                    float dist = Vector3.Distance(transform.position, enemy.transform.position);
+                    if (dist < closestDistance) closestDistance = dist;
+                }
+
+                // Hiển thị UI và Âm thanh
                 if (closestDistance != float.MaxValue)
                 {
                     if (radarText != null)

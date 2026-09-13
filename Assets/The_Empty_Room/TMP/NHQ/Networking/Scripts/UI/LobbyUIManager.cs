@@ -87,7 +87,7 @@ namespace TER.Networking.UI
             {
                 if (PhotonNetwork.IsMasterClient)
                 {
-                    PhotonNetwork.LoadLevel("TestMaze");
+                    PhotonNetwork.LoadLevel("Level_0_net");
                 }
             });
 
