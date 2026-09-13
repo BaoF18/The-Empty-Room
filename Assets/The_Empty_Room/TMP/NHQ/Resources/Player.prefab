@@ -1321,6 +1321,8 @@ GameObject:
   - component: {fileID: 8568586244956144160}
   - component: {fileID: 2906231773159200733}
   - component: {fileID: 6996131738350352255}
+  - component: {fileID: 3388549648878874973}
+  - component: {fileID: 304970001680122974}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1507,6 +1509,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c6c23234d225c343a8aff68adc75c6a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Story.StoryInspectUI
+  panelRoot: {fileID: 0}
+  tmpTitle: {fileID: 0}
+  tmpBody: {fileID: 0}
+  uiTitle: {fileID: 0}
+  uiBody: {fileID: 0}
+  createDefaultIfUnassigned: 1
 --- !u!114 &1838764257321081789
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1652,6 +1660,8 @@ MonoBehaviour:
   armAimDistance: 1
   armAimScreenOffset: {x: 0, y: 0}
   armTargetRotation: {x: 0, y: 0, z: 0}
+  holdAnimationLayer: HoldItemLayer
+  holdAnimationBlendSpeed: 6
 --- !u!114 &620586963687388857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1836,6 +1846,55 @@ MonoBehaviour:
   blindnessVolume: {fileID: 0}
   maxShake: 0.3
   maxTextShake: 20
+--- !u!114 &3388549648878874973
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10412dcfc5a02f64290f21106798d97a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.ItemDropController
+  dropPoint: {fileID: 0}
+  forwardDistance: 1.2
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  raycastStartHeight: 2
+  raycastDistance: 5
+  groundOffset: 0.05
+  dropMappings: []
+  releaseNormalizedTime: 0.5
+--- !u!114 &304970001680122974
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d2a8fe5ce8f7614f80498cee39bf2e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Flashlight.FlashlightController
+  spotLight: {fileID: 0}
+  beamOrigin: {fileID: 0}
+  range: 18
+  spotAngle: 35
+  intensity: 4.5
+  requiredItemId: flashlight
+  mustHoldItem: 1
+  maxCharge: 100
+  drainPerSecond: 8
+  minChargeToTurnOn: 4
+  hudRoot: {fileID: 0}
+  chargeSlider: {fileID: 0}
+  tmpCharge: {fileID: 0}
+  uiCharge: {fileID: 0}
+  createDefaultHud: 1
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0
