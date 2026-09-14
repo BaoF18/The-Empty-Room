@@ -2,7 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using TER.Player.Input; // Gọi hệ thống Input mới
+using UnityEngine.InputSystem;
 
 using ItemDefinition = TER.Items.ItemDefinition;
 
@@ -11,25 +11,58 @@ namespace TER.TDKHOA.Items
     [RequireComponent(typeof(Inventory))]
     public class ItemDropController : MonoBehaviour
     {
+        /// <summary>
+        /// Connects an inventory item definition to the
+        /// pickup prefab that should appear on the floor.
+        /// </summary>
         [Serializable]
         private class ItemDropMapping
         {
+            [Tooltip("The item stored in the inventory.")]
             public ItemDefinition item;
+
+            [Tooltip(
+                "The pickup prefab spawned when this item is dropped.")]
             public GameObject pickupPrefab;
         }
 
         [Header("Drop Position")]
-        [SerializeField] private Transform dropPoint;
-        [SerializeField] private float forwardDistance = 1.2f;
+
+        [Tooltip(
+            "Optional drop origin. Usually a transform near the camera.")]
+        [SerializeField]
+        private Transform dropPoint;
+
+        [Tooltip(
+            "How far in front of the player the item appears.")]
+        [SerializeField]
+        private float forwardDistance = 1.2f;
 
         [Header("Ground Placement")]
-        [SerializeField] private LayerMask groundMask = ~0;
-        [SerializeField] private float raycastStartHeight = 2f;
-        [SerializeField] private float raycastDistance = 5f;
-        [SerializeField] private float groundOffset = 0.05f;
+
+        [Tooltip("Layers that dropped items can land on.")]
+        [SerializeField]
+        private LayerMask groundMask = ~0;
+
+        [Tooltip("Height above the player used to start the downward raycast.")]
+        [SerializeField]
+        private float raycastStartHeight = 2f;
+
+        [Tooltip("Maximum distance searched below the raycast origin.")]
+        [SerializeField]
+        private float raycastDistance = 5f;
+
+        [Tooltip("Small offset that prevents the pickup from clipping into the floor.")]
+        [SerializeField]
+        private float groundOffset = 0.05f;
 
         [Header("Item Prefabs")]
-        [SerializeField] private List<ItemDropMapping> dropMappings = new List<ItemDropMapping>();
+
+        [Tooltip(
+            "Maps each ItemDefinition to its pickup prefab.")]
+        [SerializeField]
+        private List<ItemDropMapping> dropMappings =
+            new List<ItemDropMapping>();
 
         private Inventory inventory;
         private InventoryToolbarUI toolbarUI;
@@ -39,8 +72,7 @@ namespace TER.TDKHOA.Items
         private HeldItemController heldItems;
         private Coroutine dropRoutine;
 
-        private PlayerInputReader inputReader; // Khai báo máy đọc Input
-
+        private TER.Player.Input.PlayerInputReader inputReader;
         public bool IsDropping { get; private set; }
         public bool HasReleased { get; private set; }
 
@@ -51,17 +83,19 @@ namespace TER.TDKHOA.Items
             animator = GetComponentInChildren<Animator>();
             heldItems = GetComponent<HeldItemController>();
 
-            // Tìm máy đọc Input trên nhân vật
-            inputReader = GetComponentInParent<PlayerInputReader>();
-
+            // If no drop point was assigned, use the player camera.
             if (dropPoint == null)
             {
-                Camera playerCamera = GetComponentInChildren<Camera>();
-                if (playerCamera != null) dropPoint = playerCamera.transform;
+                Camera playerCamera =
+                    GetComponentInChildren<Camera>();
+
+                if (playerCamera != null)
+                    dropPoint = playerCamera.transform;
             }
+
+            inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
         }
 
-        // Bật/tắt lắng nghe phím vứt đồ
         private void OnEnable()
         {
             if (inputReader != null) inputReader.OnDropPressed += BeginDrop;
@@ -69,6 +103,7 @@ namespace TER.TDKHOA.Items
 
         private void OnDisable()
         {
+            // Nhớ gọi lại code cũ của hàm OnDisable
             if (inputReader != null) inputReader.OnDropPressed -= BeginDrop;
 
             if (dropRoutine != null) StopCoroutine(dropRoutine);
@@ -82,13 +117,27 @@ namespace TER.TDKHOA.Items
             }
         }
 
+        /*
+        private void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+
+            if (keyboard == null)
+                return;
+
+            // Drop the selected item when G is pressed.
+            if (keyboard.gKey.wasPressedThisFrame)
+                BeginDrop();
+        }
+        */
+
         private void BeginDrop()
         {
             if (IsDropping || inventory.SelectedItem == null || (heldItems != null && heldItems.IsPickingUp))
                 return;
             int layer = animator != null && animator.runtimeAnimatorController != null
                 ? animator.GetLayerIndex("DropLayer") : -1;
-            var movement = GetComponent<TER.Player.Core.PlayerMovementController>();
+            var movement = GetComponent<TER.TDKHOA.Gameplay.Modified_PlayerMovementController>();
             bool crouching = movement != null && movement.IsCrouching;
             int state = Animator.StringToHash(crouching
                 ? "DropLayer.DropItem_Crouching" : "DropLayer.DropItem_StandUp");
@@ -112,6 +161,7 @@ namespace TER.TDKHOA.Items
             animator.SetLayerWeight(layer, 1f);
             animator.CrossFadeInFixedTime(state, 0.1f, layer, 0f);
             float deadline = Time.unscaledTime + 1f;
+            // Wait until the destination state becomes current before reading its time.
             while (animator.GetCurrentAnimatorStateInfo(layer).fullPathHash != state)
             {
                 if (Time.unscaledTime >= deadline) { FinishDrop(layer); yield break; }
@@ -124,6 +174,7 @@ namespace TER.TDKHOA.Items
                 if (!releaseAttempted && info.normalizedTime >= releaseNormalizedTime)
                 {
                     releaseAttempted = true;
+                    // A slot change must never cause a different item to be dropped.
                     if (inventory.SelectedItem != item) { FinishDrop(layer); yield break; }
                     HasReleased = DropSelectedItem();
                 }
@@ -142,52 +193,138 @@ namespace TER.TDKHOA.Items
             dropRoutine = null;
         }
 
+        /*
+        private void OnDisable()
+        {
+            if (dropRoutine != null) StopCoroutine(dropRoutine);
+            dropRoutine = null;
+            IsDropping = false;
+            HasReleased = false;
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                int layer = animator.GetLayerIndex("DropLayer");
+                if (layer >= 0) animator.SetLayerWeight(layer, 0f);
+            }
+        }*/
+
         private bool DropSelectedItem()
         {
-            ItemDefinition selectedItem = inventory.SelectedItem;
-            if (selectedItem == null) return false;
+            ItemDefinition selectedItem =
+                inventory.SelectedItem;
 
-            GameObject pickupPrefab = FindPickupPrefab(selectedItem);
-            if (pickupPrefab == null) return false;
+            // Do nothing when the selected slot is empty.
+            if (selectedItem == null)
+                return false;
 
-            Transform origin = dropPoint != null ? dropPoint : transform;
+            GameObject pickupPrefab =
+                FindPickupPrefab(selectedItem);
 
-            if (!TryGetGroundPosition(origin, out Vector3 dropPosition)) return false;
-
-            GameObject droppedObject = Instantiate(pickupPrefab, dropPosition, pickupPrefab.transform.rotation);
-            if (droppedObject == null) return false;
-
-            if (!inventory.RemoveSelectedItem(out ItemDefinition removedItem))
+            // Never remove an item when its prefab
+            // cannot be found.
+            if (pickupPrefab == null)
             {
+                Debug.LogWarning(
+                    $"No drop prefab is configured for " +
+                    $"item '{selectedItem.Id}'.",
+                    this);
+
+                return false;
+            }
+
+            Transform origin =
+                dropPoint != null
+                    ? dropPoint
+                    : transform;
+
+            if (!TryGetGroundPosition(origin, out Vector3 dropPosition))
+            {
+                Debug.LogWarning(
+                    "Could not find ground in front of the player.",
+                    this);
+                return false;
+            }
+
+            // Spawn the pickup before removing the inventory
+            // item. This prevents item loss when configuration
+            // is missing.
+            GameObject droppedObject = Instantiate(
+                pickupPrefab,
+                dropPosition,
+                pickupPrefab.transform.rotation);
+
+            if (droppedObject == null)
+                return false;
+
+            // Only remove the item after spawning succeeded.
+            if (!inventory.RemoveSelectedItem(
+                out ItemDefinition removedItem))
+            {
+                // Inventory removal failed, so remove the
+                // accidentally spawned pickup.
                 Destroy(droppedObject);
                 return false;
             }
 
-            if (toolbarUI != null) toolbarUI.ShowTemporarily();
+            // Reveal the inventory UI after dropping.
+            if (toolbarUI != null)
+                toolbarUI.ShowTemporarily();
 
+            Debug.Log(
+                $"Dropped item: {removedItem.DisplayName}",
+                this);
             return true;
         }
 
-        private GameObject FindPickupPrefab(ItemDefinition item)
+        private GameObject FindPickupPrefab(
+            ItemDefinition item)
         {
-            if (item == null) return null;
+            if (item == null)
+                return null;
+
             for (int i = 0; i < dropMappings.Count; i++)
             {
-                ItemDropMapping mapping = dropMappings[i];
-                if (mapping == null || mapping.item == null || mapping.pickupPrefab == null) continue;
-                if (mapping.item.Id == item.Id) return mapping.pickupPrefab;
+                ItemDropMapping mapping =
+                    dropMappings[i];
+
+                if (mapping == null ||
+                    mapping.item == null ||
+                    mapping.pickupPrefab == null)
+                {
+                    continue;
+                }
+
+                // Compare IDs so equivalent item-definition
+                // references still resolve correctly.
+                if (mapping.item.Id == item.Id)
+                    return mapping.pickupPrefab;
             }
+
             return null;
         }
 
-        private bool TryGetGroundPosition(Transform origin, out Vector3 position)
+        private bool TryGetGroundPosition(
+            Transform origin,
+            out Vector3 position)
         {
-            Vector3 forward = Vector3.ProjectOnPlane(origin.forward, Vector3.up).normalized;
-            if (forward.sqrMagnitude < 0.001f) forward = transform.forward;
+            Vector3 forward = Vector3.ProjectOnPlane(
+                origin.forward,
+                Vector3.up).normalized;
 
-            Vector3 rayOrigin = transform.position + forward * forwardDistance + Vector3.up * raycastStartHeight;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = transform.forward;
 
-            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, raycastDistance, groundMask, QueryTriggerInteraction.Ignore))
+            Vector3 rayOrigin =
+                transform.position +
+                forward * forwardDistance +
+                Vector3.up * raycastStartHeight;
+
+            if (Physics.Raycast(
+                rayOrigin,
+                Vector3.down,
+                out RaycastHit hit,
+                raycastDistance,
+                groundMask,
+                QueryTriggerInteraction.Ignore))
             {
                 position = hit.point + hit.normal * groundOffset;
                 return true;

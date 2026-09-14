@@ -37,9 +37,9 @@
                     "name": "Interact",
                     "type": "Button",
                     "id": "852140f2-7766-474d-8707-702459ba45f3",
-                    "expectedControlType": "Button",
+                    "expectedControlType": "",
                     "processors": "",
-                    "interactions": "Hold",
+                    "interactions": "",
                     "initialStateCheck": false
                 },
                 {
@@ -64,7 +64,7 @@
                     "name": "Previous",
                     "type": "Button",
                     "id": "2776c80d-3c14-4091-8c56-d04ced07a2b0",
-                    "expectedControlType": "",
+                    "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
@@ -97,36 +97,45 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Radar",
+                    "name": "Drop",
                     "type": "Button",
-                    "id": "c7d71e5f-c33d-4674-a4c4-4883aea85f9e",
+                    "id": "ef564ef2-0903-4ca2-b10b-9bd979733a7a",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Sensory",
+                    "name": "RadarToggle",
                     "type": "Button",
-                    "id": "e2368433-fdb6-4847-a245-8cd63449978f",
+                    "id": "cd050f36-2a33-4ad3-892c-97261be2d5e5",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Flashlight",
+                    "name": "SensoryHold",
                     "type": "Button",
-                    "id": "d916ef56-9d16-4b43-9798-c02968041f40",
+                    "id": "eeb1d72a-07e8-46e4-8843-802785756789",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Mute",
+                    "name": "FlashlightToggle",
                     "type": "Button",
-                    "id": "8c88d617-6b29-458a-992f-7ab8b0b97f45",
+                    "id": "18623b2c-0669-4175-bfed-7360f408cc65",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "MuteToggle",
+                    "type": "Button",
+                    "id": "932fc4d7-f117-4f57-aa0c-8c9056f671ce",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -135,70 +144,7 @@
                 {
                     "name": "Cancel",
                     "type": "Button",
-                    "id": "d2f59ab2-146c-4047-b2dd-90ff26cb1870",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Drop",
-                    "type": "Button",
-                    "id": "2b6d492a-f48d-4c7a-92ff-6144ecf2b37b",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Hotbar1",
-                    "type": "Button",
-                    "id": "a594ea3b-b3a4-47dd-a4e7-b22687d8df0f",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Hotbar2",
-                    "type": "Button",
-                    "id": "c6884ac1-c9cc-4ca0-9b44-cab94fe1859c",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Hotbar3",
-                    "type": "Button",
-                    "id": "5b6745c8-257b-4b2e-bb8a-8949372417cc",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Hotbar4",
-                    "type": "Button",
-                    "id": "e8bbc76d-650e-430b-8180-e7e116573b4d",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Hotbar5",
-                    "type": "Button",
-                    "id": "43c8a2c4-81a9-4dd5-9167-bdfc67b40786",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Hotbar6",
-                    "type": "Button",
-                    "id": "4785338f-7b23-486d-a3c4-3c41d8d1ee59",
+                    "id": "768c8166-38d4-43a2-a7d0-ae62e6ef0f0d",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -626,40 +572,7 @@
                 },
                 {
                     "name": "",
-                    "id": "2f328d9f-4492-423c-93b4-daf128f4ebd0",
-                    "path": "<Keyboard>/m",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard&Mouse",
-                    "action": "Mute",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "6e8e539c-584c-404b-bebc-35dad979bb9b",
-                    "path": "<Keyboard>/r",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard&Mouse",
-                    "action": "Radar",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "aaf37c99-e243-4d54-8729-0bf5d1400d91",
-                    "path": "<Keyboard>/f",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard&Mouse",
-                    "action": "Flashlight",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "278540f4-f71c-44b9-90b7-389875c75b91",
+                    "id": "d979952e-4c25-4bf9-90e6-92aeaca5311c",
                     "path": "<Keyboard>/g",
                     "interactions": "",
                     "processors": "",
@@ -670,67 +583,45 @@
                 },
                 {
                     "name": "",
-                    "id": "777f9c61-fbc1-4c14-ac1d-50d8f0bf74b6",
-                    "path": "<Keyboard>/1",
+                    "id": "2846ee56-f908-413b-85ac-b93580bfc634",
+                    "path": "<Keyboard>/r",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Hotbar1",
+                    "action": "RadarToggle",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
                 {
                     "name": "",
-                    "id": "106c7e46-8d6c-4596-935a-ce55ec40b481",
-                    "path": "<Keyboard>/2",
+                    "id": "c6ca3788-b26e-482a-8475-2e0508008577",
+                    "path": "<Keyboard>/f",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Hotbar2",
+                    "action": "FlashlightToggle",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
                 {
                     "name": "",
-                    "id": "db8333b1-cd31-4f44-a3f1-a44c4befeb3c",
-                    "path": "<Keyboard>/3",
+                    "id": "4c7b1811-f638-4f7f-8232-b69ae9b53969",
+                    "path": "<Keyboard>/m",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Hotbar3",
+                    "action": "MuteToggle",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
                 {
                     "name": "",
-                    "id": "0fd78981-74d5-4a6f-be62-ac58754e320c",
-                    "path": "<Keyboard>/4",
+                    "id": "f9bfc301-05b8-408a-b51b-1a8ff3600e74",
+                    "path": "<Keyboard>/t",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "Hotbar4",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "f80b1f97-d4a5-45c5-b86b-b4e59ff23e0a",
-                    "path": "<Keyboard>/5",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Hotbar5",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "927a1530-a030-4d9d-b1d6-d55732874276",
-                    "path": "<Keyboard>/6",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Hotbar6",
+                    "action": "SensoryHold",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

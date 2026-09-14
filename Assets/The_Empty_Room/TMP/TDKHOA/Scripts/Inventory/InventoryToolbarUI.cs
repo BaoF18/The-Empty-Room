@@ -3,7 +3,6 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TER.Player.Input; // Gọi hệ thống Input mới
 
 namespace TER.TDKHOA.Items
 {
@@ -32,14 +31,16 @@ namespace TER.TDKHOA.Items
         private int lastItemCount;
         private bool isReady;
 
-        private PlayerInputReader inputReader;
+        // --- TRẠM THU PHÁT INPUT ---
+        private TER.Player.Input.PlayerInputReader inputReader;
 
         private void Awake()
         {
             inventory = GetComponent<Inventory>();
-            inputReader = GetComponentInParent<PlayerInputReader>(); // Tìm máy đọc phím
+            inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
 
             Photon.Pun.PhotonView view = GetComponent<Photon.Pun.PhotonView>();
+
             if (view != null && !view.IsMine)
             {
                 enabled = false;
@@ -49,15 +50,23 @@ namespace TER.TDKHOA.Items
             TryInitialize();
         }
 
-        // Bật/tắt lắng nghe phím chọn ô 1->6
+        // --- LẮNG NGHE SỰ KIỆN TỪ TRẠM INPUT ---
         private void OnEnable()
         {
-            if (inputReader != null) inputReader.OnHotbarSelected += Select;
+            if (inputReader != null)
+            {
+                inputReader.OnPreviousPressed += SelectPreviousSlot;
+                inputReader.OnNextPressed += SelectNextSlot;
+            }
         }
 
         private void OnDisable()
         {
-            if (inputReader != null) inputReader.OnHotbarSelected -= Select;
+            if (inputReader != null)
+            {
+                inputReader.OnPreviousPressed -= SelectPreviousSlot;
+                inputReader.OnNextPressed -= SelectNextSlot;
+            }
         }
 
         private void Update()
@@ -68,7 +77,7 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            // (Hệ thống cũ ReadNumberKeys đã bị tháo bỏ, giờ điều khiển hoàn toàn bằng Event)
+            // ĐÃ XÓA HÀM ReadNumberKeys() CŨ Ở ĐÂY VÌ ĐÃ DÙNG EVENT Ở TRÊN
 
             if (CreateSnapshot() != lastSnapshot)
             {
@@ -80,9 +89,38 @@ namespace TER.TDKHOA.Items
             }
         }
 
+        // --- LOGIC LƯỚT TÚI ĐỒ (CYCLING) KIỂU MỚI ---
+        private void SelectPreviousSlot()
+        {
+            if (!isReady) return;
+            int newIndex = inventory.SelectedSlot - 1;
+            if (newIndex < 0) newIndex = SlotCount - 1; // Nếu lùi quá ô 0 thì vòng xuống ô cuối cùng
+            Select(newIndex);
+        }
+
+        private void SelectNextSlot()
+        {
+            if (!isReady) return;
+            int newIndex = inventory.SelectedSlot + 1;
+            if (newIndex >= SlotCount) newIndex = 0; // Nếu tiến quá ô cuối thì vòng lại ô 0
+            Select(newIndex);
+        }
+
+        private void Select(int index)
+        {
+            if (index == inventory.SelectedSlot)
+                return;
+
+            inventory.SelectSlot(index);
+            Refresh();
+            RevealTemporarily();
+        }
+
         private void TryInitialize()
         {
-            if (!FindSceneToolbar()) return;
+            if (!FindSceneToolbar())
+                return;
+
             isReady = true;
             Refresh();
             lastItemCount = inventory.Items.Count;
@@ -96,10 +134,14 @@ namespace TER.TDKHOA.Items
                 GameObject canvas = GameObject.Find("InventoryCanvas");
                 if (canvas != null) toolbar = canvas.transform.Find("Toolbar");
             }
+
             if (toolbar == null) return false;
 
             canvasGroup = toolbar.GetComponent<CanvasGroup>();
-            if (canvasGroup == null) canvasGroup = toolbar.gameObject.AddComponent<CanvasGroup>();
+            if (canvasGroup == null)
+            {
+                canvasGroup = toolbar.gameObject.AddComponent<CanvasGroup>();
+            }
 
             for (int i = 0; i < SlotCount; i++)
             {
@@ -114,17 +156,11 @@ namespace TER.TDKHOA.Items
                 labels[i] = label != null ? label.GetComponent<TMP_Text>() : null;
 
                 if (backgrounds[i] == null || labels[i] == null) return false;
+
                 normalColors[i] = backgrounds[i].color;
             }
-            return true;
-        }
 
-        private void Select(int index)
-        {
-            if (index == inventory.SelectedSlot) return;
-            inventory.SelectSlot(index);
-            Refresh();
-            RevealTemporarily();
+            return true;
         }
 
         private void Refresh()
@@ -165,6 +201,7 @@ namespace TER.TDKHOA.Items
             canvasGroup.blocksRaycasts = true;
 
             yield return new WaitForSeconds(visibleDuration);
+
             float elapsed = 0f;
             while (elapsed < fadeDuration)
             {
@@ -172,6 +209,7 @@ namespace TER.TDKHOA.Items
                 canvasGroup.alpha = 1f - Mathf.Clamp01(elapsed / fadeDuration);
                 yield return null;
             }
+
             HideImmediately();
             fadeRoutine = null;
         }
@@ -180,10 +218,12 @@ namespace TER.TDKHOA.Items
         {
             StringBuilder builder = new StringBuilder().Append(inventory.SelectedSlot).Append('|');
             int count = Mathf.Min(inventory.Items.Count, SlotCount);
+
             for (int i = 0; i < count; i++)
             {
                 builder.Append(inventory.Items[i] != null ? inventory.Items[i].Id : string.Empty).Append('|');
             }
+
             return builder.ToString();
         }
 
@@ -191,6 +231,7 @@ namespace TER.TDKHOA.Items
         {
             if (!isReady) TryInitialize();
             if (!isReady) return;
+
             Refresh();
             RevealTemporarily();
         }

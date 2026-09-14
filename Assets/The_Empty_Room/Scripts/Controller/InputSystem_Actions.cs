@@ -123,9 +123,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""name"": ""Interact"",
                     ""type"": ""Button"",
                     ""id"": ""852140f2-7766-474d-8707-702459ba45f3"",
-                    ""expectedControlType"": ""Button"",
+                    ""expectedControlType"": """",
                     ""processors"": """",
-                    ""interactions"": ""Hold"",
+                    ""interactions"": """",
                     ""initialStateCheck"": false
                 },
                 {
@@ -150,7 +150,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""name"": ""Previous"",
                     ""type"": ""Button"",
                     ""id"": ""2776c80d-3c14-4091-8c56-d04ced07a2b0"",
-                    ""expectedControlType"": """",
+                    ""expectedControlType"": ""Button"",
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
@@ -183,36 +183,45 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""initialStateCheck"": false
                 },
                 {
-                    ""name"": ""Radar"",
+                    ""name"": ""Drop"",
                     ""type"": ""Button"",
-                    ""id"": ""c7d71e5f-c33d-4674-a4c4-4883aea85f9e"",
+                    ""id"": ""ef564ef2-0903-4ca2-b10b-9bd979733a7a"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
                 },
                 {
-                    ""name"": ""Sensory"",
+                    ""name"": ""RadarToggle"",
                     ""type"": ""Button"",
-                    ""id"": ""e2368433-fdb6-4847-a245-8cd63449978f"",
+                    ""id"": ""cd050f36-2a33-4ad3-892c-97261be2d5e5"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
                 },
                 {
-                    ""name"": ""Flashlight"",
+                    ""name"": ""SensoryHold"",
                     ""type"": ""Button"",
-                    ""id"": ""d916ef56-9d16-4b43-9798-c02968041f40"",
+                    ""id"": ""eeb1d72a-07e8-46e4-8843-802785756789"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
                 },
                 {
-                    ""name"": ""Mute"",
+                    ""name"": ""FlashlightToggle"",
                     ""type"": ""Button"",
-                    ""id"": ""8c88d617-6b29-458a-992f-7ab8b0b97f45"",
+                    ""id"": ""18623b2c-0669-4175-bfed-7360f408cc65"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""MuteToggle"",
+                    ""type"": ""Button"",
+                    ""id"": ""932fc4d7-f117-4f57-aa0c-8c9056f671ce"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
@@ -221,70 +230,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                 {
                     ""name"": ""Cancel"",
                     ""type"": ""Button"",
-                    ""id"": ""d2f59ab2-146c-4047-b2dd-90ff26cb1870"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Drop"",
-                    ""type"": ""Button"",
-                    ""id"": ""2b6d492a-f48d-4c7a-92ff-6144ecf2b37b"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Hotbar1"",
-                    ""type"": ""Button"",
-                    ""id"": ""a594ea3b-b3a4-47dd-a4e7-b22687d8df0f"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Hotbar2"",
-                    ""type"": ""Button"",
-                    ""id"": ""c6884ac1-c9cc-4ca0-9b44-cab94fe1859c"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Hotbar3"",
-                    ""type"": ""Button"",
-                    ""id"": ""5b6745c8-257b-4b2e-bb8a-8949372417cc"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Hotbar4"",
-                    ""type"": ""Button"",
-                    ""id"": ""e8bbc76d-650e-430b-8180-e7e116573b4d"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Hotbar5"",
-                    ""type"": ""Button"",
-                    ""id"": ""43c8a2c4-81a9-4dd5-9167-bdfc67b40786"",
-                    ""expectedControlType"": """",
-                    ""processors"": """",
-                    ""interactions"": """",
-                    ""initialStateCheck"": false
-                },
-                {
-                    ""name"": ""Hotbar6"",
-                    ""type"": ""Button"",
-                    ""id"": ""4785338f-7b23-486d-a3c4-3c41d8d1ee59"",
+                    ""id"": ""768c8166-38d4-43a2-a7d0-ae62e6ef0f0d"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
@@ -712,40 +658,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                 },
                 {
                     ""name"": """",
-                    ""id"": ""2f328d9f-4492-423c-93b4-daf128f4ebd0"",
-                    ""path"": ""<Keyboard>/m"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": "";Keyboard&Mouse"",
-                    ""action"": ""Mute"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""6e8e539c-584c-404b-bebc-35dad979bb9b"",
-                    ""path"": ""<Keyboard>/r"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": "";Keyboard&Mouse"",
-                    ""action"": ""Radar"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""aaf37c99-e243-4d54-8729-0bf5d1400d91"",
-                    ""path"": ""<Keyboard>/f"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": "";Keyboard&Mouse"",
-                    ""action"": ""Flashlight"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""278540f4-f71c-44b9-90b7-389875c75b91"",
+                    ""id"": ""d979952e-4c25-4bf9-90e6-92aeaca5311c"",
                     ""path"": ""<Keyboard>/g"",
                     ""interactions"": """",
                     ""processors"": """",
@@ -756,67 +669,45 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                 },
                 {
                     ""name"": """",
-                    ""id"": ""777f9c61-fbc1-4c14-ac1d-50d8f0bf74b6"",
-                    ""path"": ""<Keyboard>/1"",
+                    ""id"": ""2846ee56-f908-413b-85ac-b93580bfc634"",
+                    ""path"": ""<Keyboard>/r"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
-                    ""action"": ""Hotbar1"",
+                    ""action"": ""RadarToggle"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
                 {
                     ""name"": """",
-                    ""id"": ""106c7e46-8d6c-4596-935a-ce55ec40b481"",
-                    ""path"": ""<Keyboard>/2"",
+                    ""id"": ""c6ca3788-b26e-482a-8475-2e0508008577"",
+                    ""path"": ""<Keyboard>/f"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
-                    ""action"": ""Hotbar2"",
+                    ""action"": ""FlashlightToggle"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
                 {
                     ""name"": """",
-                    ""id"": ""db8333b1-cd31-4f44-a3f1-a44c4befeb3c"",
-                    ""path"": ""<Keyboard>/3"",
+                    ""id"": ""4c7b1811-f638-4f7f-8232-b69ae9b53969"",
+                    ""path"": ""<Keyboard>/m"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
-                    ""action"": ""Hotbar3"",
+                    ""action"": ""MuteToggle"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
                 {
                     ""name"": """",
-                    ""id"": ""0fd78981-74d5-4a6f-be62-ac58754e320c"",
-                    ""path"": ""<Keyboard>/4"",
+                    ""id"": ""f9bfc301-05b8-408a-b51b-1a8ff3600e74"",
+                    ""path"": ""<Keyboard>/t"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
-                    ""action"": ""Hotbar4"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""f80b1f97-d4a5-45c5-b86b-b4e59ff23e0a"",
-                    ""path"": ""<Keyboard>/5"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": """",
-                    ""action"": ""Hotbar5"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""927a1530-a030-4d9d-b1d6-d55732874276"",
-                    ""path"": ""<Keyboard>/6"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": """",
-                    ""action"": ""Hotbar6"",
+                    ""action"": ""SensoryHold"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -1414,18 +1305,12 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         m_Player_Next = m_Player.FindAction("Next", throwIfNotFound: true);
         m_Player_Sprint = m_Player.FindAction("Sprint", throwIfNotFound: true);
         m_Player_SwitchScreen = m_Player.FindAction("SwitchScreen", throwIfNotFound: true);
-        m_Player_Radar = m_Player.FindAction("Radar", throwIfNotFound: true);
-        m_Player_Sensory = m_Player.FindAction("Sensory", throwIfNotFound: true);
-        m_Player_Flashlight = m_Player.FindAction("Flashlight", throwIfNotFound: true);
-        m_Player_Mute = m_Player.FindAction("Mute", throwIfNotFound: true);
-        m_Player_Cancel = m_Player.FindAction("Cancel", throwIfNotFound: true);
         m_Player_Drop = m_Player.FindAction("Drop", throwIfNotFound: true);
-        m_Player_Hotbar1 = m_Player.FindAction("Hotbar1", throwIfNotFound: true);
-        m_Player_Hotbar2 = m_Player.FindAction("Hotbar2", throwIfNotFound: true);
-        m_Player_Hotbar3 = m_Player.FindAction("Hotbar3", throwIfNotFound: true);
-        m_Player_Hotbar4 = m_Player.FindAction("Hotbar4", throwIfNotFound: true);
-        m_Player_Hotbar5 = m_Player.FindAction("Hotbar5", throwIfNotFound: true);
-        m_Player_Hotbar6 = m_Player.FindAction("Hotbar6", throwIfNotFound: true);
+        m_Player_RadarToggle = m_Player.FindAction("RadarToggle", throwIfNotFound: true);
+        m_Player_SensoryHold = m_Player.FindAction("SensoryHold", throwIfNotFound: true);
+        m_Player_FlashlightToggle = m_Player.FindAction("FlashlightToggle", throwIfNotFound: true);
+        m_Player_MuteToggle = m_Player.FindAction("MuteToggle", throwIfNotFound: true);
+        m_Player_Cancel = m_Player.FindAction("Cancel", throwIfNotFound: true);
         // UI
         m_UI = asset.FindActionMap("UI", throwIfNotFound: true);
         m_UI_Navigate = m_UI.FindAction("Navigate", throwIfNotFound: true);
@@ -1529,18 +1414,12 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_Next;
     private readonly InputAction m_Player_Sprint;
     private readonly InputAction m_Player_SwitchScreen;
-    private readonly InputAction m_Player_Radar;
-    private readonly InputAction m_Player_Sensory;
-    private readonly InputAction m_Player_Flashlight;
-    private readonly InputAction m_Player_Mute;
-    private readonly InputAction m_Player_Cancel;
     private readonly InputAction m_Player_Drop;
-    private readonly InputAction m_Player_Hotbar1;
-    private readonly InputAction m_Player_Hotbar2;
-    private readonly InputAction m_Player_Hotbar3;
-    private readonly InputAction m_Player_Hotbar4;
-    private readonly InputAction m_Player_Hotbar5;
-    private readonly InputAction m_Player_Hotbar6;
+    private readonly InputAction m_Player_RadarToggle;
+    private readonly InputAction m_Player_SensoryHold;
+    private readonly InputAction m_Player_FlashlightToggle;
+    private readonly InputAction m_Player_MuteToggle;
+    private readonly InputAction m_Player_Cancel;
     /// <summary>
     /// Provides access to input actions defined in input action map "Player".
     /// </summary>
@@ -1593,53 +1472,29 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @SwitchScreen => m_Wrapper.m_Player_SwitchScreen;
         /// <summary>
-        /// Provides access to the underlying input action "Player/Radar".
-        /// </summary>
-        public InputAction @Radar => m_Wrapper.m_Player_Radar;
-        /// <summary>
-        /// Provides access to the underlying input action "Player/Sensory".
-        /// </summary>
-        public InputAction @Sensory => m_Wrapper.m_Player_Sensory;
-        /// <summary>
-        /// Provides access to the underlying input action "Player/Flashlight".
-        /// </summary>
-        public InputAction @Flashlight => m_Wrapper.m_Player_Flashlight;
-        /// <summary>
-        /// Provides access to the underlying input action "Player/Mute".
-        /// </summary>
-        public InputAction @Mute => m_Wrapper.m_Player_Mute;
-        /// <summary>
-        /// Provides access to the underlying input action "Player/Cancel".
-        /// </summary>
-        public InputAction @Cancel => m_Wrapper.m_Player_Cancel;
-        /// <summary>
         /// Provides access to the underlying input action "Player/Drop".
         /// </summary>
         public InputAction @Drop => m_Wrapper.m_Player_Drop;
         /// <summary>
-        /// Provides access to the underlying input action "Player/Hotbar1".
+        /// Provides access to the underlying input action "Player/RadarToggle".
         /// </summary>
-        public InputAction @Hotbar1 => m_Wrapper.m_Player_Hotbar1;
+        public InputAction @RadarToggle => m_Wrapper.m_Player_RadarToggle;
         /// <summary>
-        /// Provides access to the underlying input action "Player/Hotbar2".
+        /// Provides access to the underlying input action "Player/SensoryHold".
         /// </summary>
-        public InputAction @Hotbar2 => m_Wrapper.m_Player_Hotbar2;
+        public InputAction @SensoryHold => m_Wrapper.m_Player_SensoryHold;
         /// <summary>
-        /// Provides access to the underlying input action "Player/Hotbar3".
+        /// Provides access to the underlying input action "Player/FlashlightToggle".
         /// </summary>
-        public InputAction @Hotbar3 => m_Wrapper.m_Player_Hotbar3;
+        public InputAction @FlashlightToggle => m_Wrapper.m_Player_FlashlightToggle;
         /// <summary>
-        /// Provides access to the underlying input action "Player/Hotbar4".
+        /// Provides access to the underlying input action "Player/MuteToggle".
         /// </summary>
-        public InputAction @Hotbar4 => m_Wrapper.m_Player_Hotbar4;
+        public InputAction @MuteToggle => m_Wrapper.m_Player_MuteToggle;
         /// <summary>
-        /// Provides access to the underlying input action "Player/Hotbar5".
+        /// Provides access to the underlying input action "Player/Cancel".
         /// </summary>
-        public InputAction @Hotbar5 => m_Wrapper.m_Player_Hotbar5;
-        /// <summary>
-        /// Provides access to the underlying input action "Player/Hotbar6".
-        /// </summary>
-        public InputAction @Hotbar6 => m_Wrapper.m_Player_Hotbar6;
+        public InputAction @Cancel => m_Wrapper.m_Player_Cancel;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -1696,42 +1551,24 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @SwitchScreen.started += instance.OnSwitchScreen;
             @SwitchScreen.performed += instance.OnSwitchScreen;
             @SwitchScreen.canceled += instance.OnSwitchScreen;
-            @Radar.started += instance.OnRadar;
-            @Radar.performed += instance.OnRadar;
-            @Radar.canceled += instance.OnRadar;
-            @Sensory.started += instance.OnSensory;
-            @Sensory.performed += instance.OnSensory;
-            @Sensory.canceled += instance.OnSensory;
-            @Flashlight.started += instance.OnFlashlight;
-            @Flashlight.performed += instance.OnFlashlight;
-            @Flashlight.canceled += instance.OnFlashlight;
-            @Mute.started += instance.OnMute;
-            @Mute.performed += instance.OnMute;
-            @Mute.canceled += instance.OnMute;
-            @Cancel.started += instance.OnCancel;
-            @Cancel.performed += instance.OnCancel;
-            @Cancel.canceled += instance.OnCancel;
             @Drop.started += instance.OnDrop;
             @Drop.performed += instance.OnDrop;
             @Drop.canceled += instance.OnDrop;
-            @Hotbar1.started += instance.OnHotbar1;
-            @Hotbar1.performed += instance.OnHotbar1;
-            @Hotbar1.canceled += instance.OnHotbar1;
-            @Hotbar2.started += instance.OnHotbar2;
-            @Hotbar2.performed += instance.OnHotbar2;
-            @Hotbar2.canceled += instance.OnHotbar2;
-            @Hotbar3.started += instance.OnHotbar3;
-            @Hotbar3.performed += instance.OnHotbar3;
-            @Hotbar3.canceled += instance.OnHotbar3;
-            @Hotbar4.started += instance.OnHotbar4;
-            @Hotbar4.performed += instance.OnHotbar4;
-            @Hotbar4.canceled += instance.OnHotbar4;
-            @Hotbar5.started += instance.OnHotbar5;
-            @Hotbar5.performed += instance.OnHotbar5;
-            @Hotbar5.canceled += instance.OnHotbar5;
-            @Hotbar6.started += instance.OnHotbar6;
-            @Hotbar6.performed += instance.OnHotbar6;
-            @Hotbar6.canceled += instance.OnHotbar6;
+            @RadarToggle.started += instance.OnRadarToggle;
+            @RadarToggle.performed += instance.OnRadarToggle;
+            @RadarToggle.canceled += instance.OnRadarToggle;
+            @SensoryHold.started += instance.OnSensoryHold;
+            @SensoryHold.performed += instance.OnSensoryHold;
+            @SensoryHold.canceled += instance.OnSensoryHold;
+            @FlashlightToggle.started += instance.OnFlashlightToggle;
+            @FlashlightToggle.performed += instance.OnFlashlightToggle;
+            @FlashlightToggle.canceled += instance.OnFlashlightToggle;
+            @MuteToggle.started += instance.OnMuteToggle;
+            @MuteToggle.performed += instance.OnMuteToggle;
+            @MuteToggle.canceled += instance.OnMuteToggle;
+            @Cancel.started += instance.OnCancel;
+            @Cancel.performed += instance.OnCancel;
+            @Cancel.canceled += instance.OnCancel;
         }
 
         /// <summary>
@@ -1773,42 +1610,24 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @SwitchScreen.started -= instance.OnSwitchScreen;
             @SwitchScreen.performed -= instance.OnSwitchScreen;
             @SwitchScreen.canceled -= instance.OnSwitchScreen;
-            @Radar.started -= instance.OnRadar;
-            @Radar.performed -= instance.OnRadar;
-            @Radar.canceled -= instance.OnRadar;
-            @Sensory.started -= instance.OnSensory;
-            @Sensory.performed -= instance.OnSensory;
-            @Sensory.canceled -= instance.OnSensory;
-            @Flashlight.started -= instance.OnFlashlight;
-            @Flashlight.performed -= instance.OnFlashlight;
-            @Flashlight.canceled -= instance.OnFlashlight;
-            @Mute.started -= instance.OnMute;
-            @Mute.performed -= instance.OnMute;
-            @Mute.canceled -= instance.OnMute;
-            @Cancel.started -= instance.OnCancel;
-            @Cancel.performed -= instance.OnCancel;
-            @Cancel.canceled -= instance.OnCancel;
             @Drop.started -= instance.OnDrop;
             @Drop.performed -= instance.OnDrop;
             @Drop.canceled -= instance.OnDrop;
-            @Hotbar1.started -= instance.OnHotbar1;
-            @Hotbar1.performed -= instance.OnHotbar1;
-            @Hotbar1.canceled -= instance.OnHotbar1;
-            @Hotbar2.started -= instance.OnHotbar2;
-            @Hotbar2.performed -= instance.OnHotbar2;
-            @Hotbar2.canceled -= instance.OnHotbar2;
-            @Hotbar3.started -= instance.OnHotbar3;
-            @Hotbar3.performed -= instance.OnHotbar3;
-            @Hotbar3.canceled -= instance.OnHotbar3;
-            @Hotbar4.started -= instance.OnHotbar4;
-            @Hotbar4.performed -= instance.OnHotbar4;
-            @Hotbar4.canceled -= instance.OnHotbar4;
-            @Hotbar5.started -= instance.OnHotbar5;
-            @Hotbar5.performed -= instance.OnHotbar5;
-            @Hotbar5.canceled -= instance.OnHotbar5;
-            @Hotbar6.started -= instance.OnHotbar6;
-            @Hotbar6.performed -= instance.OnHotbar6;
-            @Hotbar6.canceled -= instance.OnHotbar6;
+            @RadarToggle.started -= instance.OnRadarToggle;
+            @RadarToggle.performed -= instance.OnRadarToggle;
+            @RadarToggle.canceled -= instance.OnRadarToggle;
+            @SensoryHold.started -= instance.OnSensoryHold;
+            @SensoryHold.performed -= instance.OnSensoryHold;
+            @SensoryHold.canceled -= instance.OnSensoryHold;
+            @FlashlightToggle.started -= instance.OnFlashlightToggle;
+            @FlashlightToggle.performed -= instance.OnFlashlightToggle;
+            @FlashlightToggle.canceled -= instance.OnFlashlightToggle;
+            @MuteToggle.started -= instance.OnMuteToggle;
+            @MuteToggle.performed -= instance.OnMuteToggle;
+            @MuteToggle.canceled -= instance.OnMuteToggle;
+            @Cancel.started -= instance.OnCancel;
+            @Cancel.performed -= instance.OnCancel;
+            @Cancel.canceled -= instance.OnCancel;
         }
 
         /// <summary>
@@ -2180,41 +1999,6 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnSwitchScreen(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Radar" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
-        /// </summary>
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnRadar(InputAction.CallbackContext context);
-        /// <summary>
-        /// Method invoked when associated input action "Sensory" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
-        /// </summary>
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnSensory(InputAction.CallbackContext context);
-        /// <summary>
-        /// Method invoked when associated input action "Flashlight" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
-        /// </summary>
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnFlashlight(InputAction.CallbackContext context);
-        /// <summary>
-        /// Method invoked when associated input action "Mute" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
-        /// </summary>
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnMute(InputAction.CallbackContext context);
-        /// <summary>
-        /// Method invoked when associated input action "Cancel" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
-        /// </summary>
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnCancel(InputAction.CallbackContext context);
-        /// <summary>
         /// Method invoked when associated input action "Drop" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
@@ -2222,47 +2006,40 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnDrop(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Hotbar1" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "RadarToggle" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnHotbar1(InputAction.CallbackContext context);
+        void OnRadarToggle(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Hotbar2" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "SensoryHold" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnHotbar2(InputAction.CallbackContext context);
+        void OnSensoryHold(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Hotbar3" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "FlashlightToggle" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnHotbar3(InputAction.CallbackContext context);
+        void OnFlashlightToggle(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Hotbar4" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "MuteToggle" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnHotbar4(InputAction.CallbackContext context);
+        void OnMuteToggle(InputAction.CallbackContext context);
         /// <summary>
-        /// Method invoked when associated input action "Hotbar5" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// Method invoked when associated input action "Cancel" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>
         /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnHotbar5(InputAction.CallbackContext context);
-        /// <summary>
-        /// Method invoked when associated input action "Hotbar6" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
-        /// </summary>
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
-        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
-        void OnHotbar6(InputAction.CallbackContext context);
+        void OnCancel(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "UI" which allows adding and removing callbacks.

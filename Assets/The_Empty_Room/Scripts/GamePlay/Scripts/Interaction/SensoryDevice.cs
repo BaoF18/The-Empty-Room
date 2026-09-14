@@ -1,8 +1,7 @@
+using UnityEngine;
+using TMPro;
 using TER.EnemyAI;
 using TER.EnemyAI.Network;
-using TER.Player.Input;
-using TMPro;
-using UnityEngine;
 
 namespace TER.PlayerSystems
 {
@@ -28,12 +27,10 @@ namespace TER.PlayerSystems
         private bool isBorrowing = false;
         private bool isPenaltyActive = false;
 
-        private PlayerInputReader inputReader;
-        private bool wasSensoryHolding = false;
-        /*
+        private TER.Player.Input.PlayerInputReader inputReader;
+
         private void Awake()
         {
-            inputReader = GetComponentInParent<PlayerInputReader>();
             if (playerCam != null)
             {
                 originalCamLocalPos = playerCam.transform.localPosition;
@@ -45,24 +42,8 @@ namespace TER.PlayerSystems
                 originalTextPos = lookAwayText.rectTransform.anchoredPosition;
                 lookAwayText.gameObject.SetActive(false);
             }
-        }*/
 
-        private void Awake()
-        {
-            if (playerCam == null) playerCam = Camera.main;
-
-            if (playerCam != null)
-            {
-                originalCamLocalPos = playerCam.transform.localPosition;
-                originalCamLocalRot = playerCam.transform.localRotation;
-                originalCamParent = playerCam.transform.parent;
-            }
-
-            if (lookAwayText != null)
-            {
-                originalTextPos = lookAwayText.rectTransform.anchoredPosition;
-                lookAwayText.gameObject.SetActive(false);
-            }
+            inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
         }
 
         private void OnEnable()
@@ -79,17 +60,10 @@ namespace TER.PlayerSystems
 
         private void Update()
         {
+            bool wantsToBorrow = inputReader != null && inputReader.IsSensoryHolding;
 
-            if (inputReader != null)
-            {
-                bool isHolding = inputReader.IsSensoryHolding;
-                if (isHolding && !wasSensoryHolding) StartBorrowing();
-                if (!isHolding && wasSensoryHolding) StopBorrowing();
-                wasSensoryHolding = isHolding;
-            }
-
-            //if (Input.GetKeyDown(holdKey)) StartBorrowing();
-            //if (Input.GetKeyUp(holdKey)) StopBorrowing();
+            if (wantsToBorrow && !isBorrowing) StartBorrowing();
+            if (!wantsToBorrow && isBorrowing) StopBorrowing();
 
             /*
             if (isBorrowing && currentEnemy != null)
