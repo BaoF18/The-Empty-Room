@@ -17,6 +17,18 @@ public class ElevatorTransition : MonoBehaviour
     [Header("Custom Trigger Assign")]
     [SerializeField] private Collider triggerCollider;
 
+    [Header("Elevator Audio Settings")]
+    [SerializeField] private AudioSource elevatorAudioSource;
+
+    [Header("Door Close Audio Config")]
+    [SerializeField] private AudioClip doorCloseSound;
+    [SerializeField] private AudioType doorCloseAudioType = AudioType.SFX; // Dropdown chọn loại âm thanh
+
+    [Header("Elevator Loop Audio Config")]
+    [SerializeField] private AudioClip elevatorMovingLoopSound;
+    [SerializeField] private AudioType movingLoopAudioType = AudioType.SFX; // Dropdown chọn loại âm thanh
+    [SerializeField] private float movingSoundDuration = 3.0f;
+
     private bool isTransitioning = false;
 
     private void Awake()
@@ -25,7 +37,6 @@ public class ElevatorTransition : MonoBehaviour
         {
             triggerCollider.isTrigger = true;
 
-            // Tự động gắn/kiểm tra component chuyển tiếp sự kiện từ TriggerCollider về script này
             ElevatorTriggerListener listener = triggerCollider.gameObject.GetComponent<ElevatorTriggerListener>();
             if (listener == null)
             {
@@ -39,7 +50,6 @@ public class ElevatorTransition : MonoBehaviour
         }
     }
 
-    // Hàm nhận sự kiện va chạm được chuyển tiếp từ TriggerCollider
     public void OnPlayerEnterTrigger(Collider other)
     {
         if (isTransitioning) return;
@@ -53,6 +63,16 @@ public class ElevatorTransition : MonoBehaviour
     private IEnumerator ElevatorSequence()
     {
         isTransitioning = true;
+
+        // 1. Phát âm thanh đóng cửa dựa trên AudioType đã chọn từ Dropdown
+        if (elevatorAudioSource != null && doorCloseSound != null)
+        {
+            float closeVolume = AudioManager.Instance != null
+                ? AudioManager.Instance.GetFinalVolume(doorCloseAudioType)
+                : 1.0f;
+
+            elevatorAudioSource.PlayOneShot(doorCloseSound, closeVolume);
+        }
 
         // Tính toán vị trí đóng cửa
         Vector3 leftTargetPos = new Vector3(leftDoor.localPosition.x + 0.6f, leftDoor.localPosition.y, leftDoor.localPosition.z);
@@ -73,7 +93,22 @@ public class ElevatorTransition : MonoBehaviour
 
         yield return new WaitForSeconds(delayAfterClose);
 
-        // Gọi SceneManager
+        // 2. Chạy âm thanh thang máy di chuyển dựa trên AudioType đã chọn từ Dropdown
+        if (elevatorAudioSource != null && elevatorMovingLoopSound != null)
+        {
+            float loopVolume = AudioManager.Instance != null
+                ? AudioManager.Instance.GetFinalVolume(movingLoopAudioType)
+                : 1.0f;
+
+            elevatorAudioSource.clip = elevatorMovingLoopSound;
+            elevatorAudioSource.volume = loopVolume;
+            elevatorAudioSource.loop = true;
+            elevatorAudioSource.Play();
+        }
+
+        yield return new WaitForSeconds(movingSoundDuration);
+
+        // 3. Load Scene
         if (GameSceneManager.Instance != null)
         {
             GameSceneManager.Instance.LoadScene(targetSceneName);
