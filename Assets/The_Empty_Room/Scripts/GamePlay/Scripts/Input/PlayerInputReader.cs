@@ -6,61 +6,50 @@ using UnityEngine.SceneManagement;
 
 namespace TER.Player.Input
 {
-    public class PlayerInputReader : MonoBehaviourPun, InputSystem_Actions.IPlayerActions
+    public class PlayerInputReader : MonoBehaviourPun
     {
         [Header("Lobby Settings")]
         public GameObject playerCamera;
 
-        private InputSystem_Actions inputActions;
-
-        public Vector2 MoveInput { get; private set; }
-        public Vector2 LookInput { get; private set; }
-        public bool IsSprinting { get; private set; }
+        public float MoveForward { get; private set; } // W, S
+        public float MoveRight { get; private set; }   // A, D
+        public float MouseX { get; private set; }
+        public float MouseY { get; private set; }
+        public bool IsRunning { get; private set; }
         public bool IsCrouching { get; private set; }
-        public bool IsSensoryHolding { get; private set; }
 
         public event Action OnJumpPressed;
         public event Action OnInteractPressed;
         public event Action OnCancelPressed;
         public event Action OnMuteToggleAction;
         public event Action OnFlashlightToggle;
-        public event Action OnAttackEvent;
-        public event Action OnRadarToggleEvent;
 
-        private void Awake()
-        {
-            inputActions = new InputSystem_Actions();
-            inputActions.Player.SetCallbacks(this);
-        }
-
-        private void OnEnable()
-        {
-            if (photonView.IsMine) inputActions.Player.Enable();
-        }
-
-        private void OnDisable()
-        {
-            if (photonView.IsMine) inputActions.Player.Disable();
-        }
+        // Biến an toàn hỗ trợ test Offline
+        private bool IsLocalPlayer => photonView == null || photonView.IsMine;
 
         private void Start()
         {
             if (SceneManager.GetActiveScene().name == "Multiplayer")
             {
                 if (playerCamera != null) playerCamera.SetActive(false);
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
 
-                var camCtrl = GetComponent("PlayerCameraController") as MonoBehaviour;
+                if (IsLocalPlayer)
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                }
+
+                var camCtrl = GetComponent<TER.Player.Core.PlayerCameraController>();
                 if (camCtrl != null) camCtrl.enabled = false;
 
-                var moveCtrl = GetComponent("PlayerMovementController") as MonoBehaviour;
+                var moveCtrl = GetComponent<TER.Player.Core.PlayerMovementController>();
                 if (moveCtrl != null) moveCtrl.enabled = false;
             }
             else
             {
-                if (playerCamera != null) playerCamera.SetActive(photonView.IsMine);
-                if (photonView.IsMine)
+                if (playerCamera != null) playerCamera.SetActive(IsLocalPlayer);
+
+                if (IsLocalPlayer)
                 {
                     Cursor.lockState = CursorLockMode.Locked;
                     Cursor.visible = false;
@@ -70,41 +59,55 @@ namespace TER.Player.Input
 
         private void Update()
         {
+            if (!IsLocalPlayer) return;
+
+            var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
+            if (keyboard == null || mouse == null) return;
+
+            if (keyboard.mKey.wasPressedThisFrame)
+                OnMuteToggleAction?.Invoke();
+
+            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+
+            float moveW = keyboard.wKey.isPressed ? 1f : 0f;
+            float moveS = keyboard.sKey.isPressed ? 1f : 0f;
+            float moveD = keyboard.dKey.isPressed ? 1f : 0f;
+            float moveA = keyboard.aKey.isPressed ? 1f : 0f;
+
+            MoveForward = moveW - moveS;
+            MoveRight = moveD - moveA;
+
+            Vector2 mouseDelta = mouse.delta.ReadValue();
+            MouseX = mouseDelta.x;
+            MouseY = mouseDelta.y;
+
+            IsRunning = keyboard.leftShiftKey.isPressed;
+
+            if (keyboard.cKey.wasPressedThisFrame)
+            {
+                IsCrouching = !IsCrouching;
+            }
+
+            if (keyboard.spaceKey.wasPressedThisFrame)
+            {
+                OnJumpPressed?.Invoke();
+            }
+
+            if (keyboard.eKey.wasPressedThisFrame)
+            {
+                OnInteractPressed?.Invoke();
+            }
+
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                OnCancelPressed?.Invoke();
+            }
+
+            if (keyboard.fKey.wasPressedThisFrame)
+            {
+                OnFlashlightToggle?.Invoke();
+            }
         }
-
-
-        public void OnMove(InputAction.CallbackContext context) { MoveInput = context.ReadValue<Vector2>(); }
-        public void OnLook(InputAction.CallbackContext context) { LookInput = context.ReadValue<Vector2>(); }
-
-        public void OnSprint(InputAction.CallbackContext context)
-        {
-            if (context.started) IsSprinting = true;
-            else if (context.canceled) IsSprinting = false;
-        }
-
-        public void OnCrouch(InputAction.CallbackContext context)
-        {
-            if (context.started) IsCrouching = !IsCrouching;
-        }
-
-        public void OnJump(InputAction.CallbackContext context) { if (context.started) OnJumpPressed?.Invoke(); }
-        public void OnInteract(InputAction.CallbackContext context) { if (context.started) OnInteractPressed?.Invoke(); }
-        public void OnAttack(InputAction.CallbackContext context) { if (context.started) OnAttackEvent?.Invoke(); }
-        public void OnRadar(InputAction.CallbackContext context) { if (context.started) OnRadarToggleEvent?.Invoke(); }
-        public void OnFlashlight(InputAction.CallbackContext context) { if (context.started) OnFlashlightToggle?.Invoke(); }
-        public void OnMute(InputAction.CallbackContext context) { if (context.started) OnMuteToggleAction?.Invoke(); }
-        public void OnCancel(InputAction.CallbackContext context) { if (context.started) OnCancelPressed?.Invoke(); }
-
-        public void OnSensory(InputAction.CallbackContext context)
-        {
-            if (context.started) IsSensoryHolding = true;
-            else if (context.canceled) IsSensoryHolding = false;
-        }
-
-        public void OnPrevious(InputAction.CallbackContext context) { }
-        public void OnNext(InputAction.CallbackContext context) { }
-        public void OnSwitchScreen(InputAction.CallbackContext context) { }
     }
-
 }
-

@@ -9,6 +9,10 @@ namespace TER.TDKHOA.Items
     public class HeldItemController : MonoBehaviour
     {
         [SerializeField] private Transform holdPoint;
+        [Header("Item-Specific Hold Points")]
+        [Tooltip("Optional alternate hold point used only by the Radar item.")]
+        [SerializeField] private Transform radarHoldPoint;
+        [SerializeField] private string radarItemId = "R1";
         [SerializeField] private Vector3 localPosition = Vector3.zero;
         [SerializeField] private Vector3 localRotation;
         [SerializeField] private Vector3 localScale = Vector3.one * 0.25f;
@@ -259,7 +263,11 @@ namespace TER.TDKHOA.Items
             gripTarget = null;
             displayedItemId = itemId;
 
-            if (string.IsNullOrEmpty(itemId) || holdPoint == null)
+            Transform targetHoldPoint = itemId == radarItemId && radarHoldPoint != null
+                ? radarHoldPoint
+                : holdPoint;
+
+            if (string.IsNullOrEmpty(itemId) || targetHoldPoint == null)
                 return;
 
             if (!templates.TryGetValue(itemId, out GameObject template) || template == null)
@@ -268,7 +276,7 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            heldObject = Instantiate(template, holdPoint);
+            heldObject = Instantiate(template, targetHoldPoint);
             heldObject.name = $"Held_{itemId}";
             heldObject.transform.localPosition = localPosition;
             heldObject.transform.localRotation = Quaternion.Euler(localRotation);
