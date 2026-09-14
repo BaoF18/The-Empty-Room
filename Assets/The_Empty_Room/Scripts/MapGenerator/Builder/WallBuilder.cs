@@ -68,6 +68,12 @@ namespace TER.Builder
             random = new System.Random(seed);
         }
 
+        public void SetSeed(int masterSeed)
+        {
+            seed = masterSeed;
+            random = new System.Random(seed);
+        }
+
         //==================================================
         // Build
         //==================================================

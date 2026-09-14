@@ -40,9 +40,14 @@ namespace TER.Interaction
 
             if (view == null)
             {
-                Camera camera = GetComponentInChildren<Camera>();
-                if (camera != null)
-                    view = camera.transform;
+                //Camera camera = GetComponentInChildren<Camera>();
+                //if (camera != null)
+                //view = camera.transform;
+
+                if (Camera.main != null)
+                {
+                    view = Camera.main.transform;
+                }
             }
 
             context = new InteractionContext(gameObject, inventory, flags);

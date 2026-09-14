@@ -1,6 +1,7 @@
+﻿using Photon.Pun;
 using System.Collections.Generic;
-using ItemPickup = TER.Items.ItemPickup;
 using UnityEngine;
+using ItemPickup = TER.Items.ItemPickup;
 
 namespace TER.TDKHOA.Items
 {
@@ -204,6 +205,8 @@ namespace TER.TDKHOA.Items
             holdPoint.localPosition = handHoldPosition;
         }
 
+
+        /*
         private void EnsureArmTarget()
         {
             Animator animator = GetComponentInChildren<Animator>();
@@ -224,6 +227,26 @@ namespace TER.TDKHOA.Items
             armTarget.SetParent(transform, false);
             armTarget.position = armAnchor.position
                 + cameraTransform.forward * armAimDistance;
+            armTarget.rotation = cameraTransform.rotation * Quaternion.Euler(armTargetRotation);
+        }*/
+
+        private void EnsureArmTarget()
+        {
+            PhotonView pv = GetComponentInParent<PhotonView>();
+            if (pv != null && !pv.IsMine) return; // Máy của người khác thì nghỉ tìm
+
+            Animator animator = GetComponentInChildren<Animator>();
+            Camera playerCamera = Camera.main; // TÌM CAMERA NGOÀI SCENE
+
+            armAnchor = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
+            cameraTransform = playerCamera != null ? playerCamera.transform : null;
+
+            if (armAnchor == null || cameraTransform == null) return;
+
+            GameObject target = new GameObject("RightArmTarget");
+            armTarget = target.transform;
+            armTarget.SetParent(transform, false);
+            armTarget.position = armAnchor.position + cameraTransform.forward * armAimDistance;
             armTarget.rotation = cameraTransform.rotation * Quaternion.Euler(armTargetRotation);
         }
 

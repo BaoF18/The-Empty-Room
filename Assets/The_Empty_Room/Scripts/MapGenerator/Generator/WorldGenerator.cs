@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using Photon.Pun;
+using System.Collections;
+using System.Collections.Generic;
 using TER.Builder;
 using TER.Data;
 using TER.Definitions;
@@ -105,10 +107,49 @@ namespace TER.Generator
         // Unity
         //==================================================
 
+        /*
         private void Start()
         {
             seed = PlayerPrefs.GetInt("GameSeed", 123456);
             Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
+            GenerateWorld();
+        }*/
+        
+        private IEnumerator Start()
+        {
+            int menuSeed = PlayerPrefs.GetInt("GameSeed", 123456);
+
+            if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
+            {
+                if (PhotonNetwork.IsMasterClient)
+                {
+                    seed = menuSeed;
+
+                    ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable();
+                    props.Add("MapSeed", seed);
+                    PhotonNetwork.CurrentRoom.SetCustomProperties(props);
+                }
+                else
+                {
+                    while (!PhotonNetwork.CurrentRoom.CustomProperties.ContainsKey("MapSeed"))
+                    {
+                        yield return null;
+                    }
+                    seed = (int)PhotonNetwork.CurrentRoom.CustomProperties["MapSeed"];
+                }
+            }
+            else
+            {
+                seed = menuSeed;
+            }
+
+            Debug.Log("<color=green>ĐÃ ĐỒNG BỘ SEED TOÀN MẠNG: " + seed + "</color>");
+
+            if (wallBuilder != null)
+            {
+                wallBuilder.SetSeed(seed);
+            }
+
             GenerateWorld();
         }
 

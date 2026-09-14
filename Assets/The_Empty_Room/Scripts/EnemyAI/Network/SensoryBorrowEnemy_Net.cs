@@ -55,6 +55,16 @@ namespace TER.EnemyAI.Network
         private void OnEnable() => AllEnemies.Add(this);
         private void OnDisable() => AllEnemies.Remove(this);
 
+        protected override void Start()
+        {
+            base.Start();
+
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                if (agent != null) agent.enabled = false;
+            }
+        }
+
         public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
         {
             if (stream.IsWriting)
@@ -110,6 +120,8 @@ namespace TER.EnemyAI.Network
 
         protected override void HandleStateMachine()
         {
+            if (!PhotonNetwork.IsMasterClient) return;
+
             if (currentState == EnemyState.Attacking)
             {
                 if (currentTarget != null)

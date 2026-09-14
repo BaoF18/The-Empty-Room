@@ -73,6 +73,7 @@ namespace TER.Player.Core
             }
         }
 
+        /*
         private void HandleMovement()
         {
             // Lấy cả 2 trục
@@ -105,6 +106,40 @@ namespace TER.Player.Core
                 {
                     targetSpeed = data.WalkSpeed;
                     CurrentAnimatorSpeed = 1f; // Chạy clip Walking
+                }
+            }
+
+            controller.Move(move * targetSpeed * Time.deltaTime);
+        }*/
+
+        private void HandleMovement()
+        {
+            // THAY ĐỔI: Dùng Vector2 MoveInput
+            float moveZ = inputReader.MoveInput.y; // W, S
+            float moveX = inputReader.MoveInput.x; // A, D
+
+            Vector3 move = transform.right * moveX + transform.forward * moveZ;
+            if (move.magnitude > 1f) move.Normalize();
+
+            float targetSpeed = 0f;
+            CurrentAnimatorSpeed = 0f;
+
+            if (move.magnitude > 0.05f)
+            {
+                if (inputReader.IsCrouching)
+                {
+                    targetSpeed = data.CrouchSpeed;
+                    CurrentAnimatorSpeed = 1f;
+                }
+                else if (inputReader.IsSprinting && moveZ > 0) // THAY ĐỔI: Đổi IsRunning thành IsSprinting
+                {
+                    targetSpeed = data.RunSpeed;
+                    CurrentAnimatorSpeed = 2f;
+                }
+                else
+                {
+                    targetSpeed = data.WalkSpeed;
+                    CurrentAnimatorSpeed = 1f;
                 }
             }
 

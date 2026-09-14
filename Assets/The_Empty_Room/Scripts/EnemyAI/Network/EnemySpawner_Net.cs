@@ -34,19 +34,19 @@ namespace TER.EnemyAI.Network
 
         private IEnumerator Start()
         {
-            // CHỈ CHỦ PHÒNG MỚI ĐƯỢC QUYỀN ĐẺ QUÁI
-            if (!PhotonNetwork.IsConnected || !PhotonNetwork.IsMasterClient)
-                yield break;
-
             navMeshSurface = GetComponent<NavMeshSurface>();
-            if (worldGenerator == null) worldGenerator = FindObjectOfType<WorldGenerator>();
+            if (worldGenerator == null) worldGenerator = FindFirstObjectByType<WorldGenerator>();
 
             yield return new WaitForEndOfFrame();
 
             if (worldGenerator != null && worldGenerator.World != null)
             {
                 InitializeNavigation();
-                SpawnEnemies(worldGenerator.World);
+
+                if (PhotonNetwork.IsConnected && PhotonNetwork.IsMasterClient)
+                {
+                    SpawnEnemies(worldGenerator.World);
+                }
             }
         }
 

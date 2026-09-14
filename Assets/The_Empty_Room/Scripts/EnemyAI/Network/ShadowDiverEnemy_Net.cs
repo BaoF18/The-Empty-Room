@@ -77,6 +77,16 @@ namespace TER.EnemyAI.Network
             activeDivers.Remove(this);
         }
 
+        protected override void Start()
+        {
+            base.Start();
+
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                if (agent != null) agent.enabled = false;
+            }
+        }
+
         private void DecideBehavior()
         {
             if (!PhotonNetwork.IsMasterClient) return;
@@ -113,6 +123,8 @@ namespace TER.EnemyAI.Network
 
         protected override void HandleStateMachine()
         {
+            if (!PhotonNetwork.IsMasterClient) return;
+
             if (isJumpscaring) return;
 
             if (currentTarget == null) return;

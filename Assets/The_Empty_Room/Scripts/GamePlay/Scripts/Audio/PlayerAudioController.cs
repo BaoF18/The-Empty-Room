@@ -1,5 +1,6 @@
-﻿using UnityEngine;
-using TER.Player.Data;
+﻿using TER.Player.Data;
+using TER.Player.Input;
+using UnityEngine;
 
 namespace TER.Player.Audio
 {
@@ -13,16 +14,20 @@ namespace TER.Player.Audio
         [SerializeField] private LayerMask groundMask = ~0;
 
         private Animator animator;
+        private PlayerInputReader inputReader;
 
         private void Awake()
         {
             animator = GetComponent<Animator>();
+            inputReader = GetComponentInParent<PlayerInputReader>();
         }
 
         // HÀM 1: Dành cho Đi bộ, Chạy và Đi khom
         public void PlayFootstep()
         {
             if (data == null || footstepAudioSource == null) return;
+
+            if (inputReader != null && inputReader.MoveInput.magnitude < 0.05f) return;
 
             if (!IsPhysicallyGrounded()) return;
 

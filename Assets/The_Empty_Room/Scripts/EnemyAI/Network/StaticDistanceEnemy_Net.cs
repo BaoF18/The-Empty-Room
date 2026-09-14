@@ -54,6 +54,16 @@ namespace TER.EnemyAI.Network
             animator = GetComponentInChildren<Animator>();
         }
 
+        protected override void Start()
+        {
+            base.Start();
+
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                if (agent != null) agent.enabled = false;
+            }
+        }
+
         private void OnEnable()
         {
             TER.Items.RadarSystem.OnRadarSignalBroadcast += HandleIncomingSignal;
@@ -121,6 +131,8 @@ namespace TER.EnemyAI.Network
 
         protected override void HandleStateMachine()
         {
+            if (!PhotonNetwork.IsMasterClient) return;
+
             CheckProximityAttack();
 
             if (currentState != EnemyState.Attacking)
@@ -200,7 +212,7 @@ namespace TER.EnemyAI.Network
 
         private void ProcessRadarSignal()
         {
-            TER.Items.RadarSystem[] allRadars = FindObjectsOfType<TER.Items.RadarSystem>();
+            TER.Items.RadarSystem[] allRadars = FindObjectsByType<TER.Items.RadarSystem>(FindObjectsSortMode.None);
 
             bool anyRadarActive = false;
             Vector3 closestRadarPos = Vector3.zero;
