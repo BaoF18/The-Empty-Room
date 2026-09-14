@@ -94,7 +94,7 @@ namespace TER.Flashlight
                 Local = this;
 
             if (inputReader != null)
-                inputReader.OnFlashlightToggle += Toggle;
+                inputReader.OnFlashlightTogglePressed += Toggle;
         }
 
         private void OnDisable()
@@ -103,7 +103,7 @@ namespace TER.Flashlight
                 Local = null;
 
             if (inputReader != null)
-                inputReader.OnFlashlightToggle -= Toggle;
+                inputReader.OnFlashlightTogglePressed -= Toggle;
         }
 
         private void Update()

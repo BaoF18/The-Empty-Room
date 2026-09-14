@@ -40,6 +40,8 @@ namespace TER.Items
         private StaticDistanceEnemy[] activeEnemies;
         private PhotonView pv;
 
+        private TER.Player.Input.PlayerInputReader inputReader;
+
         private void Awake()
         {
             audioSource = GetComponent<AudioSource>();
@@ -47,6 +49,17 @@ namespace TER.Items
             audioSource.playOnAwake = false;
             currentPingInterval = normalPingInterval;
             pv = GetComponent<PhotonView>();
+
+            inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
+        }
+        private void OnEnable()
+        {
+            if (inputReader != null) inputReader.OnRadarTogglePressed += ToggleRadar;
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null) inputReader.OnRadarTogglePressed -= ToggleRadar;
         }
 
         private void Start()
@@ -58,7 +71,7 @@ namespace TER.Items
         {
             if (pv != null && !pv.IsMine) return;
 
-            HandleInput();
+            //HandleInput();
 
             if (isActive)
             {
@@ -67,6 +80,8 @@ namespace TER.Items
             }
         }
 
+
+        /*
         private void HandleInput()
         {
             if (Input.GetKeyDown(toggleKey))
@@ -101,7 +116,7 @@ namespace TER.Items
                     pingTimer = currentPingInterval;
                 }
             }
-        }
+        }*/
 
         private void BroadcastSignal()
         {
@@ -257,6 +272,26 @@ namespace TER.Items
             }
 
             radarPulseObject.SetActive(false);
+        }
+
+        private void ToggleRadar()
+        {
+            isActive = !isActive;
+
+            if (!isActive)
+            {
+                // ... (Code copy từ nửa trên của HandleInput cũ)
+                OnRadarSignalBroadcast?.Invoke(false, transform.position);
+                if (radarText != null) radarText.text = "";
+            }
+            else
+            {
+                // ... (Code copy từ nửa dưới của HandleInput cũ)
+                if (radarText != null) { radarText.text = "Initializing..."; radarText.color = Color.white; }
+                if (startRadarClip != null) { audioSource.pitch = 1f; audioSource.PlayOneShot(startRadarClip); }
+                if (radarPulseObject != null) StartCoroutine(SpawnShockwaveEffect());
+                pingTimer = currentPingInterval;
+            }
         }
     }
 }

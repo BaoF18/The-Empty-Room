@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -71,6 +71,8 @@ namespace TER.TDKHOA.Items
         private Animator animator;
         private HeldItemController heldItems;
         private Coroutine dropRoutine;
+
+        private TER.Player.Input.PlayerInputReader inputReader;
         public bool IsDropping { get; private set; }
         public bool HasReleased { get; private set; }
 
@@ -90,8 +92,32 @@ namespace TER.TDKHOA.Items
                 if (playerCamera != null)
                     dropPoint = playerCamera.transform;
             }
+
+            inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
         }
 
+        private void OnEnable()
+        {
+            if (inputReader != null) inputReader.OnDropPressed += BeginDrop;
+        }
+
+        private void OnDisable()
+        {
+            // Nhớ gọi lại code cũ của hàm OnDisable
+            if (inputReader != null) inputReader.OnDropPressed -= BeginDrop;
+
+            if (dropRoutine != null) StopCoroutine(dropRoutine);
+            dropRoutine = null;
+            IsDropping = false;
+            HasReleased = false;
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                int layer = animator.GetLayerIndex("DropLayer");
+                if (layer >= 0) animator.SetLayerWeight(layer, 0f);
+            }
+        }
+
+        /*
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
@@ -103,6 +129,7 @@ namespace TER.TDKHOA.Items
             if (keyboard.gKey.wasPressedThisFrame)
                 BeginDrop();
         }
+        */
 
         private void BeginDrop()
         {
@@ -166,6 +193,7 @@ namespace TER.TDKHOA.Items
             dropRoutine = null;
         }
 
+        /*
         private void OnDisable()
         {
             if (dropRoutine != null) StopCoroutine(dropRoutine);
@@ -177,7 +205,7 @@ namespace TER.TDKHOA.Items
                 int layer = animator.GetLayerIndex("DropLayer");
                 if (layer >= 0) animator.SetLayerWeight(layer, 0f);
             }
-        }
+        }*/
 
         private bool DropSelectedItem()
         {
