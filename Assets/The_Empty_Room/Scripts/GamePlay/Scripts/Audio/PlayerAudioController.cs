@@ -19,7 +19,8 @@ namespace TER.Player.Audio
         private void Awake()
         {
             animator = GetComponent<Animator>();
-            inputReader = GetComponentInParent<PlayerInputReader>();
+            inputReader = GetComponent<PlayerInputReader>();
+            if (inputReader == null) inputReader = GetComponentInParent<PlayerInputReader>();
         }
 
         // HÀM 1: Dành cho Đi bộ, Chạy và Đi khom
@@ -27,7 +28,9 @@ namespace TER.Player.Audio
         {
             if (data == null || footstepAudioSource == null) return;
 
-            if (inputReader != null && inputReader.MoveInput.magnitude < 0.05f) return;
+            bool isIntendingToMove = Mathf.Abs(inputReader.MoveForward) > 0.05f || Mathf.Abs(inputReader.MoveRight) > 0.05f;
+
+            if (!isIntendingToMove) return;
 
             if (!IsPhysicallyGrounded()) return;
 

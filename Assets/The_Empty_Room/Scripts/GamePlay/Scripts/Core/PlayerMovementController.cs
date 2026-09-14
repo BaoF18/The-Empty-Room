@@ -110,9 +110,8 @@ namespace TER.Player.Core
 
         private void HandleMovement()
         {
-            // THAY ĐỔI: Dùng Vector2 MoveInput
-            float moveZ = inputReader.MoveInput.y; // W, S
-            float moveX = inputReader.MoveInput.x; // A, D
+            float moveZ = inputReader.MoveForward;
+            float moveX = inputReader.MoveRight;
 
             Vector3 move = transform.right * moveX + transform.forward * moveZ;
             if (move.magnitude > 1f) move.Normalize();
@@ -127,7 +126,7 @@ namespace TER.Player.Core
                     targetSpeed = data.CrouchSpeed;
                     CurrentAnimatorSpeed = 1f;
                 }
-                else if (inputReader.IsSprinting && moveZ > 0) // THAY ĐỔI: Đổi IsRunning thành IsSprinting
+                else if (inputReader.IsRunning && moveZ > 0)
                 {
                     targetSpeed = data.RunSpeed;
                     CurrentAnimatorSpeed = 2f;
