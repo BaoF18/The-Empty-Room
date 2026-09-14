@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TER.EnemyAI.Base;
 using TER.Player.Core;
+using TER.Flashlight;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Events;
@@ -11,6 +12,8 @@ namespace TER.EnemyAI
     [RequireComponent(typeof(AudioSource))]
     public class ShadowDiverEnemy : EnemyBase
     {
+        private float lightCheckTimer = 0f;
+        public float lightCheckInterval = 0.2f;
         public static List<ShadowDiverEnemy> activeDivers = new List<ShadowDiverEnemy>();
 
         [Header("Debug")]
@@ -24,9 +27,9 @@ namespace TER.EnemyAI
 
         [Header("Sanity & Glitch")]
         public float glitchTriggerRadius = 15f;
-        // Removed UnityEvents for Glitch, handled automatically via code
 
         [Header("Stalking Jumpscare (Punishment)")]
+        [Tooltip("Giữ AudioSource này ở dạng 2D (Spatial Blend = 0) cho Jumpscare")]
         public AudioSource audioSource;
         public AudioClip[] jumpscareClips;
         [Range(1, 5)] public int jumpscareVolumeBoost = 2;
@@ -38,6 +41,18 @@ namespace TER.EnemyAI
         public AudioClip approachingClip;
         public AudioClip[] attackJumpscareClips;
 
+        // --- MODIFIED AUDIO FIELDS ---
+        [Header("Ambience & Vanish Audio (3D)")]
+        public AudioSource ambientSource; // Dedicated 3D AudioSource
+        public AudioClip[] ambientClips;
+        public AudioClip vanishClip;
+        public float minAmbientInterval = 3f;
+        public float maxAmbientInterval = 8f;
+
+        // Use a static timer to share cooldown across all enemy instances
+        private static float globalAmbientNextTime = 0f;
+        // ------------------------------
+
         [Header("Integration Hooks")]
         public UnityEvent OnPlayerRooted;
         public UnityEvent OnPlayerReleased;
@@ -48,7 +63,6 @@ namespace TER.EnemyAI
         private bool isReaching = false;
         private bool isJumpscaring = false;
 
-        // Caches for UI and Effects
         private GameObject cachedStalkJumpscareUI;
         private GameObject cachedKillJumpscareUI;
         private CameraGlitchEffect cameraGlitch;
@@ -68,6 +82,25 @@ namespace TER.EnemyAI
             activeDivers.Add(this);
             propBlock = new MaterialPropertyBlock();
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
+
+            // --- AUDIO SETUP ---
+            // Auto-create a dedicated 3D AudioSource for ambience if not assigned
+            if (ambientSource == null)
+            {
+                ambientSource = gameObject.AddComponent<AudioSource>();
+                ambientSource.spatialBlend = 1f; // Force 100% 3D
+                ambientSource.rolloffMode = AudioRolloffMode.Linear; // Linear makes 3D sound much more realistic
+                ambientSource.minDistance = 3f; // Full volume within 3m
+                ambientSource.maxDistance = 25f; // Fully silent beyond 25m
+            }
+
+            // Initialize the global timer once
+            if (globalAmbientNextTime == 0f)
+            {
+                globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
+            }
+            // -------------------
+
             DecideBehavior();
         }
 
@@ -86,16 +119,17 @@ namespace TER.EnemyAI
 
         protected override void HandleStateMachine()
         {
+            CheckFlashlightExposure();
             if (isJumpscaring) return;
 
-            // 1. Safely find Player
+            PlayAmbientSounds();
+
             if (playerTransform == null)
             {
                 GameObject player = GameObject.FindGameObjectWithTag("Player");
                 if (player != null) playerTransform = player.transform;
             }
 
-            // 2. Safely find UI & Camera Effects automatically
             if (playerTransform != null && (cachedStalkJumpscareUI == null || cachedKillJumpscareUI == null || cameraGlitch == null))
             {
                 Transform[] allChildren = playerTransform.GetComponentsInChildren<Transform>(true);
@@ -105,7 +139,6 @@ namespace TER.EnemyAI
                     if (child.name == "KillJumpscare_Screen") cachedKillJumpscareUI = child.gameObject;
                 }
 
-                // Find glitch script on camera (which is a child of player)
                 if (cameraGlitch == null) cameraGlitch = playerTransform.GetComponentInChildren<CameraGlitchEffect>(true);
             }
 
@@ -116,12 +149,28 @@ namespace TER.EnemyAI
             if (distanceToPlayer <= glitchTriggerRadius)
             {
                 float glitchIntensity = 1f - (distanceToPlayer / glitchTriggerRadius);
-                // TODO: Passive distance glitch UI
             }
 
             if (!isHuntingMode) ProcessStalking(distanceToPlayer);
             else ProcessHunting(distanceToPlayer);
         }
+
+        // --- MODIFIED AMBIENT LOGIC ---
+        private void PlayAmbientSounds()
+        {
+            if (ambientClips == null || ambientClips.Length == 0 || ambientSource == null) return;
+
+            // Only one enemy in the map will pass this check at a time
+            if (Time.time >= globalAmbientNextTime)
+            {
+                AudioClip clip = ambientClips[Random.Range(0, ambientClips.Length)];
+                ambientSource.PlayOneShot(clip, 1f);
+
+                // Set cooldown for ALL enemies
+                globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
+            }
+        }
+        // ------------------------------
 
         private void ProcessStalking(float distance)
         {
@@ -203,7 +252,6 @@ namespace TER.EnemyAI
             isJumpscaring = true;
             agent.isStopped = true;
 
-            // 1. Root Player & Start Glitch Effects automatically
             if (reachParticles != null) reachParticles.Play();
             var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
             if (playerMovement != null) playerMovement.enabled = false;
@@ -211,11 +259,9 @@ namespace TER.EnemyAI
             if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
             OnPlayerRooted?.Invoke();
 
-            // 2. Play 6s Corruption Sound
             if (audioSource != null && corruptionClip != null)
                 audioSource.PlayOneShot(corruptionClip, 1f);
 
-            // 3. Sync crawl speed to exact 6 seconds timeline
             float targetDistance = 1.2f;
             float distanceToCover = GetFlatDistance(transform.position, playerTransform.position) - targetDistance;
             if (distanceToCover < 0) distanceToCover = 0;
@@ -229,7 +275,6 @@ namespace TER.EnemyAI
 
             float timer = 0f;
 
-            // 4. Wait 1s, then play Approaching Sound (5s)
             while (timer < 1f)
             {
                 timer += Time.deltaTime;
@@ -238,7 +283,6 @@ namespace TER.EnemyAI
             if (audioSource != null && approachingClip != null)
                 audioSource.PlayOneShot(approachingClip, 1f);
 
-            // 5. Wait remaining 5s to finish crawl
             while (timer < 6f)
             {
                 if (agent.isOnNavMesh) agent.SetDestination(playerTransform.position);
@@ -246,7 +290,6 @@ namespace TER.EnemyAI
                 yield return null;
             }
 
-            // 6. Execute Final Attack Jumpscare
             agent.isStopped = true;
             if (audioSource != null && attackJumpscareClips.Length > 0)
             {
@@ -256,10 +299,8 @@ namespace TER.EnemyAI
 
             if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
 
-            // 7. Wait 2s for kill image
             yield return new WaitForSeconds(2f);
 
-            // 8. Cleanup & Kill
             if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
             if (reachParticles != null) reachParticles.Stop();
 
@@ -342,6 +383,27 @@ namespace TER.EnemyAI
             }
         }
 
+        private void CancelCinematicAttack()
+        {
+            StopAllCoroutines();
+
+            isReaching = false;
+            isJumpscaring = false;
+
+            if (reachParticles != null) reachParticles.Stop();
+            if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
+            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
+            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
+
+            if (playerTransform != null)
+            {
+                var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
+                if (playerMovement != null) playerMovement.enabled = true;
+            }
+
+            OnPlayerReleased?.Invoke();
+        }
+
         private void VanishAndRelocate()
         {
             Vector3 randomPoint = playerTransform.position + Random.insideUnitSphere * 40f;
@@ -349,6 +411,37 @@ namespace TER.EnemyAI
             {
                 agent.Warp(hit.position);
                 DecideBehavior();
+            }
+        }
+
+        private void CheckFlashlightExposure()
+        {
+            if (Time.time < lightCheckTimer) return;
+            lightCheckTimer = Time.time + lightCheckInterval;
+
+            if (FlashlightController.Local != null && FlashlightController.Local.IsOn)
+            {
+                Vector3 targetPoint = transform.position + Vector3.up * 1.5f;
+                LayerMask obstacleMask = LayerMask.GetMask("Default", "Wall", "Obstacle");
+
+                bool isHitByLight = FlashlightController.Local.IsIlluminating(targetPoint, this.transform, obstacleMask);
+
+                if (isHitByLight)
+                {
+                    Debug.Log("Shadow Diver has been flashlighted!");
+
+                    if (vanishClip != null)
+                    {
+                        AudioSource.PlayClipAtPoint(vanishClip, transform.position);
+                    }
+
+                    if (isReaching || isJumpscaring)
+                    {
+                        CancelCinematicAttack();
+                    }
+
+                    VanishAndRelocate();
+                }
             }
         }
     }
