@@ -1,9 +1,9 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Text;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using TER.Player.Input; // Gọi hệ thống Input mới
 
 namespace TER.TDKHOA.Items
 {
@@ -13,31 +13,17 @@ namespace TER.TDKHOA.Items
         private const int SlotCount = 6;
 
         [Header("Toolbar")]
-        [SerializeField]
-        private Transform toolbar;
-
-        [SerializeField]
-        private Color selectedColor =
-            new Color(0.72f, 0.5f, 0.12f, 0.95f);
+        [SerializeField] private Transform toolbar;
+        [SerializeField] private Color selectedColor = new Color(0.72f, 0.5f, 0.12f, 0.95f);
 
         [Header("Visibility")]
-        [SerializeField]
-        private float visibleDuration = 1.5f;
+        [SerializeField] private float visibleDuration = 1.5f;
+        [SerializeField] private float fadeDuration = 0.35f;
 
-        [SerializeField]
-        private float fadeDuration = 0.35f;
-
-        private readonly Image[] backgrounds =
-            new Image[SlotCount];
-
-        private readonly Image[] icons =
-            new Image[SlotCount];
-
-        private readonly TMP_Text[] labels =
-            new TMP_Text[SlotCount];
-
-        private readonly Color[] normalColors =
-            new Color[SlotCount];
+        private readonly Image[] backgrounds = new Image[SlotCount];
+        private readonly Image[] icons = new Image[SlotCount];
+        private readonly TMP_Text[] labels = new TMP_Text[SlotCount];
+        private readonly Color[] normalColors = new Color[SlotCount];
 
         private Inventory inventory;
         private CanvasGroup canvasGroup;
@@ -46,13 +32,14 @@ namespace TER.TDKHOA.Items
         private int lastItemCount;
         private bool isReady;
 
+        private PlayerInputReader inputReader;
+
         private void Awake()
         {
             inventory = GetComponent<Inventory>();
+            inputReader = GetComponentInParent<PlayerInputReader>(); // Tìm máy đọc phím
 
-            Photon.Pun.PhotonView view =
-                GetComponent<Photon.Pun.PhotonView>();
-
+            Photon.Pun.PhotonView view = GetComponent<Photon.Pun.PhotonView>();
             if (view != null && !view.IsMine)
             {
                 enabled = false;
@@ -60,6 +47,17 @@ namespace TER.TDKHOA.Items
             }
 
             TryInitialize();
+        }
+
+        // Bật/tắt lắng nghe phím chọn ô 1->6
+        private void OnEnable()
+        {
+            if (inputReader != null) inputReader.OnHotbarSelected += Select;
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null) inputReader.OnHotbarSelected -= Select;
         }
 
         private void Update()
@@ -70,7 +68,7 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            ReadNumberKeys();
+            // (Hệ thống cũ ReadNumberKeys đã bị tháo bỏ, giờ điều khiển hoàn toàn bằng Event)
 
             if (CreateSnapshot() != lastSnapshot)
             {
@@ -84,9 +82,7 @@ namespace TER.TDKHOA.Items
 
         private void TryInitialize()
         {
-            if (!FindSceneToolbar())
-                return;
-
+            if (!FindSceneToolbar()) return;
             isReady = true;
             Refresh();
             lastItemCount = inventory.Items.Count;
@@ -97,85 +93,35 @@ namespace TER.TDKHOA.Items
         {
             if (toolbar == null)
             {
-                GameObject canvas =
-                    GameObject.Find("InventoryCanvas");
-
-                if (canvas != null)
-                    toolbar = canvas.transform.Find("Toolbar");
+                GameObject canvas = GameObject.Find("InventoryCanvas");
+                if (canvas != null) toolbar = canvas.transform.Find("Toolbar");
             }
+            if (toolbar == null) return false;
 
-            if (toolbar == null)
-                return false;
-
-            canvasGroup =
-                toolbar.GetComponent<CanvasGroup>();
-
-            if (canvasGroup == null)
-            {
-                canvasGroup =
-                    toolbar.gameObject.AddComponent<CanvasGroup>();
-            }
+            canvasGroup = toolbar.GetComponent<CanvasGroup>();
+            if (canvasGroup == null) canvasGroup = toolbar.gameObject.AddComponent<CanvasGroup>();
 
             for (int i = 0; i < SlotCount; i++)
             {
-                Transform slot =
-                    toolbar.Find($"Slot_{i + 1}");
+                Transform slot = toolbar.Find($"Slot_{i + 1}");
+                if (slot == null) return false;
 
-                if (slot == null)
-                    return false;
-
-                backgrounds[i] =
-                    slot.GetComponent<Image>();
-
+                backgrounds[i] = slot.GetComponent<Image>();
                 Transform icon = slot.Find("ItemIcon");
                 Transform label = slot.Find("ItemName");
 
-                icons[i] = icon != null
-                    ? icon.GetComponent<Image>()
-                    : null;
+                icons[i] = icon != null ? icon.GetComponent<Image>() : null;
+                labels[i] = label != null ? label.GetComponent<TMP_Text>() : null;
 
-                labels[i] = label != null
-                    ? label.GetComponent<TMP_Text>()
-                    : null;
-
-                if (backgrounds[i] == null ||
-                    labels[i] == null)
-                {
-                    return false;
-                }
-
+                if (backgrounds[i] == null || labels[i] == null) return false;
                 normalColors[i] = backgrounds[i].color;
             }
-
             return true;
-        }
-
-        private void ReadNumberKeys()
-        {
-            Keyboard keyboard = Keyboard.current;
-
-            if (keyboard == null)
-                return;
-
-            if (keyboard.digit1Key.wasPressedThisFrame)
-                Select(0);
-            else if (keyboard.digit2Key.wasPressedThisFrame)
-                Select(1);
-            else if (keyboard.digit3Key.wasPressedThisFrame)
-                Select(2);
-            else if (keyboard.digit4Key.wasPressedThisFrame)
-                Select(3);
-            else if (keyboard.digit5Key.wasPressedThisFrame)
-                Select(4);
-            else if (keyboard.digit6Key.wasPressedThisFrame)
-                Select(5);
         }
 
         private void Select(int index)
         {
-            if (index == inventory.SelectedSlot)
-                return;
-
+            if (index == inventory.SelectedSlot) return;
             inventory.SelectSlot(index);
             Refresh();
             RevealTemporarily();
@@ -183,26 +129,14 @@ namespace TER.TDKHOA.Items
 
         private void Refresh()
         {
-            if (!isReady)
-                return;
+            if (!isReady) return;
 
             for (int i = 0; i < SlotCount; i++)
             {
-                bool hasItem =
-                    i < inventory.Items.Count &&
-                    inventory.Items[i] != null;
-
-                backgrounds[i].color =
-                    i == inventory.SelectedSlot
-                        ? selectedColor
-                        : normalColors[i];
-
-                labels[i].text = hasItem
-                    ? inventory.Items[i].DisplayName
-                    : string.Empty;
-
-                if (icons[i] != null)
-                    icons[i].enabled = false;
+                bool hasItem = i < inventory.Items.Count && inventory.Items[i] != null;
+                backgrounds[i].color = i == inventory.SelectedSlot ? selectedColor : normalColors[i];
+                labels[i].text = hasItem ? inventory.Items[i].DisplayName : string.Empty;
+                if (icons[i] != null) icons[i].enabled = false;
             }
 
             lastSnapshot = CreateSnapshot();
@@ -211,9 +145,7 @@ namespace TER.TDKHOA.Items
 
         private void HideImmediately()
         {
-            if (canvasGroup == null)
-                return;
-
+            if (canvasGroup == null) return;
             canvasGroup.alpha = 0f;
             canvasGroup.interactable = false;
             canvasGroup.blocksRaycasts = false;
@@ -221,14 +153,9 @@ namespace TER.TDKHOA.Items
 
         private void RevealTemporarily()
         {
-            if (canvasGroup == null)
-                return;
-
-            if (fadeRoutine != null)
-                StopCoroutine(fadeRoutine);
-
-            fadeRoutine =
-                StartCoroutine(RevealAndFade());
+            if (canvasGroup == null) return;
+            if (fadeRoutine != null) StopCoroutine(fadeRoutine);
+            fadeRoutine = StartCoroutine(RevealAndFade());
         }
 
         private IEnumerator RevealAndFade()
@@ -237,63 +164,34 @@ namespace TER.TDKHOA.Items
             canvasGroup.interactable = true;
             canvasGroup.blocksRaycasts = true;
 
-            yield return new WaitForSeconds(
-                visibleDuration);
-
+            yield return new WaitForSeconds(visibleDuration);
             float elapsed = 0f;
-
             while (elapsed < fadeDuration)
             {
                 elapsed += Time.deltaTime;
-
-                canvasGroup.alpha =
-                    1f - Mathf.Clamp01(
-                        elapsed / fadeDuration);
-
+                canvasGroup.alpha = 1f - Mathf.Clamp01(elapsed / fadeDuration);
                 yield return null;
             }
-
             HideImmediately();
             fadeRoutine = null;
         }
 
         private string CreateSnapshot()
         {
-            StringBuilder builder =
-                new StringBuilder()
-                    .Append(inventory.SelectedSlot)
-                    .Append('|');
-
-            int count = Mathf.Min(
-                inventory.Items.Count,
-                SlotCount);
-
+            StringBuilder builder = new StringBuilder().Append(inventory.SelectedSlot).Append('|');
+            int count = Mathf.Min(inventory.Items.Count, SlotCount);
             for (int i = 0; i < count; i++)
             {
-                builder
-                    .Append(
-                        inventory.Items[i] != null
-                            ? inventory.Items[i].Id
-                            : string.Empty)
-                    .Append('|');
+                builder.Append(inventory.Items[i] != null ? inventory.Items[i].Id : string.Empty).Append('|');
             }
-
             return builder.ToString();
         }
+
         public void ShowTemporarily()
         {
-            // Try to locate and initialize the scene toolbar
-            // if it was not available during Awake().
-            if (!isReady)
-                TryInitialize();
-
-            if (!isReady)
-                return;
-
-            // Immediately update names and selected-slot colors.
+            if (!isReady) TryInitialize();
+            if (!isReady) return;
             Refresh();
-
-            // Display the toolbar and begin its fade timer.
             RevealTemporarily();
         }
     }
