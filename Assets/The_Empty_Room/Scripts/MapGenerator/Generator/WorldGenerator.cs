@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace TER.Generator
 {
-    public class WorldGenerator : MonoBehaviour
+    public class WorldGenerator : MonoBehaviourPunCallbacks
     {
         //==================================================
         // World
@@ -103,6 +103,8 @@ namespace TER.Generator
         public WorldData World =>
             world;
 
+        private bool hasGenerated = false;
+
         //==================================================
         // Unity
         //==================================================
@@ -114,43 +116,39 @@ namespace TER.Generator
             Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
             GenerateWorld();
         }*/
-        
-        private IEnumerator Start()
-        {
-            int menuSeed = PlayerPrefs.GetInt("GameSeed", 123456);
 
+        private void Start()
+        {
             if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
             {
                 if (PhotonNetwork.IsMasterClient)
                 {
-                    seed = menuSeed;
+                    seed = PlayerPrefs.GetInt("GameSeed", 123456); 
 
                     ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable();
                     props.Add("MapSeed", seed);
                     PhotonNetwork.CurrentRoom.SetCustomProperties(props);
+
+                    StartCoroutine(SafeGenerateWorld());
                 }
                 else
                 {
-                    while (!PhotonNetwork.CurrentRoom.CustomProperties.ContainsKey("MapSeed"))
+                    if (PhotonNetwork.CurrentRoom.CustomProperties.ContainsKey("MapSeed"))
                     {
-                        yield return null;
+                        seed = (int)PhotonNetwork.CurrentRoom.CustomProperties["MapSeed"];
+                        StartCoroutine(SafeGenerateWorld());
                     }
-                    seed = (int)PhotonNetwork.CurrentRoom.CustomProperties["MapSeed"];
+                    else
+                    {
+                        Debug.Log("<color=yellow>[CLIENT] Đang chờ Host gửi MapSeed...</color>");
+                    }
                 }
             }
             else
             {
-                seed = menuSeed;
+                seed = PlayerPrefs.GetInt("GameSeed", 123456);
+                StartCoroutine(SafeGenerateWorld());
             }
-
-            Debug.Log("<color=green>ĐÃ ĐỒNG BỘ SEED TOÀN MẠNG: " + seed + "</color>");
-
-            if (wallBuilder != null)
-            {
-                wallBuilder.SetSeed(seed);
-            }
-
-            GenerateWorld();
         }
 
         //==================================================
@@ -605,6 +603,33 @@ namespace TER.Generator
                     spawner.Spawn();
                 }
             }
+        }
+
+        public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable propertiesThatChanged)
+        {
+            if (!hasGenerated && propertiesThatChanged.ContainsKey("MapSeed"))
+            {
+                seed = (int)propertiesThatChanged["MapSeed"];
+                Debug.Log("<color=cyan>[CLIENT] Đã nhận MapSeed từ Host: " + seed + "</color>");
+                StartCoroutine(SafeGenerateWorld());
+            }
+        }
+
+        private IEnumerator SafeGenerateWorld()
+        {
+            if (hasGenerated) yield break; 
+            hasGenerated = true;
+
+            Debug.Log("<color=green>BẮT ĐẦU GEN MAP VỚI SEED: " + seed + "</color>");
+
+            if (wallBuilder != null)
+            {
+                wallBuilder.SetSeed(seed);
+            }
+
+            yield return null;
+
+            GenerateWorld();
         }
     }
 }

@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 2375258024079566101}
   - component: {fileID: 3186766202951165212}
   - component: {fileID: 2421209290167272494}
+  - component: {fileID: 5891474013395472520}
   m_Layer: 0
   m_Name: FL1
   m_TagString: Untagged
@@ -127,3 +128,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
   item: {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
   destroyOnPickup: 1
+--- !u!114 &5891474013395472520
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7426898583531918575}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhotonUnityNetworking::Photon.Pun.PhotonView
+  ObservedComponentsFoldoutOpen: 1
+  Group: 0
+  prefixField: -1
+  Synchronization: 3
+  OwnershipTransfer: 0
+  observableSearch: 2
+  ObservedComponents: []
+  sceneViewId: 0
+  InstantiationId: 0
+  isRuntimeInstantiated: 0

@@ -6,7 +6,7 @@ using ItemPickup = TER.Items.ItemPickup;
 namespace TER.TDKHOA.Items
 {
     [DefaultExecutionOrder(100)]
-    public class HeldItemController : MonoBehaviour
+    public class HeldItemController : MonoBehaviourPun
     {
         [SerializeField] private Transform holdPoint;
         [Header("Item-Specific Hold Points")]
@@ -61,6 +61,7 @@ namespace TER.TDKHOA.Items
             }
         }
 
+        /*
         public void PlayPickupAnimation()
         {
             if (IsDropping) return;
@@ -77,7 +78,39 @@ namespace TER.TDKHOA.Items
                 holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
             if (heldObject != null)
                 heldObject.SetActive(false);
+        }*/
+
+        public void PlayPickupAnimation()
+        {
+            if (IsDropping) return;
+            if (!isActiveAndEnabled || holdAnimator == null || !holdAnimator.isActiveAndEnabled || pickupLayerIndex < 0) return;
+
+            // 1. Chạy hình ảnh trên máy mình
+            ExecutePickupVisuals();
+
+            // 2. Kêu gọi các máy khác chạy theo (chỉ chạy khi ở Multiplayer)
+            if (photonView != null && PhotonNetwork.InRoom && photonView.IsMine)
+            {
+                photonView.RPC(nameof(RPC_PlayPickupAnimation), RpcTarget.Others);
+            }
         }
+
+        [PunRPC]
+        private void RPC_PlayPickupAnimation()
+        {
+            // Các máy khác chỉ việc diễn hoạt ảnh, không ảnh hưởng logic
+            ExecutePickupVisuals();
+        }
+
+        private void ExecutePickupVisuals()
+        {
+            pickupPending = true;
+            pickupStartDeadline = Time.unscaledTime + 1f;
+            holdAnimator.CrossFadeInFixedTime(pickupStateHash, 0.1f, pickupLayerIndex, 0f);
+            if (holdLayerIndex >= 0) holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
+            if (heldObject != null) heldObject.SetActive(false);
+        }
+
         public bool UsesHoldAnimation => isActiveAndEnabled && holdAnimator != null && holdLayerIndex >= 0;
 
         private void Awake()
@@ -116,13 +149,31 @@ namespace TER.TDKHOA.Items
             }
 
             bool pickingUp = IsPickingUp;
+            /*
             string selectedId = inventory != null && inventory.SelectedItem != null
                 ? inventory.SelectedItem.Id
                 : string.Empty;
 
             // Defer the equipped visual until pickup and its outgoing transition finish.
             if (!pickingUp && !IsDropping && selectedId != displayedItemId)
-                Show(selectedId);
+                Show(selectedId);*/
+
+            bool isLocalPlayer = photonView == null || !PhotonNetwork.InRoom || photonView.IsMine;
+
+            if (isLocalPlayer)
+            {
+                string selectedId = inventory != null && inventory.SelectedItem != null ? inventory.SelectedItem.Id : string.Empty;
+
+                if (!pickingUp && !IsDropping && selectedId != displayedItemId)
+                {
+                    Show(selectedId);
+
+                    if (photonView != null && PhotonNetwork.InRoom)
+                    {
+                        photonView.RPC(nameof(RPC_SyncHeldItem), RpcTarget.Others, selectedId);
+                    }
+                }
+            }
 
             if (heldObject != null)
                 heldObject.SetActive(!pickingUp && !(IsDropping && dropController.HasReleased));
@@ -133,6 +184,12 @@ namespace TER.TDKHOA.Items
                     IsHolding ? 1f : 0f, holdAnimationBlendSpeed * Time.deltaTime);
                 holdAnimator.SetLayerWeight(holdLayerIndex, pickingUp || IsDropping ? 0f : weight);
             }
+        }
+
+        [PunRPC]
+        private void RPC_SyncHeldItem(string itemId)
+        {
+            Show(itemId);
         }
 
         private void OnDisable()
@@ -237,10 +294,10 @@ namespace TER.TDKHOA.Items
         private void EnsureArmTarget()
         {
             PhotonView pv = GetComponentInParent<PhotonView>();
-            if (pv != null && !pv.IsMine) return; // Máy của người khác thì nghỉ tìm
+            if (pv != null && PhotonNetwork.InRoom && !pv.IsMine) return;
 
             Animator animator = GetComponentInChildren<Animator>();
-            Camera playerCamera = Camera.main; // TÌM CAMERA NGOÀI SCENE
+            Camera playerCamera = Camera.main; 
 
             armAnchor = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
             cameraTransform = playerCamera != null ? playerCamera.transform : null;
