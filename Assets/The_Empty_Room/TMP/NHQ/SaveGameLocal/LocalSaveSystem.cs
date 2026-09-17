@@ -1,0 +1,229 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+using TER.Items;
+using TER.Generator;
+using PlayerInventory = TER.TDKHOA.Items.Inventory;
+
+namespace TER.TDKHOA.SaveSystem
+{
+    [Serializable]
+    public class LocalSaveData
+    {
+        public string SceneName;
+        public int MapSeed;
+        public Vector3 PlayerPosition;
+        public List<string> InventoryItemIDs = new List<string>();
+    }
+
+    public class LocalSaveSystem : MonoBehaviour
+    {
+        [Header("Save Settings")]
+        [SerializeField] private string saveFileName = "gamesave.ter";
+
+        [Header("In-Game References (Bỏ trống nếu ở Main Menu)")]
+        [SerializeField] private Transform playerTransform;
+        [SerializeField] private PlayerInventory playerInventory;
+        [SerializeField] private InventoryCatalog inventoryCatalog;
+        [SerializeField] private WorldGenerator worldGenerator;
+
+        private string SaveFilePath => Path.Combine(Application.persistentDataPath, saveFileName);
+
+        private readonly byte[] aesKey = new byte[] { 83, 71, 26, 58, 14, 99, 103, 11, 42, 67, 89, 45, 12, 44, 99, 78, 22, 56, 19, 87, 5, 23, 88, 44, 11, 22, 33, 44, 55, 66, 77, 88 };
+        private readonly byte[] aesIV = new byte[] { 11, 22, 33, 44, 55, 66, 77, 88, 99, 10, 11, 12, 13, 14, 15, 16 };
+
+        public static bool IsLoadingFromSave = false;
+        public static LocalSaveData PendingSaveData = null;
+
+        private void Start()
+        {
+            if (IsLoadingFromSave && PendingSaveData != null)
+            {
+                StartCoroutine(ApplySaveDataWithDelay());
+            }
+        }
+
+        private IEnumerator ApplySaveDataWithDelay()
+        {
+            if (worldGenerator != null)
+            {
+                while (worldGenerator.World == null)
+                {
+                    yield return null;
+                }
+                yield return null;
+            }
+            else
+            {
+                yield return new WaitForSeconds(0.5f);
+            }
+
+            ApplyDataToPlayer(PendingSaveData);
+
+            IsLoadingFromSave = false;
+            PendingSaveData = null;
+
+            Debug.Log("<color=cyan>[LOCAL SAVE] Đã áp dụng dữ liệu Load Game thành công vào Scene mới!</color>");
+        }
+
+        public void UIButton_LoadGameFromMenu()
+        {
+            if (!File.Exists(SaveFilePath)) return;
+
+            try
+            {
+                byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
+                string json = DecryptAES(encryptedData);
+
+                PendingSaveData = JsonUtility.FromJson<LocalSaveData>(json);
+                IsLoadingFromSave = true;
+
+                PlayerPrefs.SetInt("GameSeed", PendingSaveData.MapSeed);
+                SceneManager.LoadScene(PendingSaveData.SceneName);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[LOCAL SAVE] Lỗi đọc file save từ Menu: {e.Message}");
+            }
+        }
+
+        public void UIButton_SaveGame()
+        {
+            if (playerTransform == null || playerInventory == null) return;
+
+            int currentSeed = worldGenerator != null ? worldGenerator.World.Seed : PlayerPrefs.GetInt("GameSeed", 123456);
+
+            LocalSaveData data = new LocalSaveData
+            {
+                SceneName = SceneManager.GetActiveScene().name,
+                MapSeed = currentSeed,
+                PlayerPosition = playerTransform.position
+            };
+
+            foreach (var item in playerInventory.Items)
+            {
+                if (item != null) data.InventoryItemIDs.Add(item.Id);
+            }
+
+            string json = JsonUtility.ToJson(data);
+            byte[] encryptedData = EncryptAES(json);
+            File.WriteAllBytes(SaveFilePath, encryptedData);
+
+            Debug.Log($"<color=green>[LOCAL SAVE] Đã lưu game tại: {SaveFilePath}</color>");
+        }
+
+        public void UIButton_QuickLoadInGame()
+        {
+            if (!File.Exists(SaveFilePath)) return;
+
+            try
+            {
+                byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
+                string json = DecryptAES(encryptedData);
+
+                PendingSaveData = JsonUtility.FromJson<LocalSaveData>(json);
+                IsLoadingFromSave = true;
+
+                PlayerPrefs.SetInt("GameSeed", PendingSaveData.MapSeed);
+
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[LOCAL SAVE] Lỗi Quick Load: {e.Message}");
+            }
+        }
+
+        private void ApplyDataToPlayer(LocalSaveData data)
+        {
+            if (playerTransform != null)
+            {
+                CharacterController cc = playerTransform.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                playerTransform.position = data.PlayerPosition;
+                if (cc != null) cc.enabled = true;
+            }
+
+            if (playerInventory != null && inventoryCatalog != null)
+            {
+                playerInventory.ClearInventory();
+                foreach (string itemId in data.InventoryItemIDs)
+                {
+                    ItemDefinition itemDef = inventoryCatalog.Find(itemId);
+                    if (itemDef != null) playerInventory.TryAdd(itemDef);
+                }
+                var heldItemCtrl = playerInventory.GetComponent<TER.TDKHOA.Items.HeldItemController>();
+                if (heldItemCtrl != null) heldItemCtrl.PlayPickupAnimation();
+            }
+
+            CleanupDuplicateWorldItems(data.InventoryItemIDs);
+        }
+
+        private void CleanupDuplicateWorldItems(List<string> savedInventoryIds)
+        {
+            List<string> itemsToDestroy = new List<string>(savedInventoryIds);
+
+            TER.Items.ItemPickup[] itemsOnGround = FindObjectsByType<TER.Items.ItemPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            foreach (var groundItem in itemsOnGround)
+            {
+                if (playerTransform != null && groundItem.transform.IsChildOf(playerTransform))
+                {
+                    continue;
+                }
+
+                if (groundItem.Item != null && itemsToDestroy.Contains(groundItem.Item.Id))
+                {
+                    itemsToDestroy.Remove(groundItem.Item.Id);
+                    Destroy(groundItem.gameObject);
+                }
+            }
+        }
+
+        private byte[] EncryptAES(string plainText)
+        {
+            using (Aes aesAlg = Aes.Create())
+            {
+                aesAlg.Key = aesKey;
+                aesAlg.IV = aesIV;
+                ICryptoTransform encryptor = aesAlg.CreateEncryptor(aesAlg.Key, aesAlg.IV);
+                using (MemoryStream msEncrypt = new MemoryStream())
+                {
+                    using (CryptoStream csEncrypt = new CryptoStream(msEncrypt, encryptor, CryptoStreamMode.Write))
+                    {
+                        using (StreamWriter swEncrypt = new StreamWriter(csEncrypt))
+                        {
+                            swEncrypt.Write(plainText);
+                        }
+                        return msEncrypt.ToArray();
+                    }
+                }
+            }
+        }
+
+        private string DecryptAES(byte[] cipherText)
+        {
+            using (Aes aesAlg = Aes.Create())
+            {
+                aesAlg.Key = aesKey;
+                aesAlg.IV = aesIV;
+                ICryptoTransform decryptor = aesAlg.CreateDecryptor(aesAlg.Key, aesAlg.IV);
+                using (MemoryStream msDecrypt = new MemoryStream(cipherText))
+                {
+                    using (CryptoStream csDecrypt = new CryptoStream(msDecrypt, decryptor, CryptoStreamMode.Read))
+                    {
+                        using (StreamReader srDecrypt = new StreamReader(csDecrypt))
+                        {
+                            return srDecrypt.ReadToEnd();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

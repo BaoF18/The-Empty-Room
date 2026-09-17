@@ -40,6 +40,8 @@ namespace TER.Player.Input
         public event Action OnPreviousPressed;    // Lăn chuột / Phím 1
         public event Action OnNextPressed;        // Lăn chuột / Phím 2
 
+        public event Action OnMenuPressed;
+
         // Biến an toàn: Chỉ nhận lệnh nếu là nhân vật của chính máy tính đang chơi
         private bool IsLocalPlayer => photonView == null || photonView.IsMine;
 
@@ -190,12 +192,20 @@ namespace TER.Player.Input
 
         public void OnCancel(InputAction.CallbackContext context)
         {
-            if (context.started) OnCancelPressed?.Invoke(); // Phím Esc thường chạy cả ở Lobby
+            if (context.started) OnCancelPressed?.Invoke(); 
         }
 
         public void OnMuteToggle(InputAction.CallbackContext context)
         {
-            if (context.started) OnMuteToggleAction?.Invoke(); // Mute chạy ở mọi màn
+            if (context.started) OnMuteToggleAction?.Invoke(); 
+        }
+
+        public void OnSettingMenu(UnityEngine.InputSystem.InputAction.CallbackContext context)
+        {
+            if (context.performed)
+            {
+                OnMenuPressed?.Invoke();
+            }
         }
 
         public void OnSwitchScreen(InputAction.CallbackContext context) { /* Chưa dùng tới */ }
