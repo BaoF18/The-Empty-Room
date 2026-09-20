@@ -32,7 +32,7 @@ namespace TER.EnemyAI.Network
 
         private NavMeshSurface navMeshSurface;
 
-        private IEnumerator Start()
+        /*private IEnumerator Start()
         {
             navMeshSurface = GetComponent<NavMeshSurface>();
             if (worldGenerator == null) worldGenerator = FindFirstObjectByType<WorldGenerator>();
@@ -47,6 +47,26 @@ namespace TER.EnemyAI.Network
                 {
                     SpawnEnemies(worldGenerator.World);
                 }
+            }
+        }*/
+
+        private IEnumerator Start()
+        {
+            navMeshSurface = GetComponent<NavMeshSurface>();
+            if (worldGenerator == null) worldGenerator = FindFirstObjectByType<WorldGenerator>();
+
+            while (worldGenerator == null || worldGenerator.World == null)
+            {
+                yield return null;
+            }
+
+            yield return new WaitForEndOfFrame();
+
+            InitializeNavigation();
+
+            if (PhotonNetwork.IsConnected && PhotonNetwork.IsMasterClient)
+            {
+                SpawnEnemies(worldGenerator.World);
             }
         }
 

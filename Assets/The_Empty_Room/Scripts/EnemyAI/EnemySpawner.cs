@@ -30,6 +30,7 @@ namespace TER.EnemyAI
 
         private NavMeshSurface navMeshSurface;
 
+        /*
         private IEnumerator Start()
         {
             navMeshSurface = GetComponent<NavMeshSurface>();
@@ -50,6 +51,26 @@ namespace TER.EnemyAI
             {
                 Debug.LogError("[EnemySpawner] WorldData is null or WorldGenerator not found.");
             }
+        }*/
+
+        private IEnumerator Start()
+        {
+            navMeshSurface = GetComponent<NavMeshSurface>();
+
+            if (worldGenerator == null)
+            {
+                worldGenerator = FindObjectOfType<WorldGenerator>();
+            }
+
+            while (worldGenerator == null || worldGenerator.World == null)
+            {
+                yield return null; 
+            }
+
+            yield return new WaitForEndOfFrame();
+
+            InitializeNavigation();
+            SpawnEnemies(worldGenerator.World);
         }
 
         private void InitializeNavigation()

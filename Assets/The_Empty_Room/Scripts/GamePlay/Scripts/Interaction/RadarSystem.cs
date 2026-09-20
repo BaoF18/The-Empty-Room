@@ -5,6 +5,7 @@ using TMPro;
 using TER.EnemyAI;
 using TER.EnemyAI.Network;
 using Photon.Pun;
+using UnityEngine.InputSystem;
 
 namespace TER.Items
 {
@@ -42,6 +43,8 @@ namespace TER.Items
         private float activeTimer = 0f;
         private PhotonView pv;
 
+        private TER.Player.Input.PlayerInputReader inputReader;
+
         private void Awake()
         {
             audioSource = GetComponent<AudioSource>();
@@ -49,6 +52,23 @@ namespace TER.Items
             audioSource.playOnAwake = false;
             currentPingInterval = normalPingInterval;
             pv = GetComponent<PhotonView>();
+        }
+
+        private void OnEnable()
+        {
+            inputReader = GetComponentInParent<TER.Player.Input.PlayerInputReader>();
+            if (inputReader != null)
+            {
+                inputReader.OnRadarTogglePressed += HandleInput;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnRadarTogglePressed -= HandleInput;
+            }
         }
 
         private void Start()
@@ -65,7 +85,7 @@ namespace TER.Items
             if (countdownText != null && countdownText.gameObject == null) countdownText = null;
 
             AutoLinkUI();
-            HandleInput();
+            //HandleInput();
 
             if (isActive)
             {
@@ -103,6 +123,7 @@ namespace TER.Items
             }
         }
 
+        /*
         private void HandleInput()
         {
             if (Input.GetKeyDown(toggleKey))
@@ -137,6 +158,40 @@ namespace TER.Items
 
                     pingTimer = currentPingInterval;
                 }
+            }
+        }*/
+
+        private void HandleInput()
+        {
+            isActive = !isActive;
+
+            if (!isActive)
+            {
+                OnRadarSignalBroadcast?.Invoke(false, transform.position);
+                ResetUI();
+            }
+            else
+            {
+                if (radarText != null)
+                {
+                    radarText.text = "INIT...";
+                    radarText.color = Color.white;
+                }
+
+                activeTimer = 0f;
+
+                if (startRadarClip != null)
+                {
+                    audioSource.pitch = 1f;
+                    audioSource.PlayOneShot(startRadarClip);
+                }
+
+                if (radarPulseObject != null)
+                {
+                    StartCoroutine(SpawnShockwaveEffect());
+                }
+
+                pingTimer = currentPingInterval;
             }
         }
 
