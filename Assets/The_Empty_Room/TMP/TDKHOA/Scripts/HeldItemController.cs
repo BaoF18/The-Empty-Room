@@ -1,13 +1,18 @@
+﻿using Photon.Pun;
 using System.Collections.Generic;
-using ItemPickup = TER.Items.ItemPickup;
 using UnityEngine;
+using ItemPickup = TER.Items.ItemPickup;
 
 namespace TER.TDKHOA.Items
 {
     [DefaultExecutionOrder(100)]
-    public class HeldItemController : MonoBehaviour
+    public class HeldItemController : MonoBehaviourPun
     {
         [SerializeField] private Transform holdPoint;
+        [Header("Item-Specific Hold Points")]
+        [Tooltip("Optional alternate hold point used only by the Radar item.")]
+        [SerializeField] private Transform radarHoldPoint;
+        [SerializeField] private string radarItemId = "R1";
         [SerializeField] private Vector3 localPosition = Vector3.zero;
         [SerializeField] private Vector3 localRotation;
         [SerializeField] private Vector3 localScale = Vector3.one * 0.25f;
@@ -56,6 +61,7 @@ namespace TER.TDKHOA.Items
             }
         }
 
+        /*
         public void PlayPickupAnimation()
         {
             if (IsDropping) return;
@@ -72,7 +78,39 @@ namespace TER.TDKHOA.Items
                 holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
             if (heldObject != null)
                 heldObject.SetActive(false);
+        }*/
+
+        public void PlayPickupAnimation()
+        {
+            if (IsDropping) return;
+            if (!isActiveAndEnabled || holdAnimator == null || !holdAnimator.isActiveAndEnabled || pickupLayerIndex < 0) return;
+
+            // 1. Chạy hình ảnh trên máy mình
+            ExecutePickupVisuals();
+
+            // 2. Kêu gọi các máy khác chạy theo (chỉ chạy khi ở Multiplayer)
+            if (photonView != null && PhotonNetwork.InRoom && photonView.IsMine)
+            {
+                photonView.RPC(nameof(RPC_PlayPickupAnimation), RpcTarget.Others);
+            }
         }
+
+        [PunRPC]
+        private void RPC_PlayPickupAnimation()
+        {
+            // Các máy khác chỉ việc diễn hoạt ảnh, không ảnh hưởng logic
+            ExecutePickupVisuals();
+        }
+
+        private void ExecutePickupVisuals()
+        {
+            pickupPending = true;
+            pickupStartDeadline = Time.unscaledTime + 1f;
+            holdAnimator.CrossFadeInFixedTime(pickupStateHash, 0.1f, pickupLayerIndex, 0f);
+            if (holdLayerIndex >= 0) holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
+            if (heldObject != null) heldObject.SetActive(false);
+        }
+
         public bool UsesHoldAnimation => isActiveAndEnabled && holdAnimator != null && holdLayerIndex >= 0;
 
         private void Awake()
@@ -111,13 +149,31 @@ namespace TER.TDKHOA.Items
             }
 
             bool pickingUp = IsPickingUp;
+            /*
             string selectedId = inventory != null && inventory.SelectedItem != null
                 ? inventory.SelectedItem.Id
                 : string.Empty;
 
             // Defer the equipped visual until pickup and its outgoing transition finish.
             if (!pickingUp && !IsDropping && selectedId != displayedItemId)
-                Show(selectedId);
+                Show(selectedId);*/
+
+            bool isLocalPlayer = photonView == null || !PhotonNetwork.InRoom || photonView.IsMine;
+
+            if (isLocalPlayer)
+            {
+                string selectedId = inventory != null && inventory.SelectedItem != null ? inventory.SelectedItem.Id : string.Empty;
+
+                if (!pickingUp && !IsDropping && selectedId != displayedItemId)
+                {
+                    Show(selectedId);
+
+                    if (photonView != null && PhotonNetwork.InRoom)
+                    {
+                        photonView.RPC(nameof(RPC_SyncHeldItem), RpcTarget.Others, selectedId);
+                    }
+                }
+            }
 
             if (heldObject != null)
                 heldObject.SetActive(!pickingUp && !(IsDropping && dropController.HasReleased));
@@ -128,6 +184,12 @@ namespace TER.TDKHOA.Items
                     IsHolding ? 1f : 0f, holdAnimationBlendSpeed * Time.deltaTime);
                 holdAnimator.SetLayerWeight(holdLayerIndex, pickingUp || IsDropping ? 0f : weight);
             }
+        }
+
+        [PunRPC]
+        private void RPC_SyncHeldItem(string itemId)
+        {
+            Show(itemId);
         }
 
         private void OnDisable()
@@ -204,6 +266,8 @@ namespace TER.TDKHOA.Items
             holdPoint.localPosition = handHoldPosition;
         }
 
+
+        /*
         private void EnsureArmTarget()
         {
             Animator animator = GetComponentInChildren<Animator>();
@@ -225,6 +289,26 @@ namespace TER.TDKHOA.Items
             armTarget.position = armAnchor.position
                 + cameraTransform.forward * armAimDistance;
             armTarget.rotation = cameraTransform.rotation * Quaternion.Euler(armTargetRotation);
+        }*/
+
+        private void EnsureArmTarget()
+        {
+            PhotonView pv = GetComponentInParent<PhotonView>();
+            if (pv != null && PhotonNetwork.InRoom && !pv.IsMine) return;
+
+            Animator animator = GetComponentInChildren<Animator>();
+            Camera playerCamera = Camera.main; 
+
+            armAnchor = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
+            cameraTransform = playerCamera != null ? playerCamera.transform : null;
+
+            if (armAnchor == null || cameraTransform == null) return;
+
+            GameObject target = new GameObject("RightArmTarget");
+            armTarget = target.transform;
+            armTarget.SetParent(transform, false);
+            armTarget.position = armAnchor.position + cameraTransform.forward * armAimDistance;
+            armTarget.rotation = cameraTransform.rotation * Quaternion.Euler(armTargetRotation);
         }
 
         private void Show(string itemId)
@@ -236,7 +320,11 @@ namespace TER.TDKHOA.Items
             gripTarget = null;
             displayedItemId = itemId;
 
-            if (string.IsNullOrEmpty(itemId) || holdPoint == null)
+            Transform targetHoldPoint = itemId == radarItemId && radarHoldPoint != null
+                ? radarHoldPoint
+                : holdPoint;
+
+            if (string.IsNullOrEmpty(itemId) || targetHoldPoint == null)
                 return;
 
             if (!templates.TryGetValue(itemId, out GameObject template) || template == null)
@@ -245,7 +333,7 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            heldObject = Instantiate(template, holdPoint);
+            heldObject = Instantiate(template, targetHoldPoint);
             heldObject.name = $"Held_{itemId}";
             heldObject.transform.localPosition = localPosition;
             heldObject.transform.localRotation = Quaternion.Euler(localRotation);

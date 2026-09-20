@@ -27,6 +27,8 @@ namespace TER.PlayerSystems
         private bool isBorrowing = false;
         private bool isPenaltyActive = false;
 
+        private TER.Player.Input.PlayerInputReader inputReader;
+
         private void Awake()
         {
             if (playerCam != null)
@@ -40,6 +42,8 @@ namespace TER.PlayerSystems
                 originalTextPos = lookAwayText.rectTransform.anchoredPosition;
                 lookAwayText.gameObject.SetActive(false);
             }
+
+            inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
         }
 
         private void OnEnable()
@@ -56,8 +60,10 @@ namespace TER.PlayerSystems
 
         private void Update()
         {
-            if (Input.GetKeyDown(holdKey)) StartBorrowing();
-            if (Input.GetKeyUp(holdKey)) StopBorrowing();
+            bool wantsToBorrow = inputReader != null && inputReader.IsSensoryHolding;
+
+            if (wantsToBorrow && !isBorrowing) StartBorrowing();
+            if (!wantsToBorrow && isBorrowing) StopBorrowing();
 
             /*
             if (isBorrowing && currentEnemy != null)

@@ -25,7 +25,7 @@ namespace TER.Player.Core
             controller = GetComponent<CharacterController>();
             inputReader = GetComponent<PlayerInputReader>();
 
-            if (photonView.IsMine)
+            if (photonView == null || photonView.IsMine)
             {
                 inputReader.OnJumpPressed += HandleJump;
             }
@@ -40,7 +40,7 @@ namespace TER.Player.Core
 
         private void OnDestroy()
         {
-            if (photonView.IsMine && inputReader != null)
+            if (inputReader != null)
             {
                 inputReader.OnJumpPressed -= HandleJump;
             }
@@ -48,7 +48,7 @@ namespace TER.Player.Core
 
         private void Update()
         {
-            if (!photonView.IsMine) return;
+            if (photonView != null && !photonView.IsMine) return;
 
             if (data == null) return;
 
@@ -73,38 +73,68 @@ namespace TER.Player.Core
             }
         }
 
+        /*
         private void HandleMovement()
         {
-            // Lấy cả 2 trục
-            float moveZ = inputReader.MoveForward; // W, S
-            float moveX = inputReader.MoveRight;   // A, D
+            float moveZ = inputReader.MoveForward;
+            float moveX = inputReader.MoveRight;
 
-            // Tạo vector kết hợp bước tới và bước ngang (Strafe)
             Vector3 move = transform.right * moveX + transform.forward * moveZ;
 
-            // Chống lỗi đi chéo (W+A) nhanh hơn đi thẳng
             if (move.magnitude > 1f) move.Normalize();
 
             float targetSpeed = 0f;
             CurrentAnimatorSpeed = 0f;
 
-            // Nếu người chơi có đẩy phím
             if (move.magnitude > 0.05f)
             {
                 if (inputReader.IsCrouching)
                 {
                     targetSpeed = data.CrouchSpeed;
-                    CurrentAnimatorSpeed = 1f; // Chạy blend tree ngồi lết
+                    CurrentAnimatorSpeed = 1f;
                 }
-                else if (inputReader.IsRunning && moveZ > 0) // Chỉ cho chạy nhanh khi đang tiến tới (W)
+                else if (inputReader.IsRunning && moveZ > 0)
                 {
                     targetSpeed = data.RunSpeed;
-                    CurrentAnimatorSpeed = 2f; // Chạy clip Fast Run
+                    CurrentAnimatorSpeed = 2f;
                 }
                 else
                 {
                     targetSpeed = data.WalkSpeed;
-                    CurrentAnimatorSpeed = 1f; // Chạy clip Walking
+                    CurrentAnimatorSpeed = 1f;
+                }
+            }
+
+            controller.Move(move * targetSpeed * Time.deltaTime);
+        }*/
+
+        private void HandleMovement()
+        {
+            float moveZ = inputReader.MoveForward;
+            float moveX = inputReader.MoveRight;
+
+            Vector3 move = transform.right * moveX + transform.forward * moveZ;
+            if (move.magnitude > 1f) move.Normalize();
+
+            float targetSpeed = 0f;
+            CurrentAnimatorSpeed = 0f;
+
+            if (move.magnitude > 0.05f)
+            {
+                if (inputReader.IsCrouching)
+                {
+                    targetSpeed = data.CrouchSpeed;
+                    CurrentAnimatorSpeed = 1f;
+                }
+                else if (inputReader.IsRunning && moveZ > 0)
+                {
+                    targetSpeed = data.RunSpeed;
+                    CurrentAnimatorSpeed = 2f;
+                }
+                else
+                {
+                    targetSpeed = data.WalkSpeed;
+                    CurrentAnimatorSpeed = 1f;
                 }
             }
 
@@ -113,12 +143,12 @@ namespace TER.Player.Core
 
         private void HandleJump()
         {
-            if (!photonView.IsMine) return;
+            if (photonView != null && !photonView.IsMine) return;
 
             if (PlayerInteractionLock.IsBusy)
                 return;
 
-            if (isGrounded && !inputReader.IsCrouching)
+            if (data != null && isGrounded && !inputReader.IsCrouching)
             {
                 velocity.y = Mathf.Sqrt(data.JumpForce * -2f * (data.Gravity * data.GravityMultiplier));
             }

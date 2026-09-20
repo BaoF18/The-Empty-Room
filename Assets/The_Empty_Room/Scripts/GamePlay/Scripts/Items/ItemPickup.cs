@@ -2,13 +2,18 @@ using TER.Interaction;
 using TER.Radar;
 using TER.Story;
 using UnityEngine;
+using Photon.Pun;
+using Photon.Realtime; 
+using ExitGames.Client.Photon;
 
 namespace TER.Items
 {
-    public class ItemPickup : MonoBehaviour, IInteractable
+    public class ItemPickup : MonoBehaviourPun, IInteractable, IOnEventCallback
     {
         [SerializeField] private ItemDefinition item;
         [SerializeField] private bool destroyOnPickup = true;
+
+        private const byte DESTROY_ITEM_EVENT_CODE = 199;
 
         public ItemDefinition Item
         {
@@ -36,6 +41,9 @@ namespace TER.Items
             EnsureRadarPing();
         }
 
+        private void OnEnable() { PhotonNetwork.AddCallbackTarget(this); }
+        private void OnDisable() { PhotonNetwork.RemoveCallbackTarget(this); }
+
         public bool CanInteract(InteractionContext context)
         {
             return item != null && context != null && context.Inventory != null;
@@ -52,14 +60,69 @@ namespace TER.Items
 
             context.Inventory.Add(item);
 
+            held?.PlayPickupAnimation();
+
             if (item.Kind == ItemKind.Story && item.Story != null)
             {
                 StoryInspectUI inspect = context.Player.GetComponent<StoryInspectUI>();
                 inspect?.Open(item.Story);
             }
+            /*
+            if (destroyOnPickup)
+                Destroy(gameObject);*/
 
             if (destroyOnPickup)
-                Destroy(gameObject);
+            {
+                if (PhotonNetwork.InRoom)
+                {
+                    // LOẠI 1: HÀNG CÓ MẠNG (Đồ do người chơi vứt ra có ViewID)
+                    if (photonView != null && photonView.ViewID != 0)
+                    {
+                        // Gửi thư hỏa tốc nhờ Chủ Phòng (MasterClient) giáng búa xóa tận gốc trên Server
+                        photonView.RPC(nameof(RPC_MasterDestroyItem), RpcTarget.MasterClient);
+
+                        // Ẩn tạm thời ở máy mình để không bị bấm nhặt 2 lần trong lúc chờ Server ping về
+                        gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        // LOẠI 2: HÀNG MAP GEN (Bị mất ID mạng = 0)
+                        // Phát thanh cho TẤT CẢ các máy (kể cả máy mình): "Xóa ngay món đồ có ID này ở tọa độ này!"
+                        object[] data = new object[] { transform.position, item.Id };
+                        PhotonNetwork.RaiseEvent(DESTROY_ITEM_EVENT_CODE, data, new RaiseEventOptions { Receivers = ReceiverGroup.All }, SendOptions.SendReliable);
+                    }
+                }
+                else
+                {
+                    // LOẠI 3: CHƠI SINGLEPLAYER (Không có mạng)
+                    Destroy(gameObject);
+                }
+            }
+        }
+
+
+        [PunRPC]
+        private void RPC_MasterDestroyItem()
+        {
+            if (PhotonNetwork.IsMasterClient)
+            {
+                PhotonNetwork.Destroy(gameObject);
+            }
+        }
+
+        public void OnEvent(EventData photonEvent)
+        {
+            if (photonEvent.Code == 199)
+            {
+                object[] data = (object[])photonEvent.CustomData;
+                Vector3 targetPos = (Vector3)data[0];
+                string targetId = (string)data[1];
+
+                if (item != null && item.Id == targetId && Vector3.Distance(transform.position, targetPos) < 0.2f)
+                {
+                    Destroy(gameObject);
+                }
+            }
         }
 
         private void EnsureRadarPing()

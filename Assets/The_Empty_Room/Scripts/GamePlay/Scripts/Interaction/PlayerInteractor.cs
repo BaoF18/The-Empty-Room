@@ -1,4 +1,4 @@
-using Photon.Pun;
+﻿using Photon.Pun;
 using System;
 using TER.Flags;
 using TER.Items;
@@ -32,7 +32,8 @@ namespace TER.Interaction
             promptUi = GetComponent<InteractionPromptUI>();
             inspectUi = GetComponent<StoryInspectUI>();
 
-            if (!photonView.IsMine) return;
+            // Chốt chặn an toàn từ bạn của ông
+            if (photonView != null && !photonView.IsMine) return;
 
             subtitleUi = StoryFeedback.EnsureUi(gameObject);
             if (inspectUi == null)
@@ -40,9 +41,14 @@ namespace TER.Interaction
 
             if (view == null)
             {
-                Camera camera = GetComponentInChildren<Camera>();
-                if (camera != null)
-                    view = camera.transform;
+                //Camera camera = GetComponentInChildren<Camera>();
+                //if (camera != null)
+                //view = camera.transform;
+
+                if (Camera.main != null)
+                {
+                    view = Camera.main.transform;
+                }
             }
 
             context = new InteractionContext(gameObject, inventory, flags);
@@ -62,7 +68,7 @@ namespace TER.Interaction
 
         private void Update()
         {
-            if (!photonView.IsMine) return;
+            if (photonView != null && !photonView.IsMine) return;
 
             if (PlayerInteractionLock.IsBusy)
             {

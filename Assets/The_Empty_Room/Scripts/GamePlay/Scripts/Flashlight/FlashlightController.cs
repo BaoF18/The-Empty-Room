@@ -37,6 +37,9 @@ namespace TER.Flashlight
         [SerializeField] private TMP_Text tmpCharge;
         [SerializeField] private Text uiCharge;
         [SerializeField] private bool createDefaultHud = true;
+        [Header("Audio SFX")]
+        [SerializeField] private AudioSource sfxSource;
+        [SerializeField] private AudioClip clickClip;
 
         private PlayerInputReader inputReader;
         private TER.TDKHOA.Items.Inventory hotbar;
@@ -94,7 +97,7 @@ namespace TER.Flashlight
                 Local = this;
 
             if (inputReader != null)
-                inputReader.OnFlashlightToggle += Toggle;
+                inputReader.OnFlashlightTogglePressed += Toggle;
         }
 
         private void OnDisable()
@@ -103,7 +106,7 @@ namespace TER.Flashlight
                 Local = null;
 
             if (inputReader != null)
-                inputReader.OnFlashlightToggle -= Toggle;
+                inputReader.OnFlashlightTogglePressed -= Toggle;
         }
 
         private void Update()
@@ -145,6 +148,7 @@ namespace TER.Flashlight
         {
             isOn = on && HasCharge && IsAllowedToShine;
             SetBeamEnabled(isOn);
+            if (sfxSource != null && clickClip != null) sfxSource.PlayOneShot(clickClip);
         }
 
         public bool AddCharge(float amount)

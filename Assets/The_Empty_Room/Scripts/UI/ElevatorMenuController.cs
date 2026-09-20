@@ -1,9 +1,13 @@
 ﻿using UnityEditor;
 using UnityEngine;
+using TER.TDKHOA.SaveSystem;
 
 public class ElevatorMenuController : MonoBehaviour
 {
     public static ElevatorMenuController Instance { get; private set; }
+
+    [Header("Save System")]
+    [SerializeField] private LocalSaveSystem localSaveSystem;
 
     [Header("Scene Settings")]
     [SerializeField] private string firstLevelName = "ElevatorTest";
@@ -71,17 +75,22 @@ public class ElevatorMenuController : MonoBehaviour
         settingsPanel.SetActive(false);
     }
 
-    public void ShowSettingsPanel()
+    public void ShowLoadGamePanel()
     {
-        mainScreen.SetActive(false);
+        //mainScreen.SetActive(false);
 
-        tittle.SetActive(false);
-        playSettings.SetActive(true);
+        //tittle.SetActive(false);
+        //playSettings.SetActive(true);
         //loadingPannel.SetActive(true);
 
-        playPanel.SetActive(true);
-        quitPanel.SetActive(false);
-        settingsPanel.SetActive(false);
+        //playPanel.SetActive(true);
+        //quitPanel.SetActive(false);
+        //settingsPanel.SetActive(false);
+        if (localSaveSystem != null)
+        
+            localSaveSystem.UIButton_LoadGameFromMenu();
+        
+
     }
 
     public void HandleAction(ElevatorMenuOption.MenuAction action)
@@ -92,8 +101,8 @@ public class ElevatorMenuController : MonoBehaviour
                 ShowPlayPanel();
                 break;
 
-            case ElevatorMenuOption.MenuAction.Settings:
-                ShowSettingsPanel();
+            case ElevatorMenuOption.MenuAction.LoadGame:
+                ShowLoadGamePanel();
                 break;
 
             case ElevatorMenuOption.MenuAction.Quit:

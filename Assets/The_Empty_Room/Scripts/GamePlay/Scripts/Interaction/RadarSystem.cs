@@ -3,8 +3,9 @@ using System.Collections;
 using UnityEngine;
 using TMPro;
 using TER.EnemyAI;
-using TER.EnemyAI.Network; 
+using TER.EnemyAI.Network;
 using Photon.Pun;
+using UnityEngine.InputSystem;
 
 namespace TER.Items
 {
@@ -18,15 +19,12 @@ namespace TER.Items
         public float normalPingInterval = 1.0f;
         public float yellowPingInterval = 0.5f;
         public float redPingInterval = 0.2f;
-
-        [Header("UI Reference")]
-        public TextMeshProUGUI radarText;
+        public float maxSafeTime = 3.0f;
 
         [Header("Audio (Radar Sounds)")]
         public AudioClip startRadarClip;
         public AudioClip beepingClip;
         public AudioClip warningClip;
-        private AudioSource audioSource;
 
         [Header("Visual Shockwave (Child Object)")]
         public GameObject radarPulseObject;
@@ -34,11 +32,18 @@ namespace TER.Items
         public float shockwaveMaxRadius = 50f;
 
         public bool IsRadarActive => isActive;
+
+        private TextMeshProUGUI radarText;
+        private TextMeshProUGUI countdownText;
+
+        private AudioSource audioSource;
         private bool isActive = false;
         private float pingTimer = 0f;
         private float currentPingInterval;
-        private StaticDistanceEnemy[] activeEnemies;
+        private float activeTimer = 0f;
         private PhotonView pv;
+
+        private TER.Player.Input.PlayerInputReader inputReader;
 
         private void Awake()
         {
@@ -49,24 +54,76 @@ namespace TER.Items
             pv = GetComponent<PhotonView>();
         }
 
+        private void OnEnable()
+        {
+            inputReader = GetComponentInParent<TER.Player.Input.PlayerInputReader>();
+            if (inputReader != null)
+            {
+                inputReader.OnRadarTogglePressed += HandleInput;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnRadarTogglePressed -= HandleInput;
+            }
+        }
+
         private void Start()
         {
-            if (radarText != null) radarText.text = "";
+            AutoLinkUI();
+            ResetUI();
         }
 
         private void Update()
         {
-            if (pv != null && !pv.IsMine) return;
+            if (pv != null && PhotonNetwork.IsConnected && !pv.IsMine) return;
 
-            HandleInput();
+            if (radarText != null && radarText.gameObject == null) radarText = null;
+            if (countdownText != null && countdownText.gameObject == null) countdownText = null;
+
+            AutoLinkUI();
+            //HandleInput();
 
             if (isActive)
             {
+                activeTimer += Time.deltaTime;
+                UpdateCountdownUI();
+
                 BroadcastSignal();
                 PingDistanceToPlayer();
             }
         }
 
+        private void AutoLinkUI()
+        {
+            if (radarText != null && countdownText != null) return;
+
+            TextMeshProUGUI[] allTexts = GetComponentsInChildren<TextMeshProUGUI>(true);
+            foreach (var t in allTexts)
+            {
+                bool isHiddenTemplate = false;
+                Transform curr = t.transform;
+                while (curr != null)
+                {
+                    if (curr.name.Contains("HeldTemplate_"))
+                    {
+                        isHiddenTemplate = true;
+                        break;
+                    }
+                    curr = curr.parent;
+                }
+
+                if (isHiddenTemplate) continue;
+
+                if (t.gameObject.name == "Num" && radarText == null) radarText = t;
+                if (t.gameObject.name == "Countdown" && countdownText == null) countdownText = t;
+            }
+        }
+
+        /*
         private void HandleInput()
         {
             if (Input.GetKeyDown(toggleKey))
@@ -76,16 +133,17 @@ namespace TER.Items
                 if (!isActive)
                 {
                     OnRadarSignalBroadcast?.Invoke(false, transform.position);
-                    if (radarText != null) radarText.text = "";
+                    ResetUI();
                 }
                 else
                 {
-                    //activeEnemies = FindObjectsOfType<StaticDistanceEnemy>();
                     if (radarText != null)
                     {
-                        radarText.text = "Initializing...";
+                        radarText.text = "INIT...";
                         radarText.color = Color.white;
                     }
+
+                    activeTimer = 0f;
 
                     if (startRadarClip != null)
                     {
@@ -101,6 +159,71 @@ namespace TER.Items
                     pingTimer = currentPingInterval;
                 }
             }
+        }*/
+
+        private void HandleInput()
+        {
+            isActive = !isActive;
+
+            if (!isActive)
+            {
+                OnRadarSignalBroadcast?.Invoke(false, transform.position);
+                ResetUI();
+            }
+            else
+            {
+                if (radarText != null)
+                {
+                    radarText.text = "INIT...";
+                    radarText.color = Color.white;
+                }
+
+                activeTimer = 0f;
+
+                if (startRadarClip != null)
+                {
+                    audioSource.pitch = 1f;
+                    audioSource.PlayOneShot(startRadarClip);
+                }
+
+                if (radarPulseObject != null)
+                {
+                    StartCoroutine(SpawnShockwaveEffect());
+                }
+
+                pingTimer = currentPingInterval;
+            }
+        }
+
+        private void ResetUI()
+        {
+            if (radarText != null)
+            {
+                radarText.text = "--- M";
+                radarText.color = Color.white;
+            }
+            if (countdownText != null)
+            {
+                countdownText.text = "Countdown: --";
+                countdownText.color = Color.white;
+            }
+        }
+
+        private void UpdateCountdownUI()
+        {
+            if (countdownText == null) return;
+
+            float remainingTime = Mathf.Max(0f, maxSafeTime - activeTimer);
+            countdownText.text = $"Countdown: {remainingTime:F1}s";
+
+            if (remainingTime <= 0f)
+            {
+                countdownText.color = Color.red;
+            }
+            else
+            {
+                countdownText.color = Color.white;
+            }
         }
 
         private void BroadcastSignal()
@@ -108,7 +231,6 @@ namespace TER.Items
             OnRadarSignalBroadcast?.Invoke(true, transform.position);
         }
 
-        /*
         private void PingDistanceToPlayer()
         {
             pingTimer += Time.deltaTime;
@@ -117,67 +239,12 @@ namespace TER.Items
             {
                 pingTimer = 0f;
 
-                if (activeEnemies == null || activeEnemies.Length == 0)
-                {
-                    if (radarText != null) radarText.text = "No Signal";
-                    PlayPingSound(beepingClip, 1.0f);
-                    currentPingInterval = normalPingInterval;
-                    return;
-                }
-
-                float closestDistance = float.MaxValue;
-
-                foreach (var enemy in activeEnemies)
-                {
-                    if (enemy == null) continue;
-                    float dist = Vector3.Distance(transform.position, enemy.transform.position);
-                    if (dist < closestDistance) closestDistance = dist;
-                }
-
-                if (closestDistance != float.MaxValue)
-                {
-                    if (radarText != null)
-                    {
-                        radarText.text = $"Closest enemy in distance: {closestDistance:F1}m";
-
-                        if (closestDistance <= 3f)
-                        {
-                            radarText.color = Color.red;
-                            currentPingInterval = redPingInterval;
-                            PlayPingSound(warningClip, 2.5f);
-                        }
-                        else if (closestDistance <= 8f)
-                        {
-                            radarText.color = Color.yellow;
-                            currentPingInterval = yellowPingInterval;
-                            PlayPingSound(warningClip, 1.5f);
-                        }
-                        else
-                        {
-                            radarText.color = Color.white;
-                            currentPingInterval = normalPingInterval;
-                            PlayPingSound(beepingClip, 1.0f);
-                        }
-                    }
-                }
-            }
-        }*/
-
-        private void PingDistanceToPlayer()
-        {
-            pingTimer += Time.deltaTime;
-
-            if (pingTimer >= currentPingInterval)
-            {
-                pingTimer = 0f;
-
-                // QUÉT TÌM CẢ 2 LOẠI QUÁI
                 var singleEnemies = FindObjectsOfType<StaticDistanceEnemy>();
                 var multiEnemies = FindObjectsOfType<StaticDistanceEnemy_Net>();
 
                 if (singleEnemies.Length == 0 && multiEnemies.Length == 0)
                 {
-                    if (radarText != null) radarText.text = "No Signal";
+                    if (radarText != null) radarText.text = "--- M";
                     PlayPingSound(beepingClip, 1.0f);
                     currentPingInterval = normalPingInterval;
                     return;
@@ -185,7 +252,6 @@ namespace TER.Items
 
                 float closestDistance = float.MaxValue;
 
-                // Đo khoảng cách quái Single
                 foreach (var enemy in singleEnemies)
                 {
                     if (enemy == null) continue;
@@ -193,7 +259,6 @@ namespace TER.Items
                     if (dist < closestDistance) closestDistance = dist;
                 }
 
-                // Đo khoảng cách quái Multi
                 foreach (var enemy in multiEnemies)
                 {
                     if (enemy == null) continue;
@@ -201,12 +266,11 @@ namespace TER.Items
                     if (dist < closestDistance) closestDistance = dist;
                 }
 
-                // Hiển thị UI và Âm thanh
                 if (closestDistance != float.MaxValue)
                 {
                     if (radarText != null)
                     {
-                        radarText.text = $"Closest enemy in distance: {closestDistance:F1}m";
+                        radarText.text = $"{closestDistance:F1} M";
 
                         if (closestDistance <= 3f)
                         {
