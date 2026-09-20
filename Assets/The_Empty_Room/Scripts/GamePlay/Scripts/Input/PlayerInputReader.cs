@@ -37,10 +37,10 @@ namespace TER.Player.Input
         public event Action OnDropPressed;        // Nhả đồ
         public event Action OnRadarTogglePressed; // Bật tắt Radar
         public event Action OnAttackPressed;      // Tấn công / Dùng đồ
-        public event Action OnPreviousPressed;    // Lăn chuột / Phím 1
-        public event Action OnNextPressed;        // Lăn chuột / Phím 2
 
         public event Action OnMenuPressed;
+
+        public event Action<int> OnSlotSelected;
 
         // Biến an toàn: Chỉ nhận lệnh nếu là nhân vật của chính máy tính đang chơi
         private bool IsLocalPlayer => photonView == null || photonView.IsMine;
@@ -101,7 +101,6 @@ namespace TER.Player.Input
         {
             if (!IsLocalPlayer) return;
 
-            // Đọc trục di chuyển (WASD) và xoay Camera (Chuột) liên tục mỗi frame
             if (SceneManager.GetActiveScene().name != "Multiplayer")
             {
                 Vector2 moveData = inputActions.Player.Move.ReadValue<Vector2>();
@@ -114,13 +113,9 @@ namespace TER.Player.Input
             }
         }
 
-        // ==========================================================
-        // THỰC THI INTERFACE TỪ BẢNG NEW INPUT SYSTEM 
-        // (Tất cả Action trong bảng phải có mặt ở đây)
-        // ==========================================================
 
-        public void OnMove(InputAction.CallbackContext context) { /* Xử lý mượt hơn bằng ReadValue trong Update */ }
-        public void OnLook(InputAction.CallbackContext context) { /* Xử lý mượt hơn bằng ReadValue trong Update */ }
+        public void OnMove(InputAction.CallbackContext context) {  }
+        public void OnLook(InputAction.CallbackContext context) {  }
 
         public void OnSprint(InputAction.CallbackContext context)
         {
@@ -151,18 +146,6 @@ namespace TER.Player.Input
         {
             if (SceneManager.GetActiveScene().name == "Multiplayer") return;
             if (context.started) OnAttackPressed?.Invoke();
-        }
-
-        public void OnPrevious(InputAction.CallbackContext context)
-        {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
-            if (context.started) OnPreviousPressed?.Invoke();
-        }
-
-        public void OnNext(InputAction.CallbackContext context)
-        {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
-            if (context.started) OnNextPressed?.Invoke();
         }
 
         public void OnDrop(InputAction.CallbackContext context)
@@ -206,6 +189,31 @@ namespace TER.Player.Input
             {
                 OnMenuPressed?.Invoke();
             }
+        }
+
+        public void OnSlot1(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(0);
+        }
+        public void OnSlot2(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(1);
+        }
+        public void OnSlot3(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(2);
+        }
+        public void OnSlot4(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(3);
+        }
+        public void OnSlot5(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(4);
+        }
+        public void OnSlot6(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(5);
         }
 
         public void OnSwitchScreen(InputAction.CallbackContext context) { /* Chưa dùng tới */ }

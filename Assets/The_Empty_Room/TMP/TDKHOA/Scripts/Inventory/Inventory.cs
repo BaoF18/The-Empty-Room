@@ -1,6 +1,7 @@
 using System.Collections.Generic;
-using ItemDefinition = TER.Items.ItemDefinition;
+using TER.Player.Input;
 using UnityEngine;
+using ItemDefinition = TER.Items.ItemDefinition;
 
 namespace TER.TDKHOA.Items
 {
@@ -15,6 +16,38 @@ namespace TER.TDKHOA.Items
         public bool IsFull => Items.Count >= MaxItems;
         public int RemainingSlots =>
             Mathf.Max(0, MaxItems - Items.Count);
+
+        private PlayerInputReader inputReader;
+
+        private void Awake()
+        {
+            inputReader = GetComponent<PlayerInputReader>();
+        }
+
+        private void OnEnable()
+        {
+            if (inputReader != null)
+                inputReader.OnSlotSelected += HandleSlotKeyPressed;
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+                inputReader.OnSlotSelected -= HandleSlotKeyPressed;
+        }
+
+        private void HandleSlotKeyPressed(int index)
+        {
+            if (SelectedSlot == index)
+            {
+                SelectSlot(-1); 
+            }
+            else
+            {
+                SelectSlot(index);
+            }
+        }
+
         public bool TryAdd(ItemDefinition item)
         {
             if(item == null || IsFull)
@@ -26,15 +59,21 @@ namespace TER.TDKHOA.Items
         }
         public void SelectSlot(int index)
         {
-            SelectedSlot =
-                Mathf.Clamp(index, 0, MaxItems - 1);
+            if (index == -1)
+            {
+                SelectedSlot = -1;
+            }
+            else
+            {
+                SelectedSlot = Mathf.Clamp(index, 0, MaxItems - 1);
+            }
         }
         public void ClearInventory()
         {
             while (Items.Count > 0)
                 Remove(Items[Items.Count - 1]);
 
-            SelectedSlot = 0;
+            SelectedSlot = -1;
         }
 
         public void ReplaceItems(IEnumerable<ItemDefinition> newItems)
@@ -53,8 +92,8 @@ namespace TER.TDKHOA.Items
 
         private void ValidateSelectedSlot()
         {
-            SelectedSlot =
-                Mathf.Clamp(SelectedSlot, 0, MaxItems - 1);
+            if (SelectedSlot == -1) return;
+            SelectedSlot = Mathf.Clamp(SelectedSlot, 0, MaxItems - 1);
         }
 
         public bool RemoveSelectedItem(
@@ -78,7 +117,7 @@ namespace TER.TDKHOA.Items
             // If the inventory is empty, return to slot zero.
             if (Items.Count == 0)
             {
-                SelectedSlot = 0;
+                SelectedSlot = -1;
             }
             else
             {

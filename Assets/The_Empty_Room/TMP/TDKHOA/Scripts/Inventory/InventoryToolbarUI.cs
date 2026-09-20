@@ -55,8 +55,7 @@ namespace TER.TDKHOA.Items
         {
             if (inputReader != null)
             {
-                inputReader.OnPreviousPressed += SelectPreviousSlot;
-                inputReader.OnNextPressed += SelectNextSlot;
+                inputReader.OnSlotSelected += HandleSlotChangedViaInput;
             }
         }
 
@@ -64,9 +63,15 @@ namespace TER.TDKHOA.Items
         {
             if (inputReader != null)
             {
-                inputReader.OnPreviousPressed -= SelectPreviousSlot;
-                inputReader.OnNextPressed -= SelectNextSlot;
+                inputReader.OnSlotSelected -= HandleSlotChangedViaInput;
             }
+        }
+
+        private void HandleSlotChangedViaInput(int index)
+        {
+            if (!isReady) return;
+            Refresh();
+            RevealTemporarily();
         }
 
         private void Update()
