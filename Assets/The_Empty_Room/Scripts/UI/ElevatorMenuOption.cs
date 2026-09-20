@@ -16,6 +16,8 @@ public class ElevatorMenuOption : MonoBehaviour
         Yes,
         No,
 
+        LoadGame,
+
         Back
     }
 
