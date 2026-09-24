@@ -1529,10 +1529,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Audio.PlayerAudioController
   data: {fileID: 11400000, guid: bf3987323aabb514981371301cee300b, type: 2}
-  footstepAudioSource: {fileID: 6825542091961863722}
   groundMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  rayDistance: 0.5
+  walkWood: {fileID: 8300000, guid: de8168ed04c9cf34590896e802aa5675, type: 3}
+  walkConcrete: {fileID: 8300000, guid: 462fea9d344632d48b1dad98aac6704c, type: 3}
+  walkMetal: {fileID: 8300000, guid: 703bcd08f4f314a498f7a136cb3976b8, type: 3}
+  walkDefault: {fileID: 8300000, guid: 6379aeeb84e41bc49be9ff3cb28f1a35, type: 3}
+  crouchWood: {fileID: 8300000, guid: ca7fde239bd9a194b9a7f9018bd4b07a, type: 3}
+  crouchConcrete: {fileID: 8300000, guid: 499f277f806a2e44f8dbd5588794dcb0, type: 3}
+  crouchMetal: {fileID: 8300000, guid: f4ac2b979ed9fe7488a63ee858911bf3, type: 3}
+  crouchDefault: {fileID: 8300000, guid: aeccd2c2da2cc114e8aa469f22aa5f95, type: 3}
+  jumpWood: {fileID: 8300000, guid: 81481977016436e43b280e84ea7483af, type: 3}
+  jumpConcrete: {fileID: 8300000, guid: 4d7a23731edeac244aa05e3d4ccda64a, type: 3}
+  jumpMetal: {fileID: 8300000, guid: 634bf9be0b93ca3469fed77f44598486, type: 3}
+  jumpDefault: {fileID: 8300000, guid: 9230533acc3fbca42b3ff13fd2d37cad, type: 3}
 --- !u!114 &7853656289777809615
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1904,7 +1916,7 @@ MonoBehaviour:
   normalPingInterval: 1
   yellowPingInterval: 0.5
   redPingInterval: 0.2
-  radarText: {fileID: 8420127714707643154}
+  maxSafeTime: 3
   startRadarClip: {fileID: 8300000, guid: 740f872e130d395428d39d07c2379295, type: 3}
   beepingClip: {fileID: 8300000, guid: da60d9225f15dad4598abbe9e81084ba, type: 3}
   warningClip: {fileID: 8300000, guid: 88c1d215568d38f4e89f31fada5c7500, type: 3}
@@ -1988,6 +2000,8 @@ MonoBehaviour:
   tmpCharge: {fileID: 0}
   uiCharge: {fileID: 0}
   createDefaultHud: 1
+  sfxSource: {fileID: 0}
+  clickClip: {fileID: 0}
 --- !u!114 &2053853807104104995
 MonoBehaviour:
   m_ObjectHideFlags: 0

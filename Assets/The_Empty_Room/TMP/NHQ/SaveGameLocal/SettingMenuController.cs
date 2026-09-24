@@ -13,12 +13,20 @@ namespace TER.TDKHOA.UI
         [Tooltip("Kéo Player chứa PlayerInputReader vào đây")]
         [SerializeField] private PlayerInputReader inputReader;
 
+        [Tooltip("Kéo AudioPanel vào đây")]
+        [SerializeField] private GameObject AudioPanel;
+
         private void Start()
         {
             if (settingPanel != null)
             {
                 settingPanel.SetActive(false);
             }
+
+            if (AudioPanel != null)
+            {
+                AudioPanel.SetActive(false);
+            } 
         }
 
         private void OnEnable()
@@ -52,6 +60,7 @@ namespace TER.TDKHOA.UI
             if (settingPanel == null) return;
 
             settingPanel.SetActive(false);
+            if (AudioPanel != null) AudioPanel.SetActive(false);
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -62,7 +71,7 @@ namespace TER.TDKHOA.UI
         {
             if (settingPanel == null) return;
 
-            if (settingPanel.activeSelf)
+            if (settingPanel.activeSelf || (AudioPanel != null && AudioPanel.activeSelf))
             {
                 CloseSettingPanel(); 
             }
@@ -70,6 +79,22 @@ namespace TER.TDKHOA.UI
             {
                 OpenSettingPanel();  
             }
+        }
+
+        public void OpenAudioPanel()
+        {
+            if (AudioPanel == null) return;
+
+            AudioPanel.SetActive(true);
+        }
+
+        public void CloseAudioPanel()
+        {
+            if (AudioPanel == null) return;
+
+            AudioPanel.SetActive(false);
+
+            if (settingPanel != null) settingPanel.SetActive(true);
         }
     }
 }

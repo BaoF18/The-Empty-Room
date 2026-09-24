@@ -53,8 +53,12 @@ PrefabInstance:
       value: DefaultFloor
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
+      propertyPath: m_Layer
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 75b9aa74f154fac4396eaadea3b7b99f, type: 3}
       propertyPath: m_TagString
-      value: Floor
+      value: Wood
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -109,8 +113,10 @@ MonoBehaviour:
   - {fileID: 1796460009948385799, guid: ae797c843ea78c040b9118def0f89b47, type: 3}
   minAmount: 1
   maxAmount: 3
+  randomRotation: 1
   spawnArea: {fileID: 5792105269512595935}
   surfaceLayer:
     serializedVersion: 2
     m_Bits: 0
   raycastHeight: 10
+  cellSize: 5
