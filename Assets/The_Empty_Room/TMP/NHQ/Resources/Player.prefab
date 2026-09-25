@@ -1223,6 +1223,135 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &7544552205608129456
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7632351052610479315}
+  - component: {fileID: 6825542091961863722}
+  m_Layer: 6
+  m_Name: Footstep_Audio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7632351052610479315
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7544552205608129456}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3531582589352855770}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &6825542091961863722
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7544552205608129456}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 10
+  Pan2D: 0
+  rolloffMode: 1
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &7775170450674405404
 GameObject:
   m_ObjectHideFlags: 0
@@ -1280,6 +1409,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4039453484225194887}
+  - {fileID: 7632351052610479315}
   - {fileID: 7980478344137979241}
   - {fileID: 3649956293184411007}
   - {fileID: 6447972365357898981}
@@ -1401,20 +1531,23 @@ MonoBehaviour:
   data: {fileID: 11400000, guid: bf3987323aabb514981371301cee300b, type: 2}
   groundMask:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 4294967295
   rayDistance: 0.5
-  walkWood: {fileID: 0}
-  walkConcrete: {fileID: 0}
-  walkMetal: {fileID: 0}
-  walkDefault: {fileID: 0}
-  crouchWood: {fileID: 0}
-  crouchConcrete: {fileID: 0}
-  crouchMetal: {fileID: 0}
-  crouchDefault: {fileID: 0}
-  jumpWood: {fileID: 0}
-  jumpConcrete: {fileID: 0}
-  jumpMetal: {fileID: 0}
-  jumpDefault: {fileID: 0}
+  walkWood: {fileID: 8300000, guid: de8168ed04c9cf34590896e802aa5675, type: 3}
+  walkConcrete: {fileID: 8300000, guid: 462fea9d344632d48b1dad98aac6704c, type: 3}
+  walkMetal: {fileID: 8300000, guid: 703bcd08f4f314a498f7a136cb3976b8, type: 3}
+  walkCarpet: {fileID: 8300000, guid: 8617c4a6404f93c43b59265a7393242d, type: 3}
+  walkDefault: {fileID: 8300000, guid: 6379aeeb84e41bc49be9ff3cb28f1a35, type: 3}
+  crouchWood: {fileID: 8300000, guid: ca7fde239bd9a194b9a7f9018bd4b07a, type: 3}
+  crouchConcrete: {fileID: 8300000, guid: 499f277f806a2e44f8dbd5588794dcb0, type: 3}
+  crouchMetal: {fileID: 8300000, guid: f4ac2b979ed9fe7488a63ee858911bf3, type: 3}
+  crouchCarpet: {fileID: 8300000, guid: 1c17a30d9edd8894f8c0ded6d631923d, type: 3}
+  crouchDefault: {fileID: 8300000, guid: aeccd2c2da2cc114e8aa469f22aa5f95, type: 3}
+  jumpWood: {fileID: 8300000, guid: 81481977016436e43b280e84ea7483af, type: 3}
+  jumpConcrete: {fileID: 8300000, guid: 4d7a23731edeac244aa05e3d4ccda64a, type: 3}
+  jumpMetal: {fileID: 8300000, guid: 634bf9be0b93ca3469fed77f44598486, type: 3}
+  jumpCarpet: {fileID: 8300000, guid: de962ab8876cc6e42ae9fcf82e34991a, type: 3}
+  jumpDefault: {fileID: 8300000, guid: 9230533acc3fbca42b3ff13fd2d37cad, type: 3}
 --- !u!114 &7853656289777809615
 MonoBehaviour:
   m_ObjectHideFlags: 0

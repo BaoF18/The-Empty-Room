@@ -17,18 +17,21 @@ namespace TER.Player.Audio
         [SerializeField] private AudioClip walkWood;
         [SerializeField] private AudioClip walkConcrete;
         [SerializeField] private AudioClip walkMetal;
+        [SerializeField] private AudioClip walkCarpet;
         [SerializeField] private AudioClip walkDefault;
 
         [Header("Âm thanh Đi khom (Crouch)")]
         [SerializeField] private AudioClip crouchWood;
         [SerializeField] private AudioClip crouchConcrete;
         [SerializeField] private AudioClip crouchMetal;
+        [SerializeField] private AudioClip crouchCarpet;
         [SerializeField] private AudioClip crouchDefault;
 
         [Header("Âm thanh Nhảy (Jump)")]
         [SerializeField] private AudioClip jumpWood;
         [SerializeField] private AudioClip jumpConcrete;
         [SerializeField] private AudioClip jumpMetal;
+        [SerializeField] private AudioClip jumpCarpet;
         [SerializeField] private AudioClip jumpDefault;
 
         private Animator animator;
@@ -75,6 +78,7 @@ namespace TER.Player.Audio
                     case "Wood": clipToPlay = crouchWood; break;
                     case "Concrete": clipToPlay = crouchConcrete; break;
                     case "Metal": clipToPlay = crouchMetal; break;
+                    case "Carpet": clipToPlay = crouchCarpet; break;
                     default: clipToPlay = crouchDefault; break;
                 }
             }
@@ -85,6 +89,7 @@ namespace TER.Player.Audio
                     case "Wood": clipToPlay = walkWood; break;
                     case "Concrete": clipToPlay = walkConcrete; break;
                     case "Metal": clipToPlay = walkMetal; break;
+                    case "Carpet": clipToPlay = walkCarpet; break;
                     default: clipToPlay = walkDefault; break;
                 }
             }
@@ -111,6 +116,7 @@ namespace TER.Player.Audio
                 case "Wood": clipToPlay = jumpWood; break;
                 case "Concrete": clipToPlay = jumpConcrete; break;
                 case "Metal": clipToPlay = jumpMetal; break;
+                case "Carpet": clipToPlay = jumpCarpet; break;
                 default: clipToPlay = jumpDefault; break;
             }
 
