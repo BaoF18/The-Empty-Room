@@ -115,7 +115,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (interactUiRoot != null)
             interactUiRoot.SetActive(false);
 
-        PrepareCanvas();
+        PrepareCanvas(player);
         minigameRoot.SetActive(true);
 
         PlayerInteractionLock.SetBusy(true);
@@ -221,13 +221,14 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         box.size = Vector3.one;
     }
 
-    private void PrepareCanvas()
+    private void PrepareCanvas(GameObject player)
     {
         if (minigameCanvas == null)
             return;
 
-        if (lockPick != null && lockPick.cam == null)
-            lockPick.cam = Camera.main;
+        Camera playerCam = MinigameCanvas.Bind(minigameCanvas, player);
+        if (playerCam != null && lockPick != null)
+            lockPick.cam = playerCam;
     }
 
     private void SubscribeCancel()
