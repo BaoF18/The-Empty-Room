@@ -39,6 +39,9 @@ namespace TER.Player.Core
         private float bobScale = 1f;
         private float roll;
         private float appliedSensitivity;
+        private Transform headBone;
+        private float standingHeadHeight;
+        private bool hasStandingHeadHeight;
 
         public static bool LookLocked { get; set; }
 
@@ -61,6 +64,7 @@ namespace TER.Player.Core
             }
 
             baseLocalPosition = motionPivot.localPosition;
+            CacheHeadBone();
             mouseSensitivity = MouseSensitivitySettings.Current;
             appliedSensitivity = mouseSensitivity;
 
@@ -151,7 +155,7 @@ namespace TER.Player.Core
                 Mathf.Sin(bobCycle) * bobAmountY,
                 0f) * bobWeight * bobScale;
 
-            motionPivot.localPosition = baseLocalPosition + bob;
+            motionPivot.localPosition = baseLocalPosition + bob + new Vector3(0f, HeadDrop(), 0f);
 
             float targetRoll = 0f;
             if (!PlayerInteractionLock.IsBusy)
@@ -165,6 +169,33 @@ namespace TER.Player.Core
             float tiltT = 1f - Mathf.Exp(-tiltSmooth * Time.deltaTime);
             roll = Mathf.Lerp(roll, targetRoll, tiltT);
             motionPivot.localRotation = Quaternion.Euler(xRotation, 0f, roll);
+        }
+
+        private void CacheHeadBone()
+        {
+            if (headBone != null) return;
+
+            Animator animator = GetComponentInChildren<Animator>();
+            if (animator == null) return;
+
+            headBone = animator.GetBoneTransform(HumanBodyBones.Head);
+        }
+
+        private float HeadDrop()
+        {
+            CacheHeadBone();
+            if (headBone == null || motionPivot.parent == null) return 0f;
+
+            float headHeight = motionPivot.parent.InverseTransformPoint(headBone.position).y;
+            bool crouched = movement != null && movement.IsCrouching;
+            if (!hasStandingHeadHeight && !crouched)
+            {
+                standingHeadHeight = headHeight;
+                hasStandingHeadHeight = true;
+            }
+
+            if (!hasStandingHeadHeight) return 0f;
+            return headHeight - standingHeadHeight;
         }
     }
 }
