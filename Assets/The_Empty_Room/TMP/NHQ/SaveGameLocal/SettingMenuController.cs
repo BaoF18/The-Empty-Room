@@ -1,5 +1,6 @@
-﻿using UnityEngine;
-using TER.Player.Input; 
+﻿using TER.Player.Core;
+using TER.Player.Input;
+using UnityEngine;
 
 namespace TER.TDKHOA.UI
 {
@@ -16,6 +17,9 @@ namespace TER.TDKHOA.UI
         [Tooltip("Kéo AudioPanel vào đây")]
         [SerializeField] private GameObject AudioPanel;
 
+        [Tooltip("Kéo ControlPanel vào đây")]
+        [SerializeField] private GameObject controlPanel;
+
         private void Start()
         {
             if (settingPanel != null)
@@ -26,7 +30,10 @@ namespace TER.TDKHOA.UI
             if (AudioPanel != null)
             {
                 AudioPanel.SetActive(false);
-            } 
+            }
+
+            if (controlPanel != null)
+                controlPanel.SetActive(false);
         }
 
         private void OnEnable()
@@ -43,6 +50,8 @@ namespace TER.TDKHOA.UI
             {
                 inputReader.OnMenuPressed -= ToggleSettingPanel;
             }
+
+            PlayerCameraController.LookLocked = false;
         }
 
         public void OpenSettingPanel()
@@ -50,6 +59,7 @@ namespace TER.TDKHOA.UI
             if (settingPanel == null) return;
 
             settingPanel.SetActive(true);
+            PlayerCameraController.LookLocked = true;
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -61,6 +71,8 @@ namespace TER.TDKHOA.UI
 
             settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (controlPanel != null) controlPanel.SetActive(false);
+            PlayerCameraController.LookLocked = false;
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -71,7 +83,9 @@ namespace TER.TDKHOA.UI
         {
             if (settingPanel == null) return;
 
-            if (settingPanel.activeSelf || (AudioPanel != null && AudioPanel.activeSelf))
+            if (settingPanel.activeSelf
+                || (AudioPanel != null && AudioPanel.activeSelf)
+                || (controlPanel != null && controlPanel.activeSelf))
             {
                 CloseSettingPanel(); 
             }
@@ -94,6 +108,22 @@ namespace TER.TDKHOA.UI
 
             AudioPanel.SetActive(false);
 
+            if (settingPanel != null) settingPanel.SetActive(true);
+        }
+
+        public void OpenControlPanel()
+        {
+            if (controlPanel == null) return;
+
+            if (AudioPanel != null) AudioPanel.SetActive(false);
+            controlPanel.SetActive(true);
+        }
+
+        public void CloseControlPanel()
+        {
+            if (controlPanel == null) return;
+
+            controlPanel.SetActive(false);
             if (settingPanel != null) settingPanel.SetActive(true);
         }
     }

@@ -556,12 +556,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4247761335092300177}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.00000001117587, y: 0.0000000020954756, z: -0.0000000017316777, w: 1}
-  m_LocalPosition: {x: -0.0017573449, y: 0.0337262, z: 0.12172778}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 7954367932928227588}
+  m_Father: {fileID: 7127765188284311075}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &6085590009532030080
 Camera:
@@ -951,6 +951,38 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4865645358790709596
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7127765188284311075}
+  m_Layer: 6
+  m_Name: CameraMotionPivot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7127765188284311075
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4865645358790709596}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.13452066, y: 0.010166991, z: 0.023121765, w: 0.9905889}
+  m_LocalPosition: {x: -0.0699446, y: 3.3144846, z: 0.15399933}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7429096657201297695}
+  m_Father: {fileID: 4039453484225194887}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6092220998985535014
 GameObject:
   m_ObjectHideFlags: 0
@@ -1516,6 +1548,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Core.PlayerCameraController
   data: {fileID: 11400000, guid: bf3987323aabb514981371301cee300b, type: 2}
   cameraTransform: {fileID: 7429096657201297695}
+  motionPivot: {fileID: 7127765188284311075}
+  mouseSensitivity: 10
+  bobAmountY: 0.3
+  bobAmountX: 0.3
+  walkBobFrequency: 9
+  runBobFrequency: 13
+  crouchBobScale: 0.45
+  bobBlendSpeed: 8
+  maxStrafeTilt: 3
+  turnTilt: 0.25
+  maxRoll: 4
+  tiltSmooth: 8
 --- !u!114 &242894723760940608
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2688,9 +2732,9 @@ PrefabInstance:
     - {fileID: 5866666021909216657, guid: b1df49926e577584fa3786658be5052e, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: -3321919801592875672, guid: b1df49926e577584fa3786658be5052e, type: 3}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: b1df49926e577584fa3786658be5052e, type: 3}
       insertIndex: 0
-      addedObject: {fileID: 7429096657201297695}
+      addedObject: {fileID: 7127765188284311075}
     - targetCorrespondingSourceObject: {fileID: 1852576806548013000, guid: b1df49926e577584fa3786658be5052e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 691607602202988613}
