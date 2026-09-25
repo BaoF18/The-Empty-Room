@@ -12,6 +12,10 @@ namespace TER.Player.Core
         [SerializeField] private Transform cameraTransform;
         [SerializeField] private Transform motionPivot;
 
+        [Header("Mouse Look")]
+        [SerializeField, Range(MouseSensitivitySettings.Min, MouseSensitivitySettings.Max)]
+        private float mouseSensitivity = MouseSensitivitySettings.DefaultValue;
+
         [Header("Head Bob")]
         [SerializeField] private float bobAmountY = 0.035f;
         [SerializeField] private float bobAmountX = 0.02f;
@@ -34,6 +38,9 @@ namespace TER.Player.Core
         private float bobWeight;
         private float bobScale = 1f;
         private float roll;
+        private float appliedSensitivity;
+
+        public static bool LookLocked { get; set; }
 
         private void Awake()
         {
@@ -54,6 +61,8 @@ namespace TER.Player.Core
             }
 
             baseLocalPosition = motionPivot.localPosition;
+            mouseSensitivity = MouseSensitivitySettings.Current;
+            appliedSensitivity = mouseSensitivity;
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -64,18 +73,38 @@ namespace TER.Player.Core
             if (photonView != null && !photonView.IsMine) return;
             if (data == null || motionPivot == null) return;
 
+            SyncMouseSensitivity();
+
             float mouseX = 0f;
-            if (!PlayerInteractionLock.IsBusy)
+            if (!PlayerInteractionLock.IsBusy && !LookLocked)
             {
-                mouseX = inputReader.MouseX * data.MouseSensitivity * Time.deltaTime;
+                mouseX = inputReader.MouseX * appliedSensitivity * Time.deltaTime;
                 transform.Rotate(Vector3.up * mouseX);
 
-                float mouseY = inputReader.MouseY * data.MouseSensitivity * Time.deltaTime;
+                float mouseY = inputReader.MouseY * appliedSensitivity * Time.deltaTime;
                 xRotation -= mouseY;
                 xRotation = Mathf.Clamp(xRotation, -data.UpDownLookLimit, data.UpDownLookLimit);
             }
 
             ApplyHeadMotion(mouseX);
+        }
+
+        private void SyncMouseSensitivity()
+        {
+            mouseSensitivity = Mathf.Clamp(mouseSensitivity, MouseSensitivitySettings.Min, MouseSensitivitySettings.Max);
+
+            if (!Mathf.Approximately(mouseSensitivity, appliedSensitivity))
+            {
+                MouseSensitivitySettings.Set(mouseSensitivity);
+                appliedSensitivity = mouseSensitivity;
+                return;
+            }
+
+            if (!Mathf.Approximately(MouseSensitivitySettings.Current, appliedSensitivity))
+            {
+                mouseSensitivity = MouseSensitivitySettings.Current;
+                appliedSensitivity = mouseSensitivity;
+            }
         }
 
         private void ApplyHeadMotion(float mouseX)
