@@ -55,15 +55,15 @@ ModelImporter:
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
       events:
-      - time: 0.6773047
-        functionName: PlayFootstep
+      - time: 0
+        functionName: PlayJumpSound
         data: 
         objectReferenceParameter: {instanceID: 0}
         floatParameter: 0
         intParameter: 0
         messageOptions: 0
-      - time: 0.68271524
-        functionName: PlayJumpSound
+      - time: 0.9190272
+        functionName: PlayLandingSound
         data: 
         objectReferenceParameter: {instanceID: 0}
         floatParameter: 0
