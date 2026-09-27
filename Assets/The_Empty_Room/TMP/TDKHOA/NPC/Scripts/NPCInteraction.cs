@@ -2,6 +2,7 @@ using TER.Interaction;
 using TER.Player.Core;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Serialization;
 
 namespace TER.TDKHOA.NPC
 {
@@ -11,10 +12,16 @@ namespace TER.TDKHOA.NPC
         [SerializeField] private NPCMovement movement;
         [SerializeField] private NPCDialogueUI dialogueUI;
         [SerializeField] private Transform faceTarget;
+        [FormerlySerializedAs("emotionAnimation")]
+        [SerializeField] private NPCStateAnimation stateAnimation;
 
         [Header("Dialogue")]
         [SerializeField] private string speakerName = "Urania";
 
+        [SerializeField] private NPCDialogueNode startingNode;
+        private NPCDialogueNode currentNode;
+
+        /* Previous inline dialogue text.
         [TextArea(2, 5)]
         [SerializeField]
         private string openingLine =
@@ -35,7 +42,9 @@ namespace TER.TDKHOA.NPC
         private string angryLine =
             "Tôi đang rất giận. Hãy cho tôi một chút thời gian.";
 
-        [Header("Emotion Events")]
+        */
+
+        [Header("State Events")]
         [SerializeField] private UnityEvent onHappy = new UnityEvent();
         [SerializeField] private UnityEvent onSad = new UnityEvent();
         [SerializeField] private UnityEvent onAngry = new UnityEvent();
@@ -59,12 +68,15 @@ namespace TER.TDKHOA.NPC
         {
             if (movement == null)
                 movement = GetComponent<NPCMovement>();
+            if (stateAnimation == null)
+                stateAnimation = GetComponentInChildren<NPCStateAnimation>();
         }
 
         public bool CanInteract(InteractionContext context)
         {
             return isActiveAndEnabled &&
                 !interacting &&
+                startingNode != null && startingNode.IsConfigured &&
                 !PlayerInteractionLock.IsBusy &&
                 context != null &&
                 context.Player != null &&
@@ -108,14 +120,17 @@ namespace TER.TDKHOA.NPC
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            dialogueUI.EmotionSelected += HandleEmotion;
+            dialogueUI.ChoiceSelected += HandleChoice;
             dialogueUI.ExitRequested += EndInteraction;
             dialogueUI.Closed += EndInteraction;
 
             FacePlayer();
 
-            if (!dialogueUI.Open(speakerName, openingLine))
+            currentNode = startingNode;
+            if (!dialogueUI.Open(speakerName, currentNode))
                 EndInteraction();
+            else
+                PlayNodeState(currentNode.State);
         }
 
         private static Camera FindPlayerCamera(GameObject playerObject)
@@ -173,6 +188,56 @@ namespace TER.TDKHOA.NPC
                     Quaternion.LookRotation(direction, Vector3.up);
         }
 
+        private void HandleChoice(NPCDialogueChoice choice)
+        {
+            if (!interacting || currentNode == null || choice == null || !choice.IsAvailable)
+                return;
+
+            bool belongsToCurrentNode = false;
+            if (currentNode.Choices != null)
+                foreach (var candidate in currentNode.Choices)
+                    if (ReferenceEquals(candidate, choice))
+                        belongsToCurrentNode = true;
+            if (!belongsToCurrentNode)
+                return;
+
+            if (choice.NextNode == null)
+            {
+                EndInteraction();
+                return;
+            }
+            currentNode = choice.NextNode;
+            if (!dialogueUI.ShowNode(currentNode))
+            {
+                EndInteraction();
+                return;
+            }
+            PlayNodeState(currentNode.State);
+        }
+
+        private void PlayNodeState(NPCDialogueState state)
+        {
+            switch (state)
+            {
+                case NPCDialogueState.None:
+                    if (stateAnimation != null)
+                        stateAnimation.ReturnToIdle();
+                    break;
+                case NPCDialogueState.Talking:
+                    if (stateAnimation != null)
+                        stateAnimation.PlayTalking();
+                    break;
+                case NPCDialogueState.Arguing:
+                    if (stateAnimation != null)
+                        stateAnimation.PlayArguing();
+                    break;
+                case NPCDialogueState.Happy: onHappy.Invoke(); break;
+                case NPCDialogueState.Sad: onSad.Invoke(); break;
+                case NPCDialogueState.Angry: onAngry.Invoke(); break;
+            }
+        }
+
+        /* Previous fixed-emotion selection handler.
         private void HandleEmotion(int index)
         {
             if (!interacting)
@@ -197,16 +262,19 @@ namespace TER.TDKHOA.NPC
             }
         }
 
+        */
+
         public void EndInteraction()
         {
             if (!interacting)
                 return;
 
             interacting = false;
+            currentNode = null;
 
             if (dialogueUI != null)
             {
-                dialogueUI.EmotionSelected -= HandleEmotion;
+                dialogueUI.ChoiceSelected -= HandleChoice;
                 dialogueUI.ExitRequested -= EndInteraction;
                 dialogueUI.Closed -= EndInteraction;
                 dialogueUI.Close();
