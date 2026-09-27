@@ -32,7 +32,6 @@ namespace TER.TDKHOA.NPC
         private readonly List<NPCDialogueChoice> displayedChoices = new List<NPCDialogueChoice>();
         private bool ready;
         private Coroutine typing;
-        private AudioSource voiceSource;
 
         public bool IsConfigured => panel != null && panel != gameObject &&
             nameText != null && dialogueText != null && optionsRoot != null &&
@@ -117,14 +116,10 @@ namespace TER.TDKHOA.NPC
             dialogueText.ForceMeshUpdate();
             if (story.Voice != null)
             {
-                if (voiceSource == null)
+                if (AudioManager.Instance != null)
                 {
-                    voiceSource = gameObject.AddComponent<AudioSource>();
-                    voiceSource.playOnAwake = false;
-                    voiceSource.spatialBlend = 0f;
+                    AudioManager.Instance.PlaySFX_2D(story.Voice, 1f, AudioType.Voice);
                 }
-                voiceSource.clip = story.Voice;
-                voiceSource.Play();
             }
             typing = StartCoroutine(RevealLine());
             return true;
@@ -173,8 +168,11 @@ namespace TER.TDKHOA.NPC
                 StopCoroutine(typing);
                 typing = null;
             }
-            if (voiceSource != null)
-                voiceSource.Stop();
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopVoice(); 
+            }
         }
 
         public void Close()
