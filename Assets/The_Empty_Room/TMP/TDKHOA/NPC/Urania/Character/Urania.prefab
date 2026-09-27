@@ -247,19 +247,14 @@ MonoBehaviour:
   movement: {fileID: 3470781609146322382}
   dialogueUI: {fileID: 0}
   faceTarget: {fileID: 184931516339671356}
+  stateAnimation: {fileID: 5236262620244861021}
   speakerName: Urania
-  openingLine: "Ch\xE0o b\u1EA1n. B\u1EA1n mu\u1ED1n chia s\u1EBB \u0111i\u1EC1u
-    g\xEC v\u1EDBi t\xF4i?"
-  happyLine: "Nghe v\u1EADy t\xF4i vui l\u1EAFm!"
-  sadLine: "T\xF4i hi\u1EC3u\u2026 b\u1EA1n kh\xF4ng ph\u1EA3i \u0111\u1ED1i m\u1EB7t
-    v\u1EDBi chuy\u1EC7n \u0111\xF3 m\u1ED9t m\xECnh."
-  angryLine: "T\xF4i \u0111ang r\u1EA5t gi\u1EADn. H\xE3y cho t\xF4i m\u1ED9t ch\xFAt
-    th\u1EDDi gian."
+  startingNode: {fileID: 11400000, guid: 14a71df546754f44ab81387549c34348, type: 2}
   onHappy:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5236262620244861021}
-        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCEmotionAnimation, Assembly-CSharp
+        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCStateAnimation, Assembly-CSharp
         m_MethodName: PlayHappy
         m_Mode: 1
         m_Arguments:
@@ -274,7 +269,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5236262620244861021}
-        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCEmotionAnimation, Assembly-CSharp
+        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCStateAnimation, Assembly-CSharp
         m_MethodName: PlaySad
         m_Mode: 1
         m_Arguments:
@@ -289,7 +284,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5236262620244861021}
-        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCEmotionAnimation, Assembly-CSharp
+        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCStateAnimation, Assembly-CSharp
         m_MethodName: PlayAngry
         m_Mode: 1
         m_Arguments:
@@ -304,7 +299,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 5236262620244861021}
-        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCEmotionAnimation, Assembly-CSharp
+        m_TargetAssemblyTypeName: TER.TDKHOA.NPC.NPCStateAnimation, Assembly-CSharp
         m_MethodName: ReturnToIdle
         m_Mode: 1
         m_Arguments:
@@ -326,6 +321,15 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e90e74875beb9034aa1b65279a2f77ba, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCEmotionAnimation
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCStateAnimation
   animator: {fileID: 2514850572871632797}
   fadeDuration: 0.15
+  idleState: Idle
+  arguingState: Arguing
+  happyState: Happy
+  sadState: Sad
+  angryState: Angry
+  talkingStates:
+  - Talking1
+  - Talking2
+  - Talking3
