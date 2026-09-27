@@ -46,6 +46,10 @@ namespace TER.TDKHOA.Items
         public Transform GripTarget => gripTarget;
         public Transform ArmTarget => armTarget;
         public bool IsHolding => heldObject != null;
+        public string HeldItemId => isActiveAndEnabled && heldObject != null &&
+            heldObject.activeInHierarchy && !IsPickingUp && !IsDropping &&
+            inventory != null && inventory.SelectedItem != null &&
+            inventory.SelectedItem.Id == displayedItemId ? displayedItemId : string.Empty;
         public bool IsDropping => dropController != null && dropController.IsDropping;
         public bool IsPickingUp
         {
