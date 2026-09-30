@@ -94,6 +94,10 @@ namespace TER.Generator
         [SerializeField]
         private Transform storyRoomParent;
 
+        [Tooltip("Kéo thả GameObject Player trong Scene vào đây")]
+        [SerializeField]
+        private GameObject playerObject;
+
         //==================================================
         // World Data
         //==================================================
@@ -233,6 +237,7 @@ namespace TER.Generator
             //==================================================
 
             SpawnObjects();
+            EnablePlayers();
 
             Debug.Log(
                 "========================================"
@@ -574,7 +579,9 @@ namespace TER.Generator
 
             spawner.Spawn(
                 world
+
             );
+           
         }
 
         //==================================================
@@ -603,11 +610,11 @@ namespace TER.Generator
                     spawner.Spawn();
                 }
 
-                EnablePlayers();
+                
             }
         }
 
-        
+
 
 
         //==================================================
@@ -616,30 +623,29 @@ namespace TER.Generator
 
         private void EnablePlayers()
         {
-            Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, bắt đầu kích hoạt Player...</color>");
-
-            // Tìm tất cả Player trong Scene (FindGameObjectsWithTag)
-            GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-
-            foreach (GameObject player in players)
+            if (playerObject == null)
             {
-                if (player == null) continue;
+                Debug.LogWarning("<color=yellow>[WORLD GEN] Chưa kéo thả PlayerObject vào Inspector!</color>");
+                return;
+            }
 
-                // Cách 1: Nếu trước đó bạn dùng SetActive(false)
-                player.SetActive(true);
+            Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, kích hoạt Player từ Inspector field...</color>");
 
-                // Cách 2: Nếu bạn chỉ Bật/Tắt Rigidbody & CharacterController để chống rơi lag
-                CharacterController cc = player.GetComponent<CharacterController>();
-                if (cc != null)
-                {
-                    cc.enabled = true; // Bật lại di chuyển sau khi map đã có Collider
-                }
+            // Active GameObject
+            playerObject.SetActive(true);
 
-                Rigidbody rb = player.GetComponent<Rigidbody>();
-                if (rb != null)
-                {
-                    rb.isKinematic = false; // Mở lại gravity
-                }
+            // Bật lại CharacterController nếu có
+            CharacterController cc = playerObject.GetComponent<CharacterController>();
+            if (cc != null)
+            {
+                cc.enabled = true;
+            }
+
+            // Bật lại Rigidbody / Gravity nếu có
+            Rigidbody rb = playerObject.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.isKinematic = false;
             }
         }
 
