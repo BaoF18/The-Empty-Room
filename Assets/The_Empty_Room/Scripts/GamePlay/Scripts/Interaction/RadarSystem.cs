@@ -5,7 +5,6 @@ using TMPro;
 using TER.EnemyAI;
 using TER.EnemyAI.Network;
 using Photon.Pun;
-using UnityEngine.InputSystem;
 
 namespace TER.Items
 {
@@ -43,8 +42,6 @@ namespace TER.Items
         private float activeTimer = 0f;
         private PhotonView pv;
 
-        private TER.Player.Input.PlayerInputReader inputReader;
-
         private void Awake()
         {
             audioSource = GetComponent<AudioSource>();
@@ -52,23 +49,6 @@ namespace TER.Items
             audioSource.playOnAwake = false;
             currentPingInterval = normalPingInterval;
             pv = GetComponent<PhotonView>();
-        }
-
-        private void OnEnable()
-        {
-            inputReader = GetComponentInParent<TER.Player.Input.PlayerInputReader>();
-            if (inputReader != null)
-            {
-                inputReader.OnRadarTogglePressed += HandleInput;
-            }
-        }
-
-        private void OnDisable()
-        {
-            if (inputReader != null)
-            {
-                inputReader.OnRadarTogglePressed -= HandleInput;
-            }
         }
 
         private void Start()
@@ -85,7 +65,20 @@ namespace TER.Items
             if (countdownText != null && countdownText.gameObject == null) countdownText = null;
 
             AutoLinkUI();
-            //HandleInput();
+
+            // Prevent scanning if the player is not holding the monitor OR not on the radar screen (Screen 9)
+            if (!IsHoldingAndOnRadarScreen())
+            {
+                if (isActive)
+                {
+                    isActive = false;
+                    OnRadarSignalBroadcast?.Invoke(false, transform.position);
+                    ResetUI();
+                }
+                return; // Stop update loop here, blocking toggle input and scanning
+            }
+
+            HandleInput();
 
             if (isActive)
             {
@@ -95,6 +88,12 @@ namespace TER.Items
                 BroadcastSignal();
                 PingDistanceToPlayer();
             }
+        }
+
+        // Checks if the UI text is actually active and visible in the scene
+        private bool IsHoldingAndOnRadarScreen()
+        {
+            return radarText != null && radarText.gameObject.activeInHierarchy;
         }
 
         private void AutoLinkUI()
@@ -123,7 +122,6 @@ namespace TER.Items
             }
         }
 
-        /*
         private void HandleInput()
         {
             if (Input.GetKeyDown(toggleKey))
@@ -158,40 +156,6 @@ namespace TER.Items
 
                     pingTimer = currentPingInterval;
                 }
-            }
-        }*/
-
-        private void HandleInput()
-        {
-            isActive = !isActive;
-
-            if (!isActive)
-            {
-                OnRadarSignalBroadcast?.Invoke(false, transform.position);
-                ResetUI();
-            }
-            else
-            {
-                if (radarText != null)
-                {
-                    radarText.text = "INIT...";
-                    radarText.color = Color.white;
-                }
-
-                activeTimer = 0f;
-
-                if (startRadarClip != null)
-                {
-                    audioSource.pitch = 1f;
-                    audioSource.PlayOneShot(startRadarClip);
-                }
-
-                if (radarPulseObject != null)
-                {
-                    StartCoroutine(SpawnShockwaveEffect());
-                }
-
-                pingTimer = currentPingInterval;
             }
         }
 
@@ -242,9 +206,14 @@ namespace TER.Items
                 var singleEnemies = FindObjectsOfType<StaticDistanceEnemy>();
                 var multiEnemies = FindObjectsOfType<StaticDistanceEnemy_Net>();
 
+                // Display "NO TARGET" when the level is a safe zone or enemies are dead
                 if (singleEnemies.Length == 0 && multiEnemies.Length == 0)
                 {
-                    if (radarText != null) radarText.text = "--- M";
+                    if (radarText != null)
+                    {
+                        radarText.text = "NO TARGET";
+                        radarText.color = Color.gray;
+                    }
                     PlayPingSound(beepingClip, 1.0f);
                     currentPingInterval = normalPingInterval;
                     return;
