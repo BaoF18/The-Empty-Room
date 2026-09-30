@@ -3191,6 +3191,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1713939320556664518, guid: 55b5c7eb9934368409c841a3c6a05a92, type: 3}
   m_PrefabInstance: {fileID: 1164572043}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1197459353
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1197459354}
+  m_Layer: 0
+  m_Name: AudioCutscene
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1197459354
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1197459353}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -3.23686, y: 4.70429, z: 3.13477}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1235363966
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5816,6 +5847,7 @@ GameObject:
   - component: {fileID: 1760810017}
   - component: {fileID: 1760810016}
   - component: {fileID: 1760810018}
+  - component: {fileID: 1760810019}
   m_Layer: 0
   m_Name: TimeLine
   m_TagString: Untagged
@@ -5833,7 +5865,7 @@ PlayableDirector:
   m_Enabled: 1
   serializedVersion: 3
   m_PlayableAsset: {fileID: 11400000, guid: 73185ef39ba61474c8dee6954b8dd28a, type: 2}
-  m_InitialState: 1
+  m_InitialState: 0
   m_WrapMode: 2
   m_DirectorUpdateMode: 1
   m_InitialTime: 0
@@ -5906,9 +5938,22 @@ MonoBehaviour:
   director: {fileID: 1760810016}
   enableOnFinish:
   - {fileID: 311580058}
+  - {fileID: 533377111}
   disableOnFinish:
   - {fileID: 1350377183}
   sceneToLoad: 
+--- !u!114 &1760810019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1760810015}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e94ffe60b564664889b7eb3b3734cfb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutoStartCutscene
 --- !u!1001 &1798314414
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6571,7 +6616,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1871512745}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!20 &1871512747
 Camera:
   m_ObjectHideFlags: 0
@@ -6806,7 +6851,7 @@ AudioSource:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1871512745}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
@@ -7513,3 +7558,4 @@ SceneRoots:
   - {fileID: 1307006165}
   - {fileID: 1260232209}
   - {fileID: 1350377186}
+  - {fileID: 1197459354}
