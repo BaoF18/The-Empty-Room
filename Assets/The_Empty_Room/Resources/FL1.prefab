@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 3186766202951165212}
   - component: {fileID: 2421209290167272494}
   - component: {fileID: 5891474013395472520}
+  - component: {fileID: 387382838838444195}
   m_Layer: 0
   m_Name: FL1
   m_TagString: Untagged
@@ -150,3 +151,18 @@ MonoBehaviour:
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
+--- !u!114 &387382838838444195
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7426898583531918575}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92101988967f62940927a2e528e6bb5b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Audio.SFX_Emitter
+  sfxClip: {fileID: 0}
+  randomizePitch: 0
+  audioType: 2

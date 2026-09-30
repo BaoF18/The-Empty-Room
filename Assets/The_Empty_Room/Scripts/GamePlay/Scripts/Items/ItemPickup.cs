@@ -12,6 +12,7 @@ namespace TER.Items
     {
         [SerializeField] private ItemDefinition item;
         [SerializeField] private bool destroyOnPickup = true;
+          [SerializeField] private SubtitleSequenceDefinition pickupSubtitle;
 
         private const byte DESTROY_ITEM_EVENT_CODE = 199;
 
@@ -61,6 +62,7 @@ namespace TER.Items
             context.Inventory.Add(item);
 
             held?.PlayPickupAnimation();
+                PlayPickupSubtitle(context);
 
             if (item.Kind == ItemKind.Story && item.Story != null)
             {
@@ -123,6 +125,14 @@ namespace TER.Items
                     Destroy(gameObject);
                 }
             }
+        }
+        private void PlayPickupSubtitle(InteractionContext context)
+        {
+            SubtitleSequenceDefinition sequence = pickupSubtitle;
+            if (sequence == null && item != null)
+                sequence = item.PickupSubtitle;
+            if (sequence != null)
+                StoryFeedback.Play(context, sequence);
         }
 
         private void EnsureRadarPing()

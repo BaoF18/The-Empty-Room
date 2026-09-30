@@ -1,10 +1,13 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance { get; private set; }
+
+    public static event Action OnVolumeChanged;
 
     [System.Serializable]
     public struct VolumeSetting
@@ -28,6 +31,15 @@ public class AudioManager : MonoBehaviour
     // Dictionary để tra cứu nhanh Volume theo AudioType
     private Dictionary<AudioType, float> volumeDict = new Dictionary<AudioType, float>();
 
+    // [TÍNH NĂNG MỚI]: HỆ THỐNG POOLING CHO SFX (CHỐNG GIẬT LAG)
+    [Header("SFX Pooling (Chuẩn AAA)")]
+    [Tooltip("Kéo Prefab AudioSource dùng để phát SFX vào đây")]
+    [SerializeField] private GameObject sfxPrefab;
+    [Tooltip("Số lượng loa tạo sẵn lúc mới vào game")]
+    [SerializeField] private int initialPoolSize = 20;
+
+    private Queue<AudioSource> sfxPool = new Queue<AudioSource>();
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -40,6 +52,7 @@ public class AudioManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         InitVolumes();
+        InitializeSFXPool();
     }
 
     private void InitVolumes()
@@ -49,6 +62,87 @@ public class AudioManager : MonoBehaviour
             float savedVol = PlayerPrefs.GetFloat("Vol_" + setting.type.ToString(), setting.volume);
             volumeDict[setting.type] = savedVol;
         }
+    }
+
+    // =========================================================
+    // KHỞI TẠO HỒ CHỨA ÂM THANH (POOLING)
+    // =========================================================
+    private void InitializeSFXPool()
+    {
+        if (sfxPrefab == null)
+        {
+            Debug.LogError("[AudioManager] Thiếu sfxPrefab! Hãy kéo 1 Prefab AudioSource vào Inspector.");
+            return;
+        }
+
+        for (int i = 0; i < initialPoolSize; i++)
+        {
+            CreateNewAudioSource();
+        }
+    }
+
+    private AudioSource CreateNewAudioSource()
+    {
+        GameObject sfxObj = Instantiate(sfxPrefab, transform);
+        sfxObj.SetActive(false); 
+        AudioSource source = sfxObj.GetComponent<AudioSource>();
+        sfxPool.Enqueue(source);
+        return source;
+    }
+
+    /// <summary>
+    /// Phát âm thanh 3D tại một tọa độ cụ thể (Dùng cho Footstep, Mở cửa...)
+    /// </summary>
+    public void PlaySFX_3D(AudioClip clip, Vector3 position, float pitch = 1f, AudioType type = AudioType.SFX)
+    {
+        if (clip == null) return;
+
+        AudioSource source = GetAvailableSource();
+        source.transform.position = position;
+        source.spatialBlend = 1f; 
+
+        PlaySource(source, clip, pitch, type);
+    }
+
+    /// <summary>
+    /// Phát âm thanh 2D rót thẳng vào tai (Dùng cho Click UI, Báo lỗi, Nhặt đồ vào túi...)
+    /// </summary>
+    public void PlaySFX_2D(AudioClip clip, float pitch = 1f, AudioType type = AudioType.UI)
+    {
+        if (clip == null) return;
+
+        AudioSource source = GetAvailableSource();
+        source.spatialBlend = 0f; 
+
+        PlaySource(source, clip, pitch, type);
+    }
+
+    private void PlaySource(AudioSource source, AudioClip clip, float pitch, AudioType type)
+    {
+        source.gameObject.SetActive(true);
+        source.clip = clip;
+        source.pitch = pitch; 
+        source.volume = GetFinalVolume(type);
+        source.Play();
+
+        StartCoroutine(ReturnToPool(source, clip.length));
+    }
+
+    private AudioSource GetAvailableSource()
+    {
+        if (sfxPool.Count == 0)
+        {
+            return CreateNewAudioSource();
+        }
+        return sfxPool.Dequeue();
+    }
+
+    private IEnumerator ReturnToPool(AudioSource source, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        source.Stop();
+        source.gameObject.SetActive(false);
+        sfxPool.Enqueue(source); 
     }
 
     // =========================================================
@@ -71,6 +165,8 @@ public class AudioManager : MonoBehaviour
         volumeDict[type] = value;
         PlayerPrefs.SetFloat("Vol_" + type.ToString(), value);
         PlayerPrefs.Save();
+
+        OnVolumeChanged?.Invoke();
     }
 
     public float GetVolume(AudioType type)

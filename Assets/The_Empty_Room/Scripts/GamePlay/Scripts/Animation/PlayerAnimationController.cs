@@ -17,8 +17,6 @@ namespace TER.Player.Animation
         private readonly int groundedHash = Animator.StringToHash("IsGrounded");
         private readonly int crouchHash = Animator.StringToHash("IsCrouching");
         private readonly int jumpHash = Animator.StringToHash("Jump");
-
-        // Thêm biến kích hoạt animation đi lùi từ bạn của ông
         private readonly int backwardHash = Animator.StringToHash("IsMovingBackward");
 
         private void Awake()
@@ -44,8 +42,6 @@ namespace TER.Player.Animation
 
             animator.SetBool(groundedHash, movementController.IsGrounded);
             animator.SetBool(crouchHash, movementController.IsCrouching);
-
-            // Xử lý hoạt ảnh đi lùi
             animator.SetBool(backwardHash, inputReader.MoveForward < -0.1f);
         }
 

@@ -11,5 +11,8 @@ namespace TER.Items
         public ItemKind Kind = ItemKind.Loot;
         public bool ConsumedOnUse;
         public StoryEntryDefinition Story;
+        
+        [Header("Pickup")]
+        public SubtitleSequenceDefinition PickupSubtitle;
     }
 }

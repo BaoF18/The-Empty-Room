@@ -23,13 +23,15 @@ public class AmbientSoundController : MonoBehaviour
     private void OnEnable()
     {
         // Đăng ký nhận Event Trigger từ AudioGameSettingsManager
-        AudioGameSettingsManager.OnAudioSettingsChanged += UpdateVolumeFromTrigger;
+        //AudioGameSettingsManager.OnAudioSettingsChanged += UpdateVolumeFromTrigger;
+        AudioManager.OnVolumeChanged += UpdateVolumeFromTrigger;
     }
 
     private void OnDisable()
     {
         // Hủy đăng ký Event để tránh rò rỉ bộ nhớ (Memory Leak)
-        AudioGameSettingsManager.OnAudioSettingsChanged -= UpdateVolumeFromTrigger;
+        //AudioGameSettingsManager.OnAudioSettingsChanged -= UpdateVolumeFromTrigger;
+        AudioManager.OnVolumeChanged -= UpdateVolumeFromTrigger;
     }
 
     private void Start()
