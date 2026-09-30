@@ -585,6 +585,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 59c1a1c0431da254aac73a8e70614dd6, type: 2}
   - {fileID: 11400000, guid: 2bce33207e0a948478874ed1ec747983, type: 2}
   storyRoomParent: {fileID: 0}
+  playerObject: {fileID: 1969470487}
 --- !u!1001 &354691186
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1409,7 +1410,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.2
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1493,7 +1494,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 9036983082210461825, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_AnchorMax.y
@@ -1516,6 +1517,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+--- !u!1 &1969470487 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+  m_PrefabInstance: {fileID: 1969470486}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2013410473
 GameObject:
   m_ObjectHideFlags: 1
