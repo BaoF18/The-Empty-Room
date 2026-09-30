@@ -602,6 +602,44 @@ namespace TER.Generator
                 {
                     spawner.Spawn();
                 }
+
+                EnablePlayers();
+            }
+        }
+
+        
+
+
+        //==================================================
+        // Enable Players / Teleport Player to Ground
+        //==================================================
+
+        private void EnablePlayers()
+        {
+            Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, bắt đầu kích hoạt Player...</color>");
+
+            // Tìm tất cả Player trong Scene (FindGameObjectsWithTag)
+            GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+
+            foreach (GameObject player in players)
+            {
+                if (player == null) continue;
+
+                // Cách 1: Nếu trước đó bạn dùng SetActive(false)
+                player.SetActive(true);
+
+                // Cách 2: Nếu bạn chỉ Bật/Tắt Rigidbody & CharacterController để chống rơi lag
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null)
+                {
+                    cc.enabled = true; // Bật lại di chuyển sau khi map đã có Collider
+                }
+
+                Rigidbody rb = player.GetComponent<Rigidbody>();
+                if (rb != null)
+                {
+                    rb.isKinematic = false; // Mở lại gravity
+                }
             }
         }
 
