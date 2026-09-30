@@ -1,5 +1,7 @@
 using TER.Story;
+using TER.TDKHOA.NPC;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace TER.Items
 {
@@ -11,8 +13,15 @@ namespace TER.Items
         public ItemKind Kind = ItemKind.Loot;
         public bool ConsumedOnUse;
         public StoryEntryDefinition Story;
+
         
         [Header("Pickup")]
         public SubtitleSequenceDefinition PickupSubtitle;
+
+
+        [Header("NPC Dialogue")]
+        [FormerlySerializedAs("Emotion")]
+        public NPCDialogueState State = NPCDialogueState.None;
+
     }
 }

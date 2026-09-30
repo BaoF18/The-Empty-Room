@@ -34,6 +34,13 @@ namespace TER.Player.Audio
         [SerializeField] private AudioClip jumpCarpet;
         [SerializeField] private AudioClip jumpDefault;
 
+        [Header("Âm thanh Đáp đất (Landing)")]
+        [SerializeField] private AudioClip landWood;
+        [SerializeField] private AudioClip landConcrete;
+        [SerializeField] private AudioClip landMetal;
+        [SerializeField] private AudioClip landCarpet;
+        [SerializeField] private AudioClip landDefault;
+
         private Animator animator;
         private PlayerInputReader inputReader;
 
@@ -45,32 +52,20 @@ namespace TER.Player.Audio
         }
 
         // ========================================================
-        // HÀM 1: BẮN TIA KIỂM TRA CHẤT LIỆU SÀN DƯỚI CHÂN
-        // ========================================================
-        private string GetCurrentFloorTag()
-        {
-            Vector3 rayStart = transform.position + Vector3.up * 0.1f;
-            if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, rayDistance, groundMask))
-            {
-                return hit.collider.tag;
-            }
-            return "Untagged"; // Không chạm đất hoặc sàn không có tag
-        }
-
-        // ========================================================
-        // HÀM 2: GỌI TỪ ANIMATION (ĐI BỘ, CHẠY, ĐI KHOM)
+        // HÀM 1: GỌI TỪ ANIMATION EVENT CỦA HOẠT ẢNH ĐI BỘ/CHẠY
         // ========================================================
         public void PlayFootstep()
         {
-            // Kiểm tra có đang cố ý di chuyển không
             bool isIntendingToMove = inputReader != null && (Mathf.Abs(inputReader.MoveForward) > 0.05f || Mathf.Abs(inputReader.MoveRight) > 0.05f);
             if (!isIntendingToMove) return;
 
-            string floorTag = GetCurrentFloorTag();
+            Vector3 rayStart = transform.position + Vector3.up * 0.1f;
+            if (!Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, rayDistance, groundMask)) return;
+
+            string floorTag = hit.collider.tag;
             bool isCrouching = animator != null && animator.GetBool("IsCrouching");
             AudioClip clipToPlay = null;
 
-            // Phân loại âm thanh dựa trên Tư thế + Chất liệu sàn
             if (isCrouching)
             {
                 switch (floorTag)
@@ -82,7 +77,7 @@ namespace TER.Player.Audio
                     default: clipToPlay = crouchDefault; break;
                 }
             }
-            else // Đang đi bộ hoặc chạy
+            else
             {
                 switch (floorTag)
                 {
@@ -94,7 +89,6 @@ namespace TER.Player.Audio
                 }
             }
 
-            // Gọi AudioManager phát tiếng (Với Random Pitch nhẹ để nghe không bị nhàm chán)
             if (clipToPlay != null && AudioManager.Instance != null)
             {
                 float randomPitch = Random.Range(0.92f, 1.08f);
@@ -103,14 +97,19 @@ namespace TER.Player.Audio
         }
 
         // ========================================================
-        // HÀM 3: DÀNH RIÊNG CHO LÚC NHẢY (GỌI TỪ CODE NHẢY CỦA PLAYER)
+        // HÀM 2: GỌI TỪ ANIMATION EVENT LÚC DẬM NHẢY (FRAME 0)
         // ========================================================
         public void PlayJumpSound()
         {
-            string floorTag = GetCurrentFloorTag();
-            AudioClip clipToPlay = null;
+            Vector3 rayStart = transform.position + Vector3.up * 0.1f;
+            string floorTag = "Untagged"; 
 
-            // Phân loại tiếng nhảy dựa trên Chất liệu sàn
+            if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 2.0f, groundMask))
+            {
+                floorTag = hit.collider.tag;
+            }
+
+            AudioClip clipToPlay = null;
             switch (floorTag)
             {
                 case "Wood": clipToPlay = jumpWood; break;
@@ -122,7 +121,37 @@ namespace TER.Player.Audio
 
             if (clipToPlay != null && AudioManager.Instance != null)
             {
-                float randomPitch = Random.Range(0.85f, 0.95f); // Tiếng nhảy thường trầm hơn một chút
+                float randomPitch = Random.Range(0.85f, 0.95f);
+                AudioManager.Instance.PlaySFX_3D(clipToPlay, transform.position, randomPitch, AudioType.SFX);
+            }
+        }
+
+        // ========================================================
+        // HÀM 3: GỌI TỪ ANIMATION EVENT LÚC ĐÁP ĐẤT (FRAME CHẠM ĐẤT)
+        // ========================================================
+        public void PlayLandingSound()
+        {
+            Vector3 rayStart = transform.position + Vector3.up * 0.1f;
+            string floorTag = "Untagged"; 
+
+            if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 8.0f, groundMask))
+            {
+                floorTag = hit.collider.tag;
+            }
+
+            AudioClip clipToPlay = null;
+            switch (floorTag)
+            {
+                case "Wood": clipToPlay = landWood; break;
+                case "Concrete": clipToPlay = landConcrete; break;
+                case "Metal": clipToPlay = landMetal; break;
+                case "Carpet": clipToPlay = landCarpet; break;
+                default: clipToPlay = landDefault; break;
+            }
+
+            if (clipToPlay != null && AudioManager.Instance != null)
+            {
+                float randomPitch = Random.Range(0.85f, 1.05f);
                 AudioManager.Instance.PlaySFX_3D(clipToPlay, transform.position, randomPitch, AudioType.SFX);
             }
         }

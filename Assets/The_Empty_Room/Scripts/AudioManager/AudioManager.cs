@@ -39,6 +39,8 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private int initialPoolSize = 20;
 
     private Queue<AudioSource> sfxPool = new Queue<AudioSource>();
+    private AudioSource currentVoiceSource;
+    private Coroutine currentVoiceCoroutine;
 
     private void Awake()
     {
@@ -125,7 +127,13 @@ public class AudioManager : MonoBehaviour
         source.volume = GetFinalVolume(type);
         source.Play();
 
-        StartCoroutine(ReturnToPool(source, clip.length));
+        Coroutine coroutine = StartCoroutine(ReturnToPool(source, clip.length));
+
+        if (type == AudioType.Voice)
+        {
+            currentVoiceSource = source;
+            currentVoiceCoroutine = coroutine;
+        }
     }
 
     private AudioSource GetAvailableSource()
@@ -142,7 +150,42 @@ public class AudioManager : MonoBehaviour
         yield return new WaitForSeconds(delay);
         source.Stop();
         source.gameObject.SetActive(false);
-        sfxPool.Enqueue(source); 
+
+        if (!sfxPool.Contains(source))
+        {
+            sfxPool.Enqueue(source);
+        }
+
+        if (source == currentVoiceSource)
+        {
+            currentVoiceSource = null;
+            currentVoiceCoroutine = null;
+        }
+    }
+
+    // =========================================================
+    // HÀM TẮT RIÊNG GIỌNG NÓI (DÙNG CHO VIỆC SKIP HỘI THOẠI)
+    // =========================================================
+    public void StopVoice()
+    {
+        if (currentVoiceSource != null)
+        {
+            currentVoiceSource.Stop();
+            currentVoiceSource.gameObject.SetActive(false);
+
+            if (currentVoiceCoroutine != null)
+            {
+                StopCoroutine(currentVoiceCoroutine);
+                currentVoiceCoroutine = null;
+            }
+
+            if (!sfxPool.Contains(currentVoiceSource))
+            {
+                sfxPool.Enqueue(currentVoiceSource);
+            }
+
+            currentVoiceSource = null;
+        }
     }
 
     // =========================================================
