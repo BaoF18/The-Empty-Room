@@ -575,6 +575,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &439750683 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4596422350661515471, guid: 1f96221ea3ed66641aaed3ea739bf103, type: 3}
+  m_PrefabInstance: {fileID: 2043832881}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79f4d2695fef5c34f963111e87d9b59f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.SaveSystem.LocalSaveSystem
 --- !u!1 &449521631
 GameObject:
   m_ObjectHideFlags: 0
@@ -1234,6 +1245,14 @@ PrefabInstance:
     - target: {fileID: 2511867300875216481, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7598233173490943715, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 439750683}
+    - target: {fileID: 7598233173490943715, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: UIButton_SaveGame
       objectReference: {fileID: 0}
     - target: {fileID: 7688464529296418911, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_Name
