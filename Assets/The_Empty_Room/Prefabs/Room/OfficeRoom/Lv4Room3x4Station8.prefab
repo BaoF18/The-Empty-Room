@@ -1008,7 +1008,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
   item: {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
+  addToInventory: 1
   destroyOnPickup: 1
+  pickupSubtitle: {fileID: 0}
 --- !u!1 &4281507980597023357
 GameObject:
   m_ObjectHideFlags: 0
@@ -3830,7 +3832,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
   item: {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
+  addToInventory: 1
   destroyOnPickup: 1
+  pickupSubtitle: {fileID: 0}
 --- !u!1 &2389117727329078461 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4067036043535242245, guid: 9535159a5906f7142a631292985e1fbe, type: 3}
@@ -3872,7 +3876,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
   item: {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
+  addToInventory: 1
   destroyOnPickup: 1
+  pickupSubtitle: {fileID: 0}
 --- !u!4 &3698135618463654592 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3027738989036042872, guid: 9535159a5906f7142a631292985e1fbe, type: 3}
@@ -4140,6 +4146,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      propertyPath: m_Layer
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      propertyPath: m_TagString
+      value: Carpet
+      objectReference: {fileID: 0}
     - target: {fileID: -102348019996040098, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_IsActive
       value: 1
@@ -4382,6 +4396,8 @@ MonoBehaviour:
   failMessage: "C\xE2\u0300n chi\u0300a kho\u0301a "
   locked: 1
   blockingCollider: {fileID: 3626453926736350340}
+  openAngle: 90
+  openDuration: 0.8
 --- !u!1 &4608484162785348836 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
@@ -4431,6 +4447,8 @@ MonoBehaviour:
   failMessage: 
   locked: 0
   blockingCollider: {fileID: 5056922944116805260}
+  openAngle: 90
+  openDuration: 0.8
 --- !u!65 &5056922944116805260
 BoxCollider:
   m_ObjectHideFlags: 0

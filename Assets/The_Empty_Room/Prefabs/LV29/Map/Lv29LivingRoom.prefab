@@ -104,6 +104,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleTriggerZone
   sequence: {fileID: 11400000, guid: ff9453762b02c7c47a4170b79cf87623, type: 2}
+  voiceSpeaker: {fileID: 0}
   requirement:
     requiredItem: {fileID: 0}
     requiredFlag: 
@@ -164,8 +165,16 @@ PrefabInstance:
       value: WoodFloor (2)
       objectReference: {fileID: 0}
     - target: {fileID: 2054470563500059772, guid: 55b5c7eb9934368409c841a3c6a05a92, type: 3}
+      propertyPath: m_Layer
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2054470563500059772, guid: 55b5c7eb9934368409c841a3c6a05a92, type: 3}
       propertyPath: m_IsActive
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2054470563500059772, guid: 55b5c7eb9934368409c841a3c6a05a92, type: 3}
+      propertyPath: m_TagString
+      value: Wood
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

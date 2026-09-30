@@ -363,6 +363,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleTriggerZone
   sequence: {fileID: 11400000, guid: 92662371391b7eb44992f7ac2ea9501f, type: 2}
+  voiceSpeaker: {fileID: 0}
   requirement:
     requiredItem: {fileID: 0}
     requiredFlag: 
@@ -382,9 +383,9 @@ GameObject:
   - component: {fileID: 4734925416091654832}
   - component: {fileID: 5664942141319661412}
   - component: {fileID: 7604797781280843217}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: WoodFloor
-  m_TagString: Untagged
+  m_TagString: Wood
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
