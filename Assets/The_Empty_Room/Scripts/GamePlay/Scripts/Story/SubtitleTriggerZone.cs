@@ -10,6 +10,7 @@ namespace TER.Story
     public class SubtitleTriggerZone : MonoBehaviour
     {
         [SerializeField] private SubtitleSequenceDefinition sequence;
+        [SerializeField] private AudioSource voiceSpeaker;
         [SerializeField] private InteractionGate requirement;
         [SerializeField] private string completeFlag;
         [SerializeField] private bool playOnce = true;
@@ -65,7 +66,7 @@ namespace TER.Story
             if (requirement.HasAnyCondition && !requirement.IsSatisfied(context))
                 return;
 
-            StoryFeedback.Play(context, sequence);
+            StoryFeedback.Play(context, sequence, voiceSpeaker);
             played = true;
 
             if (!string.IsNullOrEmpty(completeFlag))
