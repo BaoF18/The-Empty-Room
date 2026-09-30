@@ -149,8 +149,8 @@ namespace TER.TDKHOA.NPC
             NPCDialogueChoice choice = displayedChoices[index];
             if (!choice.IsAvailable || ChoiceSelected == null)
                 return;
-            ready = false;
-            optionsRoot.SetActive(false);
+            // ShowNode hides options when a transition succeeds. A choice without
+            // a destination must leave the current options and Exit usable.
             ChoiceSelected.Invoke(choice);
         }
 
