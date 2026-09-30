@@ -19,7 +19,7 @@ namespace TER.TDKHOA.NPC
     public class NPCDialogueChoice
     {
         [SerializeField] private ItemDefinition item;
-        [Tooltip("Leave empty to end the conversation when this option is selected.")]
+        [Tooltip("Leave empty to stay on the current node. Only the Exit button ends the conversation.")]
         [SerializeField] private NPCDialogueNode nextNode;
 
         public ItemDefinition Item => item;
