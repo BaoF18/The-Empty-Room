@@ -82,7 +82,7 @@ public class GameSceneManager : MonoBehaviour
         if (body != null)
             body.enabled = false;
 
-        player.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
+        player.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
 
         if (body != null)
             body.enabled = true;
