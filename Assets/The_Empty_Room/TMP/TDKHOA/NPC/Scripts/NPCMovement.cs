@@ -1,6 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.InputSystem;
+using TER.Player.Input;
 using Photon.Pun;
 using TER.TDKHOA.Items;
 using TER.Player.Core;
@@ -31,6 +31,7 @@ public class NPCMovement : MonoBehaviour
     [SerializeField, Min(0.1f)] private float followDistance = 2f;
     [SerializeField, Min(0.02f)] private float followRepathInterval = 0.25f;
     private HeldItemController commandPlayer;
+    private PlayerInputReader commandInput;
     private string previousHeldItemId = string.Empty;
     private bool followingPlayer;
     private float nextPlayerSearch;
@@ -136,6 +137,7 @@ public class NPCMovement : MonoBehaviour
                 if (view == null || !PhotonNetwork.InRoom || view.IsMine)
                 {
                     commandPlayer = player;
+                    commandInput = player.GetComponent<PlayerInputReader>();
                     break;
                 }
             }
@@ -183,8 +185,8 @@ public class NPCMovement : MonoBehaviour
             }
         }
 
-        if (heldId != greenCubeItemId || Mouse.current == null ||
-            !Mouse.current.leftButton.wasPressedThisFrame || Cursor.lockState != CursorLockMode.Locked)
+        if (heldId != greenCubeItemId || commandInput == null ||
+            !commandInput.WasUseItemPressedThisFrame() || Cursor.lockState != CursorLockMode.Locked)
             return;
 
         Camera aimCamera = commandPlayer.GetComponentInChildren<Camera>();

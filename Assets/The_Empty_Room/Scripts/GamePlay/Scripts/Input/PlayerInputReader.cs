@@ -142,6 +142,15 @@ namespace TER.Player.Input
             if (context.started) OnInteractPressed?.Invoke();
         }
 
+        // Shared use-item input, including the NPC green cube command.
+        public bool WasUseItemPressedThisFrame()
+        {
+            return isActiveAndEnabled && IsLocalPlayer && inputActions != null &&
+                SceneManager.GetActiveScene().name != "Multiplayer" &&
+                inputActions.Player.Attack.enabled &&
+                inputActions.Player.Attack.WasPressedThisFrame();
+        }
+
         public void OnAttack(InputAction.CallbackContext context)
         {
             if (SceneManager.GetActiveScene().name == "Multiplayer") return;
