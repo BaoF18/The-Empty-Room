@@ -11,7 +11,9 @@ namespace TER.Items
     public class ItemPickup : MonoBehaviourPun, IInteractable, IOnEventCallback
     {
         [SerializeField] private ItemDefinition item;
+        [SerializeField] private bool addToInventory = true;
         [SerializeField] private bool destroyOnPickup = true;
+        [SerializeField] private SubtitleSequenceDefinition pickupSubtitle;
 
         private const byte DESTROY_ITEM_EVENT_CODE = 199;
 
@@ -32,6 +34,9 @@ namespace TER.Items
                 if (item == null)
                     return "Nhặt";
 
+                if (!addToInventory)
+                    return $"Nhấn E — {item.DisplayName}";
+
                 return $"Nhấn E — Nhặt {item.DisplayName}";
             }
         }
@@ -46,7 +51,7 @@ namespace TER.Items
 
         public bool CanInteract(InteractionContext context)
         {
-            return item != null && context != null && context.Inventory != null;
+            return item != null && context != null && (!addToInventory || context.Inventory != null);
         }
 
         public void Interact(InteractionContext context)
@@ -54,13 +59,16 @@ namespace TER.Items
             if (!CanInteract(context))
                 return;
 
-            TER.TDKHOA.Items.HeldItemController held =
-                context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>();
-            held?.RegisterTemplate(this);
+            if (addToInventory)
+            {
+                TER.TDKHOA.Items.HeldItemController held =
+                    context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>();
+                held?.RegisterTemplate(this);
+                context.Inventory.Add(item);
+                held?.PlayPickupAnimation();
+            }
 
-            context.Inventory.Add(item);
-
-            held?.PlayPickupAnimation();
+            PlayPickupSubtitle(context);
 
             if (item.Kind == ItemKind.Story && item.Story != null)
             {
@@ -123,6 +131,14 @@ namespace TER.Items
                     Destroy(gameObject);
                 }
             }
+        }
+        private void PlayPickupSubtitle(InteractionContext context)
+        {
+            SubtitleSequenceDefinition sequence = pickupSubtitle;
+            if (sequence == null && item != null)
+                sequence = item.PickupSubtitle;
+            if (sequence != null)
+                StoryFeedback.Play(context, sequence);
         }
 
         private void EnsureRadarPing()

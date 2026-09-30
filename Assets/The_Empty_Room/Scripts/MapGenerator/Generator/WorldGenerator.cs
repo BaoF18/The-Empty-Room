@@ -94,6 +94,10 @@ namespace TER.Generator
         [SerializeField]
         private Transform storyRoomParent;
 
+        [Tooltip("Kéo thả GameObject Player trong Scene vào đây")]
+        [SerializeField]
+        private GameObject playerObject;
+
         //==================================================
         // World Data
         //==================================================
@@ -233,6 +237,7 @@ namespace TER.Generator
             //==================================================
 
             SpawnObjects();
+            EnablePlayers();
 
             Debug.Log(
                 "========================================"
@@ -574,7 +579,9 @@ namespace TER.Generator
 
             spawner.Spawn(
                 world
+
             );
+           
         }
 
         //==================================================
@@ -602,6 +609,43 @@ namespace TER.Generator
                 {
                     spawner.Spawn();
                 }
+
+                
+            }
+        }
+
+
+
+
+        //==================================================
+        // Enable Players / Teleport Player to Ground
+        //==================================================
+
+        private void EnablePlayers()
+        {
+            if (playerObject == null)
+            {
+                Debug.LogWarning("<color=yellow>[WORLD GEN] Chưa kéo thả PlayerObject vào Inspector!</color>");
+                return;
+            }
+
+            Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, kích hoạt Player từ Inspector field...</color>");
+
+            // Active GameObject
+            playerObject.SetActive(true);
+
+            // Bật lại CharacterController nếu có
+            CharacterController cc = playerObject.GetComponent<CharacterController>();
+            if (cc != null)
+            {
+                cc.enabled = true;
+            }
+
+            // Bật lại Rigidbody / Gravity nếu có
+            Rigidbody rb = playerObject.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.isKinematic = false;
             }
         }
 

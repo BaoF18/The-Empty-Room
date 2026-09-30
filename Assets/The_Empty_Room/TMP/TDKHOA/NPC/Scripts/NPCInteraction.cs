@@ -202,16 +202,14 @@ namespace TER.TDKHOA.NPC
                 return;
 
             if (choice.NextNode == null)
+                return;
+
+            if (!dialogueUI.ShowNode(choice.NextNode))
             {
-                EndInteraction();
+                Debug.LogWarning("Cannot display the next dialogue node; keeping the conversation open.", this);
                 return;
             }
             currentNode = choice.NextNode;
-            if (!dialogueUI.ShowNode(currentNode))
-            {
-                EndInteraction();
-                return;
-            }
             PlayNodeState(currentNode.State);
         }
 
