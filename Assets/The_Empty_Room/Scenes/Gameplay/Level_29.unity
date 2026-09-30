@@ -136,7 +136,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!108 &157207113
 Light:
   m_ObjectHideFlags: 0
@@ -524,6 +524,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 59c1a1c0431da254aac73a8e70614dd6, type: 2}
   - {fileID: 11400000, guid: 2bce33207e0a948478874ed1ec747983, type: 2}
   - {fileID: 11400000, guid: 98cdd57666177614894f3f03a393afb7, type: 2}
+  - {fileID: 11400000, guid: 042a179be7e7b5646b1f95a09774b285, type: 2}
   storyRoomParent: {fileID: 0}
   playerObject: {fileID: 1969470487}
 --- !u!1 &432432459
@@ -1291,6 +1292,18 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 304970001680122974, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      propertyPath: intensity
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 304970001680122974, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      propertyPath: drainPerSecond
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 304970001680122974, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      propertyPath: minChargeToTurnOn
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 1999643225283804615, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_IsActive
       value: 1
@@ -1337,7 +1350,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 97
+      value: 1.44
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalRotation.w

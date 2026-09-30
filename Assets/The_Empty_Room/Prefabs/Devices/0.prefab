@@ -1034,6 +1034,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
   item: {fileID: 11400000, guid: 6791d9b90d08bca4a87844a489891e19, type: 2}
+  addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
 --- !u!65 &3506834423088902392
@@ -2037,7 +2038,7 @@ MonoBehaviour:
     - {fileID: 4719927845349452633}
     requireHeldRadar: 0
     requiredItemId: R1
-  - key: 1
+  - key: 3
     keyBinding: 0
     panelsToEnable:
     - {fileID: 7758194374119882742}
