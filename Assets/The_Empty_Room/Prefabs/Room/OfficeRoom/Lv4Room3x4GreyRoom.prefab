@@ -4667,7 +4667,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4938089116961617779, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.286
+      value: 0.276
       objectReference: {fileID: 0}
     - target: {fileID: 5968360603295716420, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
       propertyPath: m_Size.y
@@ -4806,10 +4806,63 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d81e6a7aa1a3738448092305aac6c776, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2162852148777224670}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d81e6a7aa1a3738448092305aac6c776, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6863889164112443714}
   m_SourcePrefab: {fileID: 100100000, guid: d81e6a7aa1a3738448092305aac6c776, type: 3}
 --- !u!4 &8448993164176310496 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d81e6a7aa1a3738448092305aac6c776, type: 3}
   m_PrefabInstance: {fileID: 8271533590388647691}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &9082364241492482650 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d81e6a7aa1a3738448092305aac6c776, type: 3}
+  m_PrefabInstance: {fileID: 8271533590388647691}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &2162852148777224670
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9082364241492482650}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.15695955, y: 0.17064895, z: 0.0168504}
+  m_Center: {x: -0.0023928843, y: 0.05040639, z: -0.0036185249}
+--- !u!114 &6863889164112443714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9082364241492482650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07acbb86f7a4a4343b543fab838a68c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleInteractable
+  sequence: {fileID: 11400000, guid: 1d63afbb88a0fbd488c2bd23cd11bcac, type: 2}
+  requirement:
+    requiredItem: {fileID: 0}
+    requiredFlag: 
+    lockedPrompt: 
+    failMessage: 
+  prompt: "Nh\u1EA5n E"
+  completeFlag: 
+  playOnce: 1
