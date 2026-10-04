@@ -486,7 +486,13 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3877864412598906406, guid: 53c1f4f7ceb2e2345a66c20355203f42, type: 3}
       insertIndex: -1
       addedObject: {fileID: 858545744}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8780816429602586865, guid: 53c1f4f7ceb2e2345a66c20355203f42, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 307859724}
+    - targetCorrespondingSourceObject: {fileID: 8780816429602586865, guid: 53c1f4f7ceb2e2345a66c20355203f42, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 307859723}
   m_SourcePrefab: {fileID: 100100000, guid: 53c1f4f7ceb2e2345a66c20355203f42, type: 3}
 --- !u!224 &307859718 stripped
 RectTransform:
@@ -514,6 +520,49 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 3877864412598906406, guid: 53c1f4f7ceb2e2345a66c20355203f42, type: 3}
   m_PrefabInstance: {fileID: 307859717}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &307859722 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8780816429602586865, guid: 53c1f4f7ceb2e2345a66c20355203f42, type: 3}
+  m_PrefabInstance: {fileID: 307859717}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &307859723
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 307859722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &307859724
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 307859722}
+  m_CullTransparentMesh: 1
 --- !u!1 &322184383
 GameObject:
   m_ObjectHideFlags: 0
