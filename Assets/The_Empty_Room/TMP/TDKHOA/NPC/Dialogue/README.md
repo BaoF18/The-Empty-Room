@@ -324,7 +324,7 @@ Khi sửa asset dùng chung, mọi nơi tham chiếu asset đó sẽ nhận thay
 - Tắt canvas giữa cuộc hội thoại: Điều khiển người chơi được khôi phục
 - Có Voice clip: Đổi node hoặc đóng thoại sẽ dừng âm thanh trước đó
 
-Báo cáo này mô tả việc phân nhánh **nội dung, lựa chọn và animation**. Những kết quả gameplay như mở cửa, nhận vật phẩm hoặc lưu quyết định của Kiệt cần được triển khai thêm. Hệ thống chưa bổ sung đồng bộ hội thoại multiplayer.
+Báo cáo này mô tả việc phân nhánh **nội dung, lựa chọn và animation**. Những kết quả gameplay như mở cửa, nhận vật phẩm hoặc lưu quyết định của Kiệt cần được triển khai thêm.
 
 <!-- Huong dan cu, giu lai de tham khao.
 # NPC dialogue assets
@@ -358,6 +358,6 @@ The old fixed text and fixed-emotion handler/UI implementation are retained in c
 - Test an option with no Next Node and a final node with no choices. Both must allow the conversation to finish.
 - Disable the dialogue canvas during a conversation and check that player controls are released. If a Voice clip is assigned, check that changing nodes or closing stops the previous clip.
 
-The scripts and asset references can be checked outside Unity; visual layout, animation, input, and audio still require Play Mode verification. This change does not add multiplayer dialogue synchronization.
+The scripts and asset references can be checked outside Unity; visual layout, animation, input, and audio still require Play Mode verification.
 
 -->

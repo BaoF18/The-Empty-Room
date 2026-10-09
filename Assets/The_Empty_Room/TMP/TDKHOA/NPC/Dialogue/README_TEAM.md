@@ -199,4 +199,4 @@ Thoát Play Mode trước khi chỉnh asset/scene tiếp. Những thay đổi tr
 - Không sửa asset dùng chung nếu chỉ muốn thay một nhánh.
 - Khi bàn giao, ghi rõ **scene thử**, **NPC**, **Starting Node** và các nhánh đã test.
 
-Hệ thống hiện xử lý lời thoại, lựa chọn và animation. Mở cửa, trao vật phẩm, kiểm tra nhiệm vụ, lưu lựa chọn hoặc đồng bộ hội thoại multiplayer cần được trao đổi thêm với người phụ trách code.
+Hệ thống hiện xử lý lời thoại, lựa chọn và animation. Mở cửa, trao vật phẩm, kiểm tra nhiệm vụ và lưu lựa chọn cần được trao đổi thêm với người phụ trách code.
