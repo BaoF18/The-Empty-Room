@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
+  m_Name: Node1 26
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
+  responseItem: {fileID: 11400000, guid: b148329a2ce43f349978bcbf5afaaf96, type: 2}
+  choices:
+  - item: {fileID: 11400000, guid: c594daf7f247db7489b6cc211fcac541, type: 2}
+    nextNode: {fileID: 11400000, guid: a71f715362ea13845a52ddcda0a3779d, type: 2}
+  - item: {fileID: 11400000, guid: cb668214d9f1e8542b69bf89d95eaccd, type: 2}
+    nextNode: {fileID: 11400000, guid: 4c799cdd845f67946be35d03e3fd2e0f, type: 2}
+  - item: {fileID: 11400000, guid: 69cb07ebf4d4425458a58acbc12bdc9c, type: 2}
+    nextNode: {fileID: 11400000, guid: 1ad22ef62953d8244ae0eb6758398d64, type: 2}
+  - item: {fileID: 11400000, guid: a83970db2f052804ca5fafee674d874a, type: 2}
+    nextNode: {fileID: 11400000, guid: 83440a75c1f4ee349910071ecf866f67, type: 2}
+  - item: {fileID: 11400000, guid: 47268b8a47bd47b43b04e730e4ddf125, type: 2}
+    nextNode: {fileID: 11400000, guid: 21e626c50e4a7914ab9d25f9efb4de3f, type: 2}

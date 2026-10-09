@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
+  m_Name: Node1 3
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
+  responseItem: {fileID: 11400000, guid: 54ad2dc1b6c34ab408c5ae61c1638901, type: 2}
+  choices:
+  - item: {fileID: 11400000, guid: 12ad8398dc4cde64aa4c4158fdade2b8, type: 2}
+    nextNode: {fileID: 11400000, guid: 844c765905e78da4fba785c72016b063, type: 2}

@@ -14,7 +14,6 @@ namespace TER.TDKHOA.Items
         [SerializeField] private string radarItemId = "R1";
         [SerializeField] private Vector3 localPosition = Vector3.zero;
         [SerializeField] private Vector3 localRotation;
-        [SerializeField] private Vector3 localScale = Vector3.one * 0.25f;
         [SerializeField] private Vector3 handHoldPosition = new Vector3(0f, 0.08f, 0.05f);
         [Header("Arm Target")]
         [SerializeField] private float armAimDistance = 1f;
@@ -32,6 +31,7 @@ namespace TER.TDKHOA.Items
         private float pickupStartDeadline;
 
         private readonly Dictionary<string, GameObject> templates = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, Vector3> templateWorldScales = new Dictionary<string, Vector3>();
         private Inventory inventory;
         private ItemDropController dropController;
         private GameObject heldObject;
@@ -192,11 +192,13 @@ namespace TER.TDKHOA.Items
             if (templates.ContainsKey(id) && templates[id] != null)
                 return false;
 
+            Vector3 worldScale = pickup.transform.lossyScale;
             GameObject template = Instantiate(pickup.gameObject, transform);
             template.name = $"HeldTemplate_{id}";
             PrepareVisual(template);
             template.SetActive(false);
             templates[id] = template;
+            templateWorldScales[id] = worldScale;
             return true;
         }
 
@@ -302,11 +304,51 @@ namespace TER.TDKHOA.Items
 
             heldObject = Instantiate(template, targetHoldPoint);
             heldObject.name = $"Held_{itemId}";
-            heldObject.transform.localPosition = localPosition;
-            heldObject.transform.localRotation = Quaternion.Euler(localRotation);
-            heldObject.transform.localScale = localScale;
-            heldObject.SetActive(true);
+            if (templateWorldScales.TryGetValue(itemId, out Vector3 worldScale))
+                ApplyWorldScale(heldObject.transform, worldScale);
             gripTarget = FindChild(heldObject.transform, "RightHandGrip");
+            AlignGrip(heldObject.transform, gripTarget);
+            heldObject.SetActive(true);
+        }
+
+        private static void ApplyWorldScale(Transform held, Vector3 worldScale)
+        {
+            Vector3 parentScale = held.parent != null ? held.parent.lossyScale : Vector3.one;
+            held.localScale = new Vector3(
+                DivideScale(worldScale.x, parentScale.x),
+                DivideScale(worldScale.y, parentScale.y),
+                DivideScale(worldScale.z, parentScale.z));
+        }
+
+        private static float DivideScale(float value, float parent)
+        {
+            if (Mathf.Approximately(parent, 0f))
+                return value;
+            return value / parent;
+        }
+
+        private void AlignGrip(Transform held, Transform grip)
+        {
+            if (grip == null || grip == held)
+            {
+                held.localPosition = localPosition;
+                held.localRotation = Quaternion.Euler(localRotation);
+                return;
+            }
+
+            Vector3 gripInRoot = held.InverseTransformPoint(grip.position);
+            Quaternion gripRotInRoot = Quaternion.Inverse(held.rotation) * grip.rotation;
+            held.localRotation = Quaternion.Inverse(gripRotInRoot);
+
+            Transform parent = held.parent;
+            Vector3 worldOffset = held.rotation * Vector3.Scale(held.lossyScale, gripInRoot);
+            Vector3 parentScale = parent != null ? parent.lossyScale : Vector3.one;
+            Quaternion parentRotation = parent != null ? parent.rotation : Quaternion.identity;
+            Vector3 offsetInParent = Quaternion.Inverse(parentRotation) * worldOffset;
+            held.localPosition = new Vector3(
+                -DivideScale(offsetInParent.x, parentScale.x),
+                -DivideScale(offsetInParent.y, parentScale.y),
+                -DivideScale(offsetInParent.z, parentScale.z));
         }
 
         private static void PrepareVisual(GameObject visual)

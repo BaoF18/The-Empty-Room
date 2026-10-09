@@ -22,6 +22,7 @@ namespace TER.Story
 
         private PlayerInputReader inputReader;
         private AudioSource voiceSource;
+        private AudioSource playbackSource;
         private Coroutine playRoutine;
         private bool sequencePlaying;
         private bool advanceRequested;
@@ -72,12 +73,13 @@ namespace TER.Story
             playRoutine = StartCoroutine(NoticeRoutine(text.Trim()));
         }
 
-        public void Play(SubtitleSequenceDefinition sequence)
+        public void Play(SubtitleSequenceDefinition sequence, AudioSource speaker = null)
         {
             if (sequence == null || sequence.lines == null || sequence.lines.Length == 0)
                 return;
 
             StopPlayback();
+            playbackSource = speaker != null ? speaker : voiceSource;
             playRoutine = StartCoroutine(PlayRoutine(sequence));
         }
 
@@ -100,30 +102,47 @@ namespace TER.Story
             for (int i = 0; i < sequence.lines.Length; i++)
             {
                 SubtitleLine line = sequence.lines[i];
-                if (line == null || string.IsNullOrWhiteSpace(line.text))
+                bool hasText = line != null && !string.IsNullOrWhiteSpace(line.text);
+                bool hasVoice = line != null && line.voice != null;
+                if (!hasText && !hasVoice)
                     continue;
 
-                float cps = line.charsPerSecond > 0.01f
-                    ? line.charsPerSecond
-                    : sequence.defaultCharsPerSecond;
-
-                yield return TypeLine(line.text.Trim(), line.voice, cps);
-
-                if (advanceRequested)
-                    continue;
-
-                float hold = line.holdAfter > 0f ? line.holdAfter : 0.35f;
-                float elapsed = 0f;
-                while (elapsed < hold && !advanceRequested)
+                if (hasText)
                 {
-                    elapsed += Time.deltaTime;
-                    yield return null;
+                    float cps = line.charsPerSecond > 0.01f
+                        ? line.charsPerSecond
+                        : sequence.defaultCharsPerSecond;
+
+                    yield return TypeLine(line.text.Trim(), line.voice, cps);
+
+                    if (!advanceRequested)
+                    {
+                        float hold = line.holdAfter > 0f ? line.holdAfter : 0.35f;
+                        float elapsed = 0f;
+                        while (elapsed < hold && !advanceRequested)
+                        {
+                            elapsed += Time.deltaTime;
+                            yield return null;
+                        }
+                    }
+                }
+                else
+                {
+                    advanceRequested = false;
+                    SetVisible(false);
+                    PlayVoice(line.voice);
+                }
+
+                if (sequence.waitForVoice && hasVoice && !advanceRequested)
+                {
+                    while (playbackSource != null && playbackSource.isPlaying && !advanceRequested)
+                        yield return null;
                 }
             }
 
             sequencePlaying = false;
             playRoutine = null;
-            voiceSource.Stop();
+            StopVoice();
             SetVisible(false);
         }
 
@@ -149,9 +168,7 @@ namespace TER.Story
             advanceRequested = false;
             SetVisible(true);
 
-            voiceSource.Stop();
-            if (voice != null)
-                voiceSource.PlayOneShot(voice);
+            PlayVoice(voice);
 
             float delay = 1f / Mathf.Max(8f, charsPerSecond);
             int length = text.Length;
@@ -171,6 +188,32 @@ namespace TER.Story
             SetText(text);
         }
 
+        private void PlayVoice(AudioClip voice)
+        {
+            if (playbackSource == null)
+                playbackSource = voiceSource;
+
+            if (playbackSource == null)
+                return;
+
+            playbackSource.Stop();
+            if (voice == null)
+                return;
+
+            playbackSource.clip = voice;
+            playbackSource.loop = false;
+            playbackSource.Play();
+        }
+
+        private void StopVoice()
+        {
+            if (playbackSource != null)
+                playbackSource.Stop();
+
+            if (voiceSource != null && voiceSource != playbackSource)
+                voiceSource.Stop();
+        }
+
         private void StopPlayback()
         {
             if (playRoutine != null)
@@ -181,7 +224,7 @@ namespace TER.Story
 
             sequencePlaying = false;
             advanceRequested = false;
-            voiceSource.Stop();
+            StopVoice();
         }
 
         private bool HasAssignedLabel()

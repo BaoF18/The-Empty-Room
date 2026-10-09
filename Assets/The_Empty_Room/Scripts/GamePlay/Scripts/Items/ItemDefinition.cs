@@ -14,8 +14,14 @@ namespace TER.Items
         public bool ConsumedOnUse;
         public StoryEntryDefinition Story;
 
+        
+        [Header("Pickup")]
+        public SubtitleSequenceDefinition PickupSubtitle;
+
+
         [Header("NPC Dialogue")]
         [FormerlySerializedAs("Emotion")]
         public NPCDialogueState State = NPCDialogueState.None;
+
     }
 }

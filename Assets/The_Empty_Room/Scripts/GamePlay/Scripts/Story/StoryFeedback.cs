@@ -13,12 +13,12 @@ namespace TER.Story
             EnsureUi(context.Player)?.ShowNotice(message);
         }
 
-        public static void Play(InteractionContext context, SubtitleSequenceDefinition sequence)
+        public static void Play(InteractionContext context, SubtitleSequenceDefinition sequence, AudioSource speaker = null)
         {
             if (context == null || context.Player == null || sequence == null)
                 return;
 
-            EnsureUi(context.Player)?.Play(sequence);
+            EnsureUi(context.Player)?.Play(sequence, speaker);
         }
 
         public static StorySubtitleUI EnsureUi(GameObject player)

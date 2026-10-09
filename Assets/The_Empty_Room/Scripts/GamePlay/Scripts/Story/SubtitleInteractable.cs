@@ -6,6 +6,7 @@ namespace TER.Story
     public class SubtitleInteractable : MonoBehaviour, IInteractable
     {
         [SerializeField] private SubtitleSequenceDefinition sequence;
+        [SerializeField] private AudioSource voiceSpeaker;
         [SerializeField] private InteractionGate requirement;
         [SerializeField] private string prompt = "Nhấn E — Nghe";
         [SerializeField] private string completeFlag;
@@ -64,7 +65,7 @@ namespace TER.Story
                 return;
             }
 
-            StoryFeedback.Play(context, sequence);
+            StoryFeedback.Play(context, sequence, voiceSpeaker);
             played = true;
 
             if (!string.IsNullOrEmpty(completeFlag))

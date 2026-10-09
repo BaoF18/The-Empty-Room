@@ -46,6 +46,17 @@ namespace TER.Definitions
             spawnOnlyOnce;
 
         //==================================================
+        // Lock Rotation
+        //==================================================
+
+        [SerializeField]
+        [Tooltip("Giữ đúng hướng của prefab. Không xoay ngẫu nhiên lúc spawn.")]
+        private bool lockRotation = false;
+
+        public bool LockRotation =>
+            lockRotation;
+
+        //==================================================
         // Replace Floor / Ceiling
         //==================================================
 

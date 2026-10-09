@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4da29be070a81fd478308e1bdf415b47, type: 3}
+  m_Name: Lv29PangeaVoiceFinal
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleSequenceDefinition
+  lines:
+  - text: 
+    voice: {fileID: 8300000, guid: 61a1fbe0db66c1244907150c3f412b9e, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0.6
+  defaultCharsPerSecond: 36
+  playOnce: 1
+  waitForVoice: 1

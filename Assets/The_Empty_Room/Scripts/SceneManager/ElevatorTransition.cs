@@ -1,7 +1,9 @@
 ﻿using System.Collections;
+using TER.Interaction;
+using TER.Story;
 using UnityEngine;
 
-public class ElevatorTransition : MonoBehaviour
+public class ElevatorTransition : MonoBehaviour, IInteractable
 {
     [Header("Scene Settings")]
     [SerializeField] private string targetSceneName;
@@ -14,8 +16,9 @@ public class ElevatorTransition : MonoBehaviour
     [SerializeField] private float closeSpeed = 2.0f;
     [SerializeField] private float delayAfterClose = 0.5f;
 
-    [Header("Custom Trigger Assign")]
-    [SerializeField] private Collider triggerCollider;
+    [Header("Lock")]
+    [SerializeField] private InteractionGate requirement;
+    [SerializeField] private bool locked;
 
     [Header("Elevator Audio Settings")]
     [SerializeField] private AudioSource elevatorAudioSource;
@@ -31,33 +34,45 @@ public class ElevatorTransition : MonoBehaviour
 
     private bool isTransitioning = false;
 
-    private void Awake()
+    public string Prompt
     {
-        if (triggerCollider != null)
+        get
         {
-            triggerCollider.isTrigger = true;
+            if (isTransitioning)
+                return string.Empty;
 
-            ElevatorTriggerListener listener = triggerCollider.gameObject.GetComponent<ElevatorTriggerListener>();
-            if (listener == null)
-            {
-                listener = triggerCollider.gameObject.AddComponent<ElevatorTriggerListener>();
-            }
-            listener.Init(this);
-        }
-        else
-        {
-            Debug.LogError("Chưa gán Trigger Collider vào ElevatorTransition!");
+            if (locked)
+                return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
+
+            return "Nhấn E — Đi thang máy";
         }
     }
 
-    public void OnPlayerEnterTrigger(Collider other)
+    public bool CanInteract(InteractionContext context)
     {
-        if (isTransitioning) return;
+        return !isTransitioning;
+    }
 
-        if (other.CompareTag("Player"))
+    public void Interact(InteractionContext context)
+    {
+        if (isTransitioning)
+            return;
+
+        if (locked)
         {
-            StartCoroutine(ElevatorSequence());
+            if (!requirement.IsSatisfied(context))
+            {
+                StoryFeedback.Notify(
+                    context,
+                    requirement.ResolveFailMessage("Thang máy đang khóa."));
+                return;
+            }
+
+            requirement.ConsumeItemIfNeeded(context);
+            locked = false;
         }
+
+        StartCoroutine(ElevatorSequence());
     }
 
     private IEnumerator ElevatorSequence()
@@ -116,25 +131,6 @@ public class ElevatorTransition : MonoBehaviour
         else
         {
             Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
-        }
-    }
-}
-
-// Class phụ để hứng sự kiện Trigger từ object con
-public class ElevatorTriggerListener : MonoBehaviour
-{
-    private ElevatorTransition mainScript;
-
-    public void Init(ElevatorTransition script)
-    {
-        mainScript = script;
-    }
-
-    private void OnTriggerEnter(Collider other)
-    {
-        if (mainScript != null)
-        {
-            mainScript.OnPlayerEnterTrigger(other);
         }
     }
 }

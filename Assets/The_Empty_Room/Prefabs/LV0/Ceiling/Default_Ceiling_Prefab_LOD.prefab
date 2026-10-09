@@ -490,6 +490,7 @@ GameObject:
   - component: {fileID: 3122506398864906122}
   - component: {fileID: 1443156241928162587}
   - component: {fileID: 3650406101860949658}
+  - component: {fileID: 8327100986927499193}
   m_Layer: 9
   m_Name: Celling
   m_TagString: Untagged
@@ -569,6 +570,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &8327100986927499193
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3216190556733109706}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.049707398, y: 0.04970739, z: 0.0000043757527}
+  m_Center: {x: 0, y: 0, z: 0.00005507289}
 --- !u!1 &3924626100186643983
 GameObject:
   m_ObjectHideFlags: 0
@@ -1089,6 +1111,7 @@ GameObject:
   - component: {fileID: 1897571615718471175}
   - component: {fileID: 2972437466734517127}
   - component: {fileID: 3430758630320679030}
+  - component: {fileID: 4495239166690873556}
   m_Layer: 9
   m_Name: Celling
   m_TagString: Untagged
@@ -1168,6 +1191,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &4495239166690873556
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7808674012496339916}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.049707398, y: 0.04970739, z: 0.0000043757527}
+  m_Center: {x: 0, y: 0, z: 0.00005507289}
 --- !u!1 &8656580995471907294
 GameObject:
   m_ObjectHideFlags: 0

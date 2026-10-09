@@ -30,5 +30,8 @@ namespace TER.Story
         public float defaultCharsPerSecond = 36f;
 
         public bool playOnce = true;
+
+        [Tooltip("Chờ cả chữ lẫn audio xong mới sang dòng sau.")]
+        public bool waitForVoice = true;
     }
 }

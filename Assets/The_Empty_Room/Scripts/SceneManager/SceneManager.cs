@@ -28,17 +28,21 @@ public class GameSceneManager : MonoBehaviour
 
     private IEnumerator LoadSceneRoutine(string sceneName)
     {
-        // 1. Fade Out màn hình (Tối dần)
         yield return StartCoroutine(Fade(1f));
 
-        // 2. Load Scene ngầm
-        AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
-        while (!asyncLoad.isDone)
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player != null)
         {
-            yield return null;
+            player.transform.SetParent(null);
+            DontDestroyOnLoad(player);
         }
 
-        // 3. Fade In màn hình (Sáng lại ở scene mới)
+        AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
+        while (!asyncLoad.isDone)
+            yield return null;
+
+        PlacePlayer(player);
+
         yield return StartCoroutine(Fade(0f));
     }
 
@@ -56,5 +60,31 @@ public class GameSceneManager : MonoBehaviour
             yield return null;
         }
         fadeCanvasGroup.alpha = targetAlpha;
+    }
+
+    private static void PlacePlayer(GameObject player)
+    {
+        if (player == null)
+            return;
+
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        for (int i = 0; i < players.Length; i++)
+        {
+            if (players[i] != null && players[i] != player)
+                Destroy(players[i]);
+        }
+
+        GameObject spawn = GameObject.Find("PlayerSpawn");
+        if (spawn == null)
+            return;
+
+        CharacterController body = player.GetComponent<CharacterController>();
+        if (body != null)
+            body.enabled = false;
+
+        player.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
+
+        if (body != null)
+            body.enabled = true;
     }
 }

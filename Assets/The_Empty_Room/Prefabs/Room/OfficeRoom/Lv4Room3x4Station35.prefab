@@ -366,6 +366,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleTriggerZone
   sequence: {fileID: 11400000, guid: 8ed86eac9dd587a499c91056d8746272, type: 2}
+  voiceSpeaker: {fileID: 0}
   requirement:
     requiredItem: {fileID: 0}
     requiredFlag: 
@@ -661,6 +662,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleInteractable
   sequence: {fileID: 11400000, guid: 0a24cf6dbc616a341b6156406ee768d3, type: 2}
+  voiceSpeaker: {fileID: 0}
   requirement:
     requiredItem: {fileID: 0}
     requiredFlag: 
@@ -3286,7 +3288,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
   item: {fileID: 11400000, guid: 295ba7342f5845348837a17b98654bdf, type: 2}
+  addToInventory: 1
   destroyOnPickup: 1
+  pickupSubtitle: {fileID: 0}
 --- !u!1 &8159471766268903340
 GameObject:
   m_ObjectHideFlags: 0
@@ -4035,6 +4039,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      propertyPath: m_Layer
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      propertyPath: m_TagString
+      value: Carpet
+      objectReference: {fileID: 0}
     - target: {fileID: -419622004714632162, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
@@ -4281,6 +4293,8 @@ MonoBehaviour:
   failMessage: 
   locked: 0
   blockingCollider: {fileID: 2661146657881186109}
+  openAngle: 90
+  openDuration: 0.8
 --- !u!1 &3517567894296213589 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
@@ -4361,6 +4375,8 @@ MonoBehaviour:
   failMessage: 
   locked: 1
   blockingCollider: {fileID: 0}
+  openAngle: 90
+  openDuration: 0.8
 --- !u!1001 &8860787317850414350
 PrefabInstance:
   m_ObjectHideFlags: 0

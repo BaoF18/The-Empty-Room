@@ -87,7 +87,8 @@ namespace TER.Player.Core
 
                 float mouseY = inputReader.MouseY * appliedSensitivity * Time.deltaTime;
                 xRotation -= mouseY;
-                xRotation = Mathf.Clamp(xRotation, -data.UpDownLookLimit, data.UpDownLookLimit);
+                //xRotation = Mathf.Clamp(xRotation, -data.UpDownLookLimit, data.UpDownLookLimit);
+                xRotation = Mathf.Clamp(xRotation, -data.UpDownLookLimit, 50f);
             }
 
             ApplyHeadMotion(mouseX);
