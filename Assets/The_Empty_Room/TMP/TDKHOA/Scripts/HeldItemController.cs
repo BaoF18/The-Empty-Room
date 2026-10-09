@@ -1,4 +1,3 @@
-﻿using Photon.Pun;
 using System.Collections.Generic;
 using UnityEngine;
 using ItemPickup = TER.Items.ItemPickup;
@@ -6,7 +5,7 @@ using ItemPickup = TER.Items.ItemPickup;
 namespace TER.TDKHOA.Items
 {
     [DefaultExecutionOrder(100)]
-    public class HeldItemController : MonoBehaviourPun
+    public class HeldItemController : MonoBehaviour
     {
         [SerializeField] private Transform holdPoint;
         [Header("Item-Specific Hold Points")]
@@ -89,20 +88,6 @@ namespace TER.TDKHOA.Items
             if (IsDropping) return;
             if (!isActiveAndEnabled || holdAnimator == null || !holdAnimator.isActiveAndEnabled || pickupLayerIndex < 0) return;
 
-            // 1. Chạy hình ảnh trên máy mình
-            ExecutePickupVisuals();
-
-            // 2. Kêu gọi các máy khác chạy theo (chỉ chạy khi ở Multiplayer)
-            if (photonView != null && PhotonNetwork.InRoom && photonView.IsMine)
-            {
-                photonView.RPC(nameof(RPC_PlayPickupAnimation), RpcTarget.Others);
-            }
-        }
-
-        [PunRPC]
-        private void RPC_PlayPickupAnimation()
-        {
-            // Các máy khác chỉ việc diễn hoạt ảnh, không ảnh hưởng logic
             ExecutePickupVisuals();
         }
 
@@ -162,22 +147,9 @@ namespace TER.TDKHOA.Items
             if (!pickingUp && !IsDropping && selectedId != displayedItemId)
                 Show(selectedId);*/
 
-            bool isLocalPlayer = photonView == null || !PhotonNetwork.InRoom || photonView.IsMine;
-
-            if (isLocalPlayer)
-            {
-                string selectedId = inventory != null && inventory.SelectedItem != null ? inventory.SelectedItem.Id : string.Empty;
-
-                if (!pickingUp && !IsDropping && selectedId != displayedItemId)
-                {
-                    Show(selectedId);
-
-                    if (photonView != null && PhotonNetwork.InRoom)
-                    {
-                        photonView.RPC(nameof(RPC_SyncHeldItem), RpcTarget.Others, selectedId);
-                    }
-                }
-            }
+            string selectedId = inventory != null && inventory.SelectedItem != null ? inventory.SelectedItem.Id : string.Empty;
+            if (!pickingUp && !IsDropping && selectedId != displayedItemId)
+                Show(selectedId);
 
             if (heldObject != null)
                 heldObject.SetActive(!pickingUp && !(IsDropping && dropController.HasReleased));
@@ -188,12 +160,6 @@ namespace TER.TDKHOA.Items
                     IsHolding ? 1f : 0f, holdAnimationBlendSpeed * Time.deltaTime);
                 holdAnimator.SetLayerWeight(holdLayerIndex, pickingUp || IsDropping ? 0f : weight);
             }
-        }
-
-        [PunRPC]
-        private void RPC_SyncHeldItem(string itemId)
-        {
-            Show(itemId);
         }
 
         private void OnDisable()
@@ -297,9 +263,6 @@ namespace TER.TDKHOA.Items
 
         private void EnsureArmTarget()
         {
-            PhotonView pv = GetComponentInParent<PhotonView>();
-            if (pv != null && PhotonNetwork.InRoom && !pv.IsMine) return;
-
             Animator animator = GetComponentInChildren<Animator>();
             Camera playerCamera = Camera.main; 
 

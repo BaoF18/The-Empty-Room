@@ -1,16 +1,15 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Photon.Pun;
 
 using ItemDefinition = TER.Items.ItemDefinition;
 
 namespace TER.TDKHOA.Items
 {
     [RequireComponent(typeof(Inventory))]
-    public class ItemDropController : MonoBehaviourPun
+    public class ItemDropController : MonoBehaviour
     {
         /// <summary>
         /// Connects an inventory item definition to the
@@ -133,8 +132,6 @@ namespace TER.TDKHOA.Items
 
         private void BeginDrop()
         {
-            if (photonView != null && PhotonNetwork.InRoom && !photonView.IsMine) return;
-
             if (IsDropping || inventory.SelectedItem == null || (heldItems != null && heldItems.IsPickingUp))
                 return;
             int layer = animator != null && animator.runtimeAnimatorController != null
@@ -154,30 +151,7 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            if (photonView != null && PhotonNetwork.InRoom)
-            {
-                photonView.RPC(nameof(RPC_PlayDropAnimationVisuals), RpcTarget.Others, state);
-            }
             dropRoutine = StartCoroutine(AnimateDrop(layer, state, inventory.SelectedItem));
-        }
-
-        [PunRPC]
-        private void RPC_PlayDropAnimationVisuals(int stateHash)
-        {
-            int layer = animator != null ? animator.GetLayerIndex("DropLayer") : -1;
-            if (layer >= 0)
-            {
-                animator.SetLayerWeight(layer, 1f);
-                animator.CrossFadeInFixedTime(stateHash, 0.1f, layer, 0f);
-
-                StartCoroutine(ResetDropLayerVisuals(layer));
-            }
-        }
-
-        private IEnumerator ResetDropLayerVisuals(int layer)
-        {
-            yield return new WaitForSeconds(1.5f);
-            animator.SetLayerWeight(layer, 0f);
         }
 
         private IEnumerator AnimateDrop(int layer, int state, ItemDefinition item)
@@ -273,21 +247,10 @@ namespace TER.TDKHOA.Items
             // Spawn the pickup before removing the inventory
             // item. This prevents item loss when configuration
             // is missing.
-            /*GameObject droppedObject = Instantiate(
+            GameObject droppedObject = Instantiate(
                 pickupPrefab,
                 dropPosition,
-                pickupPrefab.transform.rotation);*/
-
-            GameObject droppedObject;
-
-            if (PhotonNetwork.InRoom)
-            {
-                droppedObject = PhotonNetwork.Instantiate(pickupPrefab.name, dropPosition, pickupPrefab.transform.rotation);
-            }
-            else
-            {
-                droppedObject = Instantiate(pickupPrefab, dropPosition, pickupPrefab.transform.rotation);
-            }
+                pickupPrefab.transform.rotation);
 
             if (droppedObject == null) return false;
 
@@ -297,10 +260,7 @@ namespace TER.TDKHOA.Items
             {
                 // Inventory removal failed, so remove the
                 // accidentally spawned pickup.
-                //Destroy(droppedObject);
-
-                if (PhotonNetwork.InRoom) PhotonNetwork.Destroy(droppedObject);
-                else Destroy(droppedObject);
+                Destroy(droppedObject);
                 return false;
             }
 

@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -38,14 +38,6 @@ namespace TER.TDKHOA.Items
         {
             inventory = GetComponent<Inventory>();
             inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
-
-            Photon.Pun.PhotonView view = GetComponent<Photon.Pun.PhotonView>();
-
-            if (view != null && !view.IsMine)
-            {
-                enabled = false;
-                return;
-            }
 
             TryInitialize();
         }

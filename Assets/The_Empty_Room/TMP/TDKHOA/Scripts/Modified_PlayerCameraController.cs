@@ -1,5 +1,4 @@
 using TER.Player.Core;
-using Photon.Pun;
 using TER.Player.Data;
 using TER.TDKHOA.Input;
 using UnityEngine;
@@ -7,7 +6,7 @@ using UnityEngine;
 namespace TER.TDKHOA.Gameplay
 {
     [RequireComponent(typeof(Modified_PlayerInputReader))]
-    public class Modified_PlayerCameraController : MonoBehaviourPun
+    public class Modified_PlayerCameraController : MonoBehaviour
     {
         [SerializeField] private PlayerMovementData data;
         [SerializeField] private Transform cameraTransform; // Kéo Main Camera vào đây
@@ -19,15 +18,6 @@ namespace TER.TDKHOA.Gameplay
         {
             inputReader = GetComponent<Modified_PlayerInputReader>();
 
-            if ((photonView != null && !photonView.IsMine))
-            {
-                if (cameraTransform != null)
-                {
-                    cameraTransform.gameObject.SetActive(false);
-                }
-                return; 
-            }
-
             // Khóa con trỏ chuột vào giữa màn hình và ẩn nó đi
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -36,8 +26,6 @@ namespace TER.TDKHOA.Gameplay
         // Bắt buộc dùng LateUpdate cho Camera để tránh giật hình (Jitter)
         private void LateUpdate()
         {
-            if ((photonView != null && !photonView.IsMine)) return;
-
             if (data == null || cameraTransform == null) return;
             if (PlayerInteractionLock.IsBusy) return;
 

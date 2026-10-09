@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
 using TER.Player.Input;
-using Photon.Pun;
 using TER.TDKHOA.Items;
 using TER.Player.Core;
 
@@ -133,13 +132,9 @@ public class NPCMovement : MonoBehaviour
             nextPlayerSearch = Time.time + 1f;
             foreach (var player in FindObjectsByType<HeldItemController>(FindObjectsSortMode.None))
             {
-                var view = player.GetComponentInParent<PhotonView>();
-                if (view == null || !PhotonNetwork.InRoom || view.IsMine)
-                {
-                    commandPlayer = player;
-                    commandInput = player.GetComponent<PlayerInputReader>();
-                    break;
-                }
+                commandPlayer = player;
+                commandInput = player.GetComponent<PlayerInputReader>();
+                break;
             }
         }
 

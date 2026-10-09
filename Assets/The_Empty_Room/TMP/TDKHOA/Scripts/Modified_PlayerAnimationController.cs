@@ -1,4 +1,3 @@
-using Photon.Pun;
 using TER.Player.Core;
 using TER.TDKHOA.Input;
 using UnityEngine;
@@ -7,7 +6,7 @@ namespace TER.TDKHOA.Gameplay
 {
     [RequireComponent(typeof(Animator))]
     [RequireComponent(typeof(Modified_PlayerMovementController))]
-    public class Modified_PlayerAnimationController : MonoBehaviourPun
+    public class Modified_PlayerAnimationController : MonoBehaviour
     {
         private Animator animator;
         private Modified_PlayerMovementController movementController;
@@ -35,8 +34,6 @@ namespace TER.TDKHOA.Gameplay
 
         private void Update()
         {
-            if ((photonView != null && !photonView.IsMine)) return;
-
             float currentAnimSpeed = animator.GetFloat(speedHash);
             animator.SetFloat(speedHash, Mathf.Lerp(currentAnimSpeed, movementController.CurrentAnimatorSpeed, Time.deltaTime * 10f));
 

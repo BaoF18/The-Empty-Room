@@ -1,5 +1,4 @@
 using TER.Player.Core;
-using Photon.Pun;
 using TER.Player.Data;
 using TER.TDKHOA.Input;
 using UnityEngine;
@@ -8,7 +7,7 @@ namespace TER.TDKHOA.Gameplay
 {
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(Modified_PlayerInputReader))]
-    public class Modified_PlayerMovementController : MonoBehaviourPun
+    public class Modified_PlayerMovementController : MonoBehaviour
     {
         [SerializeField] private PlayerMovementData data;
 
@@ -26,17 +25,7 @@ namespace TER.TDKHOA.Gameplay
             controller = GetComponent<CharacterController>();
             inputReader = GetComponent<Modified_PlayerInputReader>();
 
-            if (photonView == null || photonView.IsMine)
-            {
-                inputReader.OnJumpPressed += HandleJump;
-            }
-            else
-            {
-                if (controller != null)
-                {
-                    controller.enabled = false;
-                }
-            }
+            inputReader.OnJumpPressed += HandleJump;
         }
 
         private void OnDestroy()
@@ -49,8 +38,6 @@ namespace TER.TDKHOA.Gameplay
 
         private void Update()
         {
-            if ((photonView != null && !photonView.IsMine)) return;
-
             if (data == null) return;
 
             CheckGrounded();
@@ -114,8 +101,6 @@ namespace TER.TDKHOA.Gameplay
 
         private void HandleJump()
         {
-            if ((photonView != null && !photonView.IsMine)) return;
-
             if (PlayerInteractionLock.IsBusy)
                 return;
 
