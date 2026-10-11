@@ -1,4 +1,3 @@
-using Photon.Pun;
 using TER.Interaction;
 using TER.Items;
 using TER.Player.Input;
@@ -8,7 +7,7 @@ using UnityEngine.UI;
 
 namespace TER.Flashlight
 {
-    public class FlashlightController : MonoBehaviourPun
+    public class FlashlightController : MonoBehaviour
     {
         public const string DefaultItemId = "flashlight";
 
@@ -93,8 +92,7 @@ namespace TER.Flashlight
 
         private void OnEnable()
         {
-            if (IsLocal())
-                Local = this;
+            Local = this;
 
             if (inputReader != null)
                 inputReader.OnFlashlightTogglePressed += Toggle;
@@ -111,9 +109,6 @@ namespace TER.Flashlight
 
         private void Update()
         {
-            if (!IsLocal())
-                return;
-
             if (isOn && (!IsAllowedToShine || !HasCharge))
                 SetOn(false);
 
@@ -129,9 +124,6 @@ namespace TER.Flashlight
 
         public void Toggle()
         {
-            if (!IsLocal())
-                return;
-
             if (isOn)
             {
                 SetOn(false);
@@ -202,11 +194,6 @@ namespace TER.Flashlight
             }
 
             return (hit.point - worldPoint).sqrMagnitude <= 0.35f * 0.35f;
-        }
-
-        private bool IsLocal()
-        {
-            return photonView == null || photonView.IsMine;
         }
 
         private void EnsureBeam()

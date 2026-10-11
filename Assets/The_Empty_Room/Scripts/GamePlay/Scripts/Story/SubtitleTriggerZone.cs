@@ -1,4 +1,3 @@
-using Photon.Pun;
 using TER.Flags;
 using TER.Interaction;
 using TER.Items;
@@ -55,10 +54,6 @@ namespace TER.Story
                 return;
 
             GameObject player = interactor.gameObject;
-            PhotonView view = player.GetComponent<PhotonView>();
-            if (view != null && !view.IsMine)
-                return;
-
             Inventory inventory = player.GetComponent<Inventory>();
             GameFlagStore flags = player.GetComponent<GameFlagStore>();
             InteractionContext context = new InteractionContext(player, inventory, flags);

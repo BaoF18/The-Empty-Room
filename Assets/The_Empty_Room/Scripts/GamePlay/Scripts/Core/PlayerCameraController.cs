@@ -1,12 +1,11 @@
-﻿using Photon.Pun;
-using TER.Player.Data;
+﻿using TER.Player.Data;
 using TER.Player.Input;
 using UnityEngine;
 
 namespace TER.Player.Core
 {
     [RequireComponent(typeof(PlayerInputReader))]
-    public class PlayerCameraController : MonoBehaviourPun
+    public class PlayerCameraController : MonoBehaviour
     {
         [SerializeField] private PlayerMovementData data;
         [SerializeField] private Transform cameraTransform;
@@ -50,13 +49,6 @@ namespace TER.Player.Core
             inputReader = GetComponent<PlayerInputReader>();
             movement = GetComponent<PlayerMovementController>();
 
-            if (photonView != null && !photonView.IsMine)
-            {
-                if (cameraTransform != null)
-                    cameraTransform.gameObject.SetActive(false);
-                return;
-            }
-
             if (motionPivot == null)
             {
                 Debug.LogError("PlayerCameraController is missing Motion Pivot.", this);
@@ -74,7 +66,6 @@ namespace TER.Player.Core
 
         private void LateUpdate()
         {
-            if (photonView != null && !photonView.IsMine) return;
             if (data == null || motionPivot == null) return;
 
             SyncMouseSensitivity();
