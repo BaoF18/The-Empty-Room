@@ -1,4 +1,4 @@
-﻿using Photon.Pun;
+﻿
 using System.Collections;
 using System.Collections.Generic;
 using TER.Builder;
@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace TER.Generator
 {
-    public class WorldGenerator : MonoBehaviourPunCallbacks
+    public class WorldGenerator : MonoBehaviour
     {
         //==================================================
         // World
@@ -113,47 +113,14 @@ namespace TER.Generator
         // Unity
         //==================================================
 
-        /*
         private void Start()
         {
             seed = PlayerPrefs.GetInt("GameSeed", 123456);
             Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
             GenerateWorld();
-        }*/
-
-        private void Start()
-        {
-            if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
-            {
-                if (PhotonNetwork.IsMasterClient)
-                {
-                    seed = PlayerPrefs.GetInt("GameSeed", 123456); 
-
-                    ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable();
-                    props.Add("MapSeed", seed);
-                    PhotonNetwork.CurrentRoom.SetCustomProperties(props);
-
-                    StartCoroutine(SafeGenerateWorld());
-                }
-                else
-                {
-                    if (PhotonNetwork.CurrentRoom.CustomProperties.ContainsKey("MapSeed"))
-                    {
-                        seed = (int)PhotonNetwork.CurrentRoom.CustomProperties["MapSeed"];
-                        StartCoroutine(SafeGenerateWorld());
-                    }
-                    else
-                    {
-                        Debug.Log("<color=yellow>[CLIENT] Đang chờ Host gửi MapSeed...</color>");
-                    }
-                }
-            }
-            else
-            {
-                seed = PlayerPrefs.GetInt("GameSeed", 123456);
-                StartCoroutine(SafeGenerateWorld());
-            }
         }
+
+        
 
         //==================================================
         // Generate World
@@ -649,15 +616,6 @@ namespace TER.Generator
             }
         }
 
-        public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable propertiesThatChanged)
-        {
-            if (!hasGenerated && propertiesThatChanged.ContainsKey("MapSeed"))
-            {
-                seed = (int)propertiesThatChanged["MapSeed"];
-                Debug.Log("<color=cyan>[CLIENT] Đã nhận MapSeed từ Host: " + seed + "</color>");
-                StartCoroutine(SafeGenerateWorld());
-            }
-        }
 
         private IEnumerator SafeGenerateWorld()
         {

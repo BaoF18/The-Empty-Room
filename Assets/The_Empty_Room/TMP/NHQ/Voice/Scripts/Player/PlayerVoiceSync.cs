@@ -1,27 +1,34 @@
-﻿using Photon.Pun;
-using TER.Player.Input; 
+﻿using TER.Player.Input;
 using TER.Voice;
 using UnityEngine;
 using Unity.Services.Vivox;
 
 namespace TER.Player.Core
 {
-    public class PlayerVoiceSync : MonoBehaviourPun
+    // Đã đổi từ MonoBehaviourPun thành MonoBehaviour
+    public class PlayerVoiceSync : MonoBehaviour
     {
         [Header("3D Voice Settings")]
         [SerializeField] private Transform headCamera;
 
         [Header("UI Voice Settings")]
         [Tooltip("SpeakerIcon")]
-        
         public GameObject speakerIcon;
+
+        [Header("Network/Identity Placeholder")]
+        [Tooltip("Đánh dấu đây là nhân vật của máy mình (Local Player)")]
+        public bool isLocalPlayer = true;
+        [Tooltip("Tên hiển thị để Vivox nhận diện người đang nói")]
+        public string playerName = "Player";
+
         private PlayerInputReader inputReader;
 
         private void Awake()
         {
             inputReader = GetComponent<PlayerInputReader>();
 
-            if (photonView.IsMine && inputReader != null)
+            // Thay thế photonView.IsMine bằng isLocalPlayer
+            if (isLocalPlayer && inputReader != null)
             {
                 inputReader.OnMuteToggleAction += HandleMuteToggle;
             }
@@ -29,7 +36,7 @@ namespace TER.Player.Core
 
         private void OnDestroy()
         {
-            if (photonView.IsMine && inputReader != null)
+            if (isLocalPlayer && inputReader != null)
             {
                 inputReader.OnMuteToggleAction -= HandleMuteToggle;
             }
@@ -37,7 +44,8 @@ namespace TER.Player.Core
 
         private void Update()
         {
-            if (speakerIcon == null || photonView.Owner == null) return;
+            // Xóa điều kiện check photonView.Owner
+            if (speakerIcon == null) return;
 
             bool isTalking = false;
 
@@ -45,7 +53,8 @@ namespace TER.Player.Core
             {
                 if (VivoxService.Instance != null && VivoxService.Instance.ActiveChannels.Count > 0)
                 {
-                    string safeName = photonView.Owner.NickName.Replace(" ", "_");
+                    // Lấy tên từ biến độc lập thay vì Photon
+                    string safeName = playerName.Replace(" ", "_");
 
                     foreach (var channel in VivoxService.Instance.ActiveChannels.Values)
                     {
@@ -72,7 +81,8 @@ namespace TER.Player.Core
 
         private void LateUpdate()
         {
-            if (!photonView.IsMine || headCamera == null || VivoxManager.Instance == null) return;
+            // Thay thế photonView.IsMine bằng isLocalPlayer
+            if (!isLocalPlayer || headCamera == null || VivoxManager.Instance == null) return;
 
             VivoxManager.Instance.Update3DPosition(headCamera);
         }

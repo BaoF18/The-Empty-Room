@@ -1,4 +1,4 @@
-﻿using Photon.Pun;
+﻿
 using TER.Player.Data;
 using TER.Player.Input;
 using UnityEngine;
@@ -7,7 +7,7 @@ namespace TER.Player.Core
 {
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(PlayerInputReader))]
-    public class PlayerMovementController : MonoBehaviourPun
+    public class PlayerMovementController : MonoBehaviour
     {
         [SerializeField] private PlayerMovementData data;
 
@@ -24,18 +24,8 @@ namespace TER.Player.Core
         {
             controller = GetComponent<CharacterController>();
             inputReader = GetComponent<PlayerInputReader>();
-
-            if (photonView == null || photonView.IsMine)
-            {
-                inputReader.OnJumpPressed += HandleJump;
-            }
-            else
-            {
-                if (controller != null)
-                {
-                    controller.enabled = false;
-                }
-            }
+            inputReader.OnJumpPressed += HandleJump;
+            
         }
 
         private void OnDestroy()
@@ -48,7 +38,6 @@ namespace TER.Player.Core
 
         private void Update()
         {
-            if (photonView != null && !photonView.IsMine) return;
 
             if (data == null) return;
 
@@ -73,40 +62,7 @@ namespace TER.Player.Core
             }
         }
 
-        /*
-        private void HandleMovement()
-        {
-            float moveZ = inputReader.MoveForward;
-            float moveX = inputReader.MoveRight;
-
-            Vector3 move = transform.right * moveX + transform.forward * moveZ;
-
-            if (move.magnitude > 1f) move.Normalize();
-
-            float targetSpeed = 0f;
-            CurrentAnimatorSpeed = 0f;
-
-            if (move.magnitude > 0.05f)
-            {
-                if (inputReader.IsCrouching)
-                {
-                    targetSpeed = data.CrouchSpeed;
-                    CurrentAnimatorSpeed = 1f;
-                }
-                else if (inputReader.IsRunning && moveZ > 0)
-                {
-                    targetSpeed = data.RunSpeed;
-                    CurrentAnimatorSpeed = 2f;
-                }
-                else
-                {
-                    targetSpeed = data.WalkSpeed;
-                    CurrentAnimatorSpeed = 1f;
-                }
-            }
-
-            controller.Move(move * targetSpeed * Time.deltaTime);
-        }*/
+  
 
         private void HandleMovement()
         {
@@ -143,7 +99,6 @@ namespace TER.Player.Core
 
         private void HandleJump()
         {
-            if (photonView != null && !photonView.IsMine) return;
 
             if (PlayerInteractionLock.IsBusy)
                 return;

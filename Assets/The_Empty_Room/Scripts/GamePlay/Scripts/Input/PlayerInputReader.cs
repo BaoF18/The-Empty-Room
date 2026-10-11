@@ -1,4 +1,4 @@
-﻿using Photon.Pun;
+﻿
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace TER.Player.Input
 {
     // Kế thừa IPlayerActions để hứng toàn bộ sự kiện từ file Generate của Unity
-    public class PlayerInputReader : MonoBehaviourPun, InputSystem_Actions.IPlayerActions
+    public class PlayerInputReader : MonoBehaviour, InputSystem_Actions.IPlayerActions
     {
         [Header("Lobby Settings")]
         public GameObject playerCamera;
@@ -43,7 +43,7 @@ namespace TER.Player.Input
         public event Action<int> OnSlotSelected;
 
         // Biến an toàn: Chỉ nhận lệnh nếu là nhân vật của chính máy tính đang chơi
-        private bool IsLocalPlayer => photonView == null || photonView.IsMine;
+        private bool IsLocalPlayer => true;
 
         private void Awake()
         {
