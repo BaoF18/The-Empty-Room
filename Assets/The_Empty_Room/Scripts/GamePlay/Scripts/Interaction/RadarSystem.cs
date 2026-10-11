@@ -3,8 +3,6 @@ using System.Collections;
 using UnityEngine;
 using TMPro;
 using TER.EnemyAI;
-using TER.EnemyAI.Network;
-using Photon.Pun;
 
 namespace TER.Items
 {
@@ -40,7 +38,6 @@ namespace TER.Items
         private float pingTimer = 0f;
         private float currentPingInterval;
         private float activeTimer = 0f;
-        private PhotonView pv;
 
         private void Awake()
         {
@@ -48,7 +45,6 @@ namespace TER.Items
             audioSource.spatialBlend = 0f;
             audioSource.playOnAwake = false;
             currentPingInterval = normalPingInterval;
-            pv = GetComponent<PhotonView>();
         }
 
         private void Start()
@@ -59,8 +55,6 @@ namespace TER.Items
 
         private void Update()
         {
-            if (pv != null && PhotonNetwork.IsConnected && !pv.IsMine) return;
-
             if (radarText != null && radarText.gameObject == null) radarText = null;
             if (countdownText != null && countdownText.gameObject == null) countdownText = null;
 
@@ -204,10 +198,9 @@ namespace TER.Items
                 pingTimer = 0f;
 
                 var singleEnemies = FindObjectsOfType<StaticDistanceEnemy>();
-                var multiEnemies = FindObjectsOfType<StaticDistanceEnemy_Net>();
 
                 // Display "NO TARGET" when the level is a safe zone or enemies are dead
-                if (singleEnemies.Length == 0 && multiEnemies.Length == 0)
+                if (singleEnemies.Length == 0)
                 {
                     if (radarText != null)
                     {
@@ -222,13 +215,6 @@ namespace TER.Items
                 float closestDistance = float.MaxValue;
 
                 foreach (var enemy in singleEnemies)
-                {
-                    if (enemy == null) continue;
-                    float dist = Vector3.Distance(transform.position, enemy.transform.position);
-                    if (dist < closestDistance) closestDistance = dist;
-                }
-
-                foreach (var enemy in multiEnemies)
                 {
                     if (enemy == null) continue;
                     float dist = Vector3.Distance(transform.position, enemy.transform.position);

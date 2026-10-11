@@ -1,5 +1,4 @@
-﻿using Photon.Pun;
-using System;
+﻿using System;
 using TER.Flags;
 using TER.Items;
 using TER.Player.Core;
@@ -9,7 +8,7 @@ using UnityEngine;
 
 namespace TER.Interaction
 {
-    public class PlayerInteractor : MonoBehaviourPun
+    public class PlayerInteractor : MonoBehaviour
     {
         [SerializeField] private float range = 3f;
         [SerializeField] private LayerMask hitMask = ~0;
@@ -31,9 +30,6 @@ namespace TER.Interaction
             flags = GetComponent<GameFlagStore>();
             promptUi = GetComponent<InteractionPromptUI>();
             inspectUi = GetComponent<StoryInspectUI>();
-
-            // Chốt chặn an toàn từ bạn của ông
-            if (photonView != null && !photonView.IsMine) return;
 
             subtitleUi = StoryFeedback.EnsureUi(gameObject);
             if (inspectUi == null)
@@ -68,8 +64,6 @@ namespace TER.Interaction
 
         private void Update()
         {
-            if (photonView != null && !photonView.IsMine) return;
-
             if (PlayerInteractionLock.IsBusy)
             {
                 current = null;
