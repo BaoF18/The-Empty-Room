@@ -45,10 +45,13 @@ public class TerminalHackingManager : MonoBehaviour
     private Camera minigameCam;
     private bool isCameraMoving = false;
 
-    // System Lockout Penalty
+    // System Lockout & Permanent Hack State
     private bool isLockedOut = false;
     private float lockoutEndTime = 0f;
     private const float LOCKOUT_DURATION = 20f;
+
+    private bool isHacked = false;
+    private string savedPassword = "";
 
     private CancellationTokenSource cancellationTokenSource;
 
@@ -138,7 +141,6 @@ public class TerminalHackingManager : MonoBehaviour
             {
                 TerminalNode lastNode = currentPath[currentPath.Count - 1];
 
-                // We check if it's NOT visited. If it's a virus, they fail instantly.
                 if (!hoveredNode.isVisited)
                 {
                     if (IsAdjacent(lastNode, hoveredNode))
@@ -205,7 +207,6 @@ public class TerminalHackingManager : MonoBehaviour
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            // If they reopen terminal while still serving the penalty
             if (isLockedOut && Time.time < lockoutEndTime)
             {
                 if (hackGridPanel != null) hackGridPanel.SetActive(false);
@@ -241,10 +242,23 @@ public class TerminalHackingManager : MonoBehaviour
             mainCam.enabled = true;
             SetPlayerVisibility(true);
             PlayerInteractionLock.SetBusy(false);
-            RestoreOriginalScreen();
 
             if (minigameCam != null) Destroy(minigameCam.gameObject);
-            gameObject.SetActive(false);
+
+            if (isHacked)
+            {
+                // Permanent Hack State: Clean up exit text and freeze the system
+                if (passwordText != null)
+                {
+                    passwordText.text = $"ACCESS GRANTED\n\nPASSWORD:\n<size=80><color=green>{savedPassword}</color></size>";
+                }
+                this.enabled = false;
+            }
+            else
+            {
+                RestoreOriginalScreen();
+                gameObject.SetActive(false);
+            }
         }));
     }
 
@@ -361,18 +375,16 @@ public class TerminalHackingManager : MonoBehaviour
 
         ApplyBoardDataToUI(generatedData);
 
-        // Bắt đầu chuỗi hiệu ứng ghi nhớ 2 giây
         StartCoroutine(MemorizePhaseRoutine());
     }
 
     private IEnumerator MemorizePhaseRoutine()
     {
-        isGameActive = false; // Block user input
+        isGameActive = false;
 
         if (passwordText != null) passwordText.gameObject.SetActive(false);
         if (hackGridPanel != null) hackGridPanel.SetActive(true);
 
-        // Flash viruses rapidly for 2 seconds (8 toggles * 0.25s)
         float flashInterval = 0.25f;
         for (int i = 0; i < 8; i++)
         {
@@ -387,13 +399,12 @@ public class TerminalHackingManager : MonoBehaviour
             yield return new WaitForSeconds(flashInterval);
         }
 
-        // Memory phase over, hide everything to a uniform gray
         foreach (var node in nodes)
         {
             node.SetHidden(true);
         }
 
-        isGameActive = true; // Unlock drawing
+        isGameActive = true;
     }
 
     private struct BoardData
@@ -428,7 +439,6 @@ public class TerminalHackingManager : MonoBehaviour
                 {
                     attempts++;
                     int r, c;
-                    // Tweak to push viruses towards the center to create choke points
                     if (rCount >= 4 && cCount >= 4 && rnd.NextDouble() > 0.3)
                     {
                         r = rnd.Next(1, rCount - 1);
@@ -571,14 +581,15 @@ public class TerminalHackingManager : MonoBehaviour
     private void TriggerWin()
     {
         isGameActive = false;
+        isHacked = true;
 
         if (hackGridPanel != null) hackGridPanel.SetActive(false);
 
-        string randomPass = UnityEngine.Random.Range(100000, 999999).ToString();
+        savedPassword = UnityEngine.Random.Range(100000, 999999).ToString();
 
         if (passwordText != null)
         {
-            passwordText.text = $"ACCESS GRANTED\n\nPASSWORD:\n<size=80><color=green>{randomPass}</color></size>\n\n<size=30>[Right Click] to exit</size>";
+            passwordText.text = $"ACCESS GRANTED\n\nPASSWORD:\n<size=80><color=green>{savedPassword}</color></size>\n\n<size=30>[Right Click] to exit</size>";
             passwordText.gameObject.SetActive(true);
         }
     }
