@@ -429,7 +429,7 @@ MonoBehaviour:
   cameraTarget: {fileID: 8007495204560301984}
   monitorRenderer: {fileID: 3904217613541068649}
   screenMaterialIndex: 3
-  blackMaterial: {fileID: -1580535799172915004, guid: d025207c9a37cbb4896c22ffdf300ebf, type: 3}
+  blackMaterial: {fileID: 2100000, guid: 70390915a9eb9804f99874f681771f3a, type: 2}
 --- !u!1001 &7918472822200869879
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -494,6 +494,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6614239912540400798, guid: 4d0431d86e3da504591d0ca203750963, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 70390915a9eb9804f99874f681771f3a, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

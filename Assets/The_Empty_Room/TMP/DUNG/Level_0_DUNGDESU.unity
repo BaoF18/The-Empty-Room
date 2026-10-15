@@ -8418,15 +8418,15 @@ PrefabInstance:
       objectReference: {fileID: 322203107}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 1
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 1
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 1
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3544716584027851202, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_LocalPosition.x
@@ -11838,6 +11838,10 @@ PrefabInstance:
       propertyPath: m_ReferenceResolution.y
       value: 1080
       objectReference: {fileID: 0}
+    - target: {fileID: 6996131738350352255, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      propertyPath: blindnessVolume
+      value: 
+      objectReference: {fileID: 3972629270287066130}
     - target: {fileID: 7109781299103119543, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: sceneViewId
       value: 1
@@ -11846,6 +11850,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 8107277725308453756, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      propertyPath: glitchVolume
+      value: 
+      objectReference: {fileID: 1007761464157512709}
     - target: {fileID: 8612479523985646696, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -11855,6 +11863,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+--- !u!114 &1007761464157512709 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6659080401853418118, guid: 748e08b0e44baf04f94c132e08369bda, type: 3}
+  m_PrefabInstance: {fileID: 5878754345986731651}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
 --- !u!1001 &3362544508336855760
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11866,6 +11885,10 @@ PrefabInstance:
     - target: {fileID: 1840764089653821122, guid: d423537432c374842afc961deb0a0ac8, type: 3}
       propertyPath: m_Name
       value: BlindnessVolume
+      objectReference: {fileID: 0}
+    - target: {fileID: 1840764089653821122, guid: d423537432c374842afc961deb0a0ac8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3497878761094363048, guid: d423537432c374842afc961deb0a0ac8, type: 3}
       propertyPath: m_LocalPosition.x
@@ -11912,6 +11935,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d423537432c374842afc961deb0a0ac8, type: 3}
+--- !u!1 &3972629270287066130 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1840764089653821122, guid: d423537432c374842afc961deb0a0ac8, type: 3}
+  m_PrefabInstance: {fileID: 3362544508336855760}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &5878754345986731651
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11923,6 +11951,10 @@ PrefabInstance:
     - target: {fileID: 2495519920548459551, guid: 748e08b0e44baf04f94c132e08369bda, type: 3}
       propertyPath: m_Name
       value: SanityGlitchVolume
+      objectReference: {fileID: 0}
+    - target: {fileID: 2495519920548459551, guid: 748e08b0e44baf04f94c132e08369bda, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2838642431544878745, guid: 748e08b0e44baf04f94c132e08369bda, type: 3}
       propertyPath: m_LocalPosition.x
