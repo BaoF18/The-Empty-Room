@@ -30,10 +30,26 @@ namespace TER.Player.Visibility
 
         public override void OnNetworkSpawn()
         {
-            // 2. CHẠY CHO MULTIPLAYER (ONLINE)
-            // Khi được sinh ra bằng mạng, mặc định nhân vật đang đứng ở Sảnh chờ
             isInLobby = true;
             ApplyVisibility();
+
+            // FIX: Tự động xếp hàng chuẩn xác 100% bỏ qua mọi độ trễ Relay
+            if (isInLobby)
+            {
+                int maxPlayers = 4; // Bác có thể sửa số này cho khớp với SessionManager
+                int playerIndex = (int)(OwnerClientId % (ulong)maxPlayers);
+                float spacing = 2f;
+                float xPos = (playerIndex * spacing) - ((maxPlayers - 1) * spacing / 2f);
+
+                // Tạm tắt Character Controller -> Di chuyển -> Bật lại
+                var cc = GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+
+                transform.position = new Vector3(xPos, 0f, 0f);
+                transform.rotation = Quaternion.Euler(0, 180, 0);
+
+                if (cc != null) cc.enabled = true;
+            }
         }
 
         // Hàm này gọi khi bấm nút "Bắt đầu Game" để chuyển từ Sảnh vào Map chơi

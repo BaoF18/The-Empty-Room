@@ -47,6 +47,8 @@ namespace TER.Services
                     IsLocked = false
                 };
 
+                options.WithRelayNetwork();
+
                 if (!string.IsNullOrEmpty(password))
                 {
                     options.Password = password;
@@ -174,16 +176,15 @@ namespace TER.Services
             }
         }
 
-        // --- HỆ THỐNG NETCODE & SPAWN (FIX ĐỒNG BỘ 100%) ---
+        // --- HỆ THỐNG NETCODE & SPAWN (ĐÃ TỐI ƯU SIÊU GỌN) ---
         private void StartNetcode(bool isHost)
         {
             if (NetworkManager.Singleton == null) return;
 
+            // Vẫn giữ ApprovalCheck để Server xác nhận luật đẻ
             NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
 
-            // Xóa sự kiện cũ và đăng ký lại để tránh việc hàm chạy 2 lần
-            NetworkManager.Singleton.OnClientConnectedCallback -= OnClientConnected;
-            NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
+            // Đã xóa toàn bộ vòng lặp OnClientConnected lag lòi cũ ở đây!
 
             if (isHost) NetworkManager.Singleton.StartHost();
             else NetworkManager.Singleton.StartClient();
@@ -193,49 +194,14 @@ namespace TER.Services
         {
             response.Approved = true;
             response.CreatePlayerObject = true;
-        }
 
-        private async void OnClientConnected(ulong clientId)
-        {
-            // Chờ 0.15s để đảm bảo mạng đã load xong Prefab vật lý trên cả 2 máy
-            await Task.Delay(150);
-
-            // 1. Máy chủ (Server) sẽ chủ động ép vị trí cho tất cả mọi người
-            if (NetworkManager.Singleton.IsServer)
-            {
-                if (NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var client))
-                {
-                    ForcePosition(client.PlayerObject, clientId);
-                }
-            }
-
-            // 2. ĐỒNG THỜI: Ép máy Client tự thi hành lệnh dời vị trí cho chính nhân vật của nó
-            // (Mẹo này chống lại việc Client dùng ClientNetworkTransform ghi đè lệnh của Server)
-            if (clientId == NetworkManager.Singleton.LocalClientId)
-            {
-                var localObj = NetworkManager.Singleton.SpawnManager.GetLocalPlayerObject();
-                ForcePosition(localObj, clientId);
-            }
-        }
-
-        // Hàm xử lý dời chỗ dùng chung cho cả Server và Client
-        private void ForcePosition(NetworkObject playerObj, ulong clientId)
-        {
-            if (playerObj == null) return;
-
-            // Tính toán vị trí xếp hàng
-            int playerIndex = (int)(clientId % (ulong)maxPlayersPerRoom);
+            // Server cung cấp tọa độ ban đầu (Sẽ được PlayerVisibilityController khóa chốt lại trên Client)
+            int playerIndex = (int)(request.ClientNetworkId % (ulong)maxPlayersPerRoom);
             float spacing = 2f;
             float xPos = (playerIndex * spacing) - ((maxPlayersPerRoom - 1) * spacing / 2f);
 
-            // Tắt Character Controller -> Đặt vị trí -> Bật lại
-            var cc = playerObj.GetComponent<CharacterController>();
-            if (cc != null) cc.enabled = false;
-
-            playerObj.transform.position = new Vector3(xPos, 0f, 0f);
-            playerObj.transform.rotation = Quaternion.Euler(0, 180, 0);
-
-            if (cc != null) cc.enabled = true;
+            response.Position = new Vector3(xPos, 0f, 0f);
+            response.Rotation = Quaternion.Euler(0, 180, 0);
         }
     }
 }
