@@ -85,6 +85,7 @@ namespace TER.Auth
 
                     ApplySession(response.data);
                     Debug.Log($"[AuthManager] Register successful. Username: {Username}, Id: {UserId}");
+                    _ = TER.Services.UnityServicesManager.Instance.InitializeAndSignInAsync(Username);
                     onSuccess?.Invoke(response.data);
                     OnRegisterSuccess?.Invoke(response.data);
                 },
@@ -130,6 +131,7 @@ namespace TER.Auth
                     ApplySession(response.data);
                     Debug.Log($"[AuthManager] Login successful. Username: {Username}, Id: {UserId}");
                     TER.Voice.VivoxManager.Instance.InitializeAndLogin(Username);
+                    _ = TER.Services.UnityServicesManager.Instance.InitializeAndSignInAsync(Username);
                     onSuccess?.Invoke(response.data);
                     OnLoginSuccess?.Invoke(response.data);
                 },

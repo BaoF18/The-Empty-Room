@@ -13,6 +13,9 @@ namespace TER.Voice
         private string currentChannelName;
         public bool IsMuted { get; private set; } = false;
 
+        // THÊM BIẾN NÀY ĐỂ LƯU TÊN: Giúp NGO biết ai đang nói
+        public string LocalUsername { get; private set; }
+
         public event Action<bool> OnMuteStateChanged;
 
         private void Awake()
@@ -20,7 +23,7 @@ namespace TER.Voice
             if (Instance == null)
             {
                 Instance = this;
-                DontDestroyOnLoad(gameObject); 
+                DontDestroyOnLoad(gameObject);
             }
             else
             {
@@ -28,12 +31,13 @@ namespace TER.Voice
             }
         }
 
-        // 1. GỌI LÚC ĐĂNG NHẬP
         public async void InitializeAndLogin(string username)
         {
             try
             {
                 string safeUsername = username.Replace(" ", "_");
+                LocalUsername = safeUsername; // LƯU TÊN LẠI
+
                 InitializationOptions options = new InitializationOptions();
                 options.SetProfile(safeUsername);
 
@@ -55,7 +59,7 @@ namespace TER.Voice
             }
         }
 
-        // 2. GỌI LÚC VÀO PHÒNG PHOTON
+        // 2. GỌI LÚC VÀO PHÒNG NGO
         public async void JoinPositionalChannel(string roomName)
         {
             if (string.IsNullOrEmpty(roomName)) return;
@@ -74,7 +78,10 @@ namespace TER.Voice
                     properties
                 );
 
-                Debug.Log($"[Vivox] Đã vào kênh Không gian 3D: {roomName}");
+                // [QUAN TRỌNG] THÊM DÒNG NÀY: Ép Vivox truyền giọng nói của mình vào phòng
+                await VivoxService.Instance.SetChannelTransmissionModeAsync(TransmissionMode.All);
+
+                Debug.Log($"[Vivox] Đã vào kênh Không gian 3D và BẬT TRUYỀN ÂM: {roomName}");
             }
             catch (Exception e)
             {
@@ -82,7 +89,6 @@ namespace TER.Voice
             }
         }
 
-        // 3. GỌI LÚC THOÁT PHÒNG PHOTON
         public async void LeaveCurrentChannel()
         {
             if (string.IsNullOrEmpty(currentChannelName)) return;
@@ -99,7 +105,6 @@ namespace TER.Voice
             }
         }
 
-        // 4. GỌI MỖI FRAME TỪ BẢN THÂN NGƯỜI CHƠI (TỌA ĐỘ)
         public void Update3DPosition(Transform cameraTransform)
         {
             if (string.IsNullOrEmpty(currentChannelName)) return;
@@ -109,20 +114,15 @@ namespace TER.Voice
             {
                 VivoxService.Instance.Set3DPosition(cameraTransform.gameObject, currentChannelName);
             }
-            catch
-            {
-            }
+            catch { }
         }
 
-        // 5. BẬT/TẮT MIC
         public void ToggleMute()
         {
             IsMuted = !IsMuted;
 
-            if (IsMuted)
-                VivoxService.Instance.MuteInputDevice();
-            else
-                VivoxService.Instance.UnmuteInputDevice();
+            if (IsMuted) VivoxService.Instance.MuteInputDevice();
+            else VivoxService.Instance.UnmuteInputDevice();
 
             OnMuteStateChanged?.Invoke(IsMuted);
             Debug.Log($"[Vivox] Trạng thái Mic: {(IsMuted ? "TẮT" : "BẬT")}");

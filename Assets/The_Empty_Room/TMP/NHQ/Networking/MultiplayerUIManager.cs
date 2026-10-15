@@ -1,0 +1,245 @@
+﻿using System.Collections.Generic;
+using TMPro;
+using Unity.Netcode;
+using Unity.Services.Multiplayer;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TER.UI
+{
+    public class MultiplayerUIManager : MonoBehaviour
+    {
+        [Header("--- PANELS ---")]
+        [SerializeField] private GameObject lobbyPanel;
+        [SerializeField] private GameObject createRoomPanel;
+        [SerializeField] private GameObject insideRoomPanel;
+        [SerializeField] private GameObject passwordPopupPanel;
+
+        [Header("--- ENVIRONMENT ---")]
+        [SerializeField] private GameObject floorPlane; // THÊM BIẾN NÀY ĐỂ CHỨA SÀN NHÀ
+
+        [Header("--- LOBBY PANEL (TÌM PHÒNG) ---")]
+        [SerializeField] private Transform roomListContent;
+        [SerializeField] private GameObject roomItemPrefab;
+        [SerializeField] private TMP_InputField searchRoom_Input;
+
+        [Header("--- LOBBY PANEL (JOIN CODE) ---")]
+        [SerializeField] private TMP_InputField roomID_Input;
+        [SerializeField] private Button join_Btn;
+        [SerializeField] private Button openCreatePanel_Btn;
+
+        [Header("--- CREATE ROOM PANEL ---")]
+        [SerializeField] private TMP_InputField roomName_Input;
+        [SerializeField] private TMP_InputField password_Input;
+        [SerializeField] private Button confirmCreate_Btn;
+        [SerializeField] private Button backToLobby_Btn;
+
+        [Header("--- PASSWORD POPUP ---")]
+        [SerializeField] private TMP_InputField popupPassword_Input;
+        [SerializeField] private Button popupConfirm_Btn;
+        [SerializeField] private Button popupCancel_Btn;
+
+        [Header("--- INSIDE ROOM PANEL ---")]
+        [SerializeField] private Button startGameBtn;
+        [SerializeField] private Button leaveRoom_Btn;
+        [SerializeField] private TMP_Text insideRoomName_Text;
+        [SerializeField] private TMP_Text insideRoomCode_Text;
+
+        // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
+        private string currentJoinTarget = "";
+        private bool isJoiningByCode = false;
+
+        // BỘ NHỚ ĐỆM TÌM PHÒNG
+        private List<ISessionInfo> cachedSessions = new List<ISessionInfo>();
+
+        private void Start()
+        {
+            // Nút chuyển Panel
+            openCreatePanel_Btn.onClick.AddListener(() => SwitchPanel(createRoomPanel));
+            backToLobby_Btn.onClick.AddListener(() => SwitchPanel(lobbyPanel));
+
+            // Nút Tạo / Join Code
+            confirmCreate_Btn.onClick.AddListener(OnConfirmCreateClicked);
+            join_Btn.onClick.AddListener(OnJoinByCodeClicked);
+            leaveRoom_Btn.onClick.AddListener(OnLeaveRoomClicked);
+
+            // Live Search
+            searchRoom_Input.onValueChanged.AddListener(OnSearchInputChanged);
+
+            // Popup Password
+            popupConfirm_Btn.onClick.AddListener(OnPopupConfirmClicked);
+            popupCancel_Btn.onClick.AddListener(() => passwordPopupPanel.SetActive(false));
+
+            // Lắng nghe Server
+            Services.SessionManager.Instance.OnJoinSuccess += HandleJoinSuccess;
+            Services.SessionManager.Instance.OnError += HandleError;
+            Services.SessionManager.Instance.OnSessionListUpdated += CacheAndRenderRoomList;
+            Services.SessionManager.Instance.OnRequirePassword += ShowPasswordPopup;
+
+            SwitchPanel(lobbyPanel);
+            passwordPopupPanel.SetActive(false);
+
+            // ẨN SÀN NHÀ KHI ĐỨNG Ở SẢNH CHỜ
+            if (floorPlane != null) floorPlane.SetActive(false);
+
+            Services.SessionManager.Instance.RefreshSessionListAsync();
+            InvokeRepeating(nameof(AutoRefreshLobby), 5f, 5f); // Quét phòng 5s/lần
+
+            if (NetworkManager.Singleton != null)
+            {
+                NetworkManager.Singleton.OnClientDisconnectCallback += HandleClientDisconnect;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (Services.SessionManager.Instance != null)
+            {
+                Services.SessionManager.Instance.OnJoinSuccess -= HandleJoinSuccess;
+                Services.SessionManager.Instance.OnError -= HandleError;
+                Services.SessionManager.Instance.OnSessionListUpdated -= CacheAndRenderRoomList;
+                Services.SessionManager.Instance.OnRequirePassword -= ShowPasswordPopup;
+            }
+
+            if (NetworkManager.Singleton != null)
+            {
+                NetworkManager.Singleton.OnClientDisconnectCallback -= HandleClientDisconnect;
+            }
+        }
+
+        private void HandleClientDisconnect(ulong clientId)
+        {
+            // Nếu id là của chính mình (bị Host đá hoặc Host sập)
+            if (clientId == NetworkManager.Singleton.LocalClientId)
+            {
+                Debug.LogWarning("[UI] Đã bị mất kết nối khỏi Host.");
+
+                Services.SessionManager.Instance.LeaveSessionAsync();
+
+                if (floorPlane != null) floorPlane.SetActive(false); // Ẩn sàn
+                SwitchPanel(lobbyPanel);
+            }
+        }
+
+        private void OnLeaveRoomClicked()
+        {
+            Services.SessionManager.Instance.LeaveSessionAsync();
+
+            if (floorPlane != null) floorPlane.SetActive(false); // Ẩn sàn
+            SwitchPanel(lobbyPanel);
+        }
+
+        private void AutoRefreshLobby()
+        {
+            if (lobbyPanel.activeSelf) Services.SessionManager.Instance.RefreshSessionListAsync();
+        }
+
+        // --- XỬ LÝ LỌC DANH SÁCH ---
+        private void CacheAndRenderRoomList(List<ISessionInfo> sessions)
+        {
+            cachedSessions = sessions;
+            RenderRooms(searchRoom_Input.text);
+        }
+
+        private void OnSearchInputChanged(string searchText)
+        {
+            RenderRooms(searchText);
+        }
+
+        private void RenderRooms(string filterText)
+        {
+            foreach (Transform child in roomListContent) Destroy(child.gameObject);
+
+            string lowerFilter = filterText.ToLower().Trim();
+
+            foreach (var session in cachedSessions)
+            {
+                if (!string.IsNullOrEmpty(lowerFilter) && !session.Name.ToLower().Contains(lowerFilter)) continue;
+
+                GameObject itemObj = Instantiate(roomItemPrefab, roomListContent);
+                RoomItemUI itemUI = itemObj.GetComponent<RoomItemUI>();
+                if (itemUI != null) itemUI.Setup(session, OnRoomItemJoinClicked);
+            }
+        }
+
+        // --- XỬ LÝ POPUP & JOIN ---
+        private void OnRoomItemJoinClicked(string sessionId, bool hasPassword)
+        {
+            if (hasPassword)
+            {
+                ShowPasswordPopup(sessionId, false);
+            }
+            else
+            {
+                Services.SessionManager.Instance.JoinSessionByIdAsync(sessionId, "");
+            }
+        }
+
+        private void OnJoinByCodeClicked()
+        {
+            string joinCode = roomID_Input.text.Trim();
+            if (string.IsNullOrEmpty(joinCode)) return;
+
+            Services.SessionManager.Instance.JoinSessionByCodeAsync(joinCode, "");
+        }
+
+        private void ShowPasswordPopup(string target, bool isCode)
+        {
+            currentJoinTarget = target;
+            isJoiningByCode = isCode;
+
+            popupPassword_Input.text = "";
+            passwordPopupPanel.SetActive(true);
+        }
+
+        private void OnPopupConfirmClicked()
+        {
+            string pass = popupPassword_Input.text.Trim();
+            if (string.IsNullOrEmpty(pass)) return;
+
+            if (isJoiningByCode)
+            {
+                Services.SessionManager.Instance.JoinSessionByCodeAsync(currentJoinTarget, pass);
+            }
+            else
+            {
+                Services.SessionManager.Instance.JoinSessionByIdAsync(currentJoinTarget, pass);
+            }
+        }
+
+        // --- CÁC HÀM CÒN LẠI ---
+        private void OnConfirmCreateClicked()
+        {
+            string roomName = roomName_Input.text.Trim();
+            string password = password_Input.text.Trim();
+            if (string.IsNullOrEmpty(roomName)) return;
+
+            Services.SessionManager.Instance.CreateSessionAsync(roomName, password);
+        }
+
+        private void HandleJoinSuccess(string roomName, string roomCode)
+        {
+            passwordPopupPanel.SetActive(false);
+            if (floorPlane != null) floorPlane.SetActive(true);
+
+            // Đổ text vào UI của ông
+            if (insideRoomName_Text != null) insideRoomName_Text.text = $"Phòng: {roomName}";
+            if (insideRoomCode_Text != null) insideRoomCode_Text.text = $"Mã Code: {roomCode}";
+
+            SwitchPanel(insideRoomPanel);
+        }
+
+        private void HandleError(string errorMsg)
+        {
+            Debug.LogError($"[UI] Server báo lỗi: {errorMsg}");
+        }
+
+        private void SwitchPanel(GameObject activePanel)
+        {
+            lobbyPanel.SetActive(false);
+            createRoomPanel.SetActive(false);
+            insideRoomPanel.SetActive(false);
+            activePanel.SetActive(true);
+        }
+    }
+}

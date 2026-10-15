@@ -1,0 +1,73 @@
+﻿using System;
+using System.Threading.Tasks;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using UnityEngine;
+
+namespace TER.Services
+{
+    public class UnityServicesManager : MonoBehaviour
+    {
+        public static UnityServicesManager Instance { get; private set; }
+
+        // CỜ CHỐNG KẸT: Đảm bảo không bao giờ gọi đăng nhập 2 lần cùng lúc
+        private bool isAuthenticating = false;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
+        public async Task InitializeAndSignInAsync(string playerName)
+        {
+            // Nếu đang chạy dở tiến trình đăng nhập, lập tức dừng lại tránh đụng độ
+            if (isAuthenticating) return;
+            isAuthenticating = true;
+
+            try
+            {
+                if (UnityServices.State == ServicesInitializationState.Uninitialized)
+                {
+                    var options = new InitializationOptions();
+                    options.SetProfile(Guid.NewGuid().ToString().Substring(0, 8));
+                    await UnityServices.InitializeAsync(options);
+                }
+
+                if (!AuthenticationService.Instance.IsSignedIn)
+                {
+                    await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                    Debug.Log($"[UnityServices] Đăng nhập Unity Cloud thành công! PlayerID: {AuthenticationService.Instance.PlayerId}");
+
+                    string safeName = playerName.Length > 40 ? playerName.Substring(0, 40) : playerName;
+                    await AuthenticationService.Instance.UpdatePlayerNameAsync(safeName);
+                    Debug.Log($"[UnityServices] Đã đồng bộ tên hiển thị: {safeName}");
+                }
+                else
+                {
+                    Debug.Log("[UnityServices] Đã đăng nhập từ trước, bỏ qua bước Sign In.");
+                }
+            }
+            catch (AuthenticationException ex) when (ex.Message.Contains("already signing in"))
+            {
+                // Bắt gọn lỗi đỏ trong ảnh của ông và ép nó thành cảnh báo nhẹ nhàng
+                Debug.LogWarning("[UnityServices] Vivox hoặc tiến trình khác đang ngầm đăng nhập. Bỏ qua lệnh trùng lặp...");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[UnityServices] Lỗi: {ex.Message}");
+            }
+            finally
+            {
+                // Mở khóa khi xử lý xong (dù thành công hay thất bại)
+                isAuthenticating = false;
+            }
+        }
+    }
+}

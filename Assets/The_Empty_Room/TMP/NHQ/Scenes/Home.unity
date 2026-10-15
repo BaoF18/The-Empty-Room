@@ -1979,6 +1979,39 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 858545743}
   m_CullTransparentMesh: 1
+--- !u!1 &898329208 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2590491943654164205, guid: 253f965dd7ae6bc4ab19fc1f8dd3bb53, type: 3}
+  m_PrefabInstance: {fileID: 1893812762}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &898329211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 898329208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96682a8b6b2ea634c90b87bb81a3739f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Services.UnityServicesManager
+--- !u!114 &898329212
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 898329208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74567ba9bb6ec9c47af85c45fcc1f98f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Services.SessionManager
+  maxPlayersPerRoom: 4
+  baseSpawnPosition: {x: 0, y: 0, z: 0}
+  spawnHeight: 0.5
+  spawnSpacing: 2.5
 --- !u!1 &1010747329
 GameObject:
   m_ObjectHideFlags: 0
@@ -2784,7 +2817,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2590491943654164205, guid: 253f965dd7ae6bc4ab19fc1f8dd3bb53, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 898329211}
+    - targetCorrespondingSourceObject: {fileID: 2590491943654164205, guid: 253f965dd7ae6bc4ab19fc1f8dd3bb53, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 898329212}
   m_SourcePrefab: {fileID: 100100000, guid: 253f965dd7ae6bc4ab19fc1f8dd3bb53, type: 3}
 --- !u!1 &1945780568
 GameObject:
