@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
-using TMPro;
 
 public class PathfinderLiveOrDie : MonoBehaviour
 {
@@ -24,16 +23,30 @@ public class PathfinderLiveOrDie : MonoBehaviour
             RoomNode current = queue.Dequeue();
             int currentDist = distances[current];
 
-            // Duyệt qua danh sách các liên kết qua connections
             foreach (var conn in current.connections)
             {
-                // Tìm phòng hàng xóm dựa trên targetRoomId từ danh sách tất cả các phòng trong Scene
-                RoomNode neighbor = allRooms.Find(r => r.roomId == conn.targetRoomId);
-
-                if (neighbor != null && distances[neighbor] == -1)
+                if (conn.neighborDoor != null && conn.neighborDoor.roomInDoor != null)
                 {
-                    distances[neighbor] = currentDist + 1;
-                    queue.Enqueue(neighbor);
+                    // Tìm RoomNode sở hữu roomInDoor của neighborDoor
+                    RoomNode neighborRoom = null;
+                    foreach (var room in allRooms)
+                    {
+                        foreach (var c in room.connections)
+                        {
+                            if (c.localDoor != null && c.localDoor.roomInDoor == conn.neighborDoor.roomInDoor)
+                            {
+                                neighborRoom = room;
+                                break;
+                            }
+                        }
+                        if (neighborRoom != null) break;
+                    }
+
+                    if (neighborRoom != null && distances[neighborRoom] == -1)
+                    {
+                        distances[neighborRoom] = currentDist + 1;
+                        queue.Enqueue(neighborRoom);
+                    }
                 }
             }
         }
