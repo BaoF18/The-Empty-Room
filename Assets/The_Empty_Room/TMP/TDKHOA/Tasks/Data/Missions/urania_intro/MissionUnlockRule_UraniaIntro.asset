@@ -15,5 +15,6 @@ MonoBehaviour:
   missionId: urania_intro
   requiredSignals:
   - mission.completed.reach_next_level
-  matchMode: 0
+  - player.unskippable_next_level
+  matchMode: 1
   activation: 1
