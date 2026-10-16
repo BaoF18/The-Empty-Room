@@ -9,12 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 34aba325451cd3547a642dbab58b690c, type: 3}
+  m_Script: {fileID: 11500000, guid: 73c7140c64024c38a7f5b8d08aeb6e11, type: 3}
   m_Name: Response1 38
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemDefinition
-  Id: Urania_Clue
-  DisplayName: U
-  Kind: 2
-  ConsumedOnUse: 0
-  Story: {fileID: 11400000, guid: 2a5ea801a30fa8e42b9def06eb60ad29, type: 2}
-  State: 4
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueResponseDefinition
+  id: Urania_Clue
+  story: {fileID: 11400000, guid: 2a5ea801a30fa8e42b9def06eb60ad29, type: 2}
+  state: 0
