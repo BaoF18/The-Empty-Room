@@ -61,6 +61,7 @@ namespace TER.TDKHOA.NPC
         private bool movementWasEnabled;
         private bool interacting;
         private bool ownsLock;
+        private bool dialogueOpened;
 
         public string Prompt => $"Nhấn E — Nói chuyện với {speakerName}";
 
@@ -127,7 +128,8 @@ namespace TER.TDKHOA.NPC
             FacePlayer();
 
             currentNode = startingNode;
-            if (!dialogueUI.Open(speakerName, currentNode))
+            dialogueOpened = dialogueUI.Open(speakerName, currentNode);
+            if (!dialogueOpened)
                 EndInteraction();
             else
                 PlayNodeState(currentNode.State);
@@ -201,6 +203,11 @@ namespace TER.TDKHOA.NPC
             if (!belongsToCurrentNode)
                 return;
 
+            if (choice.Action == NPCDialogueChoiceAction.FollowPlayer && movement != null && player != null)
+                movement.FollowPlayer(player);
+            else if (choice.Action == NPCDialogueChoiceAction.StayInPlace && movement != null)
+                movement.StopMoving();
+
             if (choice.NextNode == null)
                 return;
 
@@ -268,7 +275,10 @@ namespace TER.TDKHOA.NPC
                 return;
 
             interacting = false;
+            NPCDialogueNode nodeAtExit = currentNode;
+            bool shouldRaiseNodeSignal = dialogueOpened;
             currentNode = null;
+            dialogueOpened = false;
 
             if (dialogueUI != null)
             {
@@ -296,10 +306,12 @@ namespace TER.TDKHOA.NPC
             if (movement != null)
                 movement.enabled = movementWasEnabled;
 
+            onConversationEnded.Invoke();
+            if (shouldRaiseNodeSignal)
+                nodeAtExit?.RaiseExitSignal();
+
             player = null;
             conversationCamera = null;
-
-            onConversationEnded.Invoke();
         }
 
         private void OnDisable()

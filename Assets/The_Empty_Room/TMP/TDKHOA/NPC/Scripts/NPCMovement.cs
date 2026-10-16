@@ -33,6 +33,7 @@ public class NPCMovement : MonoBehaviour
     private PlayerInputReader commandInput;
     private string previousHeldItemId = string.Empty;
     private bool followingPlayer;
+    private Transform dialogueFollowTarget;
     private float nextPlayerSearch;
     private float nextFollowRepath;
     public bool IsTestingMovement { get; private set; }
@@ -127,6 +128,41 @@ public class NPCMovement : MonoBehaviour
 
     private void UpdateCubeCommands()
     {
+        if (dialogueFollowTarget != null)
+        {
+            if (PlayerInteractionLock.IsBusy || Time.timeScale == 0f || !CanNavigate)
+                return;
+
+            if (Time.time >= nextFollowRepath)
+            {
+                nextFollowRepath = Time.time + followRepathInterval;
+                Vector3 offset = dialogueFollowTarget.position - transform.position;
+                offset.y = 0f;
+                float distance = Mathf.Max(followDistance, agent.stoppingDistance + arrivalTolerance);
+                if (offset.magnitude <= distance)
+                {
+                    if (hasMoveRequest)
+                    {
+                        agent.isStopped = true;
+                        agent.ResetPath();
+                        hasMoveRequest = false;
+                        BeginStopping();
+                    }
+                }
+                else if (hasMoveRequest || offset.magnitude > distance + 0.25f)
+                {
+                    if (!TryMoveTo(dialogueFollowTarget.position))
+                    {
+                        agent.isStopped = true;
+                        agent.ResetPath();
+                        hasMoveRequest = false;
+                        BeginStopping();
+                    }
+                }
+            }
+            return;
+        }
+
         if (commandPlayer == null && Time.time >= nextPlayerSearch)
         {
             nextPlayerSearch = Time.time + 1f;
@@ -239,6 +275,16 @@ public class NPCMovement : MonoBehaviour
         return TryMoveTo(destination);
     }
 
+    public void FollowPlayer(Transform target)
+    {
+        if (target == null)
+            return;
+
+        dialogueFollowTarget = target;
+        followingPlayer = false;
+        nextFollowRepath = 0f;
+    }
+
     private bool TryMoveTo(Vector3 destination, Vector3? pointCommandOrigin = null)
     {
         if (!CanNavigate)
@@ -285,6 +331,7 @@ public class NPCMovement : MonoBehaviour
     // Dung ngay cho hoi thoai; khong cho StopWalking ghi de Talking.
     public void StopMoving()
     {
+        dialogueFollowTarget = null;
         followingPlayer = false;
         IsTestingMovement = false;
         hasMoveRequest = false;

@@ -1,9 +1,15 @@
 using System;
-using TER.Items;
 using UnityEngine;
 
 namespace TER.TDKHOA.NPC
 {
+    public enum NPCDialogueChoiceAction
+    {
+        None = 0,
+        FollowPlayer = 1,
+        StayInPlace = 2
+    }
+
     // public enum NPCDialogueEmotion { None, Happy, Sad, Angry }
     public enum NPCDialogueState
     {
@@ -18,14 +24,15 @@ namespace TER.TDKHOA.NPC
     [Serializable]
     public class NPCDialogueChoice
     {
-        [SerializeField] private ItemDefinition item;
+        [SerializeField] private NPCDialogueOptionDefinition option;
         [Tooltip("Leave empty to stay on the current node. Only the Exit button ends the conversation.")]
         [SerializeField] private NPCDialogueNode nextNode;
+        [SerializeField] private NPCDialogueChoiceAction action;
 
-        public ItemDefinition Item => item;
+        public NPCDialogueOptionDefinition Option => option;
         public NPCDialogueNode NextNode => nextNode;
-        public bool IsAvailable => item != null &&
-            !string.IsNullOrWhiteSpace(item.DisplayName) &&
+        public NPCDialogueChoiceAction Action => action;
+        public bool IsAvailable => option != null && option.IsConfigured &&
             (nextNode == null || nextNode.IsConfigured);
     }
 
@@ -33,16 +40,26 @@ namespace TER.TDKHOA.NPC
     public class NPCDialogueNode : ScriptableObject
     {
         [Tooltip("NPC text is read from this item's Story.Body.")]
-        [SerializeField] private ItemDefinition responseItem;
+        [SerializeField] private NPCDialogueResponseDefinition response;
         // [SerializeField] private NPCDialogueEmotion emotion;
         [SerializeField] private NPCDialogueChoice[] choices = Array.Empty<NPCDialogueChoice>();
 
-        public ItemDefinition ResponseItem => responseItem;
+        [Header("Mission Signal")]
+        [Tooltip("Raised when the player exits the conversation while this node is displayed.")]
+        [SerializeField] private MissionEventChannel missionEventChannel;
+        [SerializeField] private string signalOnExit;
+
+        public NPCDialogueResponseDefinition Response => response;
         // public NPCDialogueEmotion Emotion => emotion;
-        public NPCDialogueState State => responseItem != null
-            ? responseItem.State : NPCDialogueState.None;
+        public NPCDialogueState State => response != null
+            ? response.State : NPCDialogueState.None;
         public System.Collections.Generic.IReadOnlyList<NPCDialogueChoice> Choices => choices;
-        public bool IsConfigured => responseItem != null && responseItem.Story != null &&
-            !string.IsNullOrWhiteSpace(responseItem.Story.Body);
+        public bool IsConfigured => response != null && response.IsConfigured;
+
+        public void RaiseExitSignal()
+        {
+            if (missionEventChannel != null && !string.IsNullOrWhiteSpace(signalOnExit))
+                missionEventChannel.Raise(signalOnExit);
+        }
     }
 }
