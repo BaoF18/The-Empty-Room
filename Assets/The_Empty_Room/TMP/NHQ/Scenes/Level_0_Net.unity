@@ -1955,6 +1955,8 @@ GameObject:
   m_Component:
   - component: {fileID: 322203106}
   - component: {fileID: 322203107}
+  - component: {fileID: 322203108}
+  - component: {fileID: 322203109}
   m_Layer: 0
   m_Name: WorldBuilder
   m_TagString: Untagged
@@ -2011,6 +2013,52 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cd6169d0fcb69344bb1c511307fb24d5, type: 2}
   storyRoomParent: {fileID: 0}
   playerObject: {fileID: 0}
+--- !u!114 &322203108
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322203105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 1153812847
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &322203109
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322203105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c938abf6fa1326f4ab1171433cd6f32c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.MapSyncManager
+  ShowTopMostFoldoutHeaderGroup: 1
+  networkedSeed:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  worldGenerator: {fileID: 322203107}
 --- !u!1 &332425657
 GameObject:
   m_ObjectHideFlags: 0
@@ -3278,105 +3326,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: -20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1001 &573301717
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 9
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: GlobalObjectIdHash
-      value: 1421558830
-      objectReference: {fileID: 0}
-    - target: {fileID: 7775170450674405404, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_Name
-      value: Player
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d39a53abf775d79428a41493199bb920, type: 3}
---- !u!114 &573301718 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2053853807104104995, guid: d39a53abf775d79428a41493199bb920, type: 3}
-  m_PrefabInstance: {fileID: 573301717}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 36c1227b778372746ba2b231f54aca63, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InventoryCatalog
---- !u!114 &573301719 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8314399361073663402, guid: d39a53abf775d79428a41493199bb920, type: 3}
-  m_PrefabInstance: {fileID: 573301717}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7af361f5839e4b91b21f51c8fce83bb2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.Inventory
---- !u!114 &573301720 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8316961808925446255, guid: d39a53abf775d79428a41493199bb920, type: 3}
-  m_PrefabInstance: {fileID: 573301717}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 846dac43b7b4d37409818171d6dccbf4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Input.PlayerInputReader
---- !u!4 &573301721 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
-  m_PrefabInstance: {fileID: 573301717}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &619888217
 GameObject:
   m_ObjectHideFlags: 0
@@ -4521,7 +4470,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.UI.SettingMenuController
   settingPanel: {fileID: 2091877144}
-  inputReader: {fileID: 573301720}
+  inputReader: {fileID: 0}
   AudioPanel: {fileID: 970356020}
   controlPanel: {fileID: 0}
 --- !u!114 &754882055
@@ -8554,7 +8503,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3968672857861908896, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -8953,9 +8902,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.SaveSystem.LocalSaveSystem
   saveFileName: gamesave.ter
-  playerTransform: {fileID: 573301721}
-  playerInventory: {fileID: 573301719}
-  inventoryCatalog: {fileID: 573301718}
+  playerTransform: {fileID: 0}
+  playerInventory: {fileID: 0}
+  inventoryCatalog: {fileID: 0}
   worldGenerator: {fileID: 322203107}
 --- !u!4 &1766983426
 Transform:
@@ -9666,7 +9615,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.UI.SettingMenuController
   settingPanel: {fileID: 2103824597}
-  inputReader: {fileID: 573301720}
+  inputReader: {fileID: 0}
   AudioPanel: {fileID: 1784414624}
   controlPanel: {fileID: 2094983249}
 --- !u!114 &1873600217
@@ -11782,4 +11731,3 @@ SceneRoots:
   - {fileID: 754882058}
   - {fileID: 1766983426}
   - {fileID: 1873600220}
-  - {fileID: 573301717}

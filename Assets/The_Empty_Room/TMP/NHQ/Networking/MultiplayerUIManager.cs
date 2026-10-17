@@ -62,6 +62,7 @@ namespace TER.UI
             confirmCreate_Btn.onClick.AddListener(OnConfirmCreateClicked);
             join_Btn.onClick.AddListener(OnJoinByCodeClicked);
             leaveRoom_Btn.onClick.AddListener(OnLeaveRoomClicked);
+            startGameBtn.onClick.AddListener(OnStartGameClicked);
 
             // Live Search
             searchRoom_Input.onValueChanged.AddListener(OnSearchInputChanged);
@@ -88,6 +89,18 @@ namespace TER.UI
             if (NetworkManager.Singleton != null)
             {
                 NetworkManager.Singleton.OnClientDisconnectCallback += HandleClientDisconnect;
+            }
+        }
+
+        private void OnStartGameClicked()
+        {
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
+            {
+                Services.SessionManager.Instance.StartMultiplayerGame();
+            }
+            else
+            {
+                Debug.Log("Chỉ có Chủ phòng mới được ấn nút Bắt đầu!");
             }
         }
 
@@ -222,9 +235,13 @@ namespace TER.UI
             passwordPopupPanel.SetActive(false);
             if (floorPlane != null) floorPlane.SetActive(true);
 
-            // Đổ text vào UI của ông
             if (insideRoomName_Text != null) insideRoomName_Text.text = $"Phòng: {roomName}";
             if (insideRoomCode_Text != null) insideRoomCode_Text.text = $"Mã Code: {roomCode}";
+
+            if (startGameBtn != null && NetworkManager.Singleton != null)
+            {
+                startGameBtn.gameObject.SetActive(NetworkManager.Singleton.IsHost);
+            }
 
             SwitchPanel(insideRoomPanel);
         }

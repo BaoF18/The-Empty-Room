@@ -5,6 +5,7 @@ using TER.Builder;
 using TER.Data;
 using TER.Definitions;
 using TER.Resolver;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TER.Generator
@@ -112,15 +113,42 @@ namespace TER.Generator
         //==================================================
         // Unity
         //==================================================
-
+        /*
         private void Start()
         {
             seed = PlayerPrefs.GetInt("GameSeed", 123456);
             Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
             GenerateWorld();
+        }*/
+
+        private void Start()
+        {
+            // 1. NẾU ĐANG CHƠI MULTIPLAYER (ONLINE)
+            // Có mạng đang bật -> Đứng im không làm gì cả, chờ MapSyncManager gọi hàm StartGenerationWithSeed
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                Debug.Log("<color=yellow>[WORLD GEN] Chế độ Multiplayer: Đang chờ Seed từ Server...</color>");
+                return;
+            }
+
+            // 2. NẾU ĐANG CHƠI SINGLE-PLAYER (OFFLINE)
+            // Không có mạng -> Chạy luồng code độc lập y như cũ của ông
+            seed = PlayerPrefs.GetInt("GameSeed", 123456);
+            Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
+
+            StartCoroutine(SafeGenerateWorld()); // Hoặc gọi GenerateWorld(); tùy logic cũ của ông
         }
 
-        
+        public void StartGenerationWithSeed(int syncedSeed)
+        {
+            if (hasGenerated) return;
+
+            seed = syncedSeed;
+            Debug.Log($"<color=green>[WORLD GEN] ĐÃ NHẬN SEED ĐỒNG BỘ: {seed}. BẮT ĐẦU XÂY MAP!</color>");
+
+            StartCoroutine(SafeGenerateWorld());
+        }
+
 
         //==================================================
         // Generate World
