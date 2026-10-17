@@ -24,7 +24,7 @@ public class RoomConnection
     public DoorInfo localDoor;
     public DoorInfo neighborDoor;
 
-    // Cache the resolved room for lightning-fast BFS traversal O(1)
+    // Cache the resolved destination room for lightning-fast BFS traversal O(1) lookup
     [HideInInspector]
     public RoomNode connectedRoom;
 
@@ -39,7 +39,7 @@ public class RoomNode : MonoBehaviour
     public int roomId;
 
     [Header("Hex Grid Data")]
-    // Stores the mathematical axial coordinate (Q, R)
+    // Stores the mathematical axial coordinate (Q, R) for procedural generation logic
     public Vector2Int gridCoordinate;
     public bool isExitRoom = false;
 
@@ -63,42 +63,54 @@ public class RoomNode : MonoBehaviour
     }
 
     /// <summary>
-    /// Editor utility: Automatically scans and assigns physical doors within a 30m radius to this room.
-    /// Eliminates the need for manual drag-and-drop configuration in the Inspector.
+    /// Calculates the true physical center of the room based on its nested meshes, 
+    /// completely bypassing any inaccurate transform origin values of the parent folder.
+    /// </summary>
+    public Vector3 GetRoomCenter()
+    {
+        Vector3 sum = Vector3.zero;
+        int count = 0;
+
+        // Calculate the spatial average of all interior structures (e.g., floors, ceilings)
+        foreach (Transform child in transform)
+        {
+            sum += child.position;
+            count++;
+        }
+        return count > 0 ? sum / count : transform.position;
+    }
+
+    /// <summary>
+    /// Editor Utility: Automatically establishes internal door configurations based on the scene hierarchy.
+    /// Replaces tedious manual drag-and-drop assignments in the Unity Inspector.
     /// </summary>
     [ContextMenu("Auto Setup Doors")]
     public void AutoSetupDoors()
     {
-        // 1. Clear existing configurations to prevent duplication
         connections.Clear();
 
-        // 2. Fetch all door controllers across the entire scene hierarchy
-        DoorController[] allDoors = FindObjectsByType<DoorController>(FindObjectsSortMode.None);
+        // Ensure the room exists within a properly structured parent grouping
+        if (transform.parent == null) return;
 
-        // Adjust this radius based on the actual scale of your 3D models
-        float searchRadius = 30f;
+        // 1. Scan for all sibling DoorControllers nested within the same parent folder
+        DoorController[] siblingDoors = transform.parent.GetComponentsInChildren<DoorController>();
 
-        foreach (DoorController door in allDoors)
+        foreach (DoorController door in siblingDoors)
         {
-            // 3. Register the door if it falls within the spatial radius of this room's center
-            if (Vector3.Distance(door.transform.position, this.transform.position) <= searchRadius)
-            {
-                RoomConnection newConn = new RoomConnection();
-                newConn.connectionName = "Auto-Scanned Door";
+            RoomConnection newConn = new RoomConnection();
+            newConn.connectionName = door.gameObject.name;
 
-                newConn.localDoor = new DoorInfo();
-                newConn.localDoor.doorObject = door.gameObject;
+            newConn.localDoor = new DoorInfo();
+            newConn.localDoor.doorObject = door.gameObject;
 
-                // Automatically extract the TextMeshPro component from the door's children
-                newConn.localDoor.doorDistanceText = door.GetComponentInChildren<TextMeshPro>();
+            // 2. Extract the associated TextMeshPro component embedded within the door's children
+            newConn.localDoor.doorDistanceText = door.GetComponentInChildren<TextMeshPro>();
 
-                // Assign this room as the parent context for the door
-                newConn.localDoor.roomInDoor = this.gameObject;
+            newConn.localDoor.roomInDoor = this.gameObject;
 
-                connections.Add(newConn);
-            }
+            connections.Add(newConn);
         }
 
-        Debug.Log($"<color=green>SUCCESS: Auto-assigned {connections.Count} doors to {gameObject.name}.</color>");
+        Debug.Log($"<color=green>SUCCESS: Auto-assigned {connections.Count} sibling doors to {gameObject.name}.</color>");
     }
 }

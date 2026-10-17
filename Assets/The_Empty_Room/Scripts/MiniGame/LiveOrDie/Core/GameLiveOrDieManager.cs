@@ -30,7 +30,7 @@ public class GameLiveOrDieManager : MonoBehaviour
     [Header("Josephus Exit Door Settings")]
     public List<DoorController> allExitDoors = new List<DoorController>();
 
-    // Using a raw list instead of Dictionary to prevent coordinate overlapping issues
+    // Using a raw list instead of a Dictionary to prevent mathematical coordinate overlapping issues
     [HideInInspector]
     public List<RoomNode> allRoomsInMaze = new List<RoomNode>();
 
@@ -51,20 +51,22 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     /// <summary>
     /// Scans the map, initializes hex coordinates for AI, and automatically links rooms 
-    /// using 3D spatial distance (Radar logic), bypassing manual setup entirely.
+    /// using physical 3D bounding boxes to bypass manual setup entirely.
     /// </summary>
     private void InitializeMazeGrid()
     {
         RoomNode[] rooms = FindObjectsByType<RoomNode>(FindObjectsSortMode.None);
         allRoomsInMaze = new List<RoomNode>(rooms);
 
-        // 1. Assign math coordinates (Q, R) for future AI/Monster logic
+        // Update hex grid coordinates utilizing the exact physical mesh bounds
         foreach (var room in rooms)
         {
-            room.gridCoordinate = HexGridMath.WorldToHex(room.transform.position);
+            Renderer render = room.GetComponent<Renderer>();
+            Vector3 realCenter = render != null ? render.bounds.center : room.transform.position;
+            room.gridCoordinate = HexGridMath.WorldToHex(realCenter);
         }
 
-        // 2. Automatically link doors to neighboring rooms using spatial radar
+        // Radar logic: Scan for neighboring rooms using physical Renderer bounds to avoid pivot point inaccuracies
         foreach (var room in rooms)
         {
             foreach (var conn in room.connections)
@@ -74,12 +76,19 @@ public class GameLiveOrDieManager : MonoBehaviour
                     RoomNode closestNeighbor = null;
                     float minDistance = float.MaxValue;
 
-                    // Measure which room is closest to this specific physical door
+                    Renderer doorRender = conn.localDoor.doorObject.GetComponent<Renderer>();
+                    Vector3 doorCenter = doorRender != null ? doorRender.bounds.center : conn.localDoor.doorObject.transform.position;
+
                     foreach (var otherRoom in rooms)
                     {
                         if (otherRoom == room) continue;
 
-                        float dist = Vector3.Distance(conn.localDoor.doorObject.transform.position, otherRoom.transform.position);
+                        // Bypass inaccurate virtual pivot coordinates by extracting the exact center of the mesh bounds
+                        Renderer roomRender = otherRoom.GetComponent<Renderer>();
+                        Vector3 roomCenter = roomRender != null ? roomRender.bounds.center : otherRoom.transform.position;
+
+                        float dist = Vector3.Distance(doorCenter, roomCenter);
+
                         if (dist < minDistance)
                         {
                             minDistance = dist;
@@ -87,12 +96,11 @@ public class GameLiveOrDieManager : MonoBehaviour
                         }
                     }
 
-                    // If a valid neighbor is found within a 30-meter radius, lock the connection
-                    if (closestNeighbor != null && minDistance < 30f)
+                    // Secure link if a neighbor is found within a 40-unit safe radius
+                    if (closestNeighbor != null && minDistance < 40f)
                     {
-                        conn.connectedRoom = closestNeighbor; // For BFS O(1) traversal
+                        conn.connectedRoom = closestNeighbor;
 
-                        // Inject the destination room directly into the door controller
                         DoorController dc = conn.localDoor.doorObject.GetComponent<DoorController>();
                         if (dc != null) dc.targetRoom = closestNeighbor;
                     }
@@ -100,7 +108,7 @@ public class GameLiveOrDieManager : MonoBehaviour
             }
         }
 
-        Debug.Log($"<color=cyan>Live Or Die: Maze initialized with {allRoomsInMaze.Count} rooms. Auto-linking completed!</color>");
+        Debug.Log($"<color=cyan>Live Or Die: Grid initialized with {allRoomsInMaze.Count} rooms. Auto-linking completed!</color>");
 
         if (currentRoom == null && rooms.Length > 0)
         {
@@ -112,7 +120,7 @@ public class GameLiveOrDieManager : MonoBehaviour
     {
         playerStayTimer += Time.deltaTime;
 
-        // Trigger 10-second warning if player idles between 20-30 seconds
+        // Trigger a 10-second warning if the player idles between 20-30 seconds
         if (playerStayTimer >= 20f && playerStayTimer < 30f && !hasWarned10Sec)
         {
             hasWarned10Sec = true;
@@ -135,7 +143,7 @@ public class GameLiveOrDieManager : MonoBehaviour
 
         while (tempExitList.Count > 1)
         {
-            // Subtract 1 to account for 0-indexed list shifting after removals
+            // Subtract 1 to account for 0-indexed list shifting after list removals
             currentIndex = (currentIndex + stepK - 1) % tempExitList.Count;
 
             DoorController lockedDoor = tempExitList[currentIndex];
@@ -161,36 +169,48 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Recalculates shortest paths using BFS and updates UI text on all active doors in the current room.
+    /// Recalculates shortest paths to exits globally and updates UI text on all doors across the maze.
     /// </summary>
     private void UpdateBFSScreens()
     {
-        if (currentRoom == null || allRoomsInMaze == null || allRoomsInMaze.Count == 0) return;
+        if (allRoomsInMaze == null || allRoomsInMaze.Count == 0) return;
 
-        Dictionary<RoomNode, int> distances = PathfinderLiveOrDie.CalculateDistances(currentRoom, allRoomsInMaze);
+        Dictionary<RoomNode, int> distances = PathfinderLiveOrDie.CalculateDistancesFromExits(allRoomsInMaze);
 
-        foreach (var conn in currentRoom.connections)
+        // GLOBAL UPDATE: Iterate through all rooms to ensure every door's UI text updates simultaneously
+        foreach (var room in allRoomsInMaze)
         {
-            if (conn.localDoor != null && conn.localDoor.doorDistanceText != null)
+            foreach (var conn in room.connections)
             {
-                // Display 'EXIT' if the physical door is explicitly marked as an exit
-                if (conn.localDoor.isDoorExit)
+                if (conn.localDoor != null && conn.localDoor.doorDistanceText != null)
                 {
-                    conn.localDoor.doorDistanceText.text = "EXIT";
-                    continue;
-                }
+                    RoomNode targetRoom = conn.connectedRoom;
 
-                RoomNode targetRoom = conn.connectedRoom;
+                    if (targetRoom != null && distances.ContainsKey(targetRoom))
+                    {
+                        int dist = distances[targetRoom];
 
-                if (targetRoom != null && distances.ContainsKey(targetRoom))
-                {
-                    int dist = distances[targetRoom];
-                    // -1 represents an unreachable node (e.g., path blocked by Josephus protocol)
-                    conn.localDoor.doorDistanceText.text = (dist == -1) ? "X" : dist.ToString();
-                }
-                else
-                {
-                    conn.localDoor.doorDistanceText.text = "-";
+                        // Directly connected to an exit room
+                        if (dist == 0 || targetRoom.isExitRoom)
+                        {
+                            conn.localDoor.doorDistanceText.text = "EXIT";
+                        }
+                        // Path is structurally blocked (e.g., by Josephus protocol)
+                        else if (dist == -1)
+                        {
+                            conn.localDoor.doorDistanceText.text = "X";
+                        }
+                        // Display standard distance step count
+                        else
+                        {
+                            conn.localDoor.doorDistanceText.text = dist.ToString();
+                        }
+                    }
+                    else
+                    {
+                        // Fallback state for unresolved paths
+                        conn.localDoor.doorDistanceText.text = "-";
+                    }
                 }
             }
         }
