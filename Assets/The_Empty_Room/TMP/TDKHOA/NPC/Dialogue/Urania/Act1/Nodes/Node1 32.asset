@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
   m_Name: Node1 32
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
-  responseItem: {fileID: 11400000, guid: 16c804b9c37bba64e8b6633efd250078, type: 2}
+  response: {fileID: 11400000, guid: 16c804b9c37bba64e8b6633efd250078, type: 2}
   choices:
-  - item: {fileID: 11400000, guid: 30f5dba40d910544fb6dd39198f3c489, type: 2}
+  - option: {fileID: 11400000, guid: 30f5dba40d910544fb6dd39198f3c489, type: 2}
     nextNode: {fileID: 11400000, guid: 9016286f1b4eab449bbcb8239f765a3c, type: 2}
-  - item: {fileID: 11400000, guid: 39ab158a02db0d54180bc7efc0dbe4f2, type: 2}
+  - option: {fileID: 11400000, guid: 39ab158a02db0d54180bc7efc0dbe4f2, type: 2}
     nextNode: {fileID: 11400000, guid: ed313755261fa9544ba8d720043fc33b, type: 2}

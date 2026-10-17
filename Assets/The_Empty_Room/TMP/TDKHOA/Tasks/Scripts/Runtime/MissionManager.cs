@@ -1,0 +1,390 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class MissionManager : MonoBehaviour
+{
+    [Header("Data")]
+    [SerializeField] private MissionCatalog catalog;
+    [SerializeField] private MissionEventChannel eventChannel;
+    [SerializeField] private List<MissionUnlockRule> unlockRules = new();
+
+    [Header("Debug")]
+    [SerializeField] private bool logStateChanges = true;
+
+    private readonly Dictionary<string, MissionProgress> _progress = new();
+    private readonly HashSet<string> _receivedSignals = new();
+
+    // [PIN]
+    private string _pinnedMissionId;
+
+    // ---------- Events ----------
+
+    /// Mọi thay đổi state, kèm lý do để UI chọn animation.
+    public event Action<MissionProgress, MissionStateChangeReason> OnMissionStateChanged;
+
+    /// Chỉ phát khi Locked → Available. bool = shouldNotify.
+    public event Action<MissionProgress, bool> OnMissionUnlocked;
+
+    /// Chỉ phát khi Active → Completed.
+    public event Action<MissionProgress> OnMissionCompleted;
+
+    /// Chỉ phát khi Active → Failed. string = failReason.
+    public event Action<MissionProgress, string> OnMissionFailed;
+
+    // [PIN] Phát khi pin thay đổi — UI HUD và tab J đều nghe.
+    public event Action OnPinnedChanged;
+
+    // ---------- Public accessors ----------
+
+    public IReadOnlyDictionary<string, MissionProgress> Progress => _progress;
+
+    // ---------- Lifecycle ----------
+
+    void Awake()
+    {
+        ValidateData();
+        BuildProgress();
+        ProcessOnStartMissions();
+    }
+
+    void OnEnable()
+    {
+        if (eventChannel != null)
+            eventChannel.OnSignalRaised += ReceiveSignal;
+    }
+
+    void OnDisable()
+    {
+        if (eventChannel != null)
+            eventChannel.OnSignalRaised -= ReceiveSignal;
+    }
+
+    // ---------- Setup ----------
+
+    private void BuildProgress()
+    {
+        if (catalog == null) return;
+
+        foreach (var def in catalog.Missions)
+        {
+            if (def == null) continue;
+            if (!_progress.ContainsKey(def.Id))
+                _progress[def.Id] = new MissionProgress(def.Id);
+        }
+    }
+
+    private void ProcessOnStartMissions()
+    {
+        foreach (var rule in unlockRules)
+        {
+            if (rule == null) continue;
+            if (rule.Activation != MissionActivation.OnStart) continue;
+            if (!_progress.TryGetValue(rule.MissionId, out var progress)) continue;
+            if (progress.State != MissionState.Locked) continue;
+
+            UnlockMission(progress, rule, signal: "on_start");
+        }
+    }
+
+    private void ValidateData()
+    {
+        if (catalog == null)
+        {
+            Debug.LogError("[MissionManager] Catalog is null.", this);
+            return;
+        }
+        if (eventChannel == null)
+            Debug.LogWarning("[MissionManager] Event Channel is null.", this);
+
+        foreach (var rule in unlockRules)
+        {
+            if (rule == null) continue;
+
+            if (string.IsNullOrEmpty(rule.MissionId))
+            {
+                Debug.LogWarning($"[MissionManager] Rule '{rule.name}' has empty MissionId.", this);
+                continue;
+            }
+
+            if (catalog.FindById(rule.MissionId) == null)
+                Debug.LogError($"[MissionManager] Rule '{rule.name}' points to unknown mission '{rule.MissionId}'.", this);
+
+            if (rule.Activation != MissionActivation.OnStart &&
+                (rule.RequiredSignals == null || rule.RequiredSignals.Count == 0))
+                Debug.LogWarning($"[MissionManager] Rule '{rule.name}' has no signals but activation is not OnStart — it will never fire.", this);
+        }
+    }
+
+    // ---------- Signals ----------
+
+    public void ReceiveSignal(string signalId)
+    {
+        if (string.IsNullOrEmpty(signalId)) return;
+
+        _receivedSignals.Add(signalId);
+
+        if (logStateChanges)
+            Debug.Log($"[MissionManager] Signal: {signalId}");
+
+        EvaluateRules();
+    }
+
+    private void EvaluateRules()
+    {
+        foreach (var rule in unlockRules)
+        {
+            if (rule == null) continue;
+            if (rule.Activation == MissionActivation.OnStart) continue;
+            if (!_progress.TryGetValue(rule.MissionId, out var progress)) continue;
+            if (progress.State != MissionState.Locked) continue;
+            if (!RuleSatisfied(rule)) continue;
+
+            UnlockMission(progress, rule, signal: ResolveTriggerSignal(rule));
+        }
+    }
+
+    private bool RuleSatisfied(MissionUnlockRule rule)
+    {
+        var signals = rule.RequiredSignals;
+
+        if (signals == null || signals.Count == 0)
+            return false;
+
+        if (rule.MatchMode == SignalMatchMode.Any)
+        {
+            foreach (var s in signals)
+                if (!string.IsNullOrEmpty(s) && _receivedSignals.Contains(s))
+                    return true;
+            return false;
+        }
+
+        foreach (var s in signals)
+            if (string.IsNullOrEmpty(s) || !_receivedSignals.Contains(s))
+                return false;
+        return true;
+    }
+
+    private string ResolveTriggerSignal(MissionUnlockRule rule)
+    {
+        var signals = rule.RequiredSignals;
+        if (signals == null) return string.Empty;
+
+        foreach (var s in signals)
+            if (!string.IsNullOrEmpty(s) && _receivedSignals.Contains(s))
+                return s;
+
+        return string.Empty;
+    }
+
+    // ---------- State transitions ----------
+
+    private void UnlockMission(MissionProgress progress, MissionUnlockRule rule, string signal)
+    {
+        progress.UnlockedAt = Time.time;
+        progress.UnlockedBySignal = signal;
+
+        SetState(progress, MissionState.Available, MissionStateChangeReason.Unlocked);
+
+        bool shouldNotify = ShouldNotify(progress.MissionId);
+        OnMissionUnlocked?.Invoke(progress, shouldNotify);
+
+        if (rule.Activation == MissionActivation.AutoActive)
+            AcceptMission(progress.MissionId, MissionStateChangeReason.AutoActivated);
+    }
+
+    public void AcceptMission(string missionId)
+    {
+        AcceptMission(missionId, MissionStateChangeReason.Accepted);
+    }
+
+    private void AcceptMission(string missionId, MissionStateChangeReason reason)
+    {
+        if (!_progress.TryGetValue(missionId, out var progress)) return;
+        if (progress.State != MissionState.Available) return;
+
+        SetState(progress, MissionState.Active, reason);
+    }
+
+    public void CompleteMission(string missionId)
+    {
+        if (!_progress.TryGetValue(missionId, out var progress)) return;
+        if (progress.State != MissionState.Active) return;
+
+        progress.CompletedAt = Time.time;
+        SetState(progress, MissionState.Completed, MissionStateChangeReason.Completed);
+
+        OnMissionCompleted?.Invoke(progress);
+
+        eventChannel?.Raise($"mission.completed.{missionId}");
+    }
+
+    public void FailMission(string missionId, string reason)
+    {
+        if (!_progress.TryGetValue(missionId, out var progress)) return;
+        if (progress.State != MissionState.Active) return;
+
+        progress.FailReason = reason;
+        SetState(progress, MissionState.Failed, MissionStateChangeReason.Failed);
+
+        OnMissionFailed?.Invoke(progress, reason);
+    }
+
+    private void SetState(MissionProgress progress, MissionState newState, MissionStateChangeReason reason)
+    {
+        if (progress.State == newState) return;
+
+        if (logStateChanges)
+            Debug.Log($"[MissionManager] {progress.MissionId}: {progress.State} → {newState} ({reason})");
+
+        progress.State = newState;
+        OnMissionStateChanged?.Invoke(progress, reason);
+
+        // [PIN] Mission chuyển terminal → tự unpin nếu đang được pin
+        if ((newState == MissionState.Completed || newState == MissionState.Failed) &&
+            progress.MissionId == _pinnedMissionId)
+        {
+            _pinnedMissionId = null;
+            OnPinnedChanged?.Invoke();
+        }
+    }
+
+    private bool ShouldNotify(string missionId)
+    {
+        var def = GetDefinition(missionId);
+        return def == null || def.NotifyWhenAvailable;
+    }
+
+    // ---------- Pin ---------- // [PIN]
+
+    /// Pin mission đang Available hoặc Active. Terminal missions cannot be pinned.
+    public void PinMission(string missionId)
+    {
+        if (string.IsNullOrEmpty(missionId)) return;
+
+        if (!_progress.TryGetValue(missionId, out var progress)) return;
+        if (progress.State != MissionState.Active && progress.State != MissionState.Available) return;
+
+        if (_pinnedMissionId == missionId) return;
+
+        _pinnedMissionId = missionId;
+        OnPinnedChanged?.Invoke();
+
+        if (logStateChanges)
+            Debug.Log($"[MissionManager] Pinned: {missionId}");
+    }
+
+    public void UnpinMission()
+    {
+        if (string.IsNullOrEmpty(_pinnedMissionId)) return;
+
+        if (logStateChanges)
+            Debug.Log($"[MissionManager] Unpinned: {_pinnedMissionId}");
+
+        _pinnedMissionId = null;
+        OnPinnedChanged?.Invoke();
+    }
+
+    public string GetPinnedMissionId() => _pinnedMissionId;
+
+    /// Trả về mission mà HUD nên hiển thị khi queue rỗng.
+    /// Ưu tiên Pinned, nếu không có thì chọn theo priority (Main > Side > Secret, sortOrder nhỏ trước).
+    public MissionProgress GetDefaultFocusMission()
+    {
+        // Pinned còn Active → dùng
+        if (!string.IsNullOrEmpty(_pinnedMissionId) &&
+            _progress.TryGetValue(_pinnedMissionId, out var pinned) &&
+            pinned.State == MissionState.Active)
+        {
+            return pinned;
+        }
+
+        // Fallback: mission Active priority cao nhất
+        MissionProgress best = null;
+        MissionDefinition bestDef = null;
+
+        foreach (var p in _progress.Values)
+        {
+            if (p.State != MissionState.Active) continue;
+
+            var def = GetDefinition(p.MissionId);
+            if (def == null) continue;
+
+            if (best == null || IsHigherPriority(def, bestDef))
+            {
+                best = p;
+                bestDef = def;
+            }
+        }
+        return best;
+    }
+
+    private static bool IsHigherPriority(MissionDefinition a, MissionDefinition b)
+    {
+        if (a.Category != b.Category) return a.Category < b.Category;
+        return a.SortOrder < b.SortOrder;
+    }
+
+    // ---------- UI helpers ----------
+
+    public MissionProgress GetProgress(string missionId) =>
+        _progress.TryGetValue(missionId, out var p) ? p : null;
+
+    public MissionDefinition GetDefinition(string missionId) =>
+        catalog != null ? catalog.FindById(missionId) : null;
+
+    public List<MissionProgress> GetMissionsByState(MissionState state)
+    {
+        var result = new List<MissionProgress>();
+        foreach (var p in _progress.Values)
+            if (p.State == state) result.Add(p);
+
+        result.Sort((x, y) =>
+        {
+            var dx = GetDefinition(x.MissionId);
+            var dy = GetDefinition(y.MissionId);
+            if (dx == null || dy == null) return 0;
+            if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
+            return dx.SortOrder.CompareTo(dy.SortOrder);
+        });
+
+        return result;
+    }
+
+    /// Trả về tất cả mission showInJournal, đã sắp xếp.
+    public List<MissionProgress> GetJournalMissions()
+    {
+        var result = new List<MissionProgress>();
+        foreach (var p in _progress.Values)
+        {
+            var def = GetDefinition(p.MissionId);
+            if (def == null || !def.ShowInJournal) continue;
+            if (p.State == MissionState.Locked) continue;
+            result.Add(p);
+        }
+
+        result.Sort((x, y) =>
+        {
+            var dx = GetDefinition(x.MissionId);
+            var dy = GetDefinition(y.MissionId);
+            if (dx == null || dy == null) return 0;
+            if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
+            return dx.SortOrder.CompareTo(dy.SortOrder);
+        });
+
+        return result;
+    }
+
+    // ---------- Debug ----------
+
+    [ContextMenu("Debug/Reset All Progress")]
+    public void ResetAllProgress()
+    {
+        _receivedSignals.Clear();
+        _progress.Clear();
+        _pinnedMissionId = null;   // [PIN]
+        BuildProgress();
+        ProcessOnStartMissions();
+        Debug.Log("[MissionManager] Progress reset.");
+    }
+}

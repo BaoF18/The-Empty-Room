@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using TER.Items;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -20,7 +19,7 @@ namespace TER.TDKHOA.NPC
         [SerializeField, HideInInspector] private Button sadButton;
         [SerializeField, HideInInspector] private Button angryButton;
         [SerializeField] private Button exitButton;
-        [SerializeField] private ItemDefinition exitItem;
+        [SerializeField] private NPCDialogueOptionDefinition exitOption;
         [SerializeField, Min(1f)] private float charactersPerSecond = 35f;
 
         public event Action<NPCDialogueChoice> ChoiceSelected;
@@ -38,7 +37,7 @@ namespace TER.TDKHOA.NPC
             optionButtonTemplate != null && optionButtonTemplate != exitButton &&
             optionButtonTemplate.GetComponentInChildren<TMP_Text>(true) != null &&
             exitButton != null && exitButton.GetComponentInChildren<TMP_Text>(true) != null &&
-            exitItem != null && !string.IsNullOrWhiteSpace(exitItem.DisplayName);
+            exitOption != null && exitOption.IsConfigured;
 
         private void Awake()
         {
@@ -98,19 +97,19 @@ namespace TER.TDKHOA.NPC
                         optionButtons.Add(button);
                     }
                     Button option = optionButtons[index];
-                    option.GetComponentInChildren<TMP_Text>(true).text = choice.Item.DisplayName;
+                    option.GetComponentInChildren<TMP_Text>(true).text = choice.Option.DisplayName;
                     option.interactable = true;
                     option.transform.SetAsLastSibling();
                     option.gameObject.SetActive(true);
                 }
             }
 
-            exitButton.GetComponentInChildren<TMP_Text>(true).text = exitItem.DisplayName;
+            exitButton.GetComponentInChildren<TMP_Text>(true).text = exitOption.DisplayName;
             exitButton.transform.SetAsLastSibling();
             exitButton.gameObject.SetActive(true);
             exitButton.interactable = true;
 
-            var story = node.ResponseItem.Story;
+            var story = node.Response.Story;
             dialogueText.text = story.Body;
             dialogueText.maxVisibleCharacters = 0;
             dialogueText.ForceMeshUpdate();

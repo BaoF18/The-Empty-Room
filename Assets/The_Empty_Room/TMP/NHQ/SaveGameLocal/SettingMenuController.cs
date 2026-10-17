@@ -1,4 +1,4 @@
-﻿using TER.Player.Core;
+using TER.Player.Core;
 using TER.Player.Input;
 using UnityEngine;
 
@@ -51,7 +51,8 @@ namespace TER.TDKHOA.UI
                 inputReader.OnMenuPressed -= ToggleSettingPanel;
             }
 
-            PlayerCameraController.LookLocked = false;
+            if (!PlayerInteractionLock.IsBusy)
+                PlayerCameraController.LookLocked = false;
         }
 
         public void OpenSettingPanel()
@@ -72,11 +73,13 @@ namespace TER.TDKHOA.UI
             settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);
-            PlayerCameraController.LookLocked = false;
 
+            if (PlayerInteractionLock.IsBusy)
+                return;
+
+            PlayerCameraController.LookLocked = false;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-
         }
 
         public void ToggleSettingPanel()
@@ -87,12 +90,15 @@ namespace TER.TDKHOA.UI
                 || (AudioPanel != null && AudioPanel.activeSelf)
                 || (controlPanel != null && controlPanel.activeSelf))
             {
-                CloseSettingPanel(); 
+                PlayerInteractionLock.ConsumeEscape();
+                CloseSettingPanel();
+                return;
             }
-            else
-            {
-                OpenSettingPanel();  
-            }
+
+            if (PlayerInteractionLock.IsBusy)
+                return;
+
+            OpenSettingPanel();
         }
 
         public void OpenAudioPanel()

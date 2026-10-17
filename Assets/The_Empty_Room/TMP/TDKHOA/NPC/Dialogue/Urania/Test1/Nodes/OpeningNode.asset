@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
   m_Name: OpeningNode
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
-  responseItem: {fileID: 11400000, guid: 80956e8c27fe43fcb3f3e9ee9fc6a68f, type: 2}
+  response: {fileID: 11400000, guid: 80956e8c27fe43fcb3f3e9ee9fc6a68f, type: 2}
   choices:
-  - item: {fileID: 11400000, guid: cdf5aee184afefe4a8f55e27f313c64c, type: 2}
+  - option: {fileID: 11400000, guid: cdf5aee184afefe4a8f55e27f313c64c, type: 2}
     nextNode: {fileID: 11400000, guid: e12914ca92993334a8f89b352886f3e5, type: 2}
-  - item: {fileID: 11400000, guid: c49d781511cea914eb94e9cf0285c64f, type: 2}
+  - option: {fileID: 11400000, guid: c49d781511cea914eb94e9cf0285c64f, type: 2}
     nextNode: {fileID: 11400000, guid: 89ee0f92e6874e944af1025579277348, type: 2}
-  - item: {fileID: 11400000, guid: 7a6828e96ca0fc0499e24043571074d7, type: 2}
+  - option: {fileID: 11400000, guid: 7a6828e96ca0fc0499e24043571074d7, type: 2}
     nextNode: {fileID: 11400000, guid: 98c0ecf74c9a3b4498a2d10163d5932a, type: 2}
