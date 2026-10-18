@@ -13,13 +13,21 @@ PrefabInstance:
       value: Urania Variant Variant
       objectReference: {fileID: 0}
     - target: {fileID: 6547870842255173583, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
-      propertyPath: startingNode
-      value: 
-      objectReference: {fileID: 11400000, guid: 64a832c781be46da8dcec37692155f03, type: 2}
-    - target: {fileID: 6547870842255173583, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
       propertyPath: missionEventChannel
       value: 
       objectReference: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
+    - target: {fileID: 6547870842255173583, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
+      propertyPath: conversations.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6547870842255173583, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
+      propertyPath: 'conversations.Array.data[0]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 8c7ee31ebefad9549903ecdfe391643a, type: 2}
+    - target: {fileID: 6547870842255173583, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
+      propertyPath: 'conversations.Array.data[1]'
+      value: 
+      objectReference: {fileID: 11400000, guid: a5a5ff22ebd54af5aabc23f066ae7277, type: 2}
     - target: {fileID: 6547870842255173583, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
       propertyPath: onConversationEnded.m_PersistentCalls.m_Calls.Array.size
       value: 2
@@ -50,7 +58,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7458339137547153309, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 9.364
+      value: 9.172
       objectReference: {fileID: 0}
     - target: {fileID: 7458339137547153309, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
       propertyPath: m_LocalPosition.y
@@ -58,7 +66,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7458339137547153309, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 9.858
+      value: 8.774
       objectReference: {fileID: 0}
     - target: {fileID: 7458339137547153309, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
       propertyPath: m_LocalRotation.w

@@ -1,5 +1,6 @@
 using TER.Interaction;
 using TER.Player.Core;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Serialization;
@@ -18,8 +19,18 @@ namespace TER.TDKHOA.NPC
         [Header("Dialogue")]
         [SerializeField] private string speakerName = "Urania";
 
-        [SerializeField] private NPCDialogueNode startingNode;
+        [Header("Conversation Progression")]
+        [SerializeField] private MissionManager missionManager;
+        [SerializeField] private List<NPCConversationDefinition> conversations =
+            new List<NPCConversationDefinition>();
         private NPCDialogueNode currentNode;
+        private NPCConversationDefinition activeConversation;
+        private readonly HashSet<string> completedConversationIds = new HashSet<string>();
+        private readonly HashSet<string> firedTriggerKeys = new HashSet<string>();
+        private readonly HashSet<string> raisedCompletionSignalKeys =
+            new HashSet<string>();
+        private readonly List<string> pendingTriggerIds = new List<string>();
+        private readonly HashSet<string> pendingTriggerIdSet = new HashSet<string>();
 
         /* Previous inline dialogue text.
         [TextArea(2, 5)]
@@ -63,8 +74,6 @@ namespace TER.TDKHOA.NPC
         private bool ownsLock;
         private bool dialogueOpened;
 
-        public string Prompt => $"Nhấn E — Nói chuyện với {speakerName}";
-
         private void Awake()
         {
             if (movement == null)
@@ -73,11 +82,14 @@ namespace TER.TDKHOA.NPC
                 stateAnimation = GetComponentInChildren<NPCStateAnimation>();
         }
 
+        public string Prompt => $"Nhấn E — Nói chuyện với {speakerName}";
+
         public bool CanInteract(InteractionContext context)
         {
+            NPCDialogueNode nodeToOpen = GetNodeForNextInteraction();
             return isActiveAndEnabled &&
                 !interacting &&
-                startingNode != null && startingNode.IsConfigured &&
+                nodeToOpen != null && nodeToOpen.IsConfigured &&
                 !PlayerInteractionLock.IsBusy &&
                 context != null &&
                 context.Player != null &&
@@ -127,7 +139,14 @@ namespace TER.TDKHOA.NPC
 
             FacePlayer();
 
-            currentNode = startingNode;
+            activeConversation = GetConversationForNextInteraction();
+            pendingTriggerIds.Clear();
+            pendingTriggerIdSet.Clear();
+            currentNode = activeConversation == null
+                ? null
+                : HasConversationProgressed(activeConversation)
+                    ? activeConversation.RevisitNode
+                    : activeConversation.OpeningNode;
             dialogueOpened = dialogueUI.Open(speakerName, currentNode);
             if (!dialogueOpened)
                 EndInteraction();
@@ -208,15 +227,23 @@ namespace TER.TDKHOA.NPC
             else if (choice.Action == NPCDialogueChoiceAction.StayInPlace && movement != null)
                 movement.StopMoving();
 
-            if (choice.NextNode == null)
+            NPCConversationTrigger trigger = activeConversation != null
+                ? activeConversation.FindTrigger(choice.Option)
+                : null;
+            NPCDialogueNode nextNode = choice.NextNode;
+
+            if (nextNode == null)
                 return;
 
-            if (!dialogueUI.ShowNode(choice.NextNode))
+            if (!dialogueUI.ShowNode(nextNode))
             {
                 Debug.LogWarning("Cannot display the next dialogue node; keeping the conversation open.", this);
                 return;
             }
-            currentNode = choice.NextNode;
+            if (trigger != null)
+                QueueTrigger(trigger);
+
+            currentNode = nextNode;
             PlayNodeState(currentNode.State);
         }
 
@@ -275,8 +302,8 @@ namespace TER.TDKHOA.NPC
                 return;
 
             interacting = false;
-            NPCDialogueNode nodeAtExit = currentNode;
-            bool shouldRaiseNodeSignal = dialogueOpened;
+            bool wasDialogueOpened = dialogueOpened;
+            NPCConversationDefinition conversationToFinish = activeConversation;
             currentNode = null;
             dialogueOpened = false;
 
@@ -306,9 +333,11 @@ namespace TER.TDKHOA.NPC
             if (movement != null)
                 movement.enabled = movementWasEnabled;
 
+            RaisePendingTriggerSignals(conversationToFinish);
+            if (wasDialogueOpened)
+                RaiseCompletionSignal(conversationToFinish);
             onConversationEnded.Invoke();
-            if (shouldRaiseNodeSignal)
-                nodeAtExit?.RaiseExitSignal();
+            activeConversation = null;
 
             player = null;
             conversationCamera = null;
@@ -318,5 +347,173 @@ namespace TER.TDKHOA.NPC
         {
             EndInteraction();
         }
+
+        private NPCDialogueNode GetNodeForNextInteraction()
+        {
+            NPCConversationDefinition conversation =
+                GetConversationForNextInteraction();
+            if (conversation == null)
+                return null;
+
+            return HasConversationProgressed(conversation)
+                ? conversation.RevisitNode
+                : conversation.OpeningNode;
+        }
+
+        private NPCConversationDefinition GetConversationForNextInteraction()
+        {
+            if (conversations == null || conversations.Count == 0)
+                return null;
+
+            NPCConversationDefinition lastCompleted = null;
+            for (int i = 0; i < conversations.Count; i++)
+            {
+                NPCConversationDefinition conversation = conversations[i];
+                if (conversation == null || !conversation.IsConfigured)
+                {
+                    Debug.LogWarning(
+                        $"Conversation Element {i} is missing or not configured. " +
+                        "NPC conversation order stops here.", this);
+                    return null;
+                }
+
+                if (IsConversationCompleted(conversation))
+                {
+                    lastCompleted = conversation;
+                    continue;
+                }
+                if (IsMissionCompleted(conversation))
+                {
+                    MarkConversationCompleted(conversation);
+                    lastCompleted = conversation;
+                    continue;
+                }
+
+                return conversation;
+            }
+
+            return lastCompleted;
+        }
+
+        private bool HasConversationProgressed(
+            NPCConversationDefinition conversation)
+        {
+            if (conversation == null)
+                return false;
+
+            if (conversation.UseCompletionSignal &&
+                raisedCompletionSignalKeys.Contains(
+                    GetCompletionSignalKey(conversation)))
+                return true;
+
+            if (conversation.Triggers == null)
+                return false;
+
+            foreach (NPCConversationTrigger trigger in conversation.Triggers)
+                if (HasTriggerFired(conversation, trigger))
+                    return true;
+
+            return false;
+        }
+
+        private bool IsMissionCompleted(
+            NPCConversationDefinition conversation)
+        {
+            MissionProgress progress = missionManager != null
+                ? missionManager.GetProgress(conversation.MissionId)
+                : null;
+            return progress != null &&
+                progress.State == MissionState.Completed;
+        }
+
+        private bool IsConversationCompleted(
+            NPCConversationDefinition conversation)
+        {
+            return conversation != null &&
+                completedConversationIds.Contains(conversation.ConversationId);
+        }
+
+        private void MarkConversationCompleted(
+            NPCConversationDefinition conversation)
+        {
+            if (conversation == null ||
+                string.IsNullOrWhiteSpace(conversation.ConversationId))
+                return;
+
+            completedConversationIds.Add(conversation.ConversationId);
+        }
+
+        private bool HasTriggerFired(
+            NPCConversationDefinition conversation,
+            NPCConversationTrigger trigger)
+        {
+            return conversation != null && trigger != null &&
+                firedTriggerKeys.Contains(GetTriggerKey(conversation, trigger));
+        }
+
+        private void MarkTriggerFired(
+            NPCConversationDefinition conversation,
+            NPCConversationTrigger trigger)
+        {
+            if (conversation == null || trigger == null)
+                return;
+
+            string triggerKey = GetTriggerKey(conversation, trigger);
+            firedTriggerKeys.Add(triggerKey);
+        }
+
+        private void QueueTrigger(NPCConversationTrigger trigger)
+        {
+            if (trigger == null || string.IsNullOrWhiteSpace(trigger.TriggerId) ||
+                activeConversation == null || HasTriggerFired(activeConversation, trigger))
+                return;
+
+            if (pendingTriggerIdSet.Add(trigger.TriggerId))
+                pendingTriggerIds.Add(trigger.TriggerId);
+        }
+
+        private void RaisePendingTriggerSignals(
+            NPCConversationDefinition conversation)
+        {
+            if (conversation == null || pendingTriggerIds.Count == 0)
+                return;
+
+            foreach (string triggerId in pendingTriggerIds)
+            {
+                NPCConversationTrigger trigger =
+                    conversation.FindTriggerById(triggerId);
+                if (trigger == null || HasTriggerFired(conversation, trigger))
+                    continue;
+
+                conversation.RaiseTriggerSignal(trigger);
+                MarkTriggerFired(conversation, trigger);
+            }
+
+            pendingTriggerIds.Clear();
+            pendingTriggerIdSet.Clear();
+        }
+
+        private void RaiseCompletionSignal(
+            NPCConversationDefinition conversation)
+        {
+            if (conversation == null || !conversation.UseCompletionSignal)
+                return;
+
+            string key = GetCompletionSignalKey(conversation);
+            if (raisedCompletionSignalKeys.Contains(key))
+                return;
+
+            conversation.RaiseCompletionSignal();
+            raisedCompletionSignalKeys.Add(key);
+        }
+
+        private string GetTriggerKey(
+            NPCConversationDefinition conversation,
+            NPCConversationTrigger trigger) =>
+            $"{conversation.ConversationId}.Trigger.{trigger.TriggerId}";
+
+        private string GetCompletionSignalKey(
+            NPCConversationDefinition conversation) =>
+            $"{conversation.ConversationId}.CompletionSignal";
     }
 }

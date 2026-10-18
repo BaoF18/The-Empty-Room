@@ -15,5 +15,6 @@ public enum ObjectiveConditionType
     Interact = 1,
     EnterZone = 2,
     MinigameWin = 3,
-    FlagSet = 4
+    FlagSet = 4,
+    InventoryContains = 5
 }

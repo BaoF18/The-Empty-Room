@@ -130,12 +130,12 @@ Một option item có thể được dùng ở nhiều node với các Next Node
 Chọn object có component **NPC Interaction**:
 
 - Speaker Name: `Urania`, hoặc tên NPC đang viết
-- Starting Node: `Urania_Intro_Node_Start`
+- Conversation list: ordered `NPCConversationDefinition` assets on `NPCInteraction`
 - Dialogue UI: NPCDialogueUI trên canvas của scene
 - State Animation: NPCStateAnimation của NPC
 - Movement / Face Target: Giữ tham chiếu đã cấu hình cho NPC
 
-Việc thay Starting Node sẽ thay cuộc hội thoại được mở trên NPC đó. Nếu chỉ thử nội dung, ghi lại Starting Node cũ để khôi phục sau khi thử.
+Thứ tự trong Conversations quyết định conversation chưa hoàn tất nào được mở tiếp theo. Mỗi conversation tự trỏ tới opening node và revisit node.
 
 Trên một NPC mới hoặc bản sao prefab, kiểm tra các sự kiện trỏ tới đúng component của NPC đó:
 
@@ -173,14 +173,14 @@ Lưu asset và scene, vào Play Mode rồi kiểm tra:
 - [ ] State trên response item phát đúng animation.
 - [ ] Node cuối vẫn có Rời hội thoại.
 - [ ] Rời hội thoại khôi phục điều khiển người chơi.
-- [ ] Mở lại bắt đầu từ Starting Node.
+- [ ] Mở lại đúng conversation tiếp theo theo thứ tự đã cấu hình.
 - [ ] Không có lỗi mới trong Console.
 
 Thoát Play Mode trước khi chỉnh asset/scene tiếp. Những thay đổi trên scene trong Play Mode không được giữ khi dừng chạy.
 
 ## 10. Lỗi thường gặp
 
-- Không mở được thoại: Starting Node, Dialogue UI và các ô UI đã gắn; Response Item → Story → Body không trống
+- Không mở được thoại: Conversations, Dialogue UI và các ô UI đã gắn; Opening Node → Response → Story → Body không trống
 - Một option không xuất hiện: Item đã gắn, Display Name không trống; node đích có Response Item/Story/Body hợp lệ
 - Bấm option đóng ngay: Next Node đang trống
 - Button vẫn hiện chữ cũ: Sửa Display Name của đúng option item đang nằm trong Choices
@@ -197,6 +197,6 @@ Thoát Play Mode trước khi chỉnh asset/scene tiếp. Những thay đổi tr
 - Đổi tên, di chuyển và xóa asset trong Unity; đưa cả file `.meta` vào commit.
 - Không xóa asset chỉ vì không thấy nó ở node mở đầu: kiểm tra các nhánh và tham chiếu khác.
 - Không sửa asset dùng chung nếu chỉ muốn thay một nhánh.
-- Khi bàn giao, ghi rõ **scene thử**, **NPC**, **Starting Node** và các nhánh đã test.
+- Khi bàn giao, ghi rõ **scene thử**, **NPC**, thứ tự **Conversations** và các nhánh đã test.
 
 Hệ thống hiện xử lý lời thoại, lựa chọn và animation. Mở cửa, trao vật phẩm, kiểm tra nhiệm vụ và lưu lựa chọn cần được trao đổi thêm với người phụ trách code.

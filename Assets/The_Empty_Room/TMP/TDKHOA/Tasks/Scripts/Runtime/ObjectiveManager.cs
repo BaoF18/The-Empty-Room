@@ -287,4 +287,42 @@ public class ObjectiveManager : MonoBehaviour
         if (def == null) return null;
         return FindObjectiveDef(def, objectiveId);
     }
+
+    public bool TryCompleteInventoryObjective(
+        string missionId, string objectiveId)
+    {
+        if (missionManager == null)
+            return false;
+
+        MissionProgress mission = missionManager.GetProgress(missionId);
+        if (mission == null || mission.State != MissionState.Active ||
+            mission.Objectives == null)
+            return false;
+
+        ObjectiveProgress progress = null;
+        foreach (ObjectiveProgress candidate in mission.Objectives)
+        {
+            if (candidate != null && candidate.ObjectiveId == objectiveId)
+            {
+                progress = candidate;
+                break;
+            }
+        }
+
+        if (progress == null || progress.State != ObjectiveState.Active)
+            return false;
+
+        MissionDefinition missionDefinition =
+            missionManager.GetDefinition(missionId);
+        ObjectiveDefinition objectiveDefinition =
+            FindObjectiveDef(missionDefinition, objectiveId);
+        if (objectiveDefinition == null ||
+            objectiveDefinition.ConditionType !=
+                ObjectiveConditionType.InventoryContains)
+            return false;
+
+        CompleteObjective(
+            mission, progress, objectiveDefinition, missionDefinition);
+        return true;
+    }
 }

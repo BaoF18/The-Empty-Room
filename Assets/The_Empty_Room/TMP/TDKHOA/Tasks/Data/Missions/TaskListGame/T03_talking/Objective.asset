@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: T03_TalkToUrania_Objective
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: urania_t03_talk
+  title: "N\xF3i chuy\u1EC7n v\u1EDBi Urania"
+  description: 
+  isOptional: 0
+  conditionType: 0
+  requiredItemId: 
+  completionSignals:
+  - lv29.urania.t03.conversation_completed
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0
