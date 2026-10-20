@@ -1,8 +1,8 @@
-using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public sealed class TaskHudController : MonoBehaviour
 {
@@ -12,9 +12,12 @@ public sealed class TaskHudController : MonoBehaviour
 
     [Header("HUD")]
     [SerializeField] private GameObject taskPanel;
-    [SerializeField] private float expandedPanelWidth = 500f;
+    [SerializeField] private float minExpandedPanelWidth = 320f;
+    [SerializeField] private float maxExpandedPanelWidth = 520f;
+    [SerializeField] private float expandedPanelPadding = 24f;
     [SerializeField] private float collapsedPanelWidth = 68f;
     [SerializeField] private TMP_Text missionTitle;
+    [SerializeField] private RectTransform toggleHint;
     [SerializeField] private GameObject objectiveList;
     [SerializeField] private TMP_Text objectiveRowTemplate;
     [SerializeField] private RectTransform arrow;
@@ -23,17 +26,16 @@ public sealed class TaskHudController : MonoBehaviour
     [SerializeField] private float collapsedAngle;
     [SerializeField] private float expandedAngle = -90f;
 
-    [Header("Behavior")]
-    [SerializeField] private float autoCollapseSeconds = 10f;
-
     private readonly List<TMP_Text> objectiveRows = new();
     private bool isExpanded;
-    private Coroutine collapseRoutine;
+    private float longestObjectiveTitleWidth;
 
     private void Awake()
     {
         // ObjectiveText được dùng làm mẫu, không hiện như một dòng thật.
         objectiveRowTemplate.gameObject.SetActive(false);
+        ConfigureSingleLine(missionTitle);
+        ConfigureSingleLine(objectiveRowTemplate);
         SetExpanded(false);
     }
 
@@ -61,7 +63,7 @@ public sealed class TaskHudController : MonoBehaviour
         Refresh();
 
         if (taskPanel != null && taskPanel.activeSelf)
-            ShowNewMissionTemporarily();
+            ExpandForMission();
     }
 
     private void OnDisable()
@@ -77,8 +79,6 @@ public sealed class TaskHudController : MonoBehaviour
             objectiveManager.OnObjectiveStateChanged -= HandleObjectiveChanged;
             objectiveManager.OnCurrentObjectiveChanged -= HandleCurrentObjectiveChanged;
         }
-
-        StopCollapseTimer();
     }
 
     private void Update()
@@ -95,7 +95,7 @@ public sealed class TaskHudController : MonoBehaviour
 
         if (progress != null &&
             (progress.State == MissionState.Active || progress.State == MissionState.Available))
-            ShowNewMissionTemporarily();
+            ExpandForMission();
     }
 
     private void HandleObjectiveChanged(
@@ -147,8 +147,12 @@ public sealed class TaskHudController : MonoBehaviour
 
         taskPanel.SetActive(true);
         missionTitle.text = definition.Title;
+        MeasureObjectiveTitles(definition);
 
         BuildObjectiveRows(progress, definition);
+
+        if (isExpanded)
+            SetExpanded(true);
     }
 
     private void BuildObjectiveRows(
@@ -187,6 +191,7 @@ public sealed class TaskHudController : MonoBehaviour
             }
 
             row.text = FormatObjective(objective, objectiveProgress);
+            ConfigureSingleLine(row);
             row.gameObject.SetActive(true);
             index++;
         }
@@ -231,16 +236,14 @@ public sealed class TaskHudController : MonoBehaviour
         string title = definition.Title;
 
         if (progress == null)
-            return $"[ ] {title}";
+            return $"• {title}";
 
         return progress.State switch
         {
-            ObjectiveState.Completed => $"[x] <s>{title}</s>",
-            ObjectiveState.Failed => $"[X] <s>{title}</s>",
-            ObjectiveState.Locked => $"<color=#A0A0A0>[ ] {title}</color>",
-            ObjectiveState.Available => $"[ ] {title}",
-            ObjectiveState.Active => $"[ ] {title}",
-            _ => $"[ ] {title}"
+            ObjectiveState.Completed => $"• <color=#FFFFFF66><s>{title}</s></color>",
+            ObjectiveState.Failed => $"• <color=#FF8888>{title}</color>",
+            ObjectiveState.Locked => $"• <color=#A0A0A0>{title}</color>",
+            _ => $"• {title}"
         };
     }
 
@@ -249,43 +252,17 @@ public sealed class TaskHudController : MonoBehaviour
         if (taskPanel == null || !taskPanel.activeSelf)
             return;
 
-        StopCollapseTimer();
         SetExpanded(!isExpanded);
     }
 
-    private void ShowNewMissionTemporarily()
+    private void ExpandForMission()
     {
-        StopCollapseTimer();
         SetExpanded(true);
-        collapseRoutine = StartCoroutine(CollapseAfterDelay());
-    }
-
-    private IEnumerator CollapseAfterDelay()
-    {
-        yield return new WaitForSeconds(autoCollapseSeconds);
-        SetExpanded(false);
-        collapseRoutine = null;
-    }
-
-    private void StopCollapseTimer()
-    {
-        if (collapseRoutine == null)
-            return;
-
-        StopCoroutine(collapseRoutine);
-        collapseRoutine = null;
     }
 
     private void SetExpanded(bool expanded)
     {
         isExpanded = expanded;
-
-        if (taskPanel != null && taskPanel.transform is RectTransform panelRect)
-        {
-            Vector2 size = panelRect.sizeDelta;
-            size.x = expanded ? expandedPanelWidth : collapsedPanelWidth;
-            panelRect.sizeDelta = size;
-        }
 
         if (missionTitle != null)
             missionTitle.gameObject.SetActive(expanded);
@@ -293,8 +270,75 @@ public sealed class TaskHudController : MonoBehaviour
         if (objectiveList != null)
             objectiveList.SetActive(expanded);
 
+        if (taskPanel != null && taskPanel.transform is RectTransform panelRect)
+        {
+            Vector2 size = panelRect.sizeDelta;
+            size.x = expanded ? GetExpandedPanelWidth() : GetCollapsedPanelWidth();
+            panelRect.sizeDelta = size;
+
+        }
+
         if (arrow != null)
             arrow.localRotation = Quaternion.Euler(
                 0f, 0f, expanded ? expandedAngle : collapsedAngle);
+    }
+
+    private float GetExpandedPanelWidth()
+    {
+        if (missionTitle == null || string.IsNullOrEmpty(missionTitle.text))
+            return minExpandedPanelWidth;
+
+        // Keep each label on one line and size the panel from the widest one.
+        float missionTitleWidth = missionTitle.GetPreferredValues(missionTitle.text).x;
+        float contentWidth = Mathf.Max(missionTitleWidth, longestObjectiveTitleWidth);
+        float preferredWidth = contentWidth + GetToggleHintPreferredWidth() + expandedPanelPadding;
+        return Mathf.Clamp(preferredWidth, minExpandedPanelWidth, maxExpandedPanelWidth);
+    }
+
+    private float GetCollapsedPanelWidth()
+    {
+        // Match the panel background to the Toggle's actual layout width.
+        // Use the configured width only as a fallback when no Toggle exists.
+        if (toggleHint == null)
+            return collapsedPanelWidth;
+
+        float preferredWidth = LayoutUtility.GetPreferredWidth(toggleHint);
+        return preferredWidth > 0f ? preferredWidth : toggleHint.rect.width;
+    }
+
+    private float GetToggleHintPreferredWidth()
+    {
+        if (toggleHint == null)
+            return collapsedPanelWidth;
+
+        return Mathf.Max(
+            collapsedPanelWidth,
+            LayoutUtility.GetPreferredWidth(toggleHint));
+    }
+
+    private static void ConfigureSingleLine(TMP_Text text)
+    {
+        if (text == null)
+            return;
+
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.overflowMode = TextOverflowModes.Overflow;
+    }
+
+    private void MeasureObjectiveTitles(MissionDefinition definition)
+    {
+        longestObjectiveTitleWidth = 0f;
+        if (definition.Objectives == null || objectiveRowTemplate == null)
+            return;
+
+        foreach (ObjectiveDefinition objective in definition.Objectives)
+        {
+            if (objective == null || string.IsNullOrEmpty(objective.Title))
+                continue;
+
+            float width = objectiveRowTemplate.GetPreferredValues(
+                $"• {objective.Title}").x;
+            longestObjectiveTitleWidth = Mathf.Max(longestObjectiveTitleWidth, width);
+        }
     }
 }

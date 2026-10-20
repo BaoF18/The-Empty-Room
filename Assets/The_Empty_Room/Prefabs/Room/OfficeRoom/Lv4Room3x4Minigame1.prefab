@@ -5196,6 +5196,9 @@ PrefabInstance:
       addedObject: {fileID: 4345628481491815456}
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 1655476555499352615}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 7427731255788757336}
     - targetCorrespondingSourceObject: {fileID: 542841089148766874, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
@@ -6709,6 +6712,88 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5678507637047235736, guid: 9c15076a444b5dc40948bda73265460d, type: 3}
   m_PrefabInstance: {fileID: 3586621908155595317}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &4129783654901667564
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 480745704712039196}
+    m_Modifications:
+    - target: {fileID: 2155055414619202369, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_Name
+      value: T04_ForbiddenRoomTrigger
+      objectReference: {fileID: 0}
+    - target: {fileID: 2506899186557130356, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_Size.z
+      value: 2.4766839
+      objectReference: {fileID: 0}
+    - target: {fileID: 2506899186557130356, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_Center.x
+      value: -0.00000011715415
+      objectReference: {fileID: 0}
+    - target: {fileID: 2506899186557130356, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_Center.z
+      value: -0.49138018
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.99999976
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.99999976
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 4.373
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 9.158
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+--- !u!4 &1655476555499352615 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3438110726863348939, guid: 08602af52eb57784aa028053c0296cb6, type: 3}
+  m_PrefabInstance: {fileID: 4129783654901667564}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &4305097827505204282
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7058,8 +7143,42 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7019915395066039960, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7418459620544034613}
   m_SourcePrefab: {fileID: 100100000, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+--- !u!1 &4409486916051334435 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7019915395066039960, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+  m_PrefabInstance: {fileID: 6654661253925829563}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7418459620544034613
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4409486916051334435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 085f92882dd434145bee13e0d63a7bbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ComputerMissionSignalOnWin
+  hackingManager: {fileID: 6262448162966409519}
+  eventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
+  signalId: t05_computer_hacked
+--- !u!114 &6262448162966409519 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 770876723354200724, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+  m_PrefabInstance: {fileID: 6654661253925829563}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 309a45ee202e94f419a87683911cf230, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerminalHackingManager
 --- !u!4 &6611184384648328936 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}

@@ -21,29 +21,20 @@ public class ObjectiveRowView : MonoBehaviour
             return;
         }
 
-        // Use ASCII markers so this works with TMP fonts that do not include
-        // the Unicode ballot-box glyphs (U+2610/U+2611/U+2612).
-        string marker = "[ ]";
-        bool isTerminal = false;
-
+        string title = $"• {definition.Title}";
         if (progress != null)
         {
-            switch (progress.State)
+            string objectiveTitle = definition.Title;
+            title = progress.State switch
             {
-                case ObjectiveState.Completed:
-                    marker = "[x]";
-                    isTerminal = true;
-                    break;
-                case ObjectiveState.Failed:
-                    marker = "[X]";
-                    isTerminal = true;
-                    break;
-            }
+                ObjectiveState.Completed => $"• <color=#FFFFFF66><s>{objectiveTitle}</s></color>",
+                ObjectiveState.Failed => $"• <color=#FF8888>{objectiveTitle}</color>",
+                ObjectiveState.Locked => $"• <color=#A0A0A0>{objectiveTitle}</color>",
+                _ => $"• {objectiveTitle}"
+            };
         }
 
-        objectiveText.text = isTerminal
-            ? $"{marker} <s>{definition.Title}</s>"
-            : $"{marker} {definition.Title}";
+        objectiveText.text = title;
 
         // The row currently uses the text marker as its checkbox. Its Image
         // has no sprite assigned, so leaving it visible would show a blank box.
