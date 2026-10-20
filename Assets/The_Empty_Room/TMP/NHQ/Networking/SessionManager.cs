@@ -9,6 +9,8 @@ namespace TER.Services
 {
     public class SessionManager : MonoBehaviour
     {
+        public static int TargetSeed = 0;
+
         public static SessionManager Instance { get; private set; }
 
         [Header("Settings")]
@@ -202,6 +204,28 @@ namespace TER.Services
 
             response.Position = new Vector3(xPos, 0f, 0f);
             response.Rotation = Quaternion.Euler(0, 180, 0);
+        }
+
+        // --- HÀM BẮT ĐẦU GAME (CHỈ HOST ĐƯỢC CHẠY) ---
+        public void StartMultiplayerGame()
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
+            {
+                Debug.LogWarning("[SessionManager] Chỉ Host mới có quyền bấm bắt đầu game!");
+                return;
+            }
+
+            // 1. Host tung xúc xắc chốt Seed
+            TargetSeed = UnityEngine.Random.Range(10000, 99999);
+
+            // 2. Host tung xúc xắc chọn Scene Map (thêm bớt tên map vào mảng này tùy ý bác)
+            string[] mapScenes = { "Level_0_Net", "Level_29_Net" };
+            string selectedScene = mapScenes[UnityEngine.Random.Range(0, mapScenes.Length)];
+
+            Debug.Log($"[Host] Đã chốt Map: {selectedScene} | Seed: {TargetSeed}. Đang bế cả phòng sang...");
+
+            // 3. Sử dụng công cụ kéo Scene của Netcode (Tất cả Client sẽ bị màn hình đen và tự động đi theo Host)
+            NetworkManager.Singleton.SceneManager.LoadScene(selectedScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
     }
 }
