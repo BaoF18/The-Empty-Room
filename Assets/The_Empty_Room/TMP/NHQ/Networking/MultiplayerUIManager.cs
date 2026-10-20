@@ -92,6 +92,14 @@ namespace TER.UI
             }
         }
 
+        private void Update()
+        {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Multiplayer")
+            {
+                gameObject.SetActive(false);
+            }
+        }
+
         private void OnStartGameClicked()
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using ItemPickup = TER.Items.ItemPickup;
 
@@ -171,7 +171,8 @@ namespace TER.TDKHOA.Items
 
         private void LateUpdate()
         {
-            if (holdPoint == null || armTarget == null)
+            // BỔ SUNG: Thêm cameraTransform và armAnchor vào lệnh chặn lỗi
+            if (holdPoint == null || armTarget == null || cameraTransform == null || armAnchor == null)
                 return;
 
             // holdPoint.localPosition = handHoldPosition;
