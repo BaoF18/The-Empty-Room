@@ -1,46 +1,53 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
+using TMPro;
 
 [System.Serializable]
 public class DoorInfo
 {
-    public string doorName;              // Tên hoặc hướng cửa (ví dụ: Cửa Bắc, Cửa Nam...)
-    public GameObject doorObject;        // GameObject của cửa
-    public Canvas doorCanvasScreen;      // Màn hình UI hiển thị khoảng cách BFS tại cửa này
-    public float openRotationAngle = 90f; // Góc xoay khi mở cửa
-    public bool isDoorExit = false;      // Có phải là cửa Exit dẫn ra ngoài không?
+    public string doorName;
+    public GameObject doorObject;
+    public TextMeshPro doorDistanceText;
+    public GameObject roomInDoor;
+    public bool isExitRoom = false;
+    public float openRotationAngle = 90f;
+    public bool isDoorExit = false;
 }
 
 [System.Serializable]
 public class RoomConnection
 {
-    [Header("Thông tin hành lang & Phòng bên kia")]
-    public string connectionName;        // Tên mô tả (Ví dụ: Hành lang sang phòng 2)
-    public int targetRoomId;             // ID của phòng hàng xóm ở phía bên kia cửa
+    [Header("Corridor Info")]
+    public string connectionName;
 
-    [Header("Cửa đôi đối xứng qua hành lang")]
-    public DoorInfo localDoor;           // Cửa thuộc về phòng hiện tại này
-    public DoorInfo neighborDoor;        // Cửa thuộc về phòng hàng xóm (phía bên kia hành lang)
+    [Header("Symmetrical Doors")]
+    public DoorInfo localDoor;
+    public DoorInfo neighborDoor;
 
-    [Header("Quái vật tại nhánh này (Tùy chọn)")]
+    // Cache the resolved destination room for lightning-fast BFS traversal O(1) lookup
+    [HideInInspector]
+    public RoomNode connectedRoom;
+
+    [Header("Monster Settings (Optional)")]
     public GameObject monsterPrefab;
-    public Transform monsterSpawnPoint;  // Có thể null nếu là cửa exit
+    public Transform monsterSpawnPoint;
 }
 
 public class RoomNode : MonoBehaviour
 {
     [Header("Room Identifiers")]
     public int roomId;
-    public bool isRoomExit = false;      // Phòng này có thuộc lớp ngoài cùng (phòng Exit) không?
 
-    [Header("Danh sách liên kết hành lang")]
+    [Header("Hex Grid Data")]
+    // Stores the mathematical axial coordinate (Q, R) for procedural generation logic
+    public Vector2Int gridCoordinate;
+    public bool isExitRoom = false;
+
+    [Header("Corridor Links")]
     public List<RoomConnection> connections = new List<RoomConnection>();
-
-    [HideInInspector] public Dictionary<int, RoomNode> resolvedNeighbors = new Dictionary<int, RoomNode>();
 
     private void Awake()
     {
-        // Khởi tạo liên kết cửa cho phòng hiện tại
         foreach (var conn in connections)
         {
             if (conn.localDoor != null && conn.localDoor.doorObject != null)
@@ -49,51 +56,61 @@ public class RoomNode : MonoBehaviour
                 if (doorCtrl != null)
                 {
                     doorCtrl.currentRoom = this;
-                    doorCtrl.targetRoomId = conn.targetRoomId; // Truyền ID phòng đích sang DoorController
                     doorCtrl.isDoorExit = conn.localDoor.isDoorExit;
                 }
             }
         }
     }
 
-    // Hàm gọi sau khi toàn bộ các phòng trong Scene đã khởi tạo xong để map RoomNode từ ID
-    public void ResolveNeighbors(List<RoomNode> allRoomsInScene)
+    /// <summary>
+    /// Calculates the true physical center of the room based on its nested meshes, 
+    /// completely bypassing any inaccurate transform origin values of the parent folder.
+    /// </summary>
+    public Vector3 GetRoomCenter()
     {
-        resolvedNeighbors.Clear();
-        foreach (var conn in connections)
+        Vector3 sum = Vector3.zero;
+        int count = 0;
+
+        // Calculate the spatial average of all interior structures (e.g., floors, ceilings)
+        foreach (Transform child in transform)
         {
-            // Tìm RoomNode tương ứng với targetRoomId trong Scene
-            RoomNode foundNeighbor = allRoomsInScene.Find(r => r.roomId == conn.targetRoomId);
-            if (foundNeighbor != null && !resolvedNeighbors.ContainsKey(conn.targetRoomId))
-            {
-                resolvedNeighbors.Add(conn.targetRoomId, foundNeighbor);
-
-                // TỰ ĐỘNG TẠO LIÊN KẾT NGƯỢC (Bidirectional) nếu phòng hàng xóm chưa có kết nối về phòng này
-                bool hasReverse = false;
-                foreach (var revConn in foundNeighbor.connections)
-                {
-                    if (revConn.targetRoomId == this.roomId)
-                    {
-                        hasReverse = true;
-                        break;
-                    }
-                }
-
-                if (!hasReverse)
-                {
-                    RoomConnection autoRev = new RoomConnection
-                    {
-                        connectionName = $"Auto-Link back to Room {roomId}",
-                        targetRoomId = this.roomId,
-                        localDoor = conn.neighborDoor,    // Đổi chỗ: Cửa hàng xóm thành local
-                        neighborDoor = conn.localDoor,    // Đổi chỗ: Cửa local thành hàng xóm
-                        monsterPrefab = conn.monsterPrefab,
-                        monsterSpawnPoint = conn.monsterSpawnPoint
-                    };
-                    foundNeighbor.connections.Add(autoRev);
-                    foundNeighbor.resolvedNeighbors[this.roomId] = this;
-                }
-            }
+            sum += child.position;
+            count++;
         }
+        return count > 0 ? sum / count : transform.position;
+    }
+
+    /// <summary>
+    /// Editor Utility: Automatically establishes internal door configurations based on the scene hierarchy.
+    /// Replaces tedious manual drag-and-drop assignments in the Unity Inspector.
+    /// </summary>
+    [ContextMenu("Auto Setup Doors")]
+    public void AutoSetupDoors()
+    {
+        connections.Clear();
+
+        // Ensure the room exists within a properly structured parent grouping
+        if (transform.parent == null) return;
+
+        // 1. Scan for all sibling DoorControllers nested within the same parent folder
+        DoorController[] siblingDoors = transform.parent.GetComponentsInChildren<DoorController>();
+
+        foreach (DoorController door in siblingDoors)
+        {
+            RoomConnection newConn = new RoomConnection();
+            newConn.connectionName = door.gameObject.name;
+
+            newConn.localDoor = new DoorInfo();
+            newConn.localDoor.doorObject = door.gameObject;
+
+            // 2. Extract the associated TextMeshPro component embedded within the door's children
+            newConn.localDoor.doorDistanceText = door.GetComponentInChildren<TextMeshPro>();
+
+            newConn.localDoor.roomInDoor = this.gameObject;
+
+            connections.Add(newConn);
+        }
+
+        Debug.Log($"<color=green>SUCCESS: Auto-assigned {connections.Count} sibling doors to {gameObject.name}.</color>");
     }
 }

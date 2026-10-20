@@ -3,20 +3,27 @@
 public class DoorController : MonoBehaviour
 {
     [Header("Door References & Info")]
-    public RoomNode currentRoom;         // Phòng hiện tại chứa cánh cửa này
-    public int targetRoomId;             // ID phòng nối tiếp phía bên kia cửa
-    public bool isDoorExit = false;      // Cửa này có dẫn ra ngoài Exit không?
-    public bool isLocked = false;        // Cửa đã bị khóa theo quy tắc Josephus chưa?
+    public RoomNode currentRoom;
+
+    // Directly caches the destination room instead of searching by ID
+    [HideInInspector]
+    public RoomNode targetRoom;
+
+    public bool isDoorExit = false;
+    public bool isLocked = false;
 
     [Header("Interaction Settings")]
     public float openRotationAngle = 90f;
     private bool isOpen = false;
 
+    /// <summary>
+    /// Handles player interaction logic (opening, locking, or exit checking).
+    /// </summary>
     public void InteractWithDoor(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
     {
         if (isLocked)
         {
-            Debug.Log("Cánh cửa này đã bị khóa!");
+            Debug.Log("LOCKED: This door was sealed by the Josephus protocol.");
             return;
         }
 
@@ -30,45 +37,42 @@ public class DoorController : MonoBehaviour
         }
     }
 
-    void CheckExitDoorResult(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
+    private void CheckExitDoorResult(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
     {
         bool isCorrectExit = Random.value > 0.5f;
 
         if (isCorrectExit)
         {
-            Debug.Log("Thông báo: Người chơi chiến thắng!");
-            if (gameManager.audioVictory != null)
+            Debug.Log("VICTORY: Correct exit door selected.");
+            if (gameManager != null && gameManager.audioVictory != null)
             {
                 AudioSource.PlayClipAtPoint(gameManager.audioVictory, transform.position);
             }
         }
         else
         {
-            Debug.Log("Thông báo: Mở sai cửa Exit! Số lượng quái trong phòng tăng lên.");
+            Debug.Log("PENALTY: Wrong exit door! Monster spawn count increased.");
+            // Insert monster penalty logic here
         }
     }
 
-    void OpenDoorTransition(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
+    private void OpenDoorTransition(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
     {
         if (!isOpen)
         {
             isOpen = true;
             transform.Rotate(0, openRotationAngle, 0);
-            Debug.Log("Đã mở cửa. Người chơi tiến vào hành lang để sang phòng kế tiếp.");
+            Debug.Log("TRANSITION: Player enters the corridor to the next room.");
 
-            if (audioManager != null && gameManager.audioRemainingDoorsBase != null)
+            if (audioManager != null && gameManager != null && gameManager.audioRemainingDoorsBase != null)
             {
                 // audioManager.PlayCompoundAudio(...);
             }
 
-            // Tìm phòng đích dựa theo targetRoomId trong danh sách quản lý của GameManager
-            if (gameManager != null)
+            // Move the player logically to the cached target room
+            if (gameManager != null && targetRoom != null)
             {
-                RoomNode targetRoom = gameManager.allRoomsInMaze.Find(r => r.roomId == targetRoomId);
-                if (targetRoom != null)
-                {
-                    gameManager.OnPlayerEnterNewRoom(targetRoom);
-                }
+                gameManager.OnPlayerEnterNewRoom(targetRoom);
             }
         }
     }
