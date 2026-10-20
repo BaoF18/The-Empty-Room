@@ -496,6 +496,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.105
     localDoor:
@@ -1458,6 +1459,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.081
     localDoor:
@@ -10091,6 +10093,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.039
     localDoor:
@@ -10589,6 +10592,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.111
     localDoor:
@@ -12892,7 +12896,8 @@ MonoBehaviour:
   numberAudios: []
   audioRemainingDoorsBase: {fileID: 0}
   audioSystem: {fileID: 0}
-  currentRoom: {fileID: 0}
+  monsterManager: {fileID: 1786459303}
+  currentRoom: {fileID: 1353717622}
   allExitDoors: []
   allRoomsInMaze: []
 --- !u!4 &1002867056
@@ -15957,6 +15962,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.129
     localDoor:
@@ -16565,6 +16571,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.045
     localDoor:
@@ -17080,6 +17087,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.075
     localDoor:
@@ -17905,6 +17913,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.099
     localDoor:
@@ -18041,6 +18050,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.087
     localDoor:
@@ -18177,6 +18187,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.069
     localDoor:
@@ -18313,6 +18324,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.063
     localDoor:
@@ -18449,6 +18461,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.001
     localDoor:
@@ -18585,6 +18598,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 0
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.057
     localDoor:
@@ -19892,6 +19906,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.123
     localDoor:
@@ -20407,6 +20422,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.093
     localDoor:
@@ -21516,6 +21532,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.051
     localDoor:
@@ -21850,6 +21867,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.027
     localDoor:
@@ -23304,6 +23322,57 @@ MonoBehaviour:
   isDoorExit: 0
   isLocked: 0
   openRotationAngle: 90
+--- !u!1 &1786459301
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1786459302}
+  - component: {fileID: 1786459303}
+  m_Layer: 0
+  m_Name: MonsterManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1786459302
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1786459301}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -5.76441, y: 0, z: 3.23965}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1786459303
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1786459301}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 290d7a6f4146363468767ba1feaf8599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterLiveOrDieManager
+  gameManager: {fileID: 1002867055}
+  monsterPrefab: {fileID: 940531387050853915, guid: 07bba44fa226dc8488adef5a90502af4, type: 3}
+  initialMonsterCount: 3
+  activeMonsters:
+  - currentRoom: {fileID: 0}
+    physicalInstance: {fileID: 0}
+  cycleTime: 30
 --- !u!114 &1835125308
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24145,6 +24214,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.117
     localDoor:
@@ -24937,6 +25007,7 @@ MonoBehaviour:
   roomId: 0
   gridCoordinate: {x: 0, y: 0}
   isExitRoom: 1
+  hasMonster: 0
   connections:
   - connectionName: Cylinder.033
     localDoor:
@@ -27983,5 +28054,6 @@ SceneRoots:
   - {fileID: 1314917429}
   - {fileID: 1247119947}
   - {fileID: 1002867056}
+  - {fileID: 1786459302}
   - {fileID: 1979460288}
   - {fileID: 2113225775}

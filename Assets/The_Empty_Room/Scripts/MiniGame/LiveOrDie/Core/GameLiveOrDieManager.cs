@@ -21,6 +21,7 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     [Header("References")]
     public AudioLiveOrDieManager audioSystem;
+    public MonsterLiveOrDieManager monsterManager;
 
     [Header("Player State")]
     public RoomNode currentRoom;
@@ -37,6 +38,7 @@ public class GameLiveOrDieManager : MonoBehaviour
     private void Start()
     {
         InitializeMazeGrid();
+        InitializeMonstersManager();
 
         if (currentRoom != null)
         {
@@ -115,6 +117,13 @@ public class GameLiveOrDieManager : MonoBehaviour
             currentRoom = rooms[0];
         }
     }
+    public void InitializeMonstersManager()
+    {
+        if (monsterManager != null && currentRoom != null)
+        {
+            monsterManager.InitializeMonsters(allRoomsInMaze, currentRoom);
+        }
+    }
 
     private void HandlePlayerIdleTimer()
     {
@@ -164,20 +173,23 @@ public class GameLiveOrDieManager : MonoBehaviour
         currentRoom = newRoom;
         playerStayTimer = 0f;
         hasWarned10Sec = false;
-
+        //Reset 30s timer and force the enemies to move
+        if (monsterManager != null)
+        {
+            monsterManager.OnPlayerMovedRoom();
+        }
         UpdateBFSScreens();
     }
 
     /// <summary>
     /// Recalculates shortest paths to exits globally and updates UI text on all doors across the maze.
     /// </summary>
-    private void UpdateBFSScreens()
+    public void UpdateBFSScreens()
     {
         if (allRoomsInMaze == null || allRoomsInMaze.Count == 0) return;
 
         Dictionary<RoomNode, int> distances = PathfinderLiveOrDie.CalculateDistancesFromExits(allRoomsInMaze);
 
-        // GLOBAL UPDATE: Iterate through all rooms to ensure every door's UI text updates simultaneously
         foreach (var room in allRoomsInMaze)
         {
             foreach (var conn in room.connections)
@@ -190,25 +202,27 @@ public class GameLiveOrDieManager : MonoBehaviour
                     {
                         int dist = distances[targetRoom];
 
-                        // Directly connected to an exit room
                         if (dist == 0 || targetRoom.isExitRoom)
                         {
                             conn.localDoor.doorDistanceText.text = "EXIT";
                         }
-                        // Path is structurally blocked (e.g., by Josephus protocol)
                         else if (dist == -1)
                         {
                             conn.localDoor.doorDistanceText.text = "X";
                         }
-                        // Display standard distance step count
                         else
                         {
-                            conn.localDoor.doorDistanceText.text = dist.ToString();
+                            // Apply monster modifier: Subtract 1 if the target room currently houses a monster
+                            int displayDist = targetRoom.hasMonster ? dist - 1 : dist;
+
+                            // Prevent negative numbers on the UI if the distance was already 1
+                            displayDist = Mathf.Max(0, displayDist);
+
+                            conn.localDoor.doorDistanceText.text = displayDist.ToString();
                         }
                     }
                     else
                     {
-                        // Fallback state for unresolved paths
                         conn.localDoor.doorDistanceText.text = "-";
                     }
                 }
