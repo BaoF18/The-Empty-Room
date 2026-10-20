@@ -43,6 +43,10 @@ public class RoomNode : MonoBehaviour
     public Vector2Int gridCoordinate;
     public bool isExitRoom = false;
 
+    [Header("Runtime State")]
+    [HideInInspector]
+    public bool hasMonster = false; // Flag for BFS distance modifiers when a monster occupies this node
+
     [Header("Corridor Links")]
     public List<RoomConnection> connections = new List<RoomConnection>();
 
@@ -78,6 +82,16 @@ public class RoomNode : MonoBehaviour
             count++;
         }
         return count > 0 ? sum / count : transform.position;
+    }
+
+    /// <summary>
+    /// Locates the designated physical spawn point for the NavMesh monster.
+    /// Falls back to the room's root transform if a specific 'SpawnPoint' object is not found.
+    /// </summary>
+    public Transform GetRoomCenterTransform()
+    {
+        Transform explicitSpawnPoint = transform.Find("SpawnPoint");
+        return explicitSpawnPoint != null ? explicitSpawnPoint : this.transform;
     }
 
     /// <summary>
