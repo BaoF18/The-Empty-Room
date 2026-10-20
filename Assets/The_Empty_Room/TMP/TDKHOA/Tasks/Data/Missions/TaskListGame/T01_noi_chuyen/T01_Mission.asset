@@ -10,21 +10,20 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
-  m_Name: T05_Mission
+  m_Name: T01_Mission
   m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
-  id: urania_t05
-  activation: 1
-  requiredSignals:
-  - t04_completed
+  id: urania_t01
+  activation: 0
+  requiredSignals: []
   matchMode: 0
-  title: "M\u1EDF Tivi g\u1EA7n \u0111\xF3"
-  description: "Ng\u01B0\u1EDDi ch\u01A1i m\u1EDF tivi v\xE0 ph\u1EA3i ho\xE0n th\xE0nh
-    minigame \u201CKh\xF4i ph\u1EE5c D\u1EEF li\u1EC7u C\u1ED1t l\xF5i\u201D"
+  title: "N\xF3i chuy\u1EC7n v\u1EDBi Urania"
+  description: "\u0110\u1EBFn v\xE0 tr\xF2 chuy\u1EC7n v\u1EDBi Urania v\u1EC1 th\u1EBF
+    gi\u1EDBi"
   category: 0
-  sortOrder: 5
+  sortOrder: 0
   showInJournal: 1
   notifyWhenAvailable: 1
   completionMode: 0
   objectives:
-  - {fileID: 11400000, guid: e96d03962fc5481abfdaed544308e8ff, type: 2}
-  completionSignalId: t05_completed
+  - {fileID: 11400000, guid: d1c2ff3a11ce2cc4886c38098a1b9468, type: 2}
+  completionSignalId: t01_completed

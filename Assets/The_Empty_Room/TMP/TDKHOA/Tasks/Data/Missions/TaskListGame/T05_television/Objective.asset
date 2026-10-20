@@ -10,15 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
-  m_Name: T05_Objective
+  m_Name: Objective
   m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
   id: urania_t05_objective
-  title: "M\u1EDF chi\u1EBFc Tivi l\xEAn"
+  title: "M\u1EDF chi\u1EBFc Tivi l\xEAn v\xE0 hack c\xE1i terminal"
   description: 
   isOptional: 0
   conditionType: 0
   requiredItemId: 
-  completionSignals: []
+  completionSignals:
+  - t05_computer_hacked
   completionMatchMode: 0
   failSignals: []
   failMatchMode: 0
