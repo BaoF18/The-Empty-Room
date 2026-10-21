@@ -13,11 +13,15 @@ MonoBehaviour:
   m_Name: Mission_UraniaIntro
   m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
   id: urania_intro
+  activation: 1
+  requiredSignals:
+  - mission.completed.reach_next_level
+  - player.unskippable_next_level
+  matchMode: 1
   title: "Vi\u1EC7c Urania giao"
   description: "Urania nh\u1EDD ng\u01B0\u01A1i gi\xFAp m\u1ED9t vi\u1EC7c. C\xF4
     \u1EA5y kh\xF4ng n\xF3i r\xF5 l\xE0 g\xEC \u2014 ch\u1EC9 b\u1EA3o ng\u01B0\u01A1i
     \u0111\u1EBFn b\xE0n m\xE1y t\xEDnh tr\u01B0\u1EDBc."
-  icon: {fileID: 0}
   category: 0
   sortOrder: 0
   showInJournal: 1

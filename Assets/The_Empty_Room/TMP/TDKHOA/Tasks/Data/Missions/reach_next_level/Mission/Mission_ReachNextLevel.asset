@@ -13,9 +13,13 @@ MonoBehaviour:
   m_Name: Mission_ReachNextLevel
   m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
   id: reach_next_level
+  activation: 1
+  requiredSignals:
+  - dialogue.completed.urania_act1
+  - player.reached_next_level
+  matchMode: 0
   title: "\u0110i \u0111\u1EBFn t\u1EA7ng ti\u1EBFp theo"
   description: "T\u00ECm l\u1ED1i ra v\u00E0 sang t\u1EA7ng ti\u1EBFp theo."
-  icon: {fileID: 0}
   category: 0
   sortOrder: 0
   showInJournal: 1

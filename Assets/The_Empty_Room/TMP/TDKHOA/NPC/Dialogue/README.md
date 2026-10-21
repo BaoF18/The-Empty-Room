@@ -122,7 +122,7 @@ Next Node: Node_Memory
 
 Khi Kiệt chọn **Ai từng ở đây?**, hệ thống chuyển sang `Node_Memory`. Muốn tiếp tục phân nhánh, thêm Choices vào chính `Node_Memory` theo cách tương tự.
 
-Trên NPC trong scene, gắn **NPCInteraction → Starting Node** tới `OpeningNode` và **Dialogue UI** tới component `NPCDialogueUI` của scene.
+Trên NPC trong scene, thêm các asset vào **NPCInteraction → Conversations** theo đúng thứ tự chạy. Mỗi conversation tự cung cấp `OpeningNode`; gán **Dialogue UI** tới component `NPCDialogueUI` của scene.
 
 ## 5. Kịch bản hội thoại mẫu
 
@@ -295,7 +295,7 @@ Không thêm nút này vào Choices của từng node. UI tự hiển thị nó 
 - Node có Choices trống: Hiện lời NPC, sau đó chỉ còn Rời hội thoại
 - Choice có Next Node trống: Bấm choice đó sẽ kết thúc ngay
 
-Khi kết thúc, hệ thống đóng UI và khôi phục điều khiển người chơi. Mở lại hội thoại sẽ bắt đầu từ **Starting Node**.
+Khi kết thúc, hệ thống đóng UI và khôi phục điều khiển người chơi. Lần tương tác sau chọn conversation đầu tiên chưa hoàn tất theo thứ tự trong **Conversations**; sau khi đã phát trigger hoặc completion signal, dùng `RevisitNode` của conversation đó.
 
 ## 10. Tái sử dụng và quản lý asset
 
@@ -338,11 +338,11 @@ The Urania prefab starts at `OpeningNode`. The existing dialogue has been copied
 3. Create a **TER > NPC > Dialogue Node** asset. Assign the item to **Response Item** and optionally choose an **Emotion**.
 4. For each player option, reuse or create an Item Definition whose **Display Name** is the button label. Option items do not need a Story reference.
 5. Add elements to the node's **Choices**. Set each **Item** to the option-label item and **Next Node** to the response it should open. An empty Next Node ends the conversation immediately when clicked.
-6. Assign the opening node to **NPCInteraction > Starting Node** on the NPC. The scene instance still needs its **Dialogue UI** reference.
+6. Add the conversation asset to **NPCInteraction > Conversations** on the NPC in the desired sequence. The scene instance still needs its **Dialogue UI** reference.
 
 A node with no choices is a final response. The separate Leave button stays available after its text finishes appearing. Its label comes from **NPCDialogueUI > Exit Item** (the migrated prefab uses `LeaveOptionItem`). To add another level, add choices to any response node. Reusing the same option item with different Next Node references is supported.
 
-Nodes and items are shared definitions; the current conversation position lives on NPCInteraction and resets to Starting Node each time a conversation opens. No inventory pickup or item consumption is needed. Missing response text prevents opening that node; incomplete choices are omitted from the UI.
+Nodes and items are shared definitions; each conversation supplies its opening and revisit nodes. No inventory pickup or item consumption is needed. Missing response text prevents opening that node; incomplete choices are omitted from the UI.
 
 ## UI setup
 

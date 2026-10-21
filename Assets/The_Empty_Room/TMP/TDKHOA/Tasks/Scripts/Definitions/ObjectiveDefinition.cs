@@ -16,6 +16,10 @@ public class ObjectiveDefinition : ScriptableObject
     [SerializeField] private bool isOptional;
     [SerializeField] private ObjectiveConditionType conditionType = ObjectiveConditionType.Signal;
 
+
+    [Tooltip("Exact ItemDefinition.Id required when Condition Type is Inventory Contains.")]
+    [SerializeField] private string requiredItemId;
+
     [Header("Completion")]
     [SerializeField] private List<string> completionSignals = new();
     [SerializeField] private SignalMatchMode completionMatchMode = SignalMatchMode.Any;
@@ -29,6 +33,7 @@ public class ObjectiveDefinition : ScriptableObject
     public string Description => description;
     public bool IsOptional => isOptional;
     public ObjectiveConditionType ConditionType => conditionType;
+    public string RequiredItemId => requiredItemId;
     public IReadOnlyList<string> CompletionSignals => completionSignals;
     public SignalMatchMode CompletionMatchMode => completionMatchMode;
     public IReadOnlyList<string> FailSignals => failSignals;

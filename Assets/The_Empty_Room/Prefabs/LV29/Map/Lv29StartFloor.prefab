@@ -195,7 +195,6 @@ GameObject:
   - component: {fileID: 2080836550737100669}
   - component: {fileID: 6541375594131096617}
   - component: {fileID: 7966306157603661061}
-  - component: {fileID: 5785680356594492109}
   - component: {fileID: 8708933472870439881}
   m_Layer: 0
   m_Name: flashlightfbx
@@ -293,28 +292,6 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
---- !u!114 &5785680356594492109
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 794563470280059402}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PhotonUnityNetworking::Photon.Pun.PhotonView
-  ObservedComponentsFoldoutOpen: 1
-  Group: 0
-  prefixField: -1
-  Synchronization: 3
-  OwnershipTransfer: 0
-  observableSearch: 2
-  ObservedComponents: []
-  sceneViewId: 0
-  InstantiationId: 0
-  isRuntimeInstantiated: 0
 --- !u!65 &8708933472870439881
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -438,6 +415,7 @@ Transform:
   - {fileID: 3473138633903550046}
   - {fileID: 5058940398789285490}
   - {fileID: 1916348466245530774}
+  - {fileID: 3195179418692091397}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1624326494515481579
@@ -3024,7 +3002,6 @@ GameObject:
   - component: {fileID: 2896928886798879270}
   - component: {fileID: 165927586135079504}
   - component: {fileID: 1849654348307498493}
-  - component: {fileID: 2123124333297100241}
   m_Layer: 0
   m_Name: 0
   m_TagString: Untagged
@@ -3088,28 +3065,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 2.9726584, y: 1, z: 3.9873874}
   m_Center: {x: 0.3523702, y: 0, z: 0.026534352}
---- !u!114 &2123124333297100241
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9040231957357175210}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PhotonUnityNetworking::Photon.Pun.PhotonView
-  ObservedComponentsFoldoutOpen: 1
-  Group: 0
-  prefixField: -1
-  Synchronization: 3
-  OwnershipTransfer: 0
-  observableSearch: 2
-  ObservedComponents: []
-  sceneViewId: 0
-  InstantiationId: 0
-  isRuntimeInstantiated: 0
 --- !u!1 &9100891814086507488
 GameObject:
   m_ObjectHideFlags: 0
@@ -3188,6 +3143,68 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1001 &4935891925544772467
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2094874310931879615}
+    m_Modifications:
+    - target: {fileID: 2669375292274475317, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_Name
+      value: GoChess
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -1.3512708
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.00000015010482
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 1.2080878
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+--- !u!4 &3195179418692091397 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+  m_PrefabInstance: {fileID: 4935891925544772467}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &7885425506211397510
 PrefabInstance:
   m_ObjectHideFlags: 0

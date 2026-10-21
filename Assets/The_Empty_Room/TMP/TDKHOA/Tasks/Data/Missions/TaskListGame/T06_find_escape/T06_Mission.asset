@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: T06_Mission
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: escape_maze_t06
+  activation: 1
+  requiredSignals:
+  - t05_completed
+  matchMode: 0
+  title: "L\u1ED1i tho\xE1t"
+  description: "Trong m\xEA cung n\xE0y c\xF3 l\u1ED1i tho\xE1t"
+  category: 0
+  sortOrder: 6
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 0
+  objectives:
+  - {fileID: 11400000, guid: c3c88b602e457914f9f19f8dfbbeb8a7, type: 2}
+  completionSignalId: t06_completed

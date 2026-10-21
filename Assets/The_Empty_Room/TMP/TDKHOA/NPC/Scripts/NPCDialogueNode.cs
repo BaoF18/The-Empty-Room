@@ -44,10 +44,6 @@ namespace TER.TDKHOA.NPC
         // [SerializeField] private NPCDialogueEmotion emotion;
         [SerializeField] private NPCDialogueChoice[] choices = Array.Empty<NPCDialogueChoice>();
 
-        [Header("Mission Signal")]
-        [Tooltip("Raised when the player exits the conversation while this node is displayed.")]
-        [SerializeField] private MissionEventChannel missionEventChannel;
-        [SerializeField] private string signalOnExit;
 
         public NPCDialogueResponseDefinition Response => response;
         // public NPCDialogueEmotion Emotion => emotion;
@@ -56,10 +52,5 @@ namespace TER.TDKHOA.NPC
         public System.Collections.Generic.IReadOnlyList<NPCDialogueChoice> Choices => choices;
         public bool IsConfigured => response != null && response.IsConfigured;
 
-        public void RaiseExitSignal()
-        {
-            if (missionEventChannel != null && !string.IsNullOrWhiteSpace(signalOnExit))
-                missionEventChannel.Raise(signalOnExit);
-        }
     }
 }

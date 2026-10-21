@@ -7,7 +7,6 @@ public sealed class MissionManager : MonoBehaviour
     [Header("Data")]
     [SerializeField] private MissionCatalog catalog;
     [SerializeField] private MissionEventChannel eventChannel;
-    [SerializeField] private List<MissionUnlockRule> unlockRules = new();
 
     [Header("Debug")]
     [SerializeField] private bool logStateChanges = true;
@@ -45,6 +44,12 @@ public sealed class MissionManager : MonoBehaviour
     {
         ValidateData();
         BuildProgress();
+    }
+
+    void Start()
+    {
+        // Run after every scene component has had a chance to subscribe to
+        // mission events (ObjectiveManager, HUD, Journal, etc.).
         ProcessOnStartMissions();
     }
 
@@ -76,14 +81,18 @@ public sealed class MissionManager : MonoBehaviour
 
     private void ProcessOnStartMissions()
     {
-        foreach (var rule in unlockRules)
+        if (catalog == null || catalog.Missions == null)
+            return;
+
+        foreach (MissionDefinition definition in catalog.Missions)
         {
-            if (rule == null) continue;
-            if (rule.Activation != MissionActivation.OnStart) continue;
-            if (!_progress.TryGetValue(rule.MissionId, out var progress)) continue;
+            if (definition == null ||
+                definition.Activation != MissionActivation.OnStart)
+                continue;
+            if (!_progress.TryGetValue(definition.Id, out var progress)) continue;
             if (progress.State != MissionState.Locked) continue;
 
-            UnlockMission(progress, rule, signal: "on_start");
+            UnlockMission(progress, definition, signal: "on_start");
         }
     }
 
@@ -97,22 +106,20 @@ public sealed class MissionManager : MonoBehaviour
         if (eventChannel == null)
             Debug.LogWarning("[MissionManager] Event Channel is null.", this);
 
-        foreach (var rule in unlockRules)
+        foreach (MissionDefinition definition in catalog.Missions)
         {
-            if (rule == null) continue;
+            if (definition == null) continue;
 
-            if (string.IsNullOrEmpty(rule.MissionId))
+            if (string.IsNullOrEmpty(definition.Id))
             {
-                Debug.LogWarning($"[MissionManager] Rule '{rule.name}' has empty MissionId.", this);
+                Debug.LogWarning($"[MissionManager] Mission '{definition.name}' has empty Id.", this);
                 continue;
             }
 
-            if (catalog.FindById(rule.MissionId) == null)
-                Debug.LogError($"[MissionManager] Rule '{rule.name}' points to unknown mission '{rule.MissionId}'.", this);
-
-            if (rule.Activation != MissionActivation.OnStart &&
-                (rule.RequiredSignals == null || rule.RequiredSignals.Count == 0))
-                Debug.LogWarning($"[MissionManager] Rule '{rule.name}' has no signals but activation is not OnStart — it will never fire.", this);
+            if (definition.Activation != MissionActivation.OnStart &&
+                (definition.RequiredSignals == null ||
+                    definition.RequiredSignals.Count == 0))
+                Debug.LogWarning($"[MissionManager] Mission '{definition.Id}' has no required signals and is not OnStart — it will never unlock.", this);
         }
     }
 
@@ -132,26 +139,31 @@ public sealed class MissionManager : MonoBehaviour
 
     private void EvaluateRules()
     {
-        foreach (var rule in unlockRules)
-        {
-            if (rule == null) continue;
-            if (rule.Activation == MissionActivation.OnStart) continue;
-            if (!_progress.TryGetValue(rule.MissionId, out var progress)) continue;
-            if (progress.State != MissionState.Locked) continue;
-            if (!RuleSatisfied(rule)) continue;
+        if (catalog == null || catalog.Missions == null)
+            return;
 
-            UnlockMission(progress, rule, signal: ResolveTriggerSignal(rule));
+        foreach (MissionDefinition definition in catalog.Missions)
+        {
+            if (definition == null ||
+                definition.Activation == MissionActivation.OnStart)
+                continue;
+            if (!_progress.TryGetValue(definition.Id, out var progress)) continue;
+            if (progress.State != MissionState.Locked) continue;
+            if (!RuleSatisfied(definition)) continue;
+
+            UnlockMission(
+                progress, definition, signal: ResolveTriggerSignal(definition));
         }
     }
 
-    private bool RuleSatisfied(MissionUnlockRule rule)
+    private bool RuleSatisfied(MissionDefinition definition)
     {
-        var signals = rule.RequiredSignals;
+        var signals = definition.RequiredSignals;
 
         if (signals == null || signals.Count == 0)
             return false;
 
-        if (rule.MatchMode == SignalMatchMode.Any)
+        if (definition.MatchMode == SignalMatchMode.Any)
         {
             foreach (var s in signals)
                 if (!string.IsNullOrEmpty(s) && _receivedSignals.Contains(s))
@@ -165,9 +177,9 @@ public sealed class MissionManager : MonoBehaviour
         return true;
     }
 
-    private string ResolveTriggerSignal(MissionUnlockRule rule)
+    private string ResolveTriggerSignal(MissionDefinition definition)
     {
-        var signals = rule.RequiredSignals;
+        var signals = definition.RequiredSignals;
         if (signals == null) return string.Empty;
 
         foreach (var s in signals)
@@ -179,7 +191,8 @@ public sealed class MissionManager : MonoBehaviour
 
     // ---------- State transitions ----------
 
-    private void UnlockMission(MissionProgress progress, MissionUnlockRule rule, string signal)
+    private void UnlockMission(
+        MissionProgress progress, MissionDefinition definition, string signal)
     {
         progress.UnlockedAt = Time.time;
         progress.UnlockedBySignal = signal;
@@ -189,7 +202,8 @@ public sealed class MissionManager : MonoBehaviour
         bool shouldNotify = ShouldNotify(progress.MissionId);
         OnMissionUnlocked?.Invoke(progress, shouldNotify);
 
-        if (rule.Activation == MissionActivation.AutoActive)
+        if (definition.Activation == MissionActivation.AutoActive ||
+            definition.Activation == MissionActivation.OnStart)
             AcceptMission(progress.MissionId, MissionStateChangeReason.AutoActivated);
     }
 
@@ -216,7 +230,12 @@ public sealed class MissionManager : MonoBehaviour
 
         OnMissionCompleted?.Invoke(progress);
 
-        eventChannel?.Raise($"mission.completed.{missionId}");
+        MissionDefinition definition = GetDefinition(missionId);
+        string signalId = definition != null &&
+            !string.IsNullOrWhiteSpace(definition.CompletionSignalId)
+                ? definition.CompletionSignalId
+                : $"mission.completed.{missionId}";
+        eventChannel?.Raise(signalId);
     }
 
     public void FailMission(string missionId, string reason)
@@ -351,7 +370,7 @@ public sealed class MissionManager : MonoBehaviour
         return result;
     }
 
-    /// Trả về tất cả mission showInJournal, đã sắp xếp.
+    /// Trả về các mission đang Active và được cấu hình hiển thị trong Journal.
     public List<MissionProgress> GetJournalMissions()
     {
         var result = new List<MissionProgress>();
@@ -359,7 +378,7 @@ public sealed class MissionManager : MonoBehaviour
         {
             var def = GetDefinition(p.MissionId);
             if (def == null || !def.ShowInJournal) continue;
-            if (p.State == MissionState.Locked) continue;
+            if (p.State != MissionState.Active) continue;
             result.Add(p);
         }
 
