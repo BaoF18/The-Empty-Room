@@ -1,6 +1,7 @@
 using TER.Player.Core;
 using TER.Player.Input;
 using UnityEngine;
+using Unity.Netcode;
 
 namespace TER.TDKHOA.UI
 {
@@ -10,15 +11,20 @@ namespace TER.TDKHOA.UI
         [Tooltip("Kéo SettingPanel vào đây")]
         [SerializeField] private GameObject settingPanel;
 
+        /*
         [Header("Input References")]
         [Tooltip("Kéo Player chứa PlayerInputReader vào đây")]
         [SerializeField] private PlayerInputReader inputReader;
+        */
+
 
         [Tooltip("Kéo AudioPanel vào đây")]
         [SerializeField] private GameObject AudioPanel;
 
         [Tooltip("Kéo ControlPanel vào đây")]
         [SerializeField] private GameObject controlPanel;
+
+        private PlayerInputReader inputReader;
 
         private void Start()
         {
@@ -34,12 +40,44 @@ namespace TER.TDKHOA.UI
 
             if (controlPanel != null)
                 controlPanel.SetActive(false);
+
+            FindAndBindLocalPlayerInput();
+        }
+
+        private void FindAndBindLocalPlayerInput()
+        {
+            // Nếu đang chạy Multiplayer
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                var players = FindObjectsByType<PlayerInputReader>(FindObjectsSortMode.None);
+                foreach (var reader in players)
+                {
+                    var netObj = reader.GetComponent<NetworkObject>();
+                    // Chỉ bắt đúng input của nhân vật do mình sở hữu (IsOwner)
+                    if (netObj != null && netObj.IsOwner)
+                    {
+                        inputReader = reader;
+                        break;
+                    }
+                }
+            }
+            else // Nếu chơi Single-player (Offline) thì tìm bình thường
+            {
+                inputReader = FindFirstObjectByType<PlayerInputReader>();
+            }
+
+            // Đăng ký sự kiện sau khi đã tìm thấy inputReader
+            if (inputReader != null)
+            {
+                inputReader.OnMenuPressed += ToggleSettingPanel;
+            }
         }
 
         private void OnEnable()
         {
             if (inputReader != null)
             {
+                inputReader.OnMenuPressed -= ToggleSettingPanel; 
                 inputReader.OnMenuPressed += ToggleSettingPanel;
             }
         }
