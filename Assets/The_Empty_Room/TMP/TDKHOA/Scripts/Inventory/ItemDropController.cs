@@ -71,7 +71,7 @@ namespace TER.TDKHOA.Items
         private Coroutine dropRoutine;
 
         private TER.Player.Input.PlayerInputReader inputReader;
-
+        private TER.Player.Networking.PlayerNetworkSync netSync;
         public bool IsDropping { get; private set; }
         public bool HasReleased { get; private set; }
 
@@ -81,6 +81,7 @@ namespace TER.TDKHOA.Items
             toolbarUI = GetComponent<InventoryToolbarUI>();
             animator = GetComponentInChildren<Animator>();
             heldItems = GetComponent<HeldItemController>();
+            netSync = GetComponent<TER.Player.Networking.PlayerNetworkSync>();
 
             // If no drop point was assigned, use the player camera.
             if (dropPoint == null)
@@ -137,7 +138,8 @@ namespace TER.TDKHOA.Items
             int layer = animator != null && animator.runtimeAnimatorController != null
                 ? animator.GetLayerIndex("DropLayer") : -1;
             var movement = GetComponent<TER.TDKHOA.Gameplay.Modified_PlayerMovementController>();
-            bool crouching = movement != null && movement.IsCrouching;
+            var coreMovement = GetComponent<TER.Player.Core.PlayerMovementController>();
+            bool crouching = (movement != null && movement.IsCrouching) || (coreMovement != null && coreMovement.IsCrouching);
             int state = Animator.StringToHash(crouching
                 ? "DropLayer.DropItem_Crouching" : "DropLayer.DropItem_StandUp");
             if (layer < 0 || !animator.HasState(layer, state))
@@ -149,6 +151,10 @@ namespace TER.TDKHOA.Items
             {
                 Debug.LogWarning($"No drop prefab is configured for item '{inventory.SelectedItem.Id}'.", this);
                 return;
+            }
+            if (netSync != null && netSync.IsSpawned)
+            {
+                netSync.NotifyStartDropAnimation(crouching);
             }
 
             dropRoutine = StartCoroutine(AnimateDrop(layer, state, inventory.SelectedItem));
@@ -264,6 +270,11 @@ namespace TER.TDKHOA.Items
                 return false;
             }
 
+            if (netSync != null && netSync.IsSpawned)
+            {
+                netSync.NotifyItemDropped(removedItem.Id, dropPosition, pickupPrefab.transform.rotation);
+            }
+
             // Reveal the inventory UI after dropping.
             if (toolbarUI != null)
                 toolbarUI.ShowTemporarily();
@@ -331,6 +342,58 @@ namespace TER.TDKHOA.Items
 
             position = default;
             return false;
+        }
+
+        // --- 2 HÀM PHỤ DÀNH RIÊNG CHO ĐỒNG BỘ MẠNG ---
+        public void PlayRemoteDropAnimation(bool crouching)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+            int layer = animator.GetLayerIndex("DropLayer");
+            int state = Animator.StringToHash(crouching ? "DropLayer.DropItem_Crouching" : "DropLayer.DropItem_StandUp");
+            if (layer < 0 || !animator.HasState(layer, state)) return;
+
+            if (dropRoutine != null) StopCoroutine(dropRoutine);
+            dropRoutine = StartCoroutine(AnimateRemoteDropRoutine(layer, state));
+        }
+
+        private IEnumerator AnimateRemoteDropRoutine(int layer, int state)
+        {
+            IsDropping = true;
+            HasReleased = false;
+            animator.SetLayerWeight(layer, 1f);
+            animator.CrossFadeInFixedTime(state, 0.1f, layer, 0f);
+            float deadline = Time.unscaledTime + 1f;
+            while (animator.GetCurrentAnimatorStateInfo(layer).fullPathHash != state)
+            {
+                if (Time.unscaledTime >= deadline) { FinishDrop(layer); yield break; }
+                yield return null;
+            }
+            while (animator.GetCurrentAnimatorStateInfo(layer).fullPathHash == state)
+            {
+                var info = animator.GetCurrentAnimatorStateInfo(layer);
+                if (!HasReleased && info.normalizedTime >= releaseNormalizedTime) HasReleased = true;
+                if (info.normalizedTime >= 1f && !animator.IsInTransition(layer)) break;
+                yield return null;
+            }
+            FinishDrop(layer);
+        }
+
+        public void SpawnRemoteDroppedItem(string itemId, Vector3 dropPosition, Quaternion dropRotation)
+        {
+            for (int i = 0; i < dropMappings.Count; i++)
+            {
+                var m = dropMappings[i];
+                if (m != null && m.item != null && m.pickupPrefab != null && m.item.Id == itemId)
+                {
+                    GameObject obj = Instantiate(m.pickupPrefab, dropPosition, dropRotation);
+                    if (obj != null && heldItems != null)
+                    {
+                        var pickup = obj.GetComponent<TER.Items.ItemPickup>();
+                        if (pickup != null) heldItems.RegisterTemplate(pickup);
+                    }
+                    return;
+                }
+            }
         }
     }
 }

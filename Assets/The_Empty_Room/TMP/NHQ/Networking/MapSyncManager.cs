@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using TER.Player.Visibility;
 
 namespace TER.Generator
 {
@@ -12,14 +13,16 @@ namespace TER.Generator
         [Header("Kéo WorldGenerator vào đây")]
         [SerializeField] private WorldGenerator worldGenerator;
 
-        // Cờ đánh dấu để tránh việc Gen Map 2 lần
+        [Header("Tọa độ xuất phát trong Map")]
+        [SerializeField] private Vector3 mapSpawnCenter = new Vector3(5f, 0.1f, 5f);
+        [SerializeField] private float spawnSpacing = 1.5f;
+
         private bool hasTriggered = false;
 
         public override void OnNetworkSpawn()
         {
             if (IsServer)
             {
-                // Host đợi 0.5s rồi mới nhét Seed vào mạng để tránh kẹt tín hiệu
                 StartCoroutine(HostSetSeedDelay());
             }
 
@@ -58,44 +61,46 @@ namespace TER.Generator
             StartCoroutine(TriggerGenerationRoutine(syncedSeed));
         }
 
-        // --- LUỒNG CHẠY TUẦN TỰ TRÁNH LỖI MẠNG ---
         private IEnumerator TriggerGenerationRoutine(int syncedSeed)
         {
-            // 1. TẮT GIAO DIỆN SẢNH (UI)
-            // Lệnh (true) giúp tìm quét sâu cả những UI đang bị lấp hoặc khóa
-            var lobbyUI = FindObjectOfType<TER.UI.MultiplayerUIManager>(true);
+            // 1. Tắt giao diện Sảnh chờ (UI)
+            var lobbyUI = FindFirstObjectByType<TER.UI.MultiplayerUIManager>(FindObjectsInactive.Include);
             if (lobbyUI != null)
             {
                 lobbyUI.gameObject.SetActive(false);
             }
 
-            // 2. RA LỆNH ĐẺ MAP
+            // 2. Ra lệnh tạo Map
             if (worldGenerator != null)
             {
                 worldGenerator.StartGenerationWithSeed(syncedSeed);
             }
 
-            // 3. CHỜ 1 GIÂY ĐỂ ĐẢM BẢO NHÂN VẬT ĐÃ ĐƯỢC MẠNG BÊ SANG TỚI NƠI
+            // 3. Chờ 1 giây cho Map xây xong sàn nhà và mạng đồng bộ hết Player(Clone)
             yield return new WaitForSeconds(1.0f);
 
-            // 4. TÌM VÀ ĐÁNH THỨC CAMERA CỦA NHÂN VẬT
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.SpawnManager != null)
+            // 4. QUÉT TẤT CẢ PLAYER TRONG PHÒNG (CẢ MÌNH LẪN ĐỒNG ĐỘI)
+            var allPlayers = FindObjectsByType<PlayerVisibilityController>(FindObjectsSortMode.None);
+            foreach (var playerVis in allPlayers)
             {
-                var localPlayer = NetworkManager.Singleton.SpawnManager.GetLocalPlayerObject();
-                if (localPlayer != null)
-                {
-                    var visibility = localPlayer.GetComponent<TER.Player.Visibility.PlayerVisibilityController>();
-                    if (visibility != null)
-                    {
-                        visibility.SetLobbyState(false);
-                        Debug.Log("<color=green>[MapSyncManager] Đã bật Camera thành công!</color>");
-                    }
-                }
-                else
-                {
-                    Debug.LogWarning("[MapSyncManager] Vẫn chưa tìm thấy Player(Clone) do mạng quá chậm!");
-                }
+                if (playerVis == null) continue;
+
+                // Đưa tất cả nhân vật vào điểm xuất phát của Map (xếp cạnh nhau quanh tọa độ 5, 0.1, 5)
+                int playerIndex = (int)(playerVis.OwnerClientId % 4);
+                float offsetX = (playerIndex - 1.5f) * spawnSpacing;
+                Vector3 spawnPos = mapSpawnCenter + new Vector3(offsetX, 0f, 0f);
+
+                var cc = playerVis.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+
+                playerVis.transform.position = spawnPos;
+                playerVis.transform.rotation = Quaternion.identity;
+
+                // Tắt trạng thái Lobby cho TẤT CẢ nhân vật -> Bật Camera cho mình & Hiện Body cho đồng đội
+                playerVis.SetLobbyState(false);
             }
+
+            Debug.Log($"<color=green>[MapSyncManager] Đã kích hoạt và đồng bộ điểm xuất phát cho {allPlayers.Length} người chơi!</color>");
         }
     }
 }

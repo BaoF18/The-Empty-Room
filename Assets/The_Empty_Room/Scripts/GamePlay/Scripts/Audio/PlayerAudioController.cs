@@ -56,8 +56,9 @@ namespace TER.Player.Audio
         // ========================================================
         public void PlayFootstep()
         {
-            bool isIntendingToMove = inputReader != null && (Mathf.Abs(inputReader.MoveForward) > 0.05f || Mathf.Abs(inputReader.MoveRight) > 0.05f);
-            if (!isIntendingToMove) return;
+            bool isMovingLocally = inputReader != null && inputReader.enabled && (Mathf.Abs(inputReader.MoveForward) > 0.05f || Mathf.Abs(inputReader.MoveRight) > 0.05f);
+            bool isMovingRemotely = animator != null && animator.GetFloat("Speed") > 0.15f;
+            if (!isMovingLocally && !isMovingRemotely) return;
 
             Vector3 rayStart = transform.position + Vector3.up * 0.1f;
             if (!Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, rayDistance, groundMask)) return;

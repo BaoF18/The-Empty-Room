@@ -39,6 +39,8 @@ namespace TER.Items
         private float currentPingInterval;
         private float activeTimer = 0f;
 
+        private bool isRemote;
+
         private void Awake()
         {
             audioSource = GetComponent<AudioSource>();
@@ -116,6 +118,7 @@ namespace TER.Items
             }
         }
 
+        /*
         private void HandleInput()
         {
             if (Input.GetKeyDown(toggleKey))
@@ -150,6 +153,46 @@ namespace TER.Items
 
                     pingTimer = currentPingInterval;
                 }
+            }
+        }*/
+
+        private void HandleInput()
+        {
+            if (isRemote) return; // Bản sao của người khác không được tự đọc bàn phím của máy mình!
+
+            if (Input.GetKeyDown(toggleKey))
+            {
+                ApplyRadarState(!isActive);
+            }
+        }
+
+        private void ApplyRadarState(bool active)
+        {
+            isActive = active;
+
+            if (!isActive)
+            {
+                OnRadarSignalBroadcast?.Invoke(false, transform.position);
+                ResetUI();
+            }
+            else
+            {
+                if (radarText != null)
+                {
+                    radarText.text = "INIT...";
+                    radarText.color = Color.white;
+                }
+                activeTimer = 0f;
+                if (startRadarClip != null && audioSource != null)
+                {
+                    audioSource.pitch = 1f;
+                    audioSource.PlayOneShot(startRadarClip);
+                }
+                if (radarPulseObject != null)
+                {
+                    StartCoroutine(SpawnShockwaveEffect());
+                }
+                pingTimer = currentPingInterval;
             }
         }
 
@@ -276,6 +319,25 @@ namespace TER.Items
             }
 
             radarPulseObject.SetActive(false);
+        }
+
+        public void SetRemoteMode(bool remote)
+        {
+            isRemote = remote;
+            if (audioSource != null)
+            {
+                // Nếu là máy mình thì nghe 2D (0f), nếu là Radar trên tay bạn bè thì phát âm thanh 3D (1f)!
+                audioSource.spatialBlend = remote ? 1f : 0f;
+                audioSource.maxDistance = 20f;
+                audioSource.rolloffMode = AudioRolloffMode.Linear;
+            }
+        }
+
+        public void SetRemoteRadar(bool active)
+        {
+            isRemote = true;
+            if (isActive == active) return;
+            ApplyRadarState(active);
         }
     }
 }

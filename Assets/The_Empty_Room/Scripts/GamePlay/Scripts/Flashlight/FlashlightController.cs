@@ -44,6 +44,7 @@ namespace TER.Flashlight
         private TER.TDKHOA.Items.Inventory hotbar;
         private bool isOn;
         private float charge;
+        private bool isRemote;
 
         public bool IsOn => isOn && HasCharge && IsAllowedToShine;
         public bool HasCharge => charge > 0.01f;
@@ -89,13 +90,19 @@ namespace TER.Flashlight
 
             RefreshHud();
         }
-
+        /*
         private void OnEnable()
         {
             Local = this;
 
             if (inputReader != null)
                 inputReader.OnFlashlightTogglePressed += Toggle;
+        }*/
+
+        private void OnEnable()
+        {
+            if (!isRemote) Local = this;
+            if (inputReader != null) inputReader.OnFlashlightTogglePressed += Toggle;
         }
 
         private void OnDisable()
@@ -109,6 +116,8 @@ namespace TER.Flashlight
 
         private void Update()
         {
+            if (isRemote) return;
+
             if (isOn && (!IsAllowedToShine || !HasCharge))
                 SetOn(false);
 
@@ -271,6 +280,21 @@ namespace TER.Flashlight
             rect.anchorMax = new Vector2(0.98f, 0.1f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
+        }
+
+        public void SetRemoteMode(bool remote)
+        {
+            isRemote = remote;
+            if (isRemote && hudRoot != null) hudRoot.SetActive(false);
+        }
+
+        public void SetRemoteFlashlight(bool on)
+        {
+            isRemote = true;
+            if (isOn == on) return;
+            isOn = on;
+            SetBeamEnabled(isOn);
+            if (sfxSource != null && clickClip != null) sfxSource.PlayOneShot(clickClip);
         }
     }
 }

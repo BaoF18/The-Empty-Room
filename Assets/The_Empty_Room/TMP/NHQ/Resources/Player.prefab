@@ -1279,6 +1279,7 @@ GameObject:
   - component: {fileID: 304970001680122974}
   - component: {fileID: 2053853807104104995}
   - component: {fileID: 440892264867783055}
+  - component: {fileID: 5962415402690477757}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1530,7 +1531,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  view: {fileID: 0}
+  view: {fileID: 5038544124642374857}
 --- !u!114 &7398050508592806946
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1641,8 +1642,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9daae84ded445958986912aa5dcebc3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.HeldItemController
-  holdPoint: {fileID: 0}
-  radarHoldPoint: {fileID: 0}
+  holdPoint: {fileID: 8365029613591448773}
+  radarHoldPoint: {fileID: 4242926857844543234}
   radarItemId: R1
   localPosition: {x: 0, y: 0, z: 0}
   localRotation: {x: 168.64, y: 0, z: 0}
@@ -1659,7 +1660,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7775170450674405404}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4c19afe1c9d743b79794aa21aab03fa7, type: 3}
   m_Name: 
@@ -1939,11 +1940,26 @@ MonoBehaviour:
   playerCamera: {fileID: 1217101594705220889}
   audioListener: {fileID: 1059291703245961170}
   controlScripts:
-  - {fileID: 8316961808925446255}
+  - {fileID: 0}
   - {fileID: 1136679752856150100}
   - {fileID: 5899101142704102848}
   - {fileID: 3882321772811750909}
   isInLobby: 0
+--- !u!114 &5962415402690477757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28b811ce8d3042d4dadf90027dd06982, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Networking.PlayerNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  syncInterval: 0.05
+  remoteLerpSpeed: 15
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0

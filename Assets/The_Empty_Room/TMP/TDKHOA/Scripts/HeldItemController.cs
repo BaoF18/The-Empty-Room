@@ -41,6 +41,16 @@ namespace TER.TDKHOA.Items
         private Transform cameraTransform;
         private string displayedItemId;
 
+        private bool isRemoteControlled = false;
+        private string remoteItemId = string.Empty;
+
+        public string DisplayedItemId => displayedItemId ?? string.Empty;
+        public void SetRemoteHeldItem(string itemId)
+        {
+            isRemoteControlled = true;
+            remoteItemId = itemId ?? string.Empty;
+        }
+
         public Transform HoldPoint => holdPoint;
         public Transform GripTarget => gripTarget;
         public Transform ArmTarget => armTarget;
@@ -147,7 +157,10 @@ namespace TER.TDKHOA.Items
             if (!pickingUp && !IsDropping && selectedId != displayedItemId)
                 Show(selectedId);*/
 
-            string selectedId = inventory != null && inventory.SelectedItem != null ? inventory.SelectedItem.Id : string.Empty;
+            string selectedId = isRemoteControlled
+                ? remoteItemId
+                : (inventory != null && inventory.SelectedItem != null ? inventory.SelectedItem.Id : string.Empty);
+
             if (!pickingUp && !IsDropping && selectedId != displayedItemId)
                 Show(selectedId);
 
@@ -172,6 +185,8 @@ namespace TER.TDKHOA.Items
         private void LateUpdate()
         {
             // BỔ SUNG: Thêm cameraTransform và armAnchor vào lệnh chặn lỗi
+            if (armTarget == null || cameraTransform == null || armAnchor == null) EnsureArmTarget();
+
             if (holdPoint == null || armTarget == null || cameraTransform == null || armAnchor == null)
                 return;
 
@@ -267,7 +282,8 @@ namespace TER.TDKHOA.Items
         private void EnsureArmTarget()
         {
             Animator animator = GetComponentInChildren<Animator>();
-            Camera playerCamera = Camera.main; 
+            Camera playerCamera = GetComponentInChildren<Camera>(true);
+            if (playerCamera == null) playerCamera = Camera.main;
 
             armAnchor = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
             cameraTransform = playerCamera != null ? playerCamera.transform : null;
@@ -296,6 +312,11 @@ namespace TER.TDKHOA.Items
 
             if (string.IsNullOrEmpty(itemId) || targetHoldPoint == null)
                 return;
+
+            if (!templates.ContainsKey(itemId) || templates[itemId] == null)
+            {
+                BuildTemplateCatalog();
+            }
 
             if (!templates.TryGetValue(itemId, out GameObject template) || template == null)
             {

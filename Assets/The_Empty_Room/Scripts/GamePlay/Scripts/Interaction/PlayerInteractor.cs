@@ -22,6 +22,7 @@ namespace TER.Interaction
         private StoryInspectUI inspectUi;
         private InteractionContext context;
         private IInteractable current;
+        private TER.Player.Networking.PlayerNetworkSync netSync;
 
         private void Awake()
         {
@@ -30,6 +31,7 @@ namespace TER.Interaction
             flags = GetComponent<GameFlagStore>();
             promptUi = GetComponent<InteractionPromptUI>();
             inspectUi = GetComponent<StoryInspectUI>();
+            netSync = GetComponent<TER.Player.Networking.PlayerNetworkSync>();
 
             subtitleUi = StoryFeedback.EnsureUi(gameObject);
             if (inspectUi == null)
@@ -64,6 +66,12 @@ namespace TER.Interaction
 
         private void Update()
         {
+            if (view == null)
+            {
+                Camera cam = GetComponentInChildren<Camera>();
+                if (cam != null) view = cam.transform;
+            }
+
             if (PlayerInteractionLock.IsBusy)
             {
                 current = null;
@@ -96,7 +104,21 @@ namespace TER.Interaction
 
             if (current != null && current.CanInteract(context))
             {
-                current.Interact(context);
+                ItemPickup pickupTarget = (current as Component)?.GetComponentInParent<ItemPickup>();
+                Vector3 pickupPos = pickupTarget != null ? pickupTarget.transform.position : Vector3.zero;
+                string pickupItemId = pickupTarget != null && pickupTarget.Item != null ? pickupTarget.Item.Id : string.Empty;
+                int countBefore = inventory != null ? inventory.Items.Count : 0;
+
+                current.Interact(context); // <-- LỆNH GỐC GIỮ NGUYÊN
+
+                if (!string.IsNullOrEmpty(pickupItemId) && netSync != null && netSync.IsSpawned)
+                {
+                    int countAfter = inventory != null ? inventory.Items.Count : 0;
+                    if (countAfter > countBefore || pickupTarget == null || !pickupTarget.gameObject.activeInHierarchy)
+                    {
+                        netSync.NotifyItemPickedUp(pickupItemId, pickupPos);
+                    }
+                }
                 return;
             }
 

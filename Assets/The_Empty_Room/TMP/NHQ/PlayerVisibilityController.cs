@@ -14,7 +14,6 @@ namespace TER.Player.Visibility
         [SerializeField] private AudioListener audioListener;
 
         [Header("Các Script điều khiển (Tắt ở Sảnh & Tắt ở máy người khác)")]
-        [Tooltip("Kéo PlayerInputReader, PlayerMovementController, PlayerCameraController, PlayerAnimationController vào đây")]
         [SerializeField] private List<MonoBehaviour> controlScripts = new List<MonoBehaviour>();
 
         [Header("Trạng thái Game")]
@@ -30,7 +29,9 @@ namespace TER.Player.Visibility
 
         public override void OnNetworkSpawn()
         {
-            isInLobby = true;
+            string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            isInLobby = (sceneName == "Home" || sceneName == "Multiplayer");
+
             ApplyVisibility();
 
             if (isInLobby)
@@ -67,7 +68,7 @@ namespace TER.Player.Visibility
             if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>(true);
             if (audioListener == null) audioListener = GetComponentInChildren<AudioListener>(true);
 
-            // 1. XỬ LÝ BODY MESH
+            // 1. XỬ LÝ BODY MESH (Ở sảnh hiện hết; Vào trận thì ẩn đầu/thân của mình, hiện full người của đồng đội)
             foreach (Renderer part in bodyPartsToHide)
             {
                 if (part != null)
@@ -78,6 +79,8 @@ namespace TER.Player.Visibility
             }
 
             // 2. XỬ LÝ CAMERA & AUDIO
+            // QUAN TRỌNG: Phải bật GameObject chứa Camera cho cả đồng đội (nhưng tắt Component Camera và AudioListener)
+            // để xương cánh tay (HeldItemController) và Đèn pin của đồng đội có thể xoay theo hướng nhìn!
             if (isInLobby)
             {
                 if (playerCamera != null)
@@ -91,32 +94,45 @@ namespace TER.Player.Visibility
             {
                 if (playerCamera != null)
                 {
-                    if (isLocal) playerCamera.gameObject.SetActive(true);
+                    playerCamera.gameObject.SetActive(true);
                     playerCamera.enabled = isLocal;
                 }
                 if (audioListener != null) audioListener.enabled = isLocal;
             }
 
-            // 3. XỬ LÝ SCRIPT ĐIỀU KHIỂN & CHARACTER CONTROLLER
-            // Chỉ bật điều khiển khi: ĐÃ VÀO MAP (!isInLobby) VÀ LÀ NHÂN VẬT CỦA MÌNH (isLocal)
+            // 3. XỬ LÝ SCRIPT ĐIỀU KHIỂN & CÁCH LY SCRIPT CÁ NHÂN
             bool canControl = !isInLobby && isLocal;
 
             foreach (MonoBehaviour script in controlScripts)
             {
-                if (script != null)
-                {
-                    script.enabled = canControl;
-                }
+                if (script != null) script.enabled = canControl;
             }
+
+            //ToggleComponent<TER.Player.Input.PlayerInputReader>(canControl);
+            ToggleComponent<TER.Player.Core.PlayerMovementController>(canControl);
+            ToggleComponent<TER.Player.Core.PlayerCameraController>(canControl);
+            ToggleComponent<TER.Player.Animation.PlayerAnimationController>(canControl);
+            ToggleComponent<TER.Interaction.PlayerInteractor>(canControl);
+            ToggleComponent<TER.Interaction.InteractionPromptUI>(canControl);
+            ToggleComponent<TER.Story.StoryInspectUI>(canControl);
+            ToggleComponent<TER.Puzzles.PuzzleSession>(canControl);
+            ToggleComponent<TER.TDKHOA.Items.InventoryToolbarUI>(canControl);
+            ToggleComponent<TER.TDKHOA.Items.ItemDropController>(canControl);
+            ToggleComponent<TER.PlayerSystems.SensoryDevice>(canControl);
+
+            var flashlight = GetComponent<TER.Flashlight.FlashlightController>();
+            if (flashlight != null) flashlight.SetRemoteMode(!isLocal);
+
+            var radar = GetComponent<TER.Items.RadarSystem>();
+            if (radar != null) radar.SetRemoteMode(!isLocal);
 
             var cc = GetComponent<CharacterController>();
             if (cc != null)
             {
-                // Ở sảnh vẫn bật CC để đứng trên sàn, vào Map chỉ bật cho nhân vật của mình
                 cc.enabled = isInLobby || isLocal;
             }
 
-            // 4. XỬ LÝ CON TRỎ CHUỘT (CHỈ ÁP DỤNG CHO MÁY CỦA MÌNH)
+            // 4. XỬ LÝ CON TRỎ CHUỘT
             if (isLocal)
             {
                 if (isInLobby)
@@ -130,6 +146,12 @@ namespace TER.Player.Visibility
                     Cursor.visible = false;
                 }
             }
+        }
+
+        private void ToggleComponent<T>(bool state) where T : MonoBehaviour
+        {
+            T comp = GetComponent<T>();
+            if (comp != null) comp.enabled = state;
         }
     }
 }
