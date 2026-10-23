@@ -14,6 +14,7 @@ namespace TER.Items
 
         
         [Header("Pickup")]
+        public Sprite Icon;
         public SubtitleSequenceDefinition PickupSubtitle;
 
     }

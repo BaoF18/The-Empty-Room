@@ -19,6 +19,7 @@ namespace TER.Player.Core
             Require<Inventory>(player);
             Require<GameFlagStore>(player);
             Require<InteractionPromptUI>(player);
+            Require<LootGlanceUI>(player);
             Require<StoryInspectUI>(player);
             Require<StorySubtitleUI>(player);
             Require<FlashlightController>(player);

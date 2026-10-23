@@ -18,6 +18,7 @@ namespace TER.Interaction
         private Inventory inventory;
         private GameFlagStore flags;
         private InteractionPromptUI promptUi;
+        private LootGlanceUI lootGlance;
         private StorySubtitleUI subtitleUi;
         private StoryInspectUI inspectUi;
         private InteractionContext context;
@@ -29,6 +30,9 @@ namespace TER.Interaction
             inventory = GetComponent<Inventory>();
             flags = GetComponent<GameFlagStore>();
             promptUi = GetComponent<InteractionPromptUI>();
+            lootGlance = GetComponent<LootGlanceUI>();
+            if (lootGlance == null)
+                lootGlance = gameObject.AddComponent<LootGlanceUI>();
             inspectUi = GetComponent<StoryInspectUI>();
 
             subtitleUi = StoryFeedback.EnsureUi(gameObject);
@@ -68,6 +72,7 @@ namespace TER.Interaction
             {
                 current = null;
                 promptUi?.Hide();
+                lootGlance?.Hide();
                 return;
             }
 
@@ -75,11 +80,22 @@ namespace TER.Interaction
             {
                 current = null;
                 promptUi?.Hide();
+                lootGlance?.Hide();
                 return;
             }
 
-            current = FindInteractable();
+            current = FindInteractable(out Vector3 glancePoint);
 
+            ItemPickup pickup = current as ItemPickup;
+            if (pickup != null && pickup.CanInteract(context))
+            {
+                promptUi?.Hide();
+                Camera camera = GlanceCamera();
+                lootGlance?.Show(pickup.Item, glancePoint, camera);
+                return;
+            }
+
+            lootGlance?.Hide();
             if (current != null && current.CanInteract(context))
                 promptUi?.Show(current.Prompt);
             else
@@ -113,8 +129,9 @@ namespace TER.Interaction
             inspectUi?.Open(selected.Story);
         }
 
-        private IInteractable FindInteractable()
+        private IInteractable FindInteractable(out Vector3 point)
         {
+            point = Vector3.zero;
             if (view == null)
                 return null;
 
@@ -137,11 +154,26 @@ namespace TER.Interaction
                     continue;
 
                 IInteractable interactable = collider.GetComponentInParent<IInteractable>();
-                if (interactable != null)
-                    return interactable;
+                if (interactable == null)
+                    continue;
+
+                point = hits[i].point;
+                return interactable;
             }
 
             return null;
+        }
+
+        private Camera GlanceCamera()
+        {
+            if (view != null)
+            {
+                Camera onView = view.GetComponent<Camera>();
+                if (onView != null)
+                    return onView;
+            }
+
+            return Camera.main;
         }
     }
 }
