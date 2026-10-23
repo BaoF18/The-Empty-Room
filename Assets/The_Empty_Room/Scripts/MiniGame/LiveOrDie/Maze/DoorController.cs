@@ -1,79 +1,193 @@
-﻿using UnityEngine;
+﻿using System.Collections;
+using UnityEngine;
+using TER.Interaction;
+using TER.Doors;
 
-public class DoorController : MonoBehaviour
+/// <summary>
+/// Handles the logical progression of the Live or Die maze.
+/// Independently manages physical closing animations to avoid modifying teammate's scripts.
+/// </summary>
+public class DoorController : MonoBehaviour, IInteractable
 {
     [Header("Door References & Info")]
     public RoomNode currentRoom;
 
-    // Directly caches the destination room instead of searching by ID
     [HideInInspector]
     public RoomNode targetRoom;
 
     public bool isDoorExit = false;
     public bool isLocked = false;
+    private bool isLogicallyOpen = false;
 
-    [Header("Interaction Settings")]
-    public float openRotationAngle = 90f;
-    private bool isOpen = false;
+    [Header("Physical Door Settings")]
+    [Tooltip("Duration of the custom door closing animation.")]
+    public float closeDuration = 0.8f;
 
-    /// <summary>
-    /// Handles player interaction logic (opening, locking, or exit checking).
-    /// </summary>
-    public void InteractWithDoor(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
+    // Cached references for independent physical manipulation
+    private Quaternion closedRotation;
+    private Collider blockingCollider;
+    private DoorInteractable physicalDoor;
+    private GameLiveOrDieManager gameManager;
+
+    private void Awake()
     {
-        if (isLocked)
-        {
-            Debug.Log("LOCKED: This door was sealed by the Josephus protocol.");
-            return;
-        }
+        physicalDoor = GetComponent<DoorInteractable>();
+        blockingCollider = GetComponent<Collider>();
+        gameManager = Object.FindFirstObjectByType<GameLiveOrDieManager>();
 
-        if (isDoorExit)
+        // Cache the initial rotation so we know exactly where to return when closing
+        closedRotation = transform.rotation;
+    }
+
+    // =========================================================================
+    // IINTERACTABLE IMPLEMENTATION (Input System Integration)
+    // =========================================================================
+
+    // Trỏ thẳng (Proxy) sang script vật lý để lấy dòng chữ "Nhấn E — Mở cửa"
+    public string Prompt
+    {
+        get
         {
-            CheckExitDoorResult(gameManager, audioManager);
-        }
-        else
-        {
-            OpenDoorTransition(gameManager, audioManager);
+            return physicalDoor != null ? physicalDoor.Prompt : string.Empty;
         }
     }
 
-    private void CheckExitDoorResult(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
+    public bool CanInteract(InteractionContext context)
+    {
+        return !isLogicallyOpen && !isLocked;
+    }
+
+    public void Interact(InteractionContext context)
+    {
+        // 1. Chạy logic chuyển phòng, đóng sập cửa cũ, kích hoạt quái vật...
+        ExecuteDoorLogicalTransition();
+
+        // 2. Kích hoạt script của đồng đội để nó chạy animation xoay 90 độ
+        if (physicalDoor != null)
+        {
+            physicalDoor.Interact(context);
+        }
+    }
+    // =========================================================================
+
+
+    /// <summary>
+    /// Triggers the Josephus penalty protocol. Syncs the locked state 
+    /// with the physical door script to update the UI prompt automatically.
+    /// </summary>
+    public void LockByJosephus()
+    {
+        isLocked = true;
+
+        if (physicalDoor != null)
+        {
+            physicalDoor.Locked = true;
+        }
+
+        Debug.Log($"<color=yellow>LOCKED: {gameObject.name} was sealed by the Josephus protocol.</color>");
+    }
+
+    private void ExecuteDoorLogicalTransition()
+    {
+        if (isLocked || isLogicallyOpen) return;
+
+        if (isDoorExit)
+        {
+            CheckExitDoorResult();
+        }
+        else
+        {
+            OpenDoorTransition();
+        }
+    }
+
+    private void CheckExitDoorResult()
     {
         bool isCorrectExit = Random.value > 0.5f;
 
         if (isCorrectExit)
         {
-            Debug.Log("VICTORY: Correct exit door selected.");
-            if (gameManager != null && gameManager.audioVictory != null)
-            {
-                AudioSource.PlayClipAtPoint(gameManager.audioVictory, transform.position);
-            }
+            Debug.Log("<color=green>VICTORY: Correct exit door selected!</color>");
+            // TODO: Trigger Victory Sequence
         }
         else
         {
-            Debug.Log("PENALTY: Wrong exit door! Monster spawn count increased.");
-            // Insert monster penalty logic here
+            Debug.Log("<color=red>PENALTY: Wrong exit door! Monster spawns dynamically.</color>");
+
+            if (gameManager != null && gameManager.monsterManager != null)
+            {
+                gameManager.monsterManager.TriggerPenaltySpawn();
+            }
         }
     }
 
-    private void OpenDoorTransition(GameLiveOrDieManager gameManager, AudioLiveOrDieManager audioManager)
+    /// <summary>
+    /// Handles the logical transition when a door is opened.
+    /// Distinguishes between a player leaving their current room vs entering a new one.
+    /// </summary>
+    private void OpenDoorTransition()
     {
-        if (!isOpen)
+        isLogicallyOpen = true;
+
+        if (gameManager == null) return;
+
+        // CHECK: Is the player opening this door from the INSIDE (leaving) or OUTSIDE (entering)?
+        if (gameManager.currentRoom == this.currentRoom)
         {
-            isOpen = true;
-            transform.Rotate(0, openRotationAngle, 0);
-            Debug.Log("TRANSITION: Player enters the corridor to the next room.");
-
-            if (audioManager != null && gameManager != null && gameManager.audioRemainingDoorsBase != null)
-            {
-                // audioManager.PlayCompoundAudio(...);
-            }
-
-            // Move the player logically to the cached target room
-            if (gameManager != null && targetRoom != null)
-            {
-                gameManager.OnPlayerEnterNewRoom(targetRoom);
-            }
+            // ACTION: Player is leaving the current room and entering the corridor.
+            // Do NOT trigger the room transition or reset the 30s timer yet.
+            Debug.Log($"<color=white>TRANSITION: Player opened door to leave {currentRoom.gameObject.name} into the corridor.</color>");
         }
+        else
+        {
+            // ACTION: Player crossed the corridor and is opening the door to the NEXT room.
+            // Officially trigger the room transition and apply survival rules.
+            Debug.Log($"<color=green>TRANSITION: Player successfully entered new room: {currentRoom.gameObject.name}.</color>");
+            gameManager.OnPlayerEnterNewRoom(this.currentRoom);
+        }
+    }
+
+
+    /// <summary>
+    /// Resets the logical state, locks the door to prevent backtracking, 
+    /// and safely triggers an independent physical closing routine.
+    /// </summary>
+    public void CloseDoorLogic()
+    {
+        if (isLogicallyOpen)
+        {
+            isLogicallyOpen = false;
+            isLocked = true; // Permanently seal the door behind the player
+
+            StartCoroutine(CloseRoutine());
+            Debug.Log($"<color=white>DOOR: {gameObject.name} physically sealed and locked behind player.</color>");
+        }
+    }
+
+    /// <summary>
+    /// Smoothly rotates the door back to its initial cached state and re-enables navigation blockers.
+    /// </summary>
+    private IEnumerator CloseRoutine()
+    {
+        // Re-enable the physical collider to block NavMesh agents and the player
+        if (blockingCollider != null)
+        {
+            blockingCollider.enabled = true;
+        }
+
+        Quaternion startRotation = transform.rotation;
+        float elapsed = 0f;
+        float duration = Mathf.Max(0.01f, closeDuration);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            transform.rotation = Quaternion.Slerp(startRotation, closedRotation, t);
+            yield return null;
+        }
+
+        // Snap to exact closed rotation to prevent floating point inaccuracies
+        transform.rotation = closedRotation;
     }
 }

@@ -32,7 +32,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
     private void Update()
     {
         if (gameManager == null || gameManager.currentRoom == null) return;
-
+        if (gameManager != null && !gameManager.isGameActive) return;
         HandleMonsterCycle();
     }
 
@@ -92,9 +92,9 @@ public class MonsterLiveOrDieManager : MonoBehaviour
 
         ExecuteMonsterMovement();
     }
-
     /// <summary>
-    /// Calculates the next valid room for each monster based on the current behavioral rules.
+    /// Calculates the next valid room. Shifts from random roaming to aggressive pathfinding 
+    /// if the player lingers. Includes an ambush check if the player steps into an occupied room.
     /// </summary>
     private void ExecuteMonsterMovement()
     {
@@ -103,24 +103,51 @@ public class MonsterLiveOrDieManager : MonoBehaviour
 
         foreach (var monster in activeMonsters)
         {
+            // NEW: AMBUSH LOGIC
+            // If the player walks into a room where a monster is currently waiting,
+            // the monster SKIPS its movement turn and instantly materializes to attack.
+            if (monster.currentRoom == playerRoom)
+            {
+                monster.currentRoom.hasMonster = true;
+                occupiedRooms.Add(monster.currentRoom);
+                UpdatePhysicalMonsterInstance(monster, playerRoom);
+                continue; // Skip the rest of the movement logic for this monster
+            }
+
+            // Normal movement logic
             if (monster.currentRoom != null) monster.currentRoom.hasMonster = false;
 
             List<RoomNode> potentialTargets = new List<RoomNode>();
 
-            foreach (var conn in monster.currentRoom.connections)
+            // CHẾ ĐỘ TRUY SÁT: Người chơi chần chừ quá 60s
+            if (isPlayerLingering)
             {
-                RoomNode neighbor = conn.connectedRoom;
-                if (neighbor == null) continue;
-
-                // Rule 1: Cannot enter player room during the first 30s cycle
-                if (!isPlayerLingering && neighbor == playerRoom) continue;
-
-                // Rule 2: Monsters cannot occupy the same room
-                if (occupiedRooms.Contains(neighbor)) continue;
-
-                potentialTargets.Add(neighbor);
+                RoomNode huntStep = GetNextStepTowardsPlayer(monster.currentRoom, playerRoom, occupiedRooms);
+                if (huntStep != null)
+                {
+                    potentialTargets.Add(huntStep);
+                }
             }
 
+            // CHẾ ĐỘ ĐI DẠO: Đi ngẫu nhiên sang phòng bên cạnh
+            if (potentialTargets.Count == 0)
+            {
+                foreach (var conn in monster.currentRoom.connections)
+                {
+                    RoomNode neighbor = conn.connectedRoom;
+                    if (neighbor == null) continue;
+
+                    // Luật cấm: Không được bước vào phòng người chơi nếu chưa hết 60s
+                    if (!isPlayerLingering && neighbor == playerRoom) continue;
+
+                    // Luật cấm: Không dẫm chân lên phòng có quái khác
+                    if (occupiedRooms.Contains(neighbor)) continue;
+
+                    potentialTargets.Add(neighbor);
+                }
+            }
+
+            // Chốt hạ bước di chuyển
             if (potentialTargets.Count > 0)
             {
                 monster.currentRoom = potentialTargets[Random.Range(0, potentialTargets.Count)];
@@ -132,33 +159,114 @@ public class MonsterLiveOrDieManager : MonoBehaviour
             UpdatePhysicalMonsterInstance(monster, playerRoom);
         }
 
-        // Notify GameManager to recalculate BFS because monster positions changed
+        // Cập nhật lại các con số BFS trên cửa
         gameManager.UpdateBFSScreens();
     }
 
     /// <summary>
-    /// Instantiates or destroys the physical NavMesh agent based on room proximity.
+    /// Mini-BFS logic to calculate the absolute shortest path from a monster to the player's room.
+    /// </summary>
+    private RoomNode GetNextStepTowardsPlayer(RoomNode startNode, RoomNode targetNode, HashSet<RoomNode> occupiedRooms)
+    {
+        if (startNode == targetNode) return startNode;
+
+        Queue<RoomNode> queue = new Queue<RoomNode>();
+        Dictionary<RoomNode, RoomNode> cameFrom = new Dictionary<RoomNode, RoomNode>();
+
+        queue.Enqueue(startNode);
+        cameFrom[startNode] = null;
+
+        while (queue.Count > 0)
+        {
+            RoomNode current = queue.Dequeue();
+            if (current == targetNode) break;
+
+            foreach (var conn in current.connections)
+            {
+                RoomNode next = conn.connectedRoom;
+                if (next != null && !cameFrom.ContainsKey(next))
+                {
+                    // Không cho phép bước đầu tiên dẫm lên phòng đã có quái khác đang đứng
+                    if (current == startNode && occupiedRooms.Contains(next)) continue;
+
+                    cameFrom[next] = current;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        if (!cameFrom.ContainsKey(targetNode)) return null; // Không tìm thấy đường
+
+        // Truy ngược lại (Backtrack) từ target về start để lấy bước đi đầu tiên
+        RoomNode step = targetNode;
+        while (cameFrom[step] != startNode)
+        {
+            step = cameFrom[step];
+        }
+
+        return step;
+    }
+
+    /// <summary>
+    /// Instantiates the monster near the player's guaranteed NavMesh position.
+    /// Completely bypasses the need for room pivots or manual SpawnPoints.
     /// </summary>
     private void UpdatePhysicalMonsterInstance(MonsterGridState monster, RoomNode playerRoom)
     {
-        // Materialize the monster if it enters the player's current room
         if (monster.currentRoom == playerRoom)
         {
             if (monster.physicalInstance == null)
             {
-                // Spawns at the room's designated Empty Object center
-                Transform spawnPoint = monster.currentRoom.GetRoomCenterTransform();
-                monster.physicalInstance = Instantiate(monsterPrefab, spawnPoint.position, Quaternion.identity);
+                // Lấy tọa độ của người chơi làm mốc an toàn tuyệt đối
+                GameObject player = GameObject.FindGameObjectWithTag("Player");
+                Vector3 safePos = player != null ? player.transform.position : Vector3.zero;
+
+                // Tản ra cách người chơi 4 đơn vị (ví dụ: rớt xuống từ phía sau lưng)
+                Vector3 spawnOffset = safePos + new Vector3(4f, 0, 4f);
+
+                // Hút chặt xuống thảm xanh NavMesh
+                if (UnityEngine.AI.NavMesh.SamplePosition(spawnOffset, out UnityEngine.AI.NavMeshHit hit, 10f, UnityEngine.AI.NavMesh.AllAreas))
+                {
+                    safePos = hit.position;
+                }
+
+                monster.physicalInstance = Instantiate(monsterPrefab, safePos, Quaternion.identity);
             }
         }
         else
         {
-            // Despawn to save rendering and NavMesh processing resources
             if (monster.physicalInstance != null)
             {
                 Destroy(monster.physicalInstance);
                 monster.physicalInstance = null;
             }
         }
+    }
+
+
+    /// <summary>
+    /// Penalty trigger: Spawns a new monster directly into the player's room for choosing an incorrect exit.
+    /// </summary>
+    public void TriggerPenaltySpawn()
+    {
+        if (gameManager == null || gameManager.currentRoom == null) return;
+
+        RoomNode playerRoom = gameManager.currentRoom;
+
+        MonsterGridState penaltyMonster = new MonsterGridState
+        {
+            currentRoom = playerRoom
+        };
+
+        playerRoom.hasMonster = true;
+        activeMonsters.Add(penaltyMonster);
+
+        // Immediately instantiate the physical NavMesh agent since it spawns directly on the player
+        UpdatePhysicalMonsterInstance(penaltyMonster, playerRoom);
+
+        // Recalculate BFS distances to reflect the new monster's presence
+        gameManager.UpdateBFSScreens();
+
+        Debug.Log($"<color=red>PENALTY: Wrong door! Total active monsters increased to {activeMonsters.Count}.</color>");
     }
 }

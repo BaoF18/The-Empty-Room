@@ -1,11 +1,15 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
+using TMPro;
 
 public class GameLiveOrDieManager : MonoBehaviour
 {
     [Header("Rules & Triggers")]
     public AudioClip audioRuleIntro;
     public GameObject triggerRuleObject;
+    public float maxConnectionDistance = 15f;
+    [Header("Game State")]
+    public bool isGameActive = false;
 
     [Header("Lighting System")]
     public List<Light> lightsToTurnOn = new List<Light>();
@@ -31,12 +35,16 @@ public class GameLiveOrDieManager : MonoBehaviour
     [Header("Josephus Exit Door Settings")]
     public List<DoorController> allExitDoors = new List<DoorController>();
 
+    [Header("UI System")]
+    private TextMeshProUGUI countdownTextUI;
+
     // Using a raw list instead of a Dictionary to prevent mathematical coordinate overlapping issues
     [HideInInspector]
     public List<RoomNode> allRoomsInMaze = new List<RoomNode>();
 
     private void Start()
     {
+        LocateCountdownUI();
         InitializeMazeGrid();
         InitializeMonstersManager();
 
@@ -50,10 +58,38 @@ public class GameLiveOrDieManager : MonoBehaviour
     {
         HandlePlayerIdleTimer();
     }
+    /// <summary>
+    /// Dynamically locates the TextMeshPro UI component for the countdown timer.
+    /// Scans the scene hierarchy for the designated Canvas and extracts its "Countdown" child.
+    /// </summary>
+    private void LocateCountdownUI()
+    {
+        // Find the parent Canvas globally by its exact name
+        GameObject minigameScreen = GameObject.Find("LiveOrDieMinigameScreen");
+
+        if (minigameScreen != null)
+        {
+            // Scan through all children (including inactive ones) to find the text element
+            Transform[] allChildren = minigameScreen.GetComponentsInChildren<Transform>(true);
+            foreach (Transform child in allChildren)
+            {
+                if (child.name == "Countdown")
+                {
+                    countdownTextUI = child.GetComponent<TextMeshProUGUI>();
+                    Debug.Log("<color=cyan>UI SUCCESS: Countdown TMP successfully located.</color>");
+                    break;
+                }
+            }
+        }
+        else
+        {
+            Debug.LogWarning("<color=yellow>UI WARNING: 'LiveOrDieMinigameScreen' canvas not found in the scene!</color>");
+        }
+    }
 
     /// <summary>
     /// Scans the map, initializes hex coordinates for AI, and automatically links rooms 
-    /// using physical 3D bounding boxes to bypass manual setup entirely.
+    /// using strict physical 3D bounding boxes to prevent false links to adjacent rooms.
     /// </summary>
     private void InitializeMazeGrid()
     {
@@ -68,7 +104,7 @@ public class GameLiveOrDieManager : MonoBehaviour
             room.gridCoordinate = HexGridMath.WorldToHex(realCenter);
         }
 
-        // Radar logic: Scan for neighboring rooms using physical Renderer bounds to avoid pivot point inaccuracies
+        // Radar logic: Scan for neighboring rooms with a strict distance threshold
         foreach (var room in rooms)
         {
             foreach (var conn in room.connections)
@@ -98,13 +134,29 @@ public class GameLiveOrDieManager : MonoBehaviour
                         }
                     }
 
-                    // Secure link if a neighbor is found within a 40-unit safe radius
-                    if (closestNeighbor != null && minDistance < 40f)
+                    DoorController dc = conn.localDoor.doorObject.GetComponent<DoorController>();
+
+                    // Secure link ONLY if the closest room is within the strict corridor distance
+                    if (closestNeighbor != null && minDistance <= maxConnectionDistance)
                     {
                         conn.connectedRoom = closestNeighbor;
-
-                        DoorController dc = conn.localDoor.doorObject.GetComponent<DoorController>();
                         if (dc != null) dc.targetRoom = closestNeighbor;
+                    }
+                    else
+                    {
+                        // EXPLICIT NULLIFICATION: Forces the door to face the void
+                        conn.connectedRoom = null;
+                        if (dc != null)
+                        {
+                            dc.targetRoom = null;
+                            dc.isDoorExit = true;
+
+                            // TỰ ĐỘNG GOM VÀO DANH SÁCH JOSEPHUS ĐỂ CHỜ KHÓA
+                            if (!allExitDoors.Contains(dc))
+                            {
+                                allExitDoors.Add(dc);
+                            }
+                        }
                     }
                 }
             }
@@ -125,11 +177,49 @@ public class GameLiveOrDieManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Tracks player idle time, updates the TMP countdown dynamically, and triggers warnings.
+    /// Auto-enables the UI element if disabled and shifts to a "HUNTED" state upon breach.
+    /// </summary>
+    /// <summary>
+    /// Tracks player idle time. If the game hasn't officially started (during intro), 
+    /// pauses the timer and displays a waiting message.
+    /// </summary>
     private void HandlePlayerIdleTimer()
     {
-        playerStayTimer += Time.deltaTime;
+        if (countdownTextUI != null && !countdownTextUI.gameObject.activeSelf)
+        {
+            countdownTextUI.gameObject.SetActive(true);
+        }
 
-        // Trigger a 10-second warning if the player idles between 20-30 seconds
+        // PAUSE TIMER DURING INTRO
+        if (!isGameActive)
+        {
+            if (countdownTextUI != null)
+            {
+                countdownTextUI.text = "LISTEN TO THE RULES...";
+                countdownTextUI.color = Color.yellow;
+            }
+            return;
+        }
+
+        playerStayTimer += Time.deltaTime;
+        float remainingTime = 30f - playerStayTimer;
+
+        if (countdownTextUI != null)
+        {
+            if (remainingTime > 0)
+            {
+                countdownTextUI.text = $"TIME REMAINING: {Mathf.CeilToInt(remainingTime)}s";
+                countdownTextUI.color = Color.white;
+            }
+            else
+            {
+                countdownTextUI.text = "HUNTED!";
+                countdownTextUI.color = Color.red;
+            }
+        }
+
         if (playerStayTimer >= 20f && playerStayTimer < 30f && !hasWarned10Sec)
         {
             hasWarned10Sec = true;
@@ -139,6 +229,42 @@ public class GameLiveOrDieManager : MonoBehaviour
             }
         }
     }
+
+    /// <summary>
+    /// Temporarily locks or unlocks all doors in the current room. 
+    /// Used to trap the player during the introductory rules audio.
+    /// </summary>
+    public void SetCurrentRoomDoorsLocked(bool lockState)
+    {
+        if (currentRoom == null) return;
+
+        foreach (var conn in currentRoom.connections)
+        {
+            if (conn.localDoor != null && conn.localDoor.doorObject != null)
+            {
+                DoorController dc = conn.localDoor.doorObject.GetComponent<DoorController>();
+                if (dc != null)
+                {
+                    dc.isLocked = lockState;
+
+                    // Sync with physical interactable script to update UI prompts ("Cửa đang khóa")
+                    var interactable = dc.GetComponent<TER.Doors.DoorInteractable>();
+                    if (interactable != null) interactable.Locked = lockState;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Officially starts the game loop, unlocking the starting room and starting the 30s timer.
+    /// </summary>
+    public void StartGameAfterIntro()
+    {
+        isGameActive = true;
+        SetCurrentRoomDoorsLocked(false);
+        Debug.Log("<color=green>GAME STARTED: Starting doors unlocked, timer is now ticking!</color>");
+    }
+
 
     /// <summary>
     /// Executes the Josephus algorithm to procedurally lock exit doors based on a step count.
@@ -158,7 +284,7 @@ public class GameLiveOrDieManager : MonoBehaviour
             DoorController lockedDoor = tempExitList[currentIndex];
             if (lockedDoor != null)
             {
-                lockedDoor.isLocked = true;
+                lockedDoor.LockByJosephus();
             }
 
             tempExitList.RemoveAt(currentIndex);
@@ -166,23 +292,51 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Triggers when the player fully transitions into a new room.
+    /// Triggers when the player fully transitions into a new room (opens the second corridor door).
+    /// Seals all doors in the previous room, updates player location, and resets survival rules.
     /// </summary>
     public void OnPlayerEnterNewRoom(RoomNode newRoom)
     {
+        // 1. SEAL THE PREVIOUS ROOM: Close all doors in the old room to prevent backtracking
+        if (currentRoom != null && currentRoom != newRoom)
+        {
+            foreach (var conn in currentRoom.connections)
+            {
+                if (conn.localDoor != null && conn.localDoor.doorObject != null)
+                {
+                    DoorController oldDoor = conn.localDoor.doorObject.GetComponent<DoorController>();
+                    if (oldDoor != null)
+                    {
+                        oldDoor.CloseDoorLogic();
+                    }
+                }
+            }
+        }
+
+        // 2. UPDATE PLAYER LOCATION
         currentRoom = newRoom;
         playerStayTimer = 0f;
         hasWarned10Sec = false;
-        //Reset 30s timer and force the enemies to move
+
+        // 3. RESET ENEMY CYCLE & UPDATE UI
         if (monsterManager != null)
         {
             monsterManager.OnPlayerMovedRoom();
         }
+
         UpdateBFSScreens();
+        ApplyJosephusLockRule(1);
+
+        // TODO: Trigger "Remaining Doors" Audio Notification here in the next step
     }
 
     /// <summary>
-    /// Recalculates shortest paths to exits globally and updates UI text on all doors across the maze.
+    /// Recalculates shortest paths to exits globally and updates UI text on all doors.
+    /// Follows the strict hexagonal maze design rules:
+    /// - Doors pointing to the void (no target room) automatically display "EXIT".
+    /// - Doors pointing to Ring 1 display "1".
+    /// - Doors pointing to Ring 2 (outermost rooms) display "0".
+    /// - Monsters residing in the target room dynamically reduce the displayed distance by 1.
     /// </summary>
     public void UpdateBFSScreens()
     {
@@ -198,32 +352,48 @@ public class GameLiveOrDieManager : MonoBehaviour
                 {
                     RoomNode targetRoom = conn.connectedRoom;
 
-                    if (targetRoom != null && distances.ContainsKey(targetRoom))
+                    // RULE 1: Outermost doors leading to the void OR manually flagged exits
+                    if (targetRoom == null || conn.localDoor.isDoorExit)
                     {
-                        int dist = distances[targetRoom];
+                        DoorController dc = conn.localDoor.doorObject.GetComponent<DoorController>();
 
-                        if (dist == 0 || targetRoom.isExitRoom)
+                        // Đổi chữ EXIT thành X nếu thuật toán Josephus đã khóa cánh cửa này
+                        if (dc != null && dc.isLocked)
                         {
-                            conn.localDoor.doorDistanceText.text = "EXIT";
-                        }
-                        else if (dist == -1)
-                        {
-                            conn.localDoor.doorDistanceText.text = "X";
+                            conn.localDoor.doorDistanceText.text = "DEAD END";
                         }
                         else
                         {
-                            // Apply monster modifier: Subtract 1 if the target room currently houses a monster
-                            int displayDist = targetRoom.hasMonster ? dist - 1 : dist;
-
-                            // Prevent negative numbers on the UI if the distance was already 1
-                            displayDist = Mathf.Max(0, displayDist);
-
-                            conn.localDoor.doorDistanceText.text = displayDist.ToString();
+                            conn.localDoor.doorDistanceText.text = "EXIT";
                         }
+
+                        conn.localDoor.isDoorExit = true;
+                        continue;
+                    }
+
+
+                    // RULE 2: Standard corridor doors leading to another room
+                    if (distances.ContainsKey(targetRoom))
+                    {
+                        // The raw BFS distance precisely matches the UI requirements:
+                        // Target at Ring 1 = 1 | Target at Ring 2 = 0
+                        int displayDist = distances[targetRoom];
+
+                        // RULE 3: Apply the monster penalty modifier
+                        if (targetRoom.hasMonster)
+                        {
+                            displayDist -= 1;
+                        }
+
+                        // Clamp to prevent negative numbers on the UI if modifiers stack
+                        displayDist = Mathf.Max(0, displayDist);
+
+                        conn.localDoor.doorDistanceText.text = displayDist.ToString();
                     }
                     else
                     {
-                        conn.localDoor.doorDistanceText.text = "-";
+                        // Fallback for paths completely locked by the Josephus protocol
+                        conn.localDoor.doorDistanceText.text = "X";
                     }
                 }
             }
