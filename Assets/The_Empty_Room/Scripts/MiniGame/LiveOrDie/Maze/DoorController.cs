@@ -103,22 +103,14 @@ public class DoorController : MonoBehaviour, IInteractable
 
     private void CheckExitDoorResult()
     {
-        bool isCorrectExit = Random.value > 0.5f;
 
-        if (isCorrectExit)
-        {
             Debug.Log("<color=green>VICTORY: Correct exit door selected!</color>");
             // TODO: Trigger Victory Sequence
-        }
-        else
-        {
-            Debug.Log("<color=red>PENALTY: Wrong exit door! Monster spawns dynamically.</color>");
-
-            if (gameManager != null && gameManager.monsterManager != null)
+            if (gameManager != null)
             {
-                gameManager.monsterManager.TriggerPenaltySpawn();
+                gameManager.PlayVictoryAudio();
             }
-        }
+
     }
 
     /// <summary>

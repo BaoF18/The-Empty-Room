@@ -1,6 +1,8 @@
-﻿using UnityEngine;
+﻿using System.Collections;
 using System.Collections.Generic;
 using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameLiveOrDieManager : MonoBehaviour
 {
@@ -13,6 +15,9 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     [Header("Lighting System")]
     public List<Light> lightsToTurnOn = new List<Light>();
+
+
+    public AudioSource audioSource;
 
     [Header("Victory & Timer Audio")]
     public AudioClip audioVictory;
@@ -398,5 +403,34 @@ public class GameLiveOrDieManager : MonoBehaviour
                 }
             }
         }
+    }
+    /// <summary>
+    /// Plays the victory audio and loads the target scene after the audio finishes.
+    /// </summary>
+    public void PlayVictoryAudio()
+    {
+        if (audioVictory != null && audioSource != null)
+        {
+            audioSource.clip = audioVictory;
+            audioSource.Play();
+
+            //Waiting audio done
+            StartCoroutine(LoadSceneAfterAudioRoutine(audioVictory.length));
+        }
+        else
+        {
+            // Fallback
+            SceneManager.LoadScene("TenSceneCuaBan");
+        }
+    }
+
+    private IEnumerator LoadSceneAfterAudioRoutine(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+
+        SceneManager.LoadScene("TestUI");
     }
 }
