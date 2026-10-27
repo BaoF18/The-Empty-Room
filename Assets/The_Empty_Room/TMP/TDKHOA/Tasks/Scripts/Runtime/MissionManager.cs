@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TER.Flags;
 using UnityEngine;
 
 public sealed class MissionManager : MonoBehaviour
@@ -7,6 +8,7 @@ public sealed class MissionManager : MonoBehaviour
     [Header("Data")]
     [SerializeField] private MissionCatalog catalog;
     [SerializeField] private MissionEventChannel eventChannel;
+    [SerializeField] private GameFlagStore flagStore;
 
     [Header("Debug")]
     [SerializeField] private bool logStateChanges = true;
@@ -38,6 +40,26 @@ public sealed class MissionManager : MonoBehaviour
 
     public IReadOnlyDictionary<string, MissionProgress> Progress => _progress;
 
+    public bool HasReceivedSignal(string signalId)
+    {
+        if (string.IsNullOrEmpty(signalId))
+            return false;
+
+        if (_receivedSignals.Contains(signalId))
+            return true;
+
+        GameFlagStore store = ResolveFlagStore();
+        return store != null && store.Has(signalId);
+    }
+
+    public GameFlagStore ResolveFlagStore()
+    {
+        if (flagStore == null)
+            flagStore = GameFlagStore.FindActiveStore();
+
+        return flagStore;
+    }
+
     // ---------- Lifecycle ----------
 
     void Awake()
@@ -48,21 +70,52 @@ public sealed class MissionManager : MonoBehaviour
 
     void Start()
     {
+        SyncExistingFlags();
+
         // Run after every scene component has had a chance to subscribe to
         // mission events (ObjectiveManager, HUD, Journal, etc.).
         ProcessOnStartMissions();
+        EvaluateRules();
     }
 
     void OnEnable()
     {
         if (eventChannel != null)
             eventChannel.OnSignalRaised += ReceiveSignal;
+
+        GameFlagStore.FlagSet += HandleFlagSet;
     }
 
     void OnDisable()
     {
         if (eventChannel != null)
             eventChannel.OnSignalRaised -= ReceiveSignal;
+
+        GameFlagStore.FlagSet -= HandleFlagSet;
+    }
+
+    private void SyncExistingFlags()
+    {
+        GameFlagStore store = ResolveFlagStore();
+        if (store == null || store.Flags == null)
+            return;
+
+        foreach (string flag in store.Flags)
+        {
+            if (!string.IsNullOrEmpty(flag))
+                _receivedSignals.Add(flag);
+        }
+    }
+
+    private void HandleFlagSet(string flag)
+    {
+        if (string.IsNullOrEmpty(flag))
+            return;
+
+        if (eventChannel != null)
+            eventChannel.Raise(flag);
+        else
+            ReceiveSignal(flag);
     }
 
     // ---------- Setup ----------
@@ -166,13 +219,13 @@ public sealed class MissionManager : MonoBehaviour
         if (definition.MatchMode == SignalMatchMode.Any)
         {
             foreach (var s in signals)
-                if (!string.IsNullOrEmpty(s) && _receivedSignals.Contains(s))
+                if (!string.IsNullOrEmpty(s) && HasReceivedSignal(s))
                     return true;
             return false;
         }
 
         foreach (var s in signals)
-            if (string.IsNullOrEmpty(s) || !_receivedSignals.Contains(s))
+            if (string.IsNullOrEmpty(s) || !HasReceivedSignal(s))
                 return false;
         return true;
     }
@@ -183,7 +236,7 @@ public sealed class MissionManager : MonoBehaviour
         if (signals == null) return string.Empty;
 
         foreach (var s in signals)
-            if (!string.IsNullOrEmpty(s) && _receivedSignals.Contains(s))
+            if (!string.IsNullOrEmpty(s) && HasReceivedSignal(s))
                 return s;
 
         return string.Empty;
@@ -231,11 +284,32 @@ public sealed class MissionManager : MonoBehaviour
         OnMissionCompleted?.Invoke(progress);
 
         MissionDefinition definition = GetDefinition(missionId);
+        string defaultSignal = $"mission.completed.{missionId}";
         string signalId = definition != null &&
             !string.IsNullOrWhiteSpace(definition.CompletionSignalId)
                 ? definition.CompletionSignalId
-                : $"mission.completed.{missionId}";
-        eventChannel?.Raise(signalId);
+                : defaultSignal;
+
+        GameFlagStore store = ResolveFlagStore();
+        if (store != null)
+        {
+            store.Set(signalId);
+            if (signalId != defaultSignal)
+                store.Set(defaultSignal);
+        }
+
+        if (eventChannel != null)
+        {
+            eventChannel.Raise(signalId);
+            if (signalId != defaultSignal)
+                eventChannel.Raise(defaultSignal);
+        }
+        else
+        {
+            ReceiveSignal(signalId);
+            if (signalId != defaultSignal)
+                ReceiveSignal(defaultSignal);
+        }
     }
 
     public void FailMission(string missionId, string reason)
