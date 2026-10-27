@@ -163,13 +163,5 @@ namespace TER.Cheats
                 Remove(this);
             }
         }
-
-        sealed class CheatCodeRunner : MonoBehaviour
-        {
-            void Update()
-            {
-                Poll();
-            }
-        }
     }
 }
