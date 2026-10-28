@@ -14,6 +14,8 @@ namespace TER.Puzzles.Go
     {
         [SerializeField] private GoDifficulty difficulty = GoDifficulty.Medium;
         [SerializeField] private string unlockFlag = "go_won";
+        [Tooltip("Gắn khi thua ván. Để trống nếu thua không bắn cờ.")]
+        [SerializeField] private string failFlag = "go.failed";
         [SerializeField] private InteractionGate requirement;
 
         [Header("Kéo object có sẵn")]
@@ -433,6 +435,9 @@ namespace TER.Puzzles.Go
             statusLine = won ? "Bạn thắng." : "Bạn thua.";
             RefreshStatus();
 
+            if (!won)
+                RaiseFlag(failFlag);
+
             GoResultPanel panel = won ? winPanel : losePanel;
             if (panel != null)
             {
@@ -447,8 +452,7 @@ namespace TER.Puzzles.Go
             if (won)
             {
                 solved = true;
-                if (flags != null && !string.IsNullOrEmpty(unlockFlag))
-                    flags.Set(unlockFlag);
+                RaiseFlag(unlockFlag);
 
                 CloseSession();
                 yield break;
@@ -487,8 +491,7 @@ namespace TER.Puzzles.Go
 
             HideResult();
             solved = true;
-            if (flags != null && !string.IsNullOrEmpty(unlockFlag))
-                flags.Set(unlockFlag);
+            RaiseFlag(unlockFlag);
 
             CloseSession();
         }
@@ -520,6 +523,18 @@ namespace TER.Puzzles.Go
             statusLine = "Ván mới. Bạn đi trước.";
             RefreshStatus();
             waiting = false;
+        }
+
+        void RaiseFlag(string flag)
+        {
+            if (string.IsNullOrEmpty(flag))
+                return;
+
+            if (flags == null)
+                flags = GameFlagStore.FindActiveStore();
+
+            if (flags != null)
+                flags.Set(flag);
         }
 
         void RefreshStatus()

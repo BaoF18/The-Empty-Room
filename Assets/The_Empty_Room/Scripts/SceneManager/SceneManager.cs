@@ -1,4 +1,7 @@
-﻿using System.Collections;
+using System.Collections;
+using TER.Player.Core;
+using TER.RunEnd;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -41,9 +44,18 @@ public class GameSceneManager : MonoBehaviour
         while (!asyncLoad.isDone)
             yield return null;
 
-        PlacePlayer(player);
+        SettleLoadedPlayer(player);
 
         yield return StartCoroutine(Fade(0f));
+    }
+
+    public static void SettleLoadedPlayer(GameObject player = null)
+    {
+        if (player == null)
+            player = GameObject.FindGameObjectWithTag("Player");
+
+        PlacePlayer(player);
+        RunRestart.Finish();
     }
 
     private IEnumerator Fade(float targetAlpha)
@@ -67,24 +79,53 @@ public class GameSceneManager : MonoBehaviour
         if (player == null)
             return;
 
-        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-        for (int i = 0; i < players.Length; i++)
-        {
-            if (players[i] != null && players[i] != player)
-                Destroy(players[i]);
-        }
+        DestroyDuplicatePlayers(player);
 
         GameObject spawn = GameObject.Find("PlayerSpawn");
         if (spawn == null)
+        {
+            if (RunRestart.RequiresSpawn)
+                Debug.LogWarning("Cần một object tên PlayerSpawn nằm ngoài vùng thua để retry không gắn lại cờ.");
             return;
+        }
 
         CharacterController body = player.GetComponent<CharacterController>();
+        bool reactivateBody = body != null && body.enabled && !RunRestart.IsPending;
         if (body != null)
             body.enabled = false;
 
         player.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
 
-        if (body != null)
+        if (reactivateBody)
             body.enabled = true;
+    }
+
+    private static void DestroyDuplicatePlayers(GameObject kept)
+    {
+        GameObject[] activePlayers = GameObject.FindGameObjectsWithTag("Player");
+        for (int i = 0; i < activePlayers.Length; i++)
+            DestroyIfDuplicate(activePlayers[i], kept);
+
+        PlayerMovementController[] bodies = Object.FindObjectsByType<PlayerMovementController>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            if (bodies[i] != null)
+                DestroyIfDuplicate(bodies[i].gameObject, kept);
+        }
+    }
+
+    private static void DestroyIfDuplicate(GameObject candidate, GameObject kept)
+    {
+        if (candidate == null || candidate == kept)
+            return;
+
+        NetworkObject networkObject = candidate.GetComponent<NetworkObject>();
+        if (networkObject != null && networkObject.IsSpawned)
+            return;
+
+        Object.Destroy(candidate);
     }
 }
