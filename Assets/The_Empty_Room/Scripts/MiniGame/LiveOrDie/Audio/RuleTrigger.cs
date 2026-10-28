@@ -8,6 +8,7 @@ using System.Collections;
 public class RuleTrigger : MonoBehaviour
 {
     public AudioClip ruleAudio;
+    public AudioSource audioSource; // Thêm biến AudioSource để cấu hình theo ý bạn
     private bool hasTriggered = false;
     private GameLiveOrDieManager gameManager;
 
@@ -15,6 +16,12 @@ public class RuleTrigger : MonoBehaviour
     {
         // Dynamically locate the GameManager in the scene
         gameManager = Object.FindFirstObjectByType<GameLiveOrDieManager>();
+
+        // auto assign AudioSource 
+        if (audioSource == null)
+        {
+            audioSource = GetComponent<AudioSource>();
+        }
     }
 
     private void OnTriggerEnter(Collider other)
@@ -23,7 +30,10 @@ public class RuleTrigger : MonoBehaviour
         {
             hasTriggered = true;
             Debug.Log("<color=cyan>INTRO: Playing rules audio and locking doors...</color>");
-
+            if (gameManager.audioRuleIntro != null)
+            {
+                ruleAudio = gameManager.audioRuleIntro;
+            }
             if (gameManager != null)
             {
                 // Lock all doors in the starting room to prevent early escape
@@ -35,11 +45,19 @@ public class RuleTrigger : MonoBehaviour
             float audioLength = 0f;
             if (ruleAudio != null)
             {
-                AudioSource.PlayClipAtPoint(ruleAudio, transform.position);
-                audioLength = ruleAudio.length; // Extract exact duration of the audio clip
+                if (audioSource != null)
+                {
+                    audioSource.clip = ruleAudio;
+                    audioSource.Play();
+                    audioLength = ruleAudio.length; // Extract exact duration of the audio clip
+                }
+                else
+                {
+                    AudioSource.PlayClipAtPoint(ruleAudio, transform.position);
+                    audioLength = ruleAudio.length; // Extract exact duration of the audio clip
+                }
             }
 
-            // TODO: Bật đèn chớp nháy ở đây nếu cần
 
             // Start the waiting sequence based on audio duration
             StartCoroutine(WaitIntroRoutine(audioLength));
