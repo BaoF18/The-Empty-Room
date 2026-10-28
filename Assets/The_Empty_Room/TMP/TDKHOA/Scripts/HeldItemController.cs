@@ -218,6 +218,25 @@ namespace TER.TDKHOA.Items
             return true;
         }
 
+        // >>> THÊM HÀM NÀY ĐỂ TẠO MẪU CẦM TAY TỪ PREFAB BẤT KỲ <<<
+        public bool RegisterTemplateFromPrefab(string id, GameObject prefabObj)
+        {
+            if (string.IsNullOrWhiteSpace(id) || prefabObj == null)
+                return false;
+
+            if (templates.ContainsKey(id) && templates[id] != null)
+                return false;
+
+            Vector3 worldScale = prefabObj.transform.lossyScale;
+            GameObject template = Instantiate(prefabObj, transform);
+            template.name = $"HeldTemplate_{id}";
+            PrepareVisual(template);
+            template.SetActive(false);
+            templates[id] = template;
+            templateWorldScales[id] = worldScale;
+            return true;
+        }
+
         private void BuildTemplateCatalog()
         {
             ItemPickup[] pickups = FindObjectsByType<ItemPickup>(
@@ -316,6 +335,18 @@ namespace TER.TDKHOA.Items
             if (!templates.ContainsKey(itemId) || templates[itemId] == null)
             {
                 BuildTemplateCatalog();
+            }
+
+            if (!templates.ContainsKey(itemId) || templates[itemId] == null)
+            {
+                BuildTemplateCatalog();
+
+                if ((!templates.ContainsKey(itemId) || templates[itemId] == null) && dropController != null)
+                {
+                    GameObject fallbackPrefab = dropController.GetPickupPrefabById(itemId);
+                    if (fallbackPrefab != null)
+                        RegisterTemplateFromPrefab(itemId, fallbackPrefab);
+                }
             }
 
             if (!templates.TryGetValue(itemId, out GameObject template) || template == null)

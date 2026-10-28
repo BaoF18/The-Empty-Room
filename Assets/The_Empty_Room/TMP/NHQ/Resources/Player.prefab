@@ -1544,7 +1544,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1704707944
+  GlobalObjectIdHash: 2577873685
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -1868,6 +1868,8 @@ MonoBehaviour:
     pickupPrefab: {fileID: 2793782464490940052, guid: a07b94d4da9703544b6ebc700f59b287, type: 3}
   - item: {fileID: 11400000, guid: 75d3afa2d52ade84bb4028a7a72d74e1, type: 2}
     pickupPrefab: {fileID: 7426898583531918575, guid: bc6fe30b62fc0024583a9871944f4617, type: 3}
+  - item: {fileID: 11400000, guid: 27898f15b0be1e84c8e2d2fd04f1aaf7, type: 2}
+    pickupPrefab: {fileID: 1293133898135653557, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
   releaseNormalizedTime: 0.5
 --- !u!114 &304970001680122974
 MonoBehaviour:
@@ -1916,6 +1918,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
   - {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
   - {fileID: 11400000, guid: 75d3afa2d52ade84bb4028a7a72d74e1, type: 2}
+  - {fileID: 11400000, guid: 27898f15b0be1e84c8e2d2fd04f1aaf7, type: 2}
 --- !u!114 &440892264867783055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1940,7 +1943,6 @@ MonoBehaviour:
   playerCamera: {fileID: 1217101594705220889}
   audioListener: {fileID: 1059291703245961170}
   controlScripts:
-  - {fileID: 0}
   - {fileID: 1136679752856150100}
   - {fileID: 5899101142704102848}
   - {fileID: 3882321772811750909}

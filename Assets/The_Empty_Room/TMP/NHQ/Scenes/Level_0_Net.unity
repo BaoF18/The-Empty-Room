@@ -2059,6 +2059,8 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   worldGenerator: {fileID: 322203107}
+  mapSpawnCenter: {x: 5, y: 0.1, z: 5}
+  spawnSpacing: 1.5
 --- !u!1 &332425657
 GameObject:
   m_ObjectHideFlags: 0
@@ -4470,7 +4472,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.UI.SettingMenuController
   settingPanel: {fileID: 2091877144}
-  inputReader: {fileID: 0}
   AudioPanel: {fileID: 970356020}
   controlPanel: {fileID: 0}
 --- !u!114 &754882055
@@ -5689,6 +5690,63 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 971514469}
   m_CullTransparentMesh: 1
+--- !u!1001 &985108849
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1293133898135653557, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_Name
+      value: chair
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 42.62005
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 18.56263
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.49999997
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1925837227759506959, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 165fd46f3e4509e4994a1c3e1bef66e6, type: 3}
 --- !u!1 &1024095311
 GameObject:
   m_ObjectHideFlags: 0
@@ -9615,7 +9673,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.UI.SettingMenuController
   settingPanel: {fileID: 2103824597}
-  inputReader: {fileID: 0}
   AudioPanel: {fileID: 1784414624}
   controlPanel: {fileID: 2094983249}
 --- !u!114 &1873600217
@@ -11731,3 +11788,4 @@ SceneRoots:
   - {fileID: 754882058}
   - {fileID: 1766983426}
   - {fileID: 1873600220}
+  - {fileID: 985108849}

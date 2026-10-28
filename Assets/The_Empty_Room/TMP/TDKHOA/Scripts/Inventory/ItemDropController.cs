@@ -312,6 +312,20 @@ namespace TER.TDKHOA.Items
             return null;
         }
 
+        // >>> THÊM HÀM NÀY ĐỂ HELDITEMCONTROLLER LẤY MẪU 3D TỰ ĐỘNG <<<
+        public GameObject GetPickupPrefabById(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId)) return null;
+
+            for (int i = 0; i < dropMappings.Count; i++)
+            {
+                ItemDropMapping mapping = dropMappings[i];
+                if (mapping != null && mapping.item != null && mapping.pickupPrefab != null && mapping.item.Id == itemId)
+                    return mapping.pickupPrefab;
+            }
+            return null;
+        }
+
         private bool TryGetGroundPosition(
             Transform origin,
             out Vector3 position)

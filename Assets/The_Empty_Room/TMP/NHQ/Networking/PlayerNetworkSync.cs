@@ -342,11 +342,112 @@ namespace TER.Player.Networking
                 dropCtrl.SpawnRemoteDroppedItem(itemId.ToString(), dropPos, dropRot);
             }
         }
-
+        /*
         public void NotifyItemPickedUp(string itemId, Vector3 worldPos)
         {
             if (!IsSpawned) return;
             SyncItemPickupServerRpc(itemId, worldPos);
+        }*/
+
+        // Lưu InstanceID của những vật phẩm đã có người bấm nhặt trên Server
+        private static readonly System.Collections.Generic.HashSet<int> claimedPickupIds = new System.Collections.Generic.HashSet<int>();
+
+        public void RequestPickupItem(string itemId, Vector3 worldPos)
+        {
+            if (!IsSpawned) return;
+            RequestPickupServerRpc(itemId, worldPos, NetworkManager.Singleton.LocalClientId);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestPickupServerRpc(FixedString32Bytes itemId, Vector3 worldPos, ulong requesterClientId)
+        {
+            string idStr = itemId.ToString();
+
+            // Server tự kiểm tra xem món đồ đó có còn tồn tại trên mặt đất của Server không
+            TER.Items.ItemPickup serverMatch = FindClosestFloorPickup(idStr, worldPos);
+            if (serverMatch == null)
+            {
+                // Món đồ đã bị người khác nhặt mất -> Từ chối!
+                return;
+            }
+
+            int instanceId = serverMatch.gameObject.GetInstanceID();
+            if (claimedPickupIds.Contains(instanceId))
+            {
+                // Đã có người bấm nhặt cách đây vài mili-giây -> Từ chối!
+                return;
+            }
+
+            // Đánh dấu vật phẩm này đã có chủ và phát lệnh cho toàn phòng
+            claimedPickupIds.Add(instanceId);
+            ConfirmPickupClientRpc(itemId, worldPos, requesterClientId);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ConfirmPickupClientRpc(FixedString32Bytes itemId, Vector3 worldPos, ulong winnerClientId)
+        {
+            string idStr = itemId.ToString();
+            TER.Items.ItemPickup bestMatch = FindClosestFloorPickup(idStr, worldPos);
+
+            // 1. Đăng ký mẫu 3D cho tất cả các nhân vật trước khi món đồ biến mất khỏi mặt đất
+            if (bestMatch != null)
+            {
+                var allHeldControllers = FindObjectsByType<TER.TDKHOA.Items.HeldItemController>(FindObjectsSortMode.None);
+                foreach (var hc in allHeldControllers)
+                {
+                    hc.RegisterTemplate(bestMatch);
+                }
+            }
+
+            // 2. NẾU MÌNH LÀ NGƯỜI NHẶT ĐƯỢC DUYỆT -> Gọi hàm nhặt gốc để vào Inventory
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == winnerClientId)
+            {
+                if (IsOwner && bestMatch != null)
+                {
+                    var interactor = GetComponent<TER.Interaction.PlayerInteractor>();
+                    if (interactor != null)
+                    {
+                        interactor.ExecuteConfirmedPickup(bestMatch);
+                    }
+                }
+                return;
+            }
+
+            // 3. NẾU MÌNH LÀ ĐỒNG ĐỘI ĐỨNG NHÌN -> Xóa đồ dưới đất & phát animation cúi nhặt
+            if (bestMatch != null)
+            {
+                Destroy(bestMatch.gameObject);
+            }
+
+            if (OwnerClientId == winnerClientId)
+            {
+                var heldCtrl = GetComponent<TER.TDKHOA.Items.HeldItemController>();
+                if (heldCtrl != null)
+                {
+                    heldCtrl.PlayPickupAnimation();
+                }
+            }
+        }
+
+        private TER.Items.ItemPickup FindClosestFloorPickup(string itemId, Vector3 worldPos)
+        {
+            TER.Items.ItemPickup[] allPickups = FindObjectsByType<TER.Items.ItemPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            TER.Items.ItemPickup bestMatch = null;
+            float closestDist = 1.25f;
+
+            foreach (var p in allPickups)
+            {
+                if (p == null || !p.gameObject.activeInHierarchy || p.Item == null || p.Item.Id != itemId) continue;
+                if (p.transform.root.GetComponent<PlayerNetworkSync>() != null) continue; // Bỏ qua template trong người Player
+
+                float d = Vector3.Distance(p.transform.position, worldPos);
+                if (d < closestDist)
+                {
+                    closestDist = d;
+                    bestMatch = p;
+                }
+            }
+            return bestMatch;
         }
 
         [Rpc(SendTo.Server)]
