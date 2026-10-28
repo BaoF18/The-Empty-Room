@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TER.Flags;
 using UnityEngine;
 
 public class ObjectiveManager : MonoBehaviour
@@ -7,6 +8,7 @@ public class ObjectiveManager : MonoBehaviour
     [Header("References")]
     [SerializeField] private MissionManager missionManager;
     [SerializeField] private MissionEventChannel eventChannel;
+    [SerializeField] private GameFlagStore flagStore;
 
     [Header("Debug")]
     [SerializeField] private bool logObjectiveChanges = true;
@@ -27,6 +29,8 @@ public class ObjectiveManager : MonoBehaviour
 
         if (eventChannel != null)
             eventChannel.OnSignalRaised += HandleSignal;
+
+        GameFlagStore.FlagSet += HandleFlagSet;
     }
 
     void OnDisable()
@@ -36,6 +40,31 @@ public class ObjectiveManager : MonoBehaviour
 
         if (eventChannel != null)
             eventChannel.OnSignalRaised -= HandleSignal;
+
+        GameFlagStore.FlagSet -= HandleFlagSet;
+    }
+
+    private GameFlagStore ResolveFlagStore()
+    {
+        if (flagStore == null)
+        {
+            flagStore = missionManager != null
+                ? missionManager.ResolveFlagStore()
+                : GameFlagStore.FindActiveStore();
+        }
+
+        return flagStore;
+    }
+
+    private void HandleFlagSet(string flag)
+    {
+        if (string.IsNullOrEmpty(flag))
+            return;
+
+        // If MissionManager already forwards FlagSet onto eventChannel, HandleSignal will run via eventChannel.
+        // We still call HandleSignal directly if eventChannel is not wired.
+        if (eventChannel == null)
+            HandleSignal(flag);
     }
 
     // ---------- Mission activation ----------
@@ -85,6 +114,7 @@ public class ObjectiveManager : MonoBehaviour
             var first = mission.Objectives[0];
             SetObjectiveState(mission, first, ObjectiveState.Active);
             OnCurrentObjectiveChanged?.Invoke(mission, first);
+            EvaluateExistingStateForObjective(mission, first, def);
         }
         else // Parallel
         {
@@ -94,6 +124,71 @@ public class ObjectiveManager : MonoBehaviour
             var current = GetCurrentObjective(mission.MissionId);
             if (current != null)
                 OnCurrentObjectiveChanged?.Invoke(mission, current);
+
+            var snapshot = new List<ObjectiveProgress>(mission.Objectives);
+            foreach (var obj in snapshot)
+            {
+                if (mission.State != MissionState.Active)
+                    break;
+                EvaluateExistingStateForObjective(mission, obj, def);
+            }
+        }
+    }
+
+    private void EvaluateExistingStateForObjective(
+        MissionProgress mission,
+        ObjectiveProgress objProgress,
+        MissionDefinition missionDef)
+    {
+        if (mission == null || objProgress == null || missionDef == null)
+            return;
+
+        if (mission.State != MissionState.Active || objProgress.State != ObjectiveState.Active)
+            return;
+
+        var objDef = FindObjectiveDef(missionDef, objProgress.ObjectiveId);
+        if (objDef == null || objDef.ConditionType == ObjectiveConditionType.InventoryContains)
+            return;
+
+        GameFlagStore store = ResolveFlagStore();
+        bool checkHistoricalSignals = objDef.ConditionType == ObjectiveConditionType.FlagSet;
+
+        SyncPreExistingTokens(objDef.CompletionSignals, objProgress, store, checkHistoricalSignals);
+        SyncPreExistingTokens(objDef.FailSignals, objProgress, store, checkHistoricalSignals);
+
+        if (MatchesSignals(objDef.CompletionSignals, objDef.CompletionMatchMode, objProgress.ReceivedSignals))
+        {
+            CompleteObjective(mission, objProgress, objDef, missionDef);
+            return;
+        }
+
+        if (MatchesSignals(objDef.FailSignals, objDef.FailMatchMode, objProgress.ReceivedSignals))
+        {
+            FailObjective(mission, objProgress, objDef, missionDef, "Điều kiện thất bại");
+        }
+    }
+
+    private void SyncPreExistingTokens(
+        IReadOnlyList<string> required,
+        ObjectiveProgress objProgress,
+        GameFlagStore store,
+        bool checkHistoricalSignals)
+    {
+        if (required == null || objProgress == null)
+            return;
+
+        foreach (string token in required)
+        {
+            if (string.IsNullOrEmpty(token) || objProgress.ReceivedSignals.Contains(token))
+                continue;
+
+            bool hasInFlagStore = store != null && store.Has(token);
+            bool hasInSignalHistory = checkHistoricalSignals &&
+                missionManager != null &&
+                missionManager.HasReceivedSignal(token);
+
+            if (hasInFlagStore || hasInSignalHistory)
+                objProgress.ReceivedSignals.Add(token);
         }
     }
 
@@ -173,6 +268,12 @@ public class ObjectiveManager : MonoBehaviour
         if (logObjectiveChanges)
             Debug.Log($"[ObjectiveManager] {mission.MissionId}.{obj.ObjectiveId} -> Completed");
 
+        if (!string.IsNullOrEmpty(obj.ObjectiveId))
+        {
+            string objCompletedToken = $"objective.completed.{obj.ObjectiveId}";
+            ResolveFlagStore()?.Set(objCompletedToken);
+        }
+
         if (missionDef.CompletionMode == MissionCompletionMode.Sequential)
         {
             var next = GetNextLockedObjective(mission);
@@ -180,6 +281,9 @@ public class ObjectiveManager : MonoBehaviour
             {
                 SetObjectiveState(mission, next, ObjectiveState.Active);
                 OnCurrentObjectiveChanged?.Invoke(mission, next);
+                EvaluateExistingStateForObjective(mission, next, missionDef);
+                if (mission.State != MissionState.Active)
+                    return;
             }
         }
 
@@ -204,6 +308,9 @@ public class ObjectiveManager : MonoBehaviour
             {
                 SetObjectiveState(mission, next, ObjectiveState.Active);
                 OnCurrentObjectiveChanged?.Invoke(mission, next);
+                EvaluateExistingStateForObjective(mission, next, missionDef);
+                if (mission.State != MissionState.Active)
+                    return;
             }
         }
 

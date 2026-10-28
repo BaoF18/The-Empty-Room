@@ -22,6 +22,9 @@ public class TerminalHackingManager : MonoBehaviour
     public TextMeshProUGUI passwordText;
     public Transform cameraTarget;
 
+    [Header("Floating Arrow")]
+    public GameObject floatingIndicator;
+
     [Header("Screen Material Swapper")]
     public MeshRenderer monitorRenderer;
     public int screenMaterialIndex = 3;
@@ -48,7 +51,7 @@ public class TerminalHackingManager : MonoBehaviour
     // System Lockout & Permanent Hack State
     private bool isLockedOut = false;
     private float lockoutEndTime = 0f;
-    private const float LOCKOUT_DURATION = 20f;
+    private const float LOCKOUT_DURATION = 8f;
 
     private bool isHacked = false;
     private string savedPassword = "";
@@ -71,12 +74,13 @@ public class TerminalHackingManager : MonoBehaviour
 
     private void Update()
     {
+        // Nếu kẹt camera thì không cho bấm gì cả
         if (isCameraMoving) return;
 
         HandleCheatCode();
 
         // Right Click or Q to exit
-        if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q))
+        if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.T))
         {
             CloseTerminal();
         }
@@ -116,7 +120,8 @@ public class TerminalHackingManager : MonoBehaviour
         Ray ray = minigameCam.ScreenPointToRay(Input.mousePosition);
         TerminalNode hoveredNode = null;
 
-        RaycastHit[] hits = Physics.RaycastAll(ray, 10f);
+        // VÁ LỖI CHUỘT: Tăng độ dài tia Raycast và ép nó phải đụng chạm với Collider dạng Trigger
+        RaycastHit[] hits = Physics.RaycastAll(ray, 1000f, Physics.AllLayers, QueryTriggerInteraction.Collide);
         foreach (RaycastHit hit in hits)
         {
             TerminalNode node = hit.collider.GetComponent<TerminalNode>();
@@ -184,6 +189,15 @@ public class TerminalHackingManager : MonoBehaviour
     {
         if (isCameraMoving) return;
 
+        // Đảm bảo script luôn chạy (đề phòng inspector vô tình bị tắt)
+        this.enabled = true;
+
+        // TẮT MŨI TÊN KHI BẮT ĐẦU CHƠI
+        if (floatingIndicator != null)
+        {
+            floatingIndicator.SetActive(false);
+        }
+
         gameObject.SetActive(true);
         SwapScreenToBlack();
 
@@ -247,7 +261,6 @@ public class TerminalHackingManager : MonoBehaviour
 
             if (isHacked)
             {
-                // Permanent Hack State: Clean up exit text and freeze the system
                 if (passwordText != null)
                 {
                     passwordText.text = $"ACCESS GRANTED\n\nPASSWORD:\n<size=80><color=green>{savedPassword}</color></size>";
@@ -258,6 +271,13 @@ public class TerminalHackingManager : MonoBehaviour
             {
                 RestoreOriginalScreen();
                 gameObject.SetActive(false);
+                this.enabled = false;
+
+                // BẬT LẠI MŨI TÊN VÌ CHƯA HACK XONG ĐÃ THOÁT NGANG
+                if (floatingIndicator != null)
+                {
+                    floatingIndicator.SetActive(true);
+                }
             }
         }));
     }
@@ -296,14 +316,21 @@ public class TerminalHackingManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-            camTransform.position = Vector3.Lerp(startPos, targetPos, t);
-            camTransform.rotation = Quaternion.Slerp(startRot, targetRot, t);
+            if (camTransform != null) // Safety check
+            {
+                camTransform.position = Vector3.Lerp(startPos, targetPos, t);
+                camTransform.rotation = Quaternion.Slerp(startRot, targetRot, t);
+            }
             yield return null;
         }
 
-        camTransform.position = targetPos;
-        camTransform.rotation = targetRot;
+        if (camTransform != null)
+        {
+            camTransform.position = targetPos;
+            camTransform.rotation = targetRot;
+        }
 
+        // BẮT BUỘC PHẢI MỞ KHÓA BIẾN NÀY ĐỂ TRÁNH LIỆT BÀN PHÍM
         isCameraMoving = false;
         onComplete?.Invoke();
     }
@@ -326,11 +353,13 @@ public class TerminalHackingManager : MonoBehaviour
     private void GenerateBoardUI()
     {
         RectTransform boardRect = hackGridPanel.GetComponent<RectTransform>();
+        float finalSize = 100f; // Default fallback size
+
         if (boardRect != null)
         {
             float w = boardRect.rect.width / cols;
             float h = boardRect.rect.height / rows;
-            float finalSize = Mathf.Min(w, h) * 0.9f;
+            finalSize = Mathf.Min(w, h) * 0.9f;
             gridLayout.cellSize = new Vector2(finalSize, finalSize);
         }
 
@@ -346,6 +375,12 @@ public class TerminalHackingManager : MonoBehaviour
                 TerminalNode node = obj.GetComponent<TerminalNode>();
                 node.Initialize(r, c);
                 nodes[r, c] = node;
+
+                BoxCollider box = obj.GetComponent<BoxCollider>();
+                if (box == null) box = obj.AddComponent<BoxCollider>();
+                box.size = new Vector3(finalSize, finalSize, 10f);
+                box.center = new Vector3(0, 0, 5f); // Đẩy lùi về sau trục Z
+                box.isTrigger = true;
             }
         }
     }
@@ -584,6 +619,12 @@ public class TerminalHackingManager : MonoBehaviour
         isHacked = true;
 
         if (hackGridPanel != null) hackGridPanel.SetActive(false);
+
+        // ĐÃ HACK XONG: Đảm bảo mũi tên bị giấu đi vĩnh viễn
+        if (floatingIndicator != null)
+        {
+            floatingIndicator.SetActive(false);
+        }
 
         savedPassword = UnityEngine.Random.Range(100000, 999999).ToString();
 

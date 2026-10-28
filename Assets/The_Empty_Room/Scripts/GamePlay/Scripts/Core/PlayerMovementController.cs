@@ -39,7 +39,8 @@ namespace TER.Player.Core
         private void Update()
         {
 
-            if (data == null) return;
+            if (data == null || controller == null || !controller.enabled)
+                return;
 
             CheckGrounded();
 

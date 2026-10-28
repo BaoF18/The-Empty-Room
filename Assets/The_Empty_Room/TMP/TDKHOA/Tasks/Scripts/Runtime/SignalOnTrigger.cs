@@ -23,13 +23,28 @@ public class SignalOnTrigger : MonoBehaviour
             !enteringObject.transform.root.CompareTag(requiredTag))
             return;
 
-        if (eventChannel == null || string.IsNullOrWhiteSpace(signalId))
+        if (string.IsNullOrWhiteSpace(signalId))
         {
-            Debug.LogWarning("SignalOnTrigger chưa được cấu hình đầy đủ.", this);
+            Debug.LogWarning("SignalOnTrigger chưa được cấu hình signalId.", this);
             return;
         }
 
-        eventChannel.Raise(signalId);
+        TER.Flags.GameFlagStore flags =
+            enteringObject.GetComponentInParent<TER.Flags.GameFlagStore>();
+        if (flags == null)
+            flags = TER.Flags.GameFlagStore.FindActiveStore();
+
+        if (eventChannel != null)
+            eventChannel.Raise(signalId);
+
+        if (flags != null)
+            flags.Set(signalId);
+        else if (eventChannel == null)
+        {
+            Debug.LogWarning("SignalOnTrigger chưa được cấu hình eventChannel hoặc GameFlagStore.", this);
+            return;
+        }
+
         hasTriggered = true;
     }
 }

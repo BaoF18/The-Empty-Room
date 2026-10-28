@@ -13,6 +13,8 @@ namespace TER.Puzzles.Go
         public event Action PrimaryRequested;
         public event Action SecondaryRequested;
 
+        bool showing;
+
         void Awake()
         {
             if (primaryButton != null)
@@ -20,7 +22,8 @@ namespace TER.Puzzles.Go
             if (secondaryButton != null)
                 secondaryButton.onClick.AddListener(RaiseSecondary);
 
-            Hide();
+            if (!showing)
+                Hide();
         }
 
         void OnDestroy()
@@ -33,12 +36,14 @@ namespace TER.Puzzles.Go
 
         public void Show()
         {
+            showing = true;
             if (root != null)
                 root.SetActive(true);
         }
 
         public void Hide()
         {
+            showing = false;
             if (root != null)
                 root.SetActive(false);
         }

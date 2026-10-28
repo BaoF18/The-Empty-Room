@@ -94,17 +94,24 @@ namespace TER.TDKHOA.NPC
 
         public void RaiseTriggerSignal(NPCConversationTrigger trigger)
         {
-            if (trigger != null && trigger.IsConfigured &&
-                missionEventChannel != null)
+            if (trigger == null || !trigger.IsConfigured)
+                return;
+
+            if (missionEventChannel != null)
                 missionEventChannel.Raise(trigger.SignalId);
+
+            TER.Flags.GameFlagStore.FindActiveStore()?.Set(trigger.SignalId);
         }
 
         public void RaiseCompletionSignal()
         {
-            if (useCompletionSignal &&
-                !string.IsNullOrWhiteSpace(completionSignalId) &&
-                missionEventChannel != null)
+            if (!useCompletionSignal || string.IsNullOrWhiteSpace(completionSignalId))
+                return;
+
+            if (missionEventChannel != null)
                 missionEventChannel.Raise(completionSignalId);
+
+            TER.Flags.GameFlagStore.FindActiveStore()?.Set(completionSignalId);
         }
 
         private bool AreTriggersConfigured()

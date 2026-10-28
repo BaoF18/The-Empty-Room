@@ -26,9 +26,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private float minLightOffDuration = 0.4f;
     [SerializeField] private float maxLightOffDuration = 3.0f;
 
-    [Header("Lock")]
+    [Header("Lock & Completion")]
     [SerializeField] private InteractionGate requirement;
     [SerializeField] private bool locked;
+    [Tooltip("Flag / Signal sẽ được bật khi sử dụng thang máy thành công (dùng để hoàn thành Task).")]
+    [SerializeField] private string usedFlag;
 
     [Header("Elevator Audio Settings")]
     [SerializeField] private AudioSource elevatorAudioSource;
@@ -85,6 +87,14 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
 
             requirement.ConsumeItemIfNeeded(context);
             locked = false;
+        }
+
+        if (!string.IsNullOrEmpty(usedFlag))
+        {
+            var flags = context != null && context.Flags != null
+                ? context.Flags
+                : TER.Flags.GameFlagStore.FindActiveStore();
+            flags?.Set(usedFlag);
         }
 
         StartCoroutine(ElevatorSequence());

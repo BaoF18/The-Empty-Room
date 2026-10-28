@@ -1,4 +1,4 @@
-﻿
+
 using System.Collections;
 using System.Collections.Generic;
 using TER.Builder;
@@ -620,7 +620,17 @@ namespace TER.Generator
         {
             if (playerObject == null)
             {
-                Debug.LogWarning("<color=yellow>[WORLD GEN] Chưa kéo thả PlayerObject vào Inspector!</color>");
+                if (!HasOtherActivePlayer() && !InNetworkSession())
+                {
+                    Debug.LogWarning("<color=yellow>[WORLD GEN] Chưa kéo thả PlayerObject vào Inspector!</color>");
+                }
+                return;
+            }
+
+            if (!playerObject.activeInHierarchy && (InNetworkSession() || HasOtherActivePlayer()))
+            {
+                Debug.Log("<color=green>[WORLD GEN] Đã có player đang chơi, bỏ bản player tắt trong scene.</color>");
+                Destroy(playerObject);
                 return;
             }
 
@@ -642,6 +652,24 @@ namespace TER.Generator
             {
                 rb.isKinematic = false;
             }
+        }
+
+        private bool HasOtherActivePlayer()
+        {
+            GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+            for (int i = 0; i < players.Length; i++)
+            {
+                GameObject candidate = players[i];
+                if (candidate != null && candidate != playerObject && candidate.activeInHierarchy)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool InNetworkSession()
+        {
+            return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
         }
 
 

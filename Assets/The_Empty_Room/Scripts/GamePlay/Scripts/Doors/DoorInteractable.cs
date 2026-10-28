@@ -10,6 +10,8 @@ namespace TER.Doors
     {
         [SerializeField] private ItemDefinition requiredKey;
         [SerializeField] private string requiredFlag;
+        [Tooltip("Flag / Signal sẽ được bật khi cửa này mở thành công (dùng để hoàn thành Task hoặc mở khóa sự kiện khác).")]
+        [SerializeField] private string openedFlag;
         [SerializeField] private string lockedPrompt;
         [TextArea(1, 3)]
         [SerializeField] private string failMessage;
@@ -30,6 +32,12 @@ namespace TER.Doors
         {
             get => requiredFlag;
             set => requiredFlag = value;
+        }
+
+        public string OpenedFlag
+        {
+            get => openedFlag;
+            set => openedFlag = value;
         }
 
         public bool Locked
@@ -90,7 +98,7 @@ namespace TER.Doors
                 gate.ConsumeItemIfNeeded(context);
             }
 
-            Open();
+            Open(context);
         }
 
         public void Unlock()
@@ -98,10 +106,18 @@ namespace TER.Doors
             locked = false;
         }
 
-        private void Open()
+        private void Open(InteractionContext context = null)
         {
             isOpen = true;
             locked = false;
+
+            if (!string.IsNullOrEmpty(openedFlag))
+            {
+                var flags = context != null && context.Flags != null
+                    ? context.Flags
+                    : TER.Flags.GameFlagStore.FindActiveStore();
+                flags?.Set(openedFlag);
+            }
 
             if (blockingCollider != null)
                 blockingCollider.enabled = false;
