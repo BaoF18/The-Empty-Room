@@ -7,8 +7,11 @@ namespace TER.Flags
     public class GameFlagStore : MonoBehaviour
     {
         public static event Action<string> FlagSet;
+        public static event Action<string> FlagCleared;
 
         private readonly HashSet<string> flags = new HashSet<string>();
+
+        public IReadOnlyCollection<string> Flags => flags;
 
         public bool Has(string flag)
         {
@@ -31,7 +34,19 @@ namespace TER.Flags
 
         public void Clear(string flag)
         {
-            flags.Remove(flag);
+            if (string.IsNullOrEmpty(flag))
+                return;
+
+            if (flags.Remove(flag))
+                FlagCleared?.Invoke(flag);
+        }
+
+        public static GameFlagStore FindActiveStore(GameFlagStore cached = null)
+        {
+            if (cached != null)
+                return cached;
+
+            return FindFirstObjectByType<GameFlagStore>();
         }
     }
 }

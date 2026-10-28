@@ -14,6 +14,8 @@ namespace TER.Puzzles.Go
     {
         [SerializeField] private GoDifficulty difficulty = GoDifficulty.Medium;
         [SerializeField] private string unlockFlag = "go_won";
+        [Tooltip("Gắn khi thua ván. Để trống nếu thua không bắn cờ.")]
+        [SerializeField] private string failFlag = "go.failed";
         [SerializeField] private InteractionGate requirement;
 
         [Header("Kéo object có sẵn")]
@@ -357,6 +359,13 @@ namespace TER.Puzzles.Go
                 view.ShowHover(-1);
 
             GoPlayResult result = match.Commit(move, GoBoard.Black);
+            if (result.Accepted && result.Passed)
+            {
+                Debug.Log(
+                    $"[Go] Người chơi (Đen) bỏ lượt. ConsecutivePasses={match.Board.ConsecutivePasses}, " +
+                    $"Đen={match.Board.BlackScore:0.0}, Trắng={match.Board.WhiteScore:0.0}");
+            }
+
             if (!result.Accepted)
                 boardAudio?.PlayRejected();
 
@@ -392,6 +401,13 @@ namespace TER.Puzzles.Go
             if (!aiResult.Accepted)
                 aiResult = match.Commit(GoBoard.Pass, GoBoard.White);
 
+            if (aiResult.Accepted && aiResult.Passed)
+            {
+                Debug.Log(
+                    $"[Go] AI (Trắng) bỏ lượt. ConsecutivePasses={match.Board.ConsecutivePasses}, " +
+                    $"Đen={match.Board.BlackScore:0.0}, Trắng={match.Board.WhiteScore:0.0}");
+            }
+
             if (view != null)
                 yield return view.Present(aiResult, boardAudio);
 
@@ -411,10 +427,16 @@ namespace TER.Puzzles.Go
 
         IEnumerator Finish(bool won)
         {
+            Debug.Log(
+                $"[Go] Ván kết thúc: {(won ? "Đen (Người chơi) THẮNG" : "Trắng (AI) THẮNG")} | " +
+                $"Đen={match.Board.BlackScore:0.0}, Trắng={match.Board.WhiteScore:0.0}");
             spectator?.OnEnded(won);
             boardAudio?.PlayResult(won);
             statusLine = won ? "Bạn thắng." : "Bạn thua.";
             RefreshStatus();
+
+            if (!won)
+                RaiseFlag(failFlag);
 
             GoResultPanel panel = won ? winPanel : losePanel;
             if (panel != null)
@@ -430,8 +452,7 @@ namespace TER.Puzzles.Go
             if (won)
             {
                 solved = true;
-                if (flags != null && !string.IsNullOrEmpty(unlockFlag))
-                    flags.Set(unlockFlag);
+                RaiseFlag(unlockFlag);
 
                 CloseSession();
                 yield break;
@@ -470,8 +491,7 @@ namespace TER.Puzzles.Go
 
             HideResult();
             solved = true;
-            if (flags != null && !string.IsNullOrEmpty(unlockFlag))
-                flags.Set(unlockFlag);
+            RaiseFlag(unlockFlag);
 
             CloseSession();
         }
@@ -503,6 +523,18 @@ namespace TER.Puzzles.Go
             statusLine = "Ván mới. Bạn đi trước.";
             RefreshStatus();
             waiting = false;
+        }
+
+        void RaiseFlag(string flag)
+        {
+            if (string.IsNullOrEmpty(flag))
+                return;
+
+            if (flags == null)
+                flags = GameFlagStore.FindActiveStore();
+
+            if (flags != null)
+                flags.Set(flag);
         }
 
         void RefreshStatus()

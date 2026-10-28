@@ -16,6 +16,8 @@ namespace TER.Puzzles.Go
         public event Action StartRequested;
         public event Action CloseRequested;
 
+        bool showing;
+
         void Awake()
         {
             if (writeDefaultText && body != null)
@@ -26,7 +28,8 @@ namespace TER.Puzzles.Go
             if (closeButton != null)
                 closeButton.onClick.AddListener(RaiseClose);
 
-            Hide();
+            if (!showing)
+                Hide();
         }
 
         void OnDestroy()
@@ -39,12 +42,14 @@ namespace TER.Puzzles.Go
 
         public void Show()
         {
+            showing = true;
             if (root != null)
                 root.SetActive(true);
         }
 
         public void Hide()
         {
+            showing = false;
             if (root != null)
                 root.SetActive(false);
         }

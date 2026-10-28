@@ -27,7 +27,10 @@ public class ComputerMissionSignalOnWin : MonoBehaviour
 
         if (passwordText.text.StartsWith("ACCESS GRANTED", StringComparison.Ordinal))
         {
-            eventChannel.Raise(signalId);
+            if (eventChannel != null)
+                eventChannel.Raise(signalId);
+
+            TER.Flags.GameFlagStore.FindActiveStore()?.Set(signalId);
             signalSent = true;
         }
     }

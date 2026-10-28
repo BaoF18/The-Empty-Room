@@ -37,6 +37,7 @@ namespace TER.Puzzles.Go
         public void ResetBoard()
         {
             Board.Clear();
+            ai.Reset();
         }
 
         public bool PlayerWon()

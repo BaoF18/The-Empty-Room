@@ -29,18 +29,19 @@ public sealed class ObjectiveDefinitionEditor : Editor
             EditorGUILayout.LabelField("Inventory Requirement", EditorStyles.boldLabel);
             Draw("requiredItemId");
         }
-        else if (condition == ObjectiveConditionType.Signal)
+        else if (condition == ObjectiveConditionType.FlagSet)
         {
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Completion", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Flag Requirement (checks existing + newly set flags)", EditorStyles.boldLabel);
             Draw("completionSignals");
             Draw("completionMatchMode");
         }
         else
         {
-            EditorGUILayout.HelpBox(
-                "This condition type is reserved; the current ObjectiveManager does not evaluate it yet.",
-                MessageType.Info);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Completion (Signals / Flags)", EditorStyles.boldLabel);
+            Draw("completionSignals");
+            Draw("completionMatchMode");
         }
 
         EditorGUILayout.Space();
