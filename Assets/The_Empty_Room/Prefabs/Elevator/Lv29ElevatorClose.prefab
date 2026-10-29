@@ -629,13 +629,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b83174ce30239d14291820732076de48, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElevatorTransition
-  targetSceneName: Level_0
+  targetSceneName: DUNGTHEHOLE
   leftDoor: {fileID: 2082619317193406407}
   rightDoor: {fileID: 820147488487258233}
   movingDistance: 0.6
   closeSpeed: 0.2
   delayAfterClose: 0.5
   delayAfterOpen: 5
+  elevatorLights: []
+  lightFlashDuration: 0.2
+  flashCount: 3
+  minLightOffDuration: 0.4
+  maxLightOffDuration: 3
   requirement:
     requiredItem: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
     requiredFlag: 
@@ -643,6 +648,7 @@ MonoBehaviour:
     failMessage: "C\xE2\u0300n co\u0301 chi\u0300a kho\u0301a m\u01A1\u0309 t\u01B0\u0300
       ho\u0300m grey room"
   locked: 0
+  usedFlag: 
   elevatorAudioSource: {fileID: 3529522977064680010}
   doorCloseSound: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   doorCloseAudioType: 2

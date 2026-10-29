@@ -30,7 +30,7 @@ Transform:
   m_GameObject: {fileID: 5738614132409406019}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 87.90981, y: 0, z: 73.12775}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 5, y: 0.01, z: 5}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -131,6 +131,8 @@ MonoBehaviour:
   floorRenderer: {fileID: 8924066617640127750}
   blackHoleMaterial: {fileID: 2100000, guid: 767fb6bb98637e044be7b69567a0a13a, type: 2}
   floorCollider: {fileID: 7604964038414040056}
+  subtitleTriggerZone: {fileID: 0}
+  warningTriggerArea: {fileID: 0}
   minigameSceneName: LiveOrDie 1
 --- !u!54 &-1511162729110525645
 Rigidbody:
