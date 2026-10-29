@@ -15,8 +15,6 @@ public class SinkholeController : MonoBehaviour
     public Material blackHoleMaterial;
     public BoxCollider floorCollider;
 
-    private Material originalFloorMaterial;
-
     [Header("Audio Setup")]
     public AudioClip holeOpenSound;
     private AudioSource audioSource;
@@ -36,7 +34,7 @@ public class SinkholeController : MonoBehaviour
     private Inventory playerInventory;
     private GameFlagStore flagStore;
 
-    // === BẬT RADIO NGHE NGÓNG SỰ KIỆN CẮM CỜ CỦA KIỆT ===
+    // === EVENT LISTENER FOR GLOBAL FLAGS ===
     private void OnEnable()
     {
         GameFlagStore.FlagSet += HandleFlagSet;
@@ -47,15 +45,18 @@ public class SinkholeController : MonoBehaviour
         GameFlagStore.FlagSet -= HandleFlagSet;
     }
 
+    /// <summary>
+    /// Listens for the flag event broadcasted upon clearing the minigame.
+    /// Locks the sinkhole and spawns the reward key immediately when the flag is set.
+    /// </summary>
     private void HandleFlagSet(string flagName)
     {
-        // Nếu nghe thấy ai đó cắm cờ phá đảo hố sụt, lập tức khóa hố và hiện chìa khóa!
         if (flagName == "Sinkhole_Cleared")
         {
             LockSinkhole();
         }
     }
-    // ====================================================
+    // =======================================
 
     private void Start()
     {
@@ -63,17 +64,12 @@ public class SinkholeController : MonoBehaviour
         flagStore = GameFlagStore.FindActiveStore();
         audioSource = GetComponent<AudioSource>();
 
-        if (floorRenderer != null)
-        {
-            originalFloorMaterial = floorRenderer.material;
-        }
-
         if (subtitleTriggerZone != null) subtitleTriggerZone.enabled = false;
         if (warningTriggerArea != null) warningTriggerArea.enabled = false;
 
         if (rewardKey3Object != null) rewardKey3Object.SetActive(false);
 
-        // Vẫn giữ kiểm tra lúc Start phòng trường hợp Load Game từ file save
+        // Verify if the sinkhole challenge has already been completed globally (e.g., loading a save file)
         if (flagStore != null && flagStore.Has("Sinkhole_Cleared"))
         {
             LockSinkhole();
@@ -117,23 +113,30 @@ public class SinkholeController : MonoBehaviour
         Debug.Log("<color=red>SINKHOLE OPENED!</color>");
     }
 
+    /// <summary>
+    /// Secures the sinkhole after completion. Keeps the visual void effect to indicate danger, 
+    /// but solidifies the collider, enables story warnings, and provides the reward.
+    /// </summary>
     private void LockSinkhole()
     {
         isHoleActive = true;
 
-        if (floorRenderer != null && originalFloorMaterial != null)
-            floorRenderer.material = originalFloorMaterial;
+        // Maintain the black hole material to visually indicate the danger is still present,
+        // but make the collider solid so the player can safely walk over it.
+        if (floorRenderer != null && blackHoleMaterial != null)
+            floorRenderer.material = blackHoleMaterial;
 
         if (floorCollider != null)
             floorCollider.isTrigger = false;
 
+        // Enable the warning subtitles to prevent the player from attempting to jump in again
         if (subtitleTriggerZone != null) subtitleTriggerZone.enabled = true;
         if (warningTriggerArea != null) warningTriggerArea.enabled = true;
 
-        // Bật (Hiện) chìa khóa lên cho người chơi lụm
+        // Reveal the reward key to the player
         if (rewardKey3Object != null) rewardKey3Object.SetActive(true);
 
-        Debug.Log("<color=cyan>SINKHOLE LOCKED: Restored original material, enabled subtitles, and spawned reward key.</color>");
+        Debug.Log("<color=cyan>SINKHOLE LOCKED: Maintained void material, collider solidified, subtitles enabled, and reward key spawned.</color>");
     }
 
     private void OnTriggerEnter(Collider other)
