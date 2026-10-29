@@ -16,7 +16,6 @@ public class GameLiveOrDieManager : MonoBehaviour
     [Header("Lighting System")]
     public List<Light> lightsToTurnOn = new List<Light>();
 
-
     public AudioSource audioSource;
 
     [Header("Victory & Timer Audio")]
@@ -61,8 +60,39 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     private void Update()
     {
+        HandleIntroSkip(); // TÍNH NĂNG SKIP ĐƯỢC THÊM VÀO ĐÂY
         HandlePlayerIdleTimer();
     }
+
+    /// <summary>
+    /// Listens for player input to skip the introductory rules and force-start the game.
+    /// </summary>
+    private void HandleIntroSkip()
+    {
+        // Only allow skipping if the game hasn't officially started yet
+        if (!isGameActive)
+        {
+            if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return))
+            {
+                Debug.Log("<color=yellow>INTRO SKIPPED by player! Forcing game start.</color>");
+
+                // Stop the intro audio if it is playing from this AudioSource
+                if (audioSource != null && audioSource.isPlaying)
+                {
+                    audioSource.Stop();
+                }
+
+                // If the audio is handled by the audioSystem, stop it there (optional depending on your setup)
+                if (audioSystem != null && audioSystem.TryGetComponent<AudioSource>(out AudioSource sysAudio))
+                {
+                    sysAudio.Stop();
+                }
+
+                StartGameAfterIntro();
+            }
+        }
+    }
+
     /// <summary>
     /// Dynamically locates the TextMeshPro UI component for the countdown timer.
     /// Scans the scene hierarchy for the designated Canvas and extracts its "Countdown" child.
@@ -174,6 +204,7 @@ public class GameLiveOrDieManager : MonoBehaviour
             currentRoom = rooms[0];
         }
     }
+
     public void InitializeMonstersManager()
     {
         if (monsterManager != null && currentRoom != null)
@@ -183,12 +214,8 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Tracks player idle time, updates the TMP countdown dynamically, and triggers warnings.
-    /// Auto-enables the UI element if disabled and shifts to a "HUNTED" state upon breach.
-    /// </summary>
-    /// <summary>
     /// Tracks player idle time. If the game hasn't officially started (during intro), 
-    /// pauses the timer and displays a waiting message.
+    /// pauses the timer and displays a waiting message with a skip prompt.
     /// </summary>
     private void HandlePlayerIdleTimer()
     {
@@ -197,12 +224,12 @@ public class GameLiveOrDieManager : MonoBehaviour
             countdownTextUI.gameObject.SetActive(true);
         }
 
-        // PAUSE TIMER DURING INTRO
+        // PAUSE TIMER DURING INTRO & SHOW SKIP PROMPT
         if (!isGameActive)
         {
             if (countdownTextUI != null)
             {
-                countdownTextUI.text = "LISTEN TO THE RULES...";
+                countdownTextUI.text = "LISTEN TO THE RULES...\n<size=50%>[PRESS Z TO SKIP]</size>";
                 countdownTextUI.color = Color.yellow;
             }
             return;
@@ -270,7 +297,6 @@ public class GameLiveOrDieManager : MonoBehaviour
         Debug.Log("<color=green>GAME STARTED: Starting doors unlocked, timer is now ticking!</color>");
     }
 
-
     /// <summary>
     /// Executes the Josephus algorithm to procedurally lock exit doors based on a step count.
     /// </summary>
@@ -331,17 +357,11 @@ public class GameLiveOrDieManager : MonoBehaviour
 
         UpdateBFSScreens();
         ApplyJosephusLockRule(1);
-
-        // TODO: Trigger "Remaining Doors" Audio Notification here in the next step
     }
 
     /// <summary>
     /// Recalculates shortest paths to exits globally and updates UI text on all doors.
-    /// Follows the strict hexagonal maze design rules:
-    /// - Doors pointing to the void (no target room) automatically display "EXIT".
-    /// - Doors pointing to Ring 1 display "1".
-    /// - Doors pointing to Ring 2 (outermost rooms) display "0".
-    /// - Monsters residing in the target room dynamically reduce the displayed distance by 1.
+    /// Follows the strict hexagonal maze design rules.
     /// </summary>
     public void UpdateBFSScreens()
     {
@@ -376,12 +396,9 @@ public class GameLiveOrDieManager : MonoBehaviour
                         continue;
                     }
 
-
                     // RULE 2: Standard corridor doors leading to another room
                     if (distances.ContainsKey(targetRoom))
                     {
-                        // The raw BFS distance precisely matches the UI requirements:
-                        // Target at Ring 1 = 1 | Target at Ring 2 = 0
                         int displayDist = distances[targetRoom];
 
                         // RULE 3: Apply the monster penalty modifier
@@ -390,20 +407,18 @@ public class GameLiveOrDieManager : MonoBehaviour
                             displayDist -= 1;
                         }
 
-                        // Clamp to prevent negative numbers on the UI if modifiers stack
                         displayDist = Mathf.Max(0, displayDist);
-
                         conn.localDoor.doorDistanceText.text = displayDist.ToString();
                     }
                     else
                     {
-                        // Fallback for paths completely locked by the Josephus protocol
                         conn.localDoor.doorDistanceText.text = "X";
                     }
                 }
             }
         }
     }
+
     /// <summary>
     /// Plays the victory audio and loads the target scene after the audio finishes.
     /// </summary>
@@ -419,7 +434,6 @@ public class GameLiveOrDieManager : MonoBehaviour
         }
         else
         {
-            // Fallback
             SceneManager.LoadScene("TenSceneCuaBan");
         }
     }
