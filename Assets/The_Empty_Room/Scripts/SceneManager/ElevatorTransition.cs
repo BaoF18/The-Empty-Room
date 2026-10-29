@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TER.Interaction;
 using TER.Story;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class ElevatorTransition : MonoBehaviour, IInteractable
@@ -32,6 +33,12 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [Tooltip("Flag / Signal sẽ được bật khi sử dụng thang máy thành công (dùng để hoàn thành Task).")]
     [SerializeField] private string usedFlag;
 
+    [Header("Repair Settings")]
+    [SerializeField] private bool isRepair = false;
+    [SerializeField] private string textBeforeRepair = "Hình như có tiếng động đập vào thang máy - [E tiếp tục]";
+    [SerializeField] private string textAfterRepair = "Sửa thang máy thôi [E để sửa]";
+    [SerializeField] private string textDuringRepair = "Thay thế 3 nút thang máy";
+
     [Header("Elevator Audio Settings")]
     [SerializeField] private AudioSource elevatorAudioSource;
 
@@ -50,6 +57,35 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private bool isOpen = false;
     
     private bool isTransitioning = false;
+    Vector3 leftTargetPos;
+    Vector3 rightTargetPos;
+
+    private void Start()
+    {
+        int playLiveOrDie = -1;
+        if (PlayerPrefs.HasKey("LiveOrDieWin"))
+        {
+            playLiveOrDie = PlayerPrefs.GetInt("LiveOrDieWin", 0);
+        }
+        else
+        {
+            playLiveOrDie = -1;
+        }
+
+
+        if(playLiveOrDie == 1)
+        {
+            leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
+            rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
+
+            leftDoor.localPosition = leftTargetPos;
+            rightDoor.localPosition = rightTargetPos;
+
+            PlayerPrefs.SetInt("LiveOrDieWin", 0);
+            isOpen = false;
+            locked = true;
+        }
+    }
 
     public string Prompt
     {
@@ -58,8 +94,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             if (isTransitioning)
                 return string.Empty;
 
-            if (locked)
+            if (locked){
                 return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
+            }
+            if (isRepair)
+                return textBeforeRepair;
 
             return "Nhấn E — Đi thang máy";
         }
@@ -82,6 +121,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 StoryFeedback.Notify(
                     context,
                     requirement.ResolveFailMessage("Thang máy đang khóa."));
+                    if(isOpen){
+                        requirement.ResolveFailMessage(textDuringRepair);
+                    }
                 return;
             }
 
@@ -136,8 +178,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             HandleMovingDoorAudio();
 
         }
-        Vector3 leftTargetPos;
-        Vector3 rightTargetPos;
+
         if(isOpen){
             // Calculate door close position
             leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
@@ -198,6 +239,14 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         {
             isTransitioning = false;
         }
+
+        if (isRepair == true && isOpen == true)
+        {
+            locked = true;
+            requirement.ResolveLockedPrompt(textDuringRepair);
+            requirement.lockedPrompt = textDuringRepair;
+            isOpen = false;
+        }
     }
 
     private IEnumerator FlashLightsRoutine()
@@ -241,5 +290,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }     
     }
 
-    
+
+
+
 }
