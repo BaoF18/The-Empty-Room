@@ -14,7 +14,8 @@ public class LiveOrDieExitTrigger : MonoBehaviour
             GameFlagStore flagStore = GameFlagStore.FindActiveStore();
             if (flagStore != null)
             {
-                flagStore.Set("IsReturningFromMinigame");
+                PlayerPrefs.SetInt("IsReturningFromMinigame", 1);
+                PlayerPrefs.Save();
             }
 
             string sceneToLoad = PlayerPrefs.GetString("ReturnScene", "Level_0");
