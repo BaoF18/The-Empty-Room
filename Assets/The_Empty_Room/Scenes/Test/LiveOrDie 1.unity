@@ -792,7 +792,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameLiveOrDieManager
   audioRuleIntro: {fileID: 8300000, guid: 14a8203ba11a2fc41a2316865986539f, type: 3}
-  triggerRuleObject: {fileID: 0}
+  triggerRuleObject: {fileID: 1500742852}
   maxConnectionDistance: 7
   isGameActive: 0
   lightsToTurnOn: []
@@ -3077,7 +3077,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_Name
-      value: Player
+      value: PlayerSpawn
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_IsActive
