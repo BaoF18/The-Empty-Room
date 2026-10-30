@@ -38,7 +38,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
 
     /// <summary>
     /// Initializes monsters into random rooms at the start of the game.
-    /// Ensures they do not overlap and do not spawn in the player's starting room.
+    /// Ensures they do not overlap and do not spawn in the player's starting room or Ring 2 (Exit Rooms).
     /// </summary>
     public void InitializeMonsters(List<RoomNode> allRooms, RoomNode playerStartRoom)
     {
@@ -92,6 +92,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
 
         ExecuteMonsterMovement();
     }
+
     /// <summary>
     /// Calculates the next valid room. Shifts from random roaming to aggressive pathfinding 
     /// if the player lingers. Includes an ambush check if the player steps into an occupied room.
@@ -103,7 +104,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
 
         foreach (var monster in activeMonsters)
         {
-            // NEW: AMBUSH LOGIC
+            // AMBUSH LOGIC
             // If the player walks into a room where a monster is currently waiting,
             // the monster SKIPS its movement turn and instantly materializes to attack.
             if (monster.currentRoom == playerRoom)
@@ -114,12 +115,12 @@ public class MonsterLiveOrDieManager : MonoBehaviour
                 continue; // Skip the rest of the movement logic for this monster
             }
 
-            // Normal movement logic
+            // Normal movement initialization
             if (monster.currentRoom != null) monster.currentRoom.hasMonster = false;
 
             List<RoomNode> potentialTargets = new List<RoomNode>();
 
-            // CHẾ ĐỘ TRUY SÁT: Người chơi chần chừ quá 60s
+            // HUNTING MODE: Player has lingered for more than 60s
             if (isPlayerLingering)
             {
                 RoomNode huntStep = GetNextStepTowardsPlayer(monster.currentRoom, playerRoom, occupiedRooms);
@@ -129,7 +130,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
                 }
             }
 
-            // CHẾ ĐỘ ĐI DẠO: Đi ngẫu nhiên sang phòng bên cạnh
+            // ROAMING MODE: Randomly wander to adjacent rooms
             if (potentialTargets.Count == 0)
             {
                 foreach (var conn in monster.currentRoom.connections)
@@ -137,17 +138,20 @@ public class MonsterLiveOrDieManager : MonoBehaviour
                     RoomNode neighbor = conn.connectedRoom;
                     if (neighbor == null) continue;
 
-                    // Luật cấm: Không được bước vào phòng người chơi nếu chưa hết 60s
+                    // Restriction 1: Do not enter the player's room unless lingering
                     if (!isPlayerLingering && neighbor == playerRoom) continue;
 
-                    // Luật cấm: Không dẫm chân lên phòng có quái khác
+                    // Restriction 2: Prevent multiple monsters from occupying the same room
                     if (occupiedRooms.Contains(neighbor)) continue;
+
+                    // Restriction 3: Strictly forbid entering Ring 2 (Exit/Dead-End rooms)
+                    if (neighbor.isExitRoom) continue;
 
                     potentialTargets.Add(neighbor);
                 }
             }
 
-            // Chốt hạ bước di chuyển
+            // Finalize movement step
             if (potentialTargets.Count > 0)
             {
                 monster.currentRoom = potentialTargets[Random.Range(0, potentialTargets.Count)];
@@ -159,12 +163,13 @@ public class MonsterLiveOrDieManager : MonoBehaviour
             UpdatePhysicalMonsterInstance(monster, playerRoom);
         }
 
-        // Cập nhật lại các con số BFS trên cửa
+        // Refresh UI distances after monster state changes
         gameManager.UpdateBFSScreens();
     }
 
     /// <summary>
     /// Mini-BFS logic to calculate the absolute shortest path from a monster to the player's room.
+    /// Restricted from pathfinding through Ring 2 rooms.
     /// </summary>
     private RoomNode GetNextStepTowardsPlayer(RoomNode startNode, RoomNode targetNode, HashSet<RoomNode> occupiedRooms)
     {
@@ -186,8 +191,11 @@ public class MonsterLiveOrDieManager : MonoBehaviour
                 RoomNode next = conn.connectedRoom;
                 if (next != null && !cameFrom.ContainsKey(next))
                 {
-                    // Không cho phép bước đầu tiên dẫm lên phòng đã có quái khác đang đứng
+                    // Restriction 1: Prevent step overlap with other monsters on the very first move
                     if (current == startNode && occupiedRooms.Contains(next)) continue;
+
+                    // Restriction 2: Strictly forbid pathfinding through Ring 2 (Exit/Dead-End rooms)
+                    if (next.isExitRoom) continue;
 
                     cameFrom[next] = current;
                     queue.Enqueue(next);
@@ -195,9 +203,9 @@ public class MonsterLiveOrDieManager : MonoBehaviour
             }
         }
 
-        if (!cameFrom.ContainsKey(targetNode)) return null; // Không tìm thấy đường
+        if (!cameFrom.ContainsKey(targetNode)) return null; // Path blocked or unavailable
 
-        // Truy ngược lại (Backtrack) từ target về start để lấy bước đi đầu tiên
+        // Backtrack from target to start to extract the immediate next step
         RoomNode step = targetNode;
         while (cameFrom[step] != startNode)
         {
@@ -217,14 +225,14 @@ public class MonsterLiveOrDieManager : MonoBehaviour
         {
             if (monster.physicalInstance == null)
             {
-                // Lấy tọa độ của người chơi làm mốc an toàn tuyệt đối
+                // Utilize the player's coordinates as an absolute safe reference point
                 GameObject player = GameObject.FindGameObjectWithTag("Player");
                 Vector3 safePos = player != null ? player.transform.position : Vector3.zero;
 
-                // Tản ra cách người chơi 4 đơn vị (ví dụ: rớt xuống từ phía sau lưng)
+                // Offset spawn by 4 units (e.g., dropping from behind)
                 Vector3 spawnOffset = safePos + new Vector3(4f, 0, 4f);
 
-                // Hút chặt xuống thảm xanh NavMesh
+                // Snap precisely to the NavMesh surface
                 if (UnityEngine.AI.NavMesh.SamplePosition(spawnOffset, out UnityEngine.AI.NavMeshHit hit, 10f, UnityEngine.AI.NavMesh.AllAreas))
                 {
                     safePos = hit.position;
@@ -242,7 +250,6 @@ public class MonsterLiveOrDieManager : MonoBehaviour
             }
         }
     }
-
 
     /// <summary>
     /// Penalty trigger: Spawns a new monster directly into the player's room for choosing an incorrect exit.

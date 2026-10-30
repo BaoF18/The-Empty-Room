@@ -69,25 +69,30 @@ public class GameLiveOrDieManager : MonoBehaviour
     /// </summary>
     private void HandleIntroSkip()
     {
-        // Only allow skipping if the game hasn't officially started yet
         if (!isGameActive)
         {
             if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return))
             {
                 Debug.Log("<color=yellow>INTRO SKIPPED by player! Forcing game start.</color>");
 
-                // Stop the intro audio if it is playing from this AudioSource
                 if (audioSource != null && audioSource.isPlaying)
                 {
                     audioSource.Stop();
                 }
 
-                // If the audio is handled by the audioSystem, stop it there (optional depending on your setup)
                 if (audioSystem != null && audioSystem.TryGetComponent<AudioSource>(out AudioSource sysAudio))
                 {
                     sysAudio.Stop();
                 }
 
+                if (triggerRuleObject != null)
+                {
+                    AudioSource[] triggerAudios = triggerRuleObject.GetComponentsInChildren<AudioSource>();
+                    foreach (var audio in triggerAudios)
+                    {
+                        audio.Stop();
+                    }
+                }
                 StartGameAfterIntro();
             }
         }
@@ -428,13 +433,7 @@ public class GameLiveOrDieManager : MonoBehaviour
         {
             audioSource.clip = audioVictory;
             audioSource.Play();
-
-            //Waiting audio done
-            StartCoroutine(LoadSceneAfterAudioRoutine(audioVictory.length));
-        }
-        else
-        {
-            SceneManager.LoadScene("TenSceneCuaBan");
+            Debug.Log("<color=green>VICTORY AUDIO PLAYING: Awaiting player to jump into the void...</color>");
         }
     }
 

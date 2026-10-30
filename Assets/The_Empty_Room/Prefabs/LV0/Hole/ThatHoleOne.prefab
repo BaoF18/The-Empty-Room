@@ -15,7 +15,6 @@ GameObject:
   - component: {fileID: 4149449716374781953}
   - component: {fileID: -1511162729110525645}
   - component: {fileID: 4558667511743604767}
-  - component: {fileID: 8283878900172056196}
   m_Layer: 0
   m_Name: ThatHoleOne
   m_TagString: Untagged
@@ -110,9 +109,9 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 0
+  m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -134,10 +133,11 @@ MonoBehaviour:
   blackHoleMaterial: {fileID: 2100000, guid: 767fb6bb98637e044be7b69567a0a13a, type: 2}
   floorCollider: {fileID: 7604964038414040056}
   holeOpenSound: {fileID: 8300000, guid: ea96a1b1f21630a47b44da21a92efd70, type: 3}
-  subtitleTriggerZone: {fileID: 4149449716374781953}
-  warningTriggerArea: {fileID: 7604964038414040056}
+  subtitleTriggerZone: {fileID: 0}
+  warningTriggerArea: {fileID: 0}
   minigameSceneName: LiveOrDie 1
   returnSpawnPoint: {fileID: 0}
+  rewardKey3Object: {fileID: 0}
 --- !u!54 &-1511162729110525645
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -262,24 +262,3 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &8283878900172056196
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5738614132409406019}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1ddf0a0ebbfc8b64cba4e81a2a71a1bc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleTriggerZone
-  sequence: {fileID: 0}
-  voiceSpeaker: {fileID: 0}
-  requirement:
-    requiredItem: {fileID: 0}
-    requiredFlag: 
-    lockedPrompt: 
-    failMessage: 
-  completeFlag: 
-  playOnce: 1
