@@ -94,9 +94,20 @@ namespace TER.UI
 
         private void Update()
         {
+            // Nếu không còn ở Scene Multiplayer (đã vào game), tự động tắt bảng UI này đi
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Multiplayer")
             {
                 gameObject.SetActive(false);
+            }
+            else
+            {
+                // NẾU ĐANG Ở SẢNH CHỜ: Bắt buộc mở khóa và hiện con chuột!
+                // Bất chấp script nhân vật nào cố tình khóa nó lại.
+                if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                }
             }
         }
 

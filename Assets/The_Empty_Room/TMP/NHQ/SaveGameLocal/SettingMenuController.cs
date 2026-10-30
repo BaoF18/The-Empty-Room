@@ -1,7 +1,6 @@
 using TER.Player.Core;
 using TER.Player.Input;
 using UnityEngine;
-using Unity.Netcode;
 
 namespace TER.TDKHOA.UI
 {
@@ -10,13 +9,6 @@ namespace TER.TDKHOA.UI
         [Header("UI References")]
         [Tooltip("Kéo SettingPanel vào đây")]
         [SerializeField] private GameObject settingPanel;
-
-        /*
-        [Header("Input References")]
-        [Tooltip("Kéo Player chứa PlayerInputReader vào đây")]
-        [SerializeField] private PlayerInputReader inputReader;
-        */
-
 
         [Tooltip("Kéo AudioPanel vào đây")]
         [SerializeField] private GameObject AudioPanel;
@@ -28,62 +20,44 @@ namespace TER.TDKHOA.UI
 
         private void Start()
         {
-            if (settingPanel != null)
-            {
-                settingPanel.SetActive(false);
-            }
+            if (settingPanel != null) settingPanel.SetActive(false);
+            if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (controlPanel != null) controlPanel.SetActive(false);
 
-            if (AudioPanel != null)
-            {
-                AudioPanel.SetActive(false);
-            }
-
-            if (controlPanel != null)
-                controlPanel.SetActive(false);
-
-            FindAndBindLocalPlayerInput();
+            // 1. Quét tìm Player nếu nó đã được đặt sẵn trong Scene (Ví dụ: Level 29)
+            CheckForExistingPlayer();
         }
 
-        private void FindAndBindLocalPlayerInput()
+        private void CheckForExistingPlayer()
         {
-            // Nếu đang chạy Multiplayer
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            if (inputReader != null) return;
+
+            // SỬA DÒNG NÀY: Thêm FindObjectsInactive.Include để quét cả nhân vật đang bị ẩn
+            var players = FindObjectsByType<PlayerInputReader>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            foreach (var p in players)
             {
-                var players = FindObjectsByType<PlayerInputReader>(FindObjectsSortMode.None);
-                foreach (var reader in players)
+                var netObj = p.GetComponent<Unity.Netcode.NetworkObject>();
+
+                if (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening
+                    || netObj == null || (netObj.IsSpawned && netObj.IsOwner))
                 {
-                    var netObj = reader.GetComponent<NetworkObject>();
-                    // Chỉ bắt đúng input của nhân vật do mình sở hữu (IsOwner)
-                    if (netObj != null && netObj.IsOwner)
-                    {
-                        inputReader = reader;
-                        break;
-                    }
+                    BindLocalPlayer(p);
+                    break;
                 }
             }
-            else // Nếu chơi Single-player (Offline) thì tìm bình thường
-            {
-                inputReader = FindFirstObjectByType<PlayerInputReader>();
-            }
-
-            // Đăng ký sự kiện sau khi đã tìm thấy inputReader
-            if (inputReader != null)
-            {
-                inputReader.OnMenuPressed += ToggleSettingPanel;
-            }
         }
 
+        // 2. Lắng nghe tín hiệu nếu Player được sinh ra sau (Dành cho Multiplayer)
         private void OnEnable()
         {
-            if (inputReader != null)
-            {
-                inputReader.OnMenuPressed -= ToggleSettingPanel; 
-                inputReader.OnMenuPressed += ToggleSettingPanel;
-            }
+            PlayerInputReader.OnLocalPlayerReady += BindLocalPlayer;
         }
 
         private void OnDisable()
         {
+            PlayerInputReader.OnLocalPlayerReady -= BindLocalPlayer;
+
             if (inputReader != null)
             {
                 inputReader.OnMenuPressed -= ToggleSettingPanel;
@@ -92,6 +66,21 @@ namespace TER.TDKHOA.UI
             if (!PlayerInteractionLock.IsBusy)
                 PlayerCameraController.LookLocked = false;
         }
+
+        // 3. Hàm gán sự kiện bấm nút Esc vào UI
+        private void BindLocalPlayer(PlayerInputReader reader)
+        {
+            inputReader = reader;
+
+            // Xóa đăng ký cũ (nếu có) rồi thêm mới để tránh bị gọi 2 lần
+            inputReader.OnMenuPressed -= ToggleSettingPanel;
+            inputReader.OnMenuPressed += ToggleSettingPanel;
+
+        }
+
+        // =========================================================
+        // CÁC HÀM XỬ LÝ BẬT/TẮT GIAO DIỆN
+        // =========================================================
 
         public void OpenSettingPanel()
         {
@@ -122,7 +111,11 @@ namespace TER.TDKHOA.UI
 
         public void ToggleSettingPanel()
         {
-            if (settingPanel == null) return;
+
+            if (settingPanel == null)
+            {
+                return;
+            }
 
             if (settingPanel.activeSelf
                 || (AudioPanel != null && AudioPanel.activeSelf)
@@ -134,7 +127,9 @@ namespace TER.TDKHOA.UI
             }
 
             if (PlayerInteractionLock.IsBusy)
+            {
                 return;
+            }
 
             OpenSettingPanel();
         }
