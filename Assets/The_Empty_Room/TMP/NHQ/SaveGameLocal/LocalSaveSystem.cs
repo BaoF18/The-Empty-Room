@@ -84,7 +84,7 @@ namespace TER.TDKHOA.SaveSystem
                 IsLoadingFromSave = true;
 
                 PlayerPrefs.SetInt("GameSeed", PendingSaveData.MapSeed);
-                SceneManager.LoadScene(PendingSaveData.SceneName);
+                GameSceneManager.Load(PendingSaveData.SceneName);
             }
             catch (Exception e)
             {
@@ -131,7 +131,7 @@ namespace TER.TDKHOA.SaveSystem
 
                 PlayerPrefs.SetInt("GameSeed", PendingSaveData.MapSeed);
 
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                GameSceneManager.Load(SceneManager.GetActiveScene().name);
             }
             catch (Exception e)
             {

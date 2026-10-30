@@ -1,7 +1,6 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.SceneManagement;
 
 namespace TER.Auth
 {
@@ -97,7 +96,7 @@ namespace TER.Auth
             }
 
             Debug.Log($"[HomeUI] Loading scene: {"Multiplayer"}");
-            SceneManager.LoadScene("Multiplayer");
+            GameSceneManager.Load("Multiplayer");
         }
 
         private void SetText(TMP_Text tmpComponent, string textValue)

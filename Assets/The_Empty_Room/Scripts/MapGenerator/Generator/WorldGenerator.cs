@@ -110,6 +110,10 @@ namespace TER.Generator
 
         private bool hasGenerated = false;
 
+        public bool IsReady { get; private set; }
+
+        public bool GenerationStarted => hasGenerated;
+
         //==================================================
         // Unity
         //==================================================
@@ -730,8 +734,9 @@ namespace TER.Generator
 
         private IEnumerator SafeGenerateWorld()
         {
-            if (hasGenerated) yield break; 
+            if (hasGenerated) yield break;
             hasGenerated = true;
+            IsReady = false;
 
             Debug.Log("<color=green>BẮT ĐẦU GEN MAP VỚI SEED: " + seed + "</color>");
 
@@ -743,6 +748,7 @@ namespace TER.Generator
             yield return null;
 
             GenerateWorld();
+            IsReady = true;
         }
     }
 }
