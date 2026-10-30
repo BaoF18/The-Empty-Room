@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class GameLiveOrDieManager : MonoBehaviour
 {
@@ -444,6 +443,6 @@ public class GameLiveOrDieManager : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        SceneManager.LoadScene("TestUI");
+        GameSceneManager.Load("TestUI");
     }
 }

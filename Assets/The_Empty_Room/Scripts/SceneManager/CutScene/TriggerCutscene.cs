@@ -3,7 +3,6 @@ using TER.Player.Core;
 using TER.Player.Input;
 using UnityEngine;
 using UnityEngine.Playables;
-using UnityEngine.SceneManagement; // Bắt buộc phải có để chuyển Scene
 
 public class TriggerCutscene : MonoBehaviour
 {
@@ -84,7 +83,7 @@ public class TriggerCutscene : MonoBehaviour
         // Chuyển sang Scene mới theo tên
         if (!string.IsNullOrEmpty(nextSceneName))
         {
-            SceneManager.LoadScene(nextSceneName);
+            GameSceneManager.Load(nextSceneName);
 
             // NẾU LÀ GAME MULTIPLAYER (PHOTON PUN), bạn có thể dùng dòng bên dưới thay cho SceneManager:
             // Photon.Pun.PhotonNetwork.LoadLevel(nextSceneName);

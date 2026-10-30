@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using TER.Flags;
 
 public class LiveOrDieExitTrigger : MonoBehaviour
@@ -19,7 +18,7 @@ public class LiveOrDieExitTrigger : MonoBehaviour
             }
 
             string sceneToLoad = PlayerPrefs.GetString("ReturnScene", "Level_0");
-            SceneManager.LoadScene(sceneToLoad);
+            GameSceneManager.Load(sceneToLoad);
         }
     }
 }

@@ -163,7 +163,7 @@ public class SinkholeController : MonoBehaviour
             PlayerPrefs.SetString("ReturnScene", SceneManager.GetActiveScene().name);
             PlayerPrefs.Save();
 
-            SceneManager.LoadScene(minigameSceneName);
+            GameSceneManager.Load(minigameSceneName);
         }
     }
 }
