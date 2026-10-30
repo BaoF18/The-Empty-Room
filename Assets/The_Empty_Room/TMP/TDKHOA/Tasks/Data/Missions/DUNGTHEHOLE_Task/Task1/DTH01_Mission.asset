@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: DTH01_Mission
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: dth01_keys
+  activation: 1
+  requiredSignals:
+  - dth00_enterbox
+  matchMode: 0
+  persistProgressAcrossSceneLoads: 1
+  title: "T\xECm 3 ch\xECa kh\xF3a "
+  description: "\u0110i quanh th\xE0nh lang n\xE0y v\xE0 t\xECm ki\u1EBFm 3 c\xE1i
+    ch\xECa kh\xF3a \u0111\u1EC3 s\u1EED d\u1EE5ng thang m\xE1y tho\xE1t kh\u1ECFi
+    \u0111\xE2y "
+  category: 0
+  sortOrder: 1
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 1
+  objectives:
+  - {fileID: 11400000, guid: e83c1bc054a0663449fac8325418df30, type: 2}
+  - {fileID: 11400000, guid: 9df59fe85136a0240be7400f02ea3d20, type: 2}
+  - {fileID: 11400000, guid: fdd33aaf8e7734048b29b8ebe5150b3e, type: 2}
+  completionSignalId: dth01_completed

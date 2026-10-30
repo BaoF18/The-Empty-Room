@@ -53,8 +53,23 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private AudioType movingLoopAudioType = AudioType.SFX; // Dropdown chọn loại âm thanh
     [SerializeField] private float movingSoundDuration = 3.0f;
 
+    [Header("Camera Shake Settings")]
+    [Tooltip("Thời gian rung lắc camera (mặc định khoảng 5s)")]
+    [SerializeField] private float shakeDuration = 5.0f;
+    [Tooltip("Độ mạnh rung lắc vị trí camera")]
+    [SerializeField] private float shakeIntensity = 0.04f;
+    [Tooltip("Độ mạnh rung lắc góc xoay camera (độ)")]
+    [SerializeField] private float rotationalShakeIntensity = 1.2f;
+    [Tooltip("Tần số rung lắc / độ giật cạ quẹt (tần số càng cao rung càng dồn dập)")]
+    [SerializeField] private float shakeRoughness = 25.0f;
+
     [Header("Elevator Open/Close Settings")]
     [SerializeField] private bool isOpen = false;
+
+    private Coroutine cameraShakeCoroutine;
+    private Transform cachedCameraTransform;
+    private Vector3 cachedOriginalLocalPos;
+    private Quaternion cachedOriginalLocalRot;
     
     private bool isTransitioning = false;
     Vector3 leftTargetPos;
@@ -160,6 +175,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 elevatorAudioSource.loop = true;
                 elevatorAudioSource.Play();
             }
+            // Bắt đầu mô phỏng rung lắc camera (thang máy bị cạ quẹt)
+            StartCameraShake();
+
+
             // Chớp tắt đèn trong khoảng thời gian delayAfterOpen
             float flashStartTime = Time.time;
             yield return StartCoroutine(FlashLightsRoutine());
@@ -290,7 +309,106 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }     
     }
 
+    private void StartCameraShake()
+    {
+        StopCameraShake();
+        cameraShakeCoroutine = StartCoroutine(CameraShakeRoutine());
+    }
 
+    private void StopCameraShake()
+    {
+        if (cameraShakeCoroutine != null)
+        {
+            StopCoroutine(cameraShakeCoroutine);
+            cameraShakeCoroutine = null;
+        }
 
+        if (cachedCameraTransform != null)
+        {
+            cachedCameraTransform.localPosition = cachedOriginalLocalPos;
+            cachedCameraTransform.localRotation = cachedOriginalLocalRot;
+            cachedCameraTransform = null;
+        }
+    }
 
+    private IEnumerator CameraShakeRoutine()
+    {
+        Camera targetCamera = GetPlayerCamera();
+        if (targetCamera == null)
+        {
+            Debug.LogWarning("<color=yellow>[ElevatorTransition] Không tìm thấy Camera trong Player để tạo hiệu ứng rung lắc!</color>");
+            yield break;
+        }
+
+        cachedCameraTransform = targetCamera.transform;
+        cachedOriginalLocalPos = cachedCameraTransform.localPosition;
+        cachedOriginalLocalRot = cachedCameraTransform.localRotation;
+
+        float elapsed = 0f;
+        float seedX = Random.Range(0f, 100f);
+        float seedY = Random.Range(100f, 200f);
+        float seedRot = Random.Range(200f, 300f);
+
+        while (elapsed < shakeDuration)
+        {
+            elapsed += Time.deltaTime;
+
+            // Giảm dần (fade out) ở 0.5s cuối để camera hồi về mượt mà không bị khựng giật
+            float remaining = shakeDuration - elapsed;
+            float damper = remaining < 0.5f ? Mathf.Clamp01(remaining / 0.5f) : 1f;
+
+            float time = Time.time * shakeRoughness;
+
+            // Dùng Perlin Noise mô phỏng độ rung lắc cạ quẹt kim loại
+            float offsetX = (Mathf.PerlinNoise(seedX, time) * 2f - 1f) * shakeIntensity * damper;
+            float offsetY = (Mathf.PerlinNoise(seedY, time) * 2f - 1f) * shakeIntensity * damper;
+            float offsetZ = (Mathf.PerlinNoise(time, seedX) * 2f - 1f) * (shakeIntensity * 0.5f) * damper;
+
+            float pitch = (Mathf.PerlinNoise(seedRot, time) * 2f - 1f) * rotationalShakeIntensity * damper;
+            float yaw = (Mathf.PerlinNoise(time, seedRot) * 2f - 1f) * rotationalShakeIntensity * damper;
+            float roll = (Mathf.PerlinNoise(time, time) * 2f - 1f) * rotationalShakeIntensity * damper;
+
+            if (cachedCameraTransform != null)
+            {
+                cachedCameraTransform.localPosition = cachedOriginalLocalPos + new Vector3(offsetX, offsetY, offsetZ);
+                cachedCameraTransform.localRotation = cachedOriginalLocalRot * Quaternion.Euler(pitch, yaw, roll);
+            }
+
+            yield return null;
+        }
+
+        if (cachedCameraTransform != null)
+        {
+            cachedCameraTransform.localPosition = cachedOriginalLocalPos;
+            cachedCameraTransform.localRotation = cachedOriginalLocalRot;
+            cachedCameraTransform = null;
+        }
+
+        cameraShakeCoroutine = null;
+    }
+
+    private Camera GetPlayerCamera()
+    {
+        // 1. Dò GameObject có tag "Player" và lấy Camera bên trong nó
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject player in players)
+        {
+            if (player != null && player.activeInHierarchy)
+            {
+                Camera cam = player.GetComponentInChildren<Camera>();
+                if (cam != null && cam.enabled)
+                {
+                    return cam;
+                }
+            }
+        }
+
+        // 2. Dự phòng nếu không tìm thấy Camera con trong Player
+        return Camera.main;
+    }
+
+    private void OnDisable()
+    {
+        StopCameraShake();
+    }
 }

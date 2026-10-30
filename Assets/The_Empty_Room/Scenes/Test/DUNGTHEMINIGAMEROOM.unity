@@ -136,7 +136,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!108 &157207113
 Light:
   m_ObjectHideFlags: 0
@@ -554,7 +554,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: GlobalObjectIdHash
-      value: 1012715802
+      value: 2499923622
       objectReference: {fileID: 0}
     - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: SceneMigrationSynchronization
@@ -714,6 +714,7 @@ MonoBehaviour:
   floorCount: 1
   cellSize: 5
   floorHeight: 5
+  loopChance: 0.5
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
@@ -1546,6 +1547,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameSceneManager
   fadeCanvasGroup: {fileID: 6874438430773772387, guid: 48cbb3649081a084ba7834693b1e49b3, type: 3}
   fadeDuration: 1
+  minimumVisibleTime: 0.5
 --- !u!4 &1747315696
 Transform:
   m_ObjectHideFlags: 0
