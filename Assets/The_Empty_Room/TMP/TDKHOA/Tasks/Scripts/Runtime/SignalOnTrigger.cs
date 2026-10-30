@@ -7,6 +7,7 @@ public class SignalOnTrigger : MonoBehaviour
     [Tooltip("Để trống nếu trigger chấp nhận mọi collider.")]
     [SerializeField] private string requiredTag = "Player";
     [SerializeField] private bool triggerOnce = true;
+    [SerializeField] private AudioClip triggerAudio;
 
     private bool hasTriggered;
 
@@ -34,8 +35,8 @@ public class SignalOnTrigger : MonoBehaviour
         if (flags == null)
             flags = TER.Flags.GameFlagStore.FindActiveStore();
 
-        if (eventChannel != null)
-            eventChannel.Raise(signalId);
+        bool flagWasAlreadySet = flags != null && flags.Has(signalId);
+        bool signalWasRaised = eventChannel != null && eventChannel.Raise(signalId);
 
         if (flags != null)
             flags.Set(signalId);
@@ -44,6 +45,11 @@ public class SignalOnTrigger : MonoBehaviour
             Debug.LogWarning("SignalOnTrigger chưa được cấu hình eventChannel hoặc GameFlagStore.", this);
             return;
         }
+
+        bool shouldPlayAudio = !flagWasAlreadySet &&
+            (signalWasRaised || eventChannel == null);
+        if (triggerAudio != null && shouldPlayAudio)
+            AudioSource.PlayClipAtPoint(triggerAudio, transform.position);
 
         hasTriggered = true;
     }
