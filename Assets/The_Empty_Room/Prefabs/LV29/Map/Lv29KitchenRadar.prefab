@@ -36,7 +36,6 @@ Transform:
   - {fileID: 3436356137243165895}
   - {fileID: 9130405134532177697}
   - {fileID: 4402236592271741942}
-  - {fileID: 5551216552082322869}
   - {fileID: 4851863970315893702}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -52,7 +51,6 @@ GameObject:
   - component: {fileID: 969276398436057280}
   - component: {fileID: 6197441994836501834}
   - component: {fileID: 4273363853680471009}
-  - component: {fileID: 7515491680519458092}
   m_Layer: 0
   m_Name: KitchenCabinet1
   m_TagString: Untagged
@@ -153,22 +151,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.02118456, y: 0.019999996, z: 0.021514678}
   m_Center: {x: -0.0005922802, y: 0, z: 0.00075734116}
---- !u!114 &7515491680519458092
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1471051248599265915}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1 &1599923495719239761
 GameObject:
   m_ObjectHideFlags: 0
@@ -181,7 +163,6 @@ GameObject:
   - component: {fileID: 9024162724673320145}
   - component: {fileID: 5523415704074664835}
   - component: {fileID: 1381772848844388957}
-  - component: {fileID: 3553484250469356379}
   m_Layer: 0
   m_Name: KitchenCabinetRounded
   m_TagString: Untagged
@@ -283,22 +264,6 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 3356889709737919285, guid: 81a26639124f9ac4a8b491813249fb0d, type: 3}
---- !u!114 &3553484250469356379
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1599923495719239761}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1 &3719967164474145982
 GameObject:
   m_ObjectHideFlags: 0
@@ -498,7 +463,6 @@ GameObject:
   - component: {fileID: 932454797548961615}
   - component: {fileID: 2090513723136162492}
   - component: {fileID: 3499303589623705225}
-  - component: {fileID: 8116343205330793332}
   m_Layer: 0
   m_Name: KitchenCabinetWithStoveAndOven
   m_TagString: Untagged
@@ -599,22 +563,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.021558478, y: 0.019999996, z: 0.021817755}
   m_Center: {x: -0.00077923946, y: -4.656612e-10, z: 0.0009088794}
---- !u!114 &8116343205330793332
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4981368657884690109}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1 &5110617064974314684
 GameObject:
   m_ObjectHideFlags: 0
@@ -1096,7 +1044,6 @@ GameObject:
   - component: {fileID: 3785739184583769463}
   - component: {fileID: 2827277648565316719}
   - component: {fileID: 5620179171232690208}
-  - component: {fileID: 2355473398800138942}
   m_Layer: 0
   m_Name: KitchenCabinet1 (1)
   m_TagString: Untagged
@@ -1197,22 +1144,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.02118456, y: 0.019999996, z: 0.021514678}
   m_Center: {x: -0.0005922802, y: 0, z: 0.00075734116}
---- !u!114 &2355473398800138942
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8584722490478473815}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1 &9119910632608891778
 GameObject:
   m_ObjectHideFlags: 0
@@ -1304,65 +1235,3 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1001 &4836779554151156830
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 3192161342097861903}
-    m_Modifications:
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -1.3954151
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.927
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 1.733018
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 90
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6580037240895853159, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-      propertyPath: m_Name
-      value: 0 1
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 38d9874546a77174d890c836b005aa91, type: 3}
---- !u!4 &5551216552082322869 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1015090481491605995, guid: 38d9874546a77174d890c836b005aa91, type: 3}
-  m_PrefabInstance: {fileID: 4836779554151156830}
-  m_PrefabAsset: {fileID: 0}

@@ -293,6 +293,95 @@ MonoBehaviour:
   m_ObsoleteUseShadowQualitySettings: 0
   m_ObsoleteCustomShadowResolution: 512
   m_ObsoleteContactShadows: 0
+--- !u!1 &4836474656674589953
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1931274444712460250}
+  - component: {fileID: 3888824881346530303}
+  - component: {fileID: 8021453926462191403}
+  - component: {fileID: 3021782539610470321}
+  m_Layer: 0
+  m_Name: TUT_12
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1931274444712460250
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4836474656674589953}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.185, y: 0.55, z: -2.385}
+  m_LocalScale: {x: 0.6896551, y: 0.6896551, z: 0.6896551}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2761385898110183622}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &3888824881346530303
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4836474656674589953}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &8021453926462191403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4836474656674589953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 0}
+  iconSize: 0
+--- !u!114 &3021782539610470321
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4836474656674589953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f3a1c8e2b6d4f09a1e5c7d84b2a90f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.MissionRadarMarker
+  missionId: tut12_Go_Elavator
+  objectiveId: tut12_Go_Elavator
+  missionManager: {fileID: 0}
+  objectiveManager: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6317a709d55993c4d963cf990820c35e, type: 3}
+  iconSize: 4
 --- !u!1001 &942572041554901003
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -574,6 +663,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1335488553269736264}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1931274444712460250}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       insertIndex: -1
@@ -649,6 +741,11 @@ MonoBehaviour:
       ho\u0300m grey room"
   locked: 0
   usedFlag: 
+  isRepair: 0
+  textBeforeRepair: "H\xECnh nh\u01B0 c\xF3 ti\u1EBFng \u0111\u1ED9ng \u0111\u1EADp
+    v\xE0o thang m\xE1y - [E ti\u1EBFp t\u1EE5c]"
+  textAfterRepair: "S\u1EEDa thang m\xE1y th\xF4i [E \u0111\u1EC3 s\u1EEDa]"
+  textDuringRepair: "Thay th\u1EBF 3 n\xFAt thang m\xE1y"
   elevatorAudioSource: {fileID: 3529522977064680010}
   doorCloseSound: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   doorCloseAudioType: 2

@@ -16,6 +16,12 @@ namespace TER.Doors
         [SerializeField] private string lockedPrompt;
         [TextArea(1, 3)]
         [SerializeField] private string failMessage;
+        [Tooltip("Flag required to open the door again after it slams shut. Set this from a later puzzle or terminal, not from this door. Leave empty to keep the original requirement.")]
+        [SerializeField] private string requiredFlagAfterClose;
+        [Tooltip("Prompt shown after the slam. Applied only when Required Flag After Close is set. Empty falls back to the generic locked prompt.")]
+        [SerializeField] private string lockedPromptAfterClose;
+        [TextArea(1, 3)]
+        [SerializeField] private string failMessageAfterClose;
         [SerializeField] private bool locked = true;
         [SerializeField] private Collider blockingCollider;
 
@@ -50,6 +56,8 @@ namespace TER.Doors
             get => locked;
             set => locked = value;
         }
+
+        public bool IsOpen => isOpen;
 
         public string Prompt
         {
@@ -144,15 +152,30 @@ namespace TER.Doors
         /// </summary>
         public void AutoCloseAndLock()
         {
+            if (!isOpen)
+                return;
+
             isOpen = false;
             locked = true;
+            ApplyAfterCloseRequirements();
 
             if (blockingCollider != null)
                 blockingCollider.enabled = true;
 
             StopAllCoroutines();
             StartCoroutine(RotateDoorRoutine(closedRotation, true));
-            Debug.Log($"<color=yellow>DOOR EVENT: {gameObject.name} was automatically closed and locked.</color>");
+            Debug.Log($"<color=yellow>DOOR EVENT: {gameObject.name} was automatically closed and locked. Next flag: {requiredFlag}</color>");
+        }
+
+        private void ApplyAfterCloseRequirements()
+        {
+            if (string.IsNullOrEmpty(requiredFlagAfterClose))
+                return;
+
+            requiredFlag = requiredFlagAfterClose;
+            requiredKey = null;
+            lockedPrompt = lockedPromptAfterClose;
+            failMessage = failMessageAfterClose;
         }
 
         /// <summary>

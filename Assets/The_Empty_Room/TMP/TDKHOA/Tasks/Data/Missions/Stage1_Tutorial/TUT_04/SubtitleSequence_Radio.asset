@@ -13,17 +13,50 @@ MonoBehaviour:
   m_Name: SubtitleSequence_Radio
   m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleSequenceDefinition
   lines:
-  - text: "L\u1EA1i c\xF3 ng\u01B0\u1EDDi m\u1EDBi \xE0\u2026? N\u01A1i n\xE0y d\u1EC5
-      ch\u1ECBu l\u1EAFm, ph\u1EA3i kh\xF4ng? Ch\u1EB3ng \u0111\xF3i\u2026 ch\u1EB3ng
-      \u0111au\u2026\n\n(Ti\u1EBFng c\u01B0\u1EDDi kh\u1EBD.)\n\n\u0110\u1EEBng tin
-      b\xE0 ta. Sau v\u1EBB ho\xE0n h\u1EA3o \u1EA5y\u2026 c\xF3 th\u1EE9 g\xEC \u0111\xF3
-      kh\xF4ng \u1ED5n.\n\nC\xE1i Radar tr\xEAn b\xE0n l\xE0 c\u1EE7a t\xF4i. N\xF3
-      s\u1EBD d\u1EABn c\u1EADu \u0111\u1EBFn cu\u1ED9n b\u0103ng.\n\nT\xECm s\u1EF1
-      th\u1EADt\u2026 tr\u01B0\u1EDBc khi n\u01A1i n\xE0y khi\u1EBFn c\u1EADu qu\xEAn
-      m\u1EA5t m\xECnh l\xE0 ai."
+  - text: "\"N\u1EBFu nghe \u0111\u01B0\u1EE3c l\u1EDDi n\xE0y...c\xF3 l\u1EBD t\xF4i
+      \u0111\xE3 ch\u1EBFt r\u1ED3i..."
     voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
     charsPerSecond: 0
-    holdAfter: 0.6
-  defaultCharsPerSecond: 36
-  playOnce: 1
-  waitForVoice: 1
+    holdAfter: 0
+  - text: "N\u1EBFu ai \u0111\xF3 nghe \u0111\u01B0\u1EE3c \u0111o\u1EA1n \xE2m thanh
+      n\xE0y. Th\xEC nghe t\xF4i n\xE0y..."
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "tr\xEAn b\xE0n... c\xF3 c\xE1i Radar c\u1EE7a t\xF4i. Nh\u1EB7t n\xF3
+      l\xEAn \u0111i."
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "D\xF2 t\xECm cu\u1ED9n b\u0103ng h\xECnh... T\xF4i \u0111\xE3 ghi l\u1EA1i
+      t\u1EA5t c\u1EA3 b\u1ED9 m\u1EB7t th\u1EADt c\u1EE7a n\xF3.\r\n"
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "C\u1EA7m l\u1EA5y... t\xECm ra s\u1EF1 th\u1EADt..."
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "v\xE0 ch\u1EA1y \u0111i..."
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "tr\u01B0\u1EDBc khi c\u1EADu qu\xEAn m\u1EA5t m\xECnh l\xE0 con ng\u01B0\u1EDDi...\""
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "Kh\xF4ng... kh\xF4ng... \u0111\u1EEBng \u0111\u1EBFn \u0111\xE2y..."
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "KH\xD4NG!!! TR\xC1NH XA TAO RA!!!"
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  - text: "C\u1EE8U T\xD4I!!! AAAAAAAAHHHHH!!!"
+    voice: {fileID: 8300000, guid: d5af0f80da91c04449abe3dc16d52337, type: 3}
+    charsPerSecond: 0
+    holdAfter: 0
+  defaultCharsPerSecond: 50
+  playOnce: 0
+  waitForVoice: 0

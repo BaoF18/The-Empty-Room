@@ -6,6 +6,7 @@ using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
 using TMPro;
+using TER.Flags;
 using TER.Player.Core;
 
 public class TerminalHackingManager : MonoBehaviour
@@ -34,6 +35,12 @@ public class TerminalHackingManager : MonoBehaviour
     [Header("Video Reward Setup")]
     public VideoPlayer rewardVideo;
 
+    [Header("Flags")]
+    [Tooltip("Set once when the hack succeeds. Match the door's Required Flag After Close.")]
+    [SerializeField] private string unlockFlag = "terminal_cleared";
+    [Tooltip("Set when a hack attempt locks out. Leave empty to skip.")]
+    [SerializeField] private string failFlag = "terminal_failed";
+
     private Material[] originalMaterials;
     private RenderTexture videoRenderTexture;
     private Material videoMaterial;
@@ -60,6 +67,7 @@ public class TerminalHackingManager : MonoBehaviour
     private const float LOCKOUT_DURATION = 8f;
 
     private bool isHacked = false;
+    private GameFlagStore flags;
 
     private CancellationTokenSource cancellationTokenSource;
 
@@ -206,8 +214,11 @@ public class TerminalHackingManager : MonoBehaviour
         }
     }
 
-    public void OpenTerminal()
+    public void OpenTerminal(GameFlagStore flagStore = null)
     {
+        if (flagStore != null)
+            flags = flagStore;
+
         if (isCameraMoving) return;
 
         this.enabled = true;
@@ -617,6 +628,9 @@ public class TerminalHackingManager : MonoBehaviour
 
     private void TriggerFail(string reason)
     {
+        if (!isHacked)
+            RaiseFlag(failFlag);
+
         isGameActive = false;
         isLockedOut = true;
         lockoutEndTime = Time.time + LOCKOUT_DURATION;
@@ -631,6 +645,9 @@ public class TerminalHackingManager : MonoBehaviour
 
     private void TriggerWin()
     {
+        if (!isHacked)
+            RaiseFlag(unlockFlag);
+
         isGameActive = false;
         isHacked = true;
 
@@ -648,6 +665,17 @@ public class TerminalHackingManager : MonoBehaviour
             rewardVideo.Play();
             Debug.Log("<color=green>HACK SUCCESSFUL: Playing reward video dynamically.</color>");
         }
+    }
+
+    private void RaiseFlag(string flag)
+    {
+        if (string.IsNullOrEmpty(flag))
+            return;
+
+        if (flags == null)
+            flags = GameFlagStore.FindActiveStore();
+
+        flags?.Set(flag);
     }
 
     /// <summary>
