@@ -7,9 +7,11 @@ using TER.Player.Core;
 public sealed class TargetWaypoint : MonoBehaviour
 {
     [Header("Mission gate")]
-    [Tooltip("Để trống nếu waypoint luôn được phép hiện.")]
+    [Tooltip("Waypoint chỉ hiện khi mission có ID này đang Active. Để trống thì waypoint luôn ẩn.")]
     [SerializeField] private string missionId;
     [SerializeField] private MissionManager missionManager;
+    [Tooltip("Waypoint sẽ ẩn sau khi Mission Manager nhận signal này. Để trống nếu không cần tự ẩn.")]
+    [SerializeField] private string hideOnSignalId;
 
     [Header("Target and player")]
     [SerializeField] private Transform target;
@@ -24,6 +26,15 @@ public sealed class TargetWaypoint : MonoBehaviour
     [SerializeField] private float screenEdgePadding = 12f;
 
     private float nextReferenceResolveTime;
+
+    /// <summary>
+    /// Sets or replaces the world transform tracked by this waypoint.
+    /// Useful when the target belongs to a prefab spawned at runtime.
+    /// </summary>
+    public void SetTarget(Transform newTarget)
+    {
+        target = newTarget;
+    }
 
     private void Awake()
     {
@@ -48,26 +59,43 @@ public sealed class TargetWaypoint : MonoBehaviour
         Vector3 targetPosition = target.position + targetOffset;
         Vector3 screenPosition = playerCamera.WorldToScreenPoint(targetPosition);
         Vector2 screenPoint = new Vector2(screenPosition.x, screenPosition.y);
-
-        // Flip the screen point when the target is behind the camera so the
-        // clamped marker stays on the side of the screen facing the target.
-        if (screenPosition.z < 0f)
-        {
-            screenPoint.x = Screen.width - screenPoint.x;
-            screenPoint.y = Screen.height - screenPoint.y;
-        }
-
         Canvas canvas = marker.GetComponentInParent<Canvas>();
         float canvasScale = canvas != null ? canvas.scaleFactor : 1f;
         float halfWidth = marker.rect.width * canvasScale * 0.5f + screenEdgePadding;
         float halfHeight = marker.rect.height * canvasScale * 0.5f + screenEdgePadding;
-        float minX = Mathf.Min(halfWidth, Screen.width * 0.5f);
         float minY = Mathf.Min(halfHeight, Screen.height * 0.5f);
-        float maxX = Mathf.Max(minX, Screen.width - halfWidth);
         float maxY = Mathf.Max(minY, Screen.height - halfHeight);
 
-        screenPoint.x = Mathf.Clamp(screenPoint.x, minX, maxX);
-        screenPoint.y = Mathf.Clamp(screenPoint.y, minY, maxY);
+        bool targetIsOnScreen = screenPosition.z > 0f &&
+            screenPosition.x >= halfWidth &&
+            screenPosition.x <= Screen.width - halfWidth &&
+            screenPosition.y >= halfHeight &&
+            screenPosition.y <= Screen.height - halfHeight;
+
+        if (!targetIsOnScreen)
+        {
+            // Keep off-screen targets on the left or right edge only. Use the
+            // target's horizontal direction relative to the camera so targets
+            // behind the player still choose the correct side consistently.
+            Vector3 targetDirection = targetPosition - playerCamera.transform.position;
+            float horizontalDirection =
+                playerCamera.transform.InverseTransformDirection(targetDirection).x;
+
+            if (Mathf.Abs(horizontalDirection) < 0.001f)
+                horizontalDirection = screenPosition.x - Screen.width * 0.5f;
+
+            screenPoint.x = horizontalDirection < 0f
+                ? halfWidth
+                : Screen.width - halfWidth;
+
+            // Reverse the projected vertical direction when the target is
+            // behind the camera, then keep the marker within the screen edges.
+            if (screenPosition.z < 0f)
+                screenPoint.y = Screen.height - screenPoint.y;
+
+            screenPoint.y = Mathf.Clamp(screenPoint.y, minY, maxY);
+        }
+
         marker.position = screenPoint;
 
         if (distanceText != null)
@@ -79,14 +107,20 @@ public sealed class TargetWaypoint : MonoBehaviour
 
     private bool HasRequiredMissionState()
     {
-        if (string.IsNullOrWhiteSpace(missionId))
-            return true;
-
-        if (missionManager == null)
+        if (string.IsNullOrWhiteSpace(missionId) || missionManager == null)
             return false;
 
         MissionProgress progress = missionManager.GetProgress(missionId);
-        return progress != null && progress.State == MissionState.Active;
+        if (progress == null || progress.State != MissionState.Active)
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(hideOnSignalId))
+        {
+            if (missionManager.HasReceivedSignal(hideOnSignalId))
+                return false;
+        }
+
+        return true;
     }
 
     private void ResolveReferences()

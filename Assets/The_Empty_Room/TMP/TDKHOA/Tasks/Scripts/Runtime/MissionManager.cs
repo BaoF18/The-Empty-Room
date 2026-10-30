@@ -15,6 +15,7 @@ public sealed class MissionManager : MonoBehaviour
 
     private readonly Dictionary<string, MissionProgress> _progress = new();
     private readonly HashSet<string> _receivedSignals = new();
+    private bool _deferMissionUnlockEvaluation;
 
     // [PIN]
     private string _pinnedMissionId;
@@ -50,6 +51,27 @@ public sealed class MissionManager : MonoBehaviour
 
         GameFlagStore store = ResolveFlagStore();
         return store != null && store.Has(signalId);
+    }
+
+    /// <summary>
+    /// Holds signal-based mission unlocks while the completed mission is shown.
+    /// Signals are still recorded and evaluated when the display interval ends.
+    /// </summary>
+    public void BeginMissionCompletionDisplay()
+    {
+        _deferMissionUnlockEvaluation = true;
+    }
+
+    /// <summary>
+    /// Resumes signal-based mission unlocks after the completed display interval.
+    /// </summary>
+    public void EndMissionCompletionDisplay()
+    {
+        if (!_deferMissionUnlockEvaluation)
+            return;
+
+        _deferMissionUnlockEvaluation = false;
+        EvaluateRules();
     }
 
     public GameFlagStore ResolveFlagStore()
@@ -187,7 +209,8 @@ public sealed class MissionManager : MonoBehaviour
         if (logStateChanges)
             Debug.Log($"[MissionManager] Signal: {signalId}");
 
-        EvaluateRules();
+        if (!_deferMissionUnlockEvaluation)
+            EvaluateRules();
     }
 
     private void EvaluateRules()
