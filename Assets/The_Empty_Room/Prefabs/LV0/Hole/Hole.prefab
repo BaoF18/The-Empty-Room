@@ -975,6 +975,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2658710754033938931, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
   m_PrefabInstance: {fileID: 4820659606953799031}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &7874578770500929086 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3435811060693887817, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
+  m_PrefabInstance: {fileID: 4820659606953799031}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &4878688040466374173
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1027,6 +1032,10 @@ PrefabInstance:
       propertyPath: returnSpawnPoint
       value: 
       objectReference: {fileID: 7388540016419240712}
+    - target: {fileID: 4149449716374781953, guid: 3189f26cdb2dabe47b8b09cd372a2756, type: 3}
+      propertyPath: rewardKey3Object
+      value: 
+      objectReference: {fileID: 7874578770500929086}
     - target: {fileID: 4149449716374781953, guid: 3189f26cdb2dabe47b8b09cd372a2756, type: 3}
       propertyPath: warningTriggerArea
       value: 

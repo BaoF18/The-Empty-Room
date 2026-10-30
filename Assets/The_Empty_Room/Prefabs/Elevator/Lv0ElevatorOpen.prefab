@@ -936,6 +936,7 @@ GameObject:
   - component: {fileID: 1254730304271491268}
   - component: {fileID: 7120295091548246449}
   - component: {fileID: 8579668885813335619}
+  - component: {fileID: 6828346550744909919}
   m_Layer: 0
   m_Name: ElevatorWall
   m_TagString: Untagged
@@ -1015,6 +1016,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &6828346550744909919
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2063978025304390264}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 648827470617575702, guid: 5a0df2e38cd92e5469fd71b53405fc7c, type: 3}
 --- !u!1 &2121845636633963787
 GameObject:
   m_ObjectHideFlags: 0
@@ -1708,6 +1731,10 @@ MonoBehaviour:
   elevatorErrorLoopSound: {fileID: 8300000, guid: 0d9f8043222cb6c46a09e0b46470825a, type: 3}
   movingLoopAudioType: 2
   movingSoundDuration: 8
+  shakeDuration: 14
+  shakeIntensity: 0.07
+  rotationalShakeIntensity: 1.2
+  shakeRoughness: 10
   isOpen: 1
 --- !u!114 &4151962317426468530
 MonoBehaviour:
