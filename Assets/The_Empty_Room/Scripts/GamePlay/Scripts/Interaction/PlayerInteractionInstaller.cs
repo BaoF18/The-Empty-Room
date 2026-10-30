@@ -26,6 +26,7 @@ namespace TER.Player.Core
             Require<PuzzleSession>(player);
             Require<PouringPuzzleHub>(player);
             Require<PlayerInteractor>(player);
+            Require<LookFocusController>(player);
         }
 
         private static T Require<T>(GameObject player) where T : Component
