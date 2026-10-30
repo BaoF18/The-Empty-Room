@@ -70,6 +70,8 @@ public class TerminalHackingManager : MonoBehaviour
     private GameFlagStore flags;
 
     private CancellationTokenSource cancellationTokenSource;
+    private Dictionary<Renderer, bool> originalRendererStates = new Dictionary<Renderer, bool>();
+
 
     private void Awake()
     {
@@ -368,14 +370,39 @@ public class TerminalHackingManager : MonoBehaviour
         onComplete?.Invoke();
     }
 
+    /// <summary>
+    /// Safely toggles the player's visibility during the terminal minigame.
+    /// Uses a caching mechanism to respect the network-synced visibility states 
+    /// managed by the PlayerVisibilityController (e.g., keeping the local head mesh hidden).
+    /// </summary>
     private void SetPlayerVisibility(bool isVisible)
     {
         if (mainCam != null && mainCam.transform.root != null)
         {
             Renderer[] playerRenderers = mainCam.transform.root.GetComponentsInChildren<Renderer>();
-            foreach (var r in playerRenderers)
+
+            if (!isVisible)
             {
-                r.enabled = isVisible;
+                // PHASE 1: ENTERING MINIGAME
+                // Cache the exact visibility state driven by PlayerVisibilityController, then turn everything off.
+                originalRendererStates.Clear();
+                foreach (var r in playerRenderers)
+                {
+                    originalRendererStates[r] = r.enabled;
+                    r.enabled = false;
+                }
+            }
+            else
+            {
+                // PHASE 2: EXITING MINIGAME
+                // Safely restore each renderer to its explicitly cached state.
+                foreach (var r in playerRenderers)
+                {
+                    if (originalRendererStates.TryGetValue(r, out bool wasEnabled))
+                    {
+                        r.enabled = wasEnabled;
+                    }
+                }
             }
         }
     }
