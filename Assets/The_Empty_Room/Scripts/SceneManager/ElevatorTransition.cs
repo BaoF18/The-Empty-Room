@@ -1,6 +1,8 @@
-﻿using System.Collections;
+using System.Collections;
+using System.Collections.Generic;
 using TER.Interaction;
 using TER.Story;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class ElevatorTransition : MonoBehaviour, IInteractable
@@ -13,14 +15,29 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private Transform rightDoor;
 
     [Header("Door Movement Settings")]
+    [SerializeField] private float movingDistance = 0.6f;
     [SerializeField] private float closeSpeed = 2.0f;
     [SerializeField] private float delayAfterClose = 0.5f;
+    [SerializeField] private float delayAfterOpen = 5f;
+
+    [Header("Light")]
+    [SerializeField] private List<Light> elevatorLights;
+    [SerializeField] private float lightFlashDuration = 0.2f;
+    [SerializeField] private int flashCount = 3;
+    [SerializeField] private float minLightOffDuration = 0.4f;
+    [SerializeField] private float maxLightOffDuration = 3.0f;
 
     [Header("Lock & Completion")]
     [SerializeField] private InteractionGate requirement;
     [SerializeField] private bool locked;
     [Tooltip("Flag / Signal sẽ được bật khi sử dụng thang máy thành công (dùng để hoàn thành Task).")]
     [SerializeField] private string usedFlag;
+
+    [Header("Repair Settings")]
+    [SerializeField] private bool isRepair = false;
+    [SerializeField] private string textBeforeRepair = "Hình như có tiếng động đập vào thang máy - [E tiếp tục]";
+    [SerializeField] private string textAfterRepair = "Sửa thang máy thôi [E để sửa]";
+    [SerializeField] private string textDuringRepair = "Thay thế 3 nút thang máy";
 
     [Header("Elevator Audio Settings")]
     [SerializeField] private AudioSource elevatorAudioSource;
@@ -29,12 +46,46 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private AudioClip doorCloseSound;
     [SerializeField] private AudioType doorCloseAudioType = AudioType.SFX; // Dropdown chọn loại âm thanh
 
+
     [Header("Elevator Loop Audio Config")]
     [SerializeField] private AudioClip elevatorMovingLoopSound;
+    [SerializeField] private AudioClip elevatorErrorLoopSound;
     [SerializeField] private AudioType movingLoopAudioType = AudioType.SFX; // Dropdown chọn loại âm thanh
     [SerializeField] private float movingSoundDuration = 3.0f;
 
+    [Header("Elevator Open/Close Settings")]
+    [SerializeField] private bool isOpen = false;
+    
     private bool isTransitioning = false;
+    Vector3 leftTargetPos;
+    Vector3 rightTargetPos;
+
+    private void Start()
+    {
+        int playLiveOrDie = -1;
+        if (PlayerPrefs.HasKey("LiveOrDieWin"))
+        {
+            playLiveOrDie = PlayerPrefs.GetInt("LiveOrDieWin", 0);
+        }
+        else
+        {
+            playLiveOrDie = -1;
+        }
+
+
+        if(playLiveOrDie == 1)
+        {
+            leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
+            rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
+
+            leftDoor.localPosition = leftTargetPos;
+            rightDoor.localPosition = rightTargetPos;
+
+            PlayerPrefs.SetInt("LiveOrDieWin", 0);
+            isOpen = false;
+            locked = true;
+        }
+    }
 
     public string Prompt
     {
@@ -43,8 +94,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             if (isTransitioning)
                 return string.Empty;
 
-            if (locked)
+            if (locked){
                 return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
+            }
+            if (isRepair)
+                return textBeforeRepair;
 
             return "Nhấn E — Đi thang máy";
         }
@@ -67,6 +121,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 StoryFeedback.Notify(
                     context,
                     requirement.ResolveFailMessage("Thang máy đang khóa."));
+                    if(isOpen){
+                        requirement.ResolveFailMessage(textDuringRepair);
+                    }
                 return;
             }
 
@@ -90,20 +147,50 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         isTransitioning = true;
 
         // 1. Phát âm thanh đóng cửa dựa trên AudioType đã chọn từ Dropdown
-        if (elevatorAudioSource != null && doorCloseSound != null)
+        if (isOpen)
         {
-            float closeVolume = AudioManager.Instance != null
-                ? AudioManager.Instance.GetFinalVolume(doorCloseAudioType)
+            if(elevatorAudioSource != null && elevatorErrorLoopSound != null)
+            {
+                float loopVolume = AudioManager.Instance != null
+                ? AudioManager.Instance.GetFinalVolume(movingLoopAudioType)
                 : 1.0f;
 
-            elevatorAudioSource.PlayOneShot(doorCloseSound, closeVolume);
+                elevatorAudioSource.clip = elevatorErrorLoopSound;
+                elevatorAudioSource.volume = loopVolume;
+                elevatorAudioSource.loop = true;
+                elevatorAudioSource.Play();
+            }
+            // Chớp tắt đèn trong khoảng thời gian delayAfterOpen
+            float flashStartTime = Time.time;
+            yield return StartCoroutine(FlashLightsRoutine());
+
+            float elapsed = Time.time - flashStartTime;
+            if (elapsed < delayAfterOpen)
+            {
+                yield return new WaitForSeconds(delayAfterOpen - elapsed);
+            }
+
+            elevatorAudioSource.Stop();
+            HandleMovingDoorAudio();
+            
+        }else
+        {
+            HandleMovingDoorAudio();
+
         }
 
-        // Tính toán vị trí đóng cửa
-        Vector3 leftTargetPos = new Vector3(leftDoor.localPosition.x + 0.6f, leftDoor.localPosition.y, leftDoor.localPosition.z);
-        Vector3 rightTargetPos = new Vector3(rightDoor.localPosition.x - 0.6f, rightDoor.localPosition.y, rightDoor.localPosition.z);
+        if(isOpen){
+            // Calculate door close position
+            leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
+            rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
 
-        // Di chuyển cửa đóng lại
+        }else{
+            // Calculate door open position
+            leftTargetPos = new Vector3(leftDoor.localPosition.x - movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
+            rightTargetPos = new Vector3(rightDoor.localPosition.x + movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
+        }
+
+        // Moving door
         while (Vector3.Distance(leftDoor.localPosition, leftTargetPos) > 0.001f ||
                Vector3.Distance(rightDoor.localPosition, rightTargetPos) > 0.001f)
         {
@@ -116,31 +203,94 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         leftDoor.localPosition = leftTargetPos;
         rightDoor.localPosition = rightTargetPos;
 
-        yield return new WaitForSeconds(delayAfterClose);
+        if(!isOpen){
+            yield return new WaitForSeconds(delayAfterClose);
 
-        // 2. Chạy âm thanh thang máy di chuyển dựa trên AudioType đã chọn từ Dropdown
-        if (elevatorAudioSource != null && elevatorMovingLoopSound != null)
-        {
-            float loopVolume = AudioManager.Instance != null
-                ? AudioManager.Instance.GetFinalVolume(movingLoopAudioType)
-                : 1.0f;
+            // 2. Chạy âm thanh thang máy di chuyển dựa trên AudioType đã chọn từ Dropdown
+            if (elevatorAudioSource != null && elevatorMovingLoopSound != null)
+            {
+                float loopVolume = AudioManager.Instance != null
+                    ? AudioManager.Instance.GetFinalVolume(movingLoopAudioType)
+                    : 1.0f;
 
-            elevatorAudioSource.clip = elevatorMovingLoopSound;
-            elevatorAudioSource.volume = loopVolume;
-            elevatorAudioSource.loop = true;
-            elevatorAudioSource.Play();
+                elevatorAudioSource.clip = elevatorMovingLoopSound;
+                elevatorAudioSource.volume = loopVolume;
+                elevatorAudioSource.loop = true;
+                elevatorAudioSource.Play();
+                yield return new WaitForSeconds(movingSoundDuration);
+            }
         }
 
-        yield return new WaitForSeconds(movingSoundDuration);
 
-        // 3. Load Scene
-        if (GameSceneManager.Instance != null)
+
+        if (!isOpen)
         {
-            GameSceneManager.Instance.LoadScene(targetSceneName);
+            // 3. Load Scene
+            if (GameSceneManager.Instance != null)
+            {
+                GameSceneManager.Instance.LoadScene(targetSceneName);
+            }
+            else
+            {
+                Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
+            }
         }
         else
         {
-            Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
+            isTransitioning = false;
+        }
+
+        if (isRepair == true && isOpen == true)
+        {
+            locked = true;
+            requirement.ResolveLockedPrompt(textDuringRepair);
+            requirement.lockedPrompt = textDuringRepair;
+            isOpen = false;
         }
     }
+
+    private IEnumerator FlashLightsRoutine()
+    {
+        if (elevatorLights == null || elevatorLights.Count == 0)
+            yield break;
+
+        for (int i = 0; i < flashCount; i++)
+        {
+            SetLightsState(false);
+            float randomOffDuration = Random.Range(minLightOffDuration, maxLightOffDuration);
+            yield return new WaitForSeconds(randomOffDuration);
+
+            SetLightsState(true);
+            yield return new WaitForSeconds(lightFlashDuration);
+        }
+    }
+
+    private void SetLightsState(bool state)
+    {
+        if (elevatorLights == null) return;
+
+        foreach (var light in elevatorLights)
+        {
+            if (light != null)
+            {
+                light.enabled = state;
+            }
+        }
+    }
+
+    private void HandleMovingDoorAudio()
+    {
+        if (elevatorAudioSource != null && doorCloseSound != null)
+        {
+            float closeVolume = AudioManager.Instance != null
+                ? AudioManager.Instance.GetFinalVolume(doorCloseAudioType)
+                : 1.0f;
+
+            elevatorAudioSource.PlayOneShot(doorCloseSound, closeVolume);
+        }     
+    }
+
+
+
+
 }

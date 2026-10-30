@@ -4422,7 +4422,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.UI.SettingMenuController
   settingPanel: {fileID: 2091877144}
-  inputReader: {fileID: 820879625}
   AudioPanel: {fileID: 970356020}
   controlPanel: {fileID: 0}
 --- !u!114 &754882055
@@ -4748,17 +4747,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
   m_PrefabInstance: {fileID: 2127525643}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &820879625 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8316961808925446255, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
-  m_PrefabInstance: {fileID: 2127525643}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1182216316}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 846dac43b7b4d37409818171d6dccbf4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Input.PlayerInputReader
 --- !u!1 &830745924
 GameObject:
   m_ObjectHideFlags: 0
@@ -6180,9 +6168,9 @@ MonoBehaviour:
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -8469,15 +8457,15 @@ PrefabInstance:
       objectReference: {fileID: 322203107}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3544716584027851202, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_LocalPosition.x
@@ -9642,7 +9630,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.UI.SettingMenuController
   settingPanel: {fileID: 2103824597}
-  inputReader: {fileID: 820879625}
   AudioPanel: {fileID: 1784414624}
   controlPanel: {fileID: 2094983249}
 --- !u!114 &1873600217
@@ -11751,15 +11738,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 9
+      value: 17.8471
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.0800001
+      value: 0.1444426
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 7.2
+      value: 18.16
       objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_LocalRotation.w
@@ -11814,7 +11801,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
-      insertIndex: -1
+      insertIndex: 16
       addedObject: {fileID: 1182216341}
   m_SourcePrefab: {fileID: 100100000, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
 --- !u!1660057539 &9223372036854775807

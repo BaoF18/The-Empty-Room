@@ -136,6 +136,6 @@ namespace TER.TDKHOA.NPC
             useCompletionSignal || (triggers != null && triggers.Count > 0);
 
         private bool RequiresRevisitNode() =>
-            useCompletionSignal || (triggers != null && triggers.Count > 0);
+            triggers != null && triggers.Count > 0;
     }
 }

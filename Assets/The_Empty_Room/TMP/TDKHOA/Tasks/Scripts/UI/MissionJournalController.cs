@@ -37,6 +37,7 @@ public sealed class MissionJournalController : MonoBehaviour
     private readonly List<MissionEntryView> createdEntries = new();
     private readonly List<ObjectiveRowView> createdObjectiveRows = new();
     private string selectedMissionId;
+    private string temporaryCompletedMissionId;
     private bool taskHudWasActive;
     private bool[] settingRootsWereActive;
     private bool previousLookLocked;
@@ -49,6 +50,9 @@ public sealed class MissionJournalController : MonoBehaviour
     private void Awake()
     {
         ResolveSceneReferences();
+
+        if (missionManager == null)
+            missionManager = FindFirstObjectByType<MissionManager>();
 
         if (objectiveManager == null)
             objectiveManager = FindFirstObjectByType<ObjectiveManager>();
@@ -210,6 +214,22 @@ public sealed class MissionJournalController : MonoBehaviour
 
         List<MissionProgress> missions = missionManager.GetJournalMissions();
 
+        MissionProgress completedProgress = string.IsNullOrEmpty(temporaryCompletedMissionId)
+            ? null
+            : missionManager.GetProgress(temporaryCompletedMissionId);
+        MissionDefinition completedDefinition = string.IsNullOrEmpty(temporaryCompletedMissionId)
+            ? null
+            : missionManager.GetDefinition(temporaryCompletedMissionId);
+        if (completedProgress != null &&
+            completedProgress.State == MissionState.Completed &&
+            completedDefinition != null &&
+            completedDefinition.ShowInJournal &&
+            !ContainsMission(missions, temporaryCompletedMissionId))
+        {
+            missions.Add(completedProgress);
+            missions.Sort(CompareMissions);
+        }
+
         SetSectionVisibility(mainEntries, HasMissionInCategory(missions, MissionCategory.Main));
         SetSectionVisibility(sideEntries, HasMissionInCategory(missions, MissionCategory.Side));
         SetSectionVisibility(secretEntries, HasMissionInCategory(missions, MissionCategory.Secret));
@@ -234,7 +254,9 @@ public sealed class MissionJournalController : MonoBehaviour
                 definition,
                 progress.MissionId == selectedMissionId,
                 SelectMission,
-                ToggleMissionPin);
+                ToggleMissionPin,
+                progress.State == MissionState.Completed &&
+                    progress.MissionId == temporaryCompletedMissionId);
             createdEntries.Add(entry);
         }
 
@@ -317,6 +339,13 @@ public sealed class MissionJournalController : MonoBehaviour
             return;
 
         MissionProgress progress = missionManager.GetProgress(definition.Id);
+        bool isShowingCompletedMission =
+            progress != null &&
+            progress.State == MissionState.Completed &&
+            progress.MissionId == temporaryCompletedMissionId;
+        if (detailTitle != null && isShowingCompletedMission)
+            detailTitle.text = $"<s>{definition.Title}</s>";
+
         bool isSequential = definition.CompletionMode == MissionCompletionMode.Sequential;
         bool hasProgress = progress != null && progress.Objectives != null && progress.Objectives.Count > 0;
         int visibleSequentialIndex = 0;
@@ -337,7 +366,10 @@ public sealed class MissionJournalController : MonoBehaviour
 
             ObjectiveRowView row = Instantiate(objectiveRowPrefab, objectiveList, false);
             row.gameObject.SetActive(true);
-            row.Bind(objective, objectiveProgress);
+            row.Bind(
+                objective,
+                objectiveProgress,
+                dimIfOptional: isShowingCompletedMission && objective.IsOptional);
             createdObjectiveRows.Add(row);
 
             if (isSequential)
@@ -429,6 +461,22 @@ public sealed class MissionJournalController : MonoBehaviour
         RefreshJournal();
     }
 
+    public void ShowCompletedMission(MissionProgress progress)
+    {
+        if (progress == null)
+            return;
+
+        temporaryCompletedMissionId = progress.MissionId;
+        selectedMissionId = progress.MissionId;
+        RefreshJournal();
+    }
+
+    public void ClearCompletedMission()
+    {
+        temporaryCompletedMissionId = null;
+        RefreshJournal();
+    }
+
     private void HandlePinnedChanged()
     {
         foreach (MissionEntryView entry in createdEntries)
@@ -477,6 +525,19 @@ public sealed class MissionJournalController : MonoBehaviour
                 return true;
 
         return false;
+    }
+
+    private int CompareMissions(MissionProgress left, MissionProgress right)
+    {
+        MissionDefinition leftDefinition = missionManager.GetDefinition(left.MissionId);
+        MissionDefinition rightDefinition = missionManager.GetDefinition(right.MissionId);
+        if (leftDefinition == null || rightDefinition == null)
+            return 0;
+
+        int categoryOrder = leftDefinition.Category.CompareTo(rightDefinition.Category);
+        return categoryOrder != 0
+            ? categoryOrder
+            : leftDefinition.SortOrder.CompareTo(rightDefinition.SortOrder);
     }
 
     private static void ClearEntries(Transform container)

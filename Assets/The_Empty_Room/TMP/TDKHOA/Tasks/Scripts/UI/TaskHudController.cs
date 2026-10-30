@@ -29,13 +29,23 @@ public sealed class TaskHudController : MonoBehaviour
     private readonly List<TMP_Text> objectiveRows = new();
     private bool isExpanded;
     private float longestObjectiveTitleWidth;
+    private bool completionDisplayOverride;
+    private string displayedMissionId;
+
+    public string DisplayedMissionId => displayedMissionId;
 
     private void Awake()
     {
+        if (missionManager == null)
+            missionManager = FindFirstObjectByType<MissionManager>();
+
+        if (objectiveManager == null)
+            objectiveManager = FindFirstObjectByType<ObjectiveManager>();
+
         // ObjectiveText được dùng làm mẫu, không hiện như một dòng thật.
         objectiveRowTemplate.gameObject.SetActive(false);
         ConfigureSingleLine(missionTitle);
-        ConfigureSingleLine(objectiveRowTemplate);
+        ConfigureWrappedText(objectiveRowTemplate);
         SetExpanded(false);
     }
 
@@ -91,6 +101,9 @@ public sealed class TaskHudController : MonoBehaviour
         MissionProgress progress,
         MissionStateChangeReason reason)
     {
+        if (completionDisplayOverride)
+            return;
+
         Refresh();
 
         if (progress != null &&
@@ -114,6 +127,9 @@ public sealed class TaskHudController : MonoBehaviour
 
     private void Refresh()
     {
+        if (completionDisplayOverride)
+            return;
+
         if (missionManager == null || taskPanel == null)
             return;
 
@@ -145,11 +161,43 @@ public sealed class TaskHudController : MonoBehaviour
             return;
         }
 
-        taskPanel.SetActive(true);
-        missionTitle.text = definition.Title;
-        MeasureObjectiveTitles(definition);
+        DisplayMission(progress, definition, completed: false);
+    }
 
-        BuildObjectiveRows(progress, definition);
+    public void ShowCompletedMission(MissionProgress completedProgress)
+    {
+        MissionDefinition definition =
+            missionManager != null
+                ? missionManager.GetDefinition(completedProgress.MissionId)
+                : null;
+
+        if (definition == null)
+            return;
+
+        completionDisplayOverride = true;
+        DisplayMission(completedProgress, definition, completed: true);
+        SetExpanded(true);
+    }
+
+    public void ClearCompletedMission()
+    {
+        completionDisplayOverride = false;
+        Refresh();
+
+        if (taskPanel != null && taskPanel.activeSelf)
+            ExpandForMission();
+    }
+
+    private void DisplayMission(
+        MissionProgress progress,
+        MissionDefinition definition,
+        bool completed)
+    {
+        taskPanel.SetActive(true);
+        missionTitle.text = completed ? $"<s>{definition.Title}</s>" : definition.Title;
+        displayedMissionId = progress.MissionId;
+        MeasureObjectiveTitles(definition);
+        BuildObjectiveRows(progress, definition, completed);
 
         if (isExpanded)
             SetExpanded(true);
@@ -157,7 +205,8 @@ public sealed class TaskHudController : MonoBehaviour
 
     private void BuildObjectiveRows(
         MissionProgress progress,
-        MissionDefinition definition)
+        MissionDefinition definition,
+        bool missionCompleted)
     {
         int index = 0;
         bool isSequential =
@@ -191,7 +240,8 @@ public sealed class TaskHudController : MonoBehaviour
             }
 
             row.text = FormatObjective(objective, objectiveProgress);
-            ConfigureSingleLine(row);
+            row.alpha = missionCompleted && objective.IsOptional ? 0.65f : 1f;
+            ConfigureWrappedText(row);
             row.gameObject.SetActive(true);
             index++;
         }
@@ -249,7 +299,7 @@ public sealed class TaskHudController : MonoBehaviour
 
     private void ToggleExpanded()
     {
-        if (taskPanel == null || !taskPanel.activeSelf)
+        if (completionDisplayOverride || taskPanel == null || !taskPanel.activeSelf)
             return;
 
         SetExpanded(!isExpanded);
@@ -322,6 +372,14 @@ public sealed class TaskHudController : MonoBehaviour
             return;
 
         text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.overflowMode = TextOverflowModes.Overflow;
+    }
+    private static void ConfigureWrappedText(TMP_Text text)
+    {
+        if (text == null)
+            return;
+
+        text.textWrappingMode = TextWrappingModes.Normal;
         text.overflowMode = TextOverflowModes.Overflow;
     }
 

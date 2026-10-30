@@ -13,19 +13,20 @@ MonoBehaviour:
   m_Name: Elevator
   m_EditorClassIdentifier: Assembly-CSharp::TER.Definitions.StoryRoomDefinition
   id: Elevator
-  width: 4
-  height: 4
+  width: 5
+  height: 5
   minSpawnCount: 1
   maxSpawnCount: 1
-  randomPosition: 1
-  cellX: 6
+  randomPosition: 0
+  cellX: 1
   cellY: 1
   targetFloor: 0
   randomChunk: 0
   chunkX: 0
   chunkY: 0
   type: 0
-  prefab: {fileID: 3249832516442468988, guid: a42c2127539505c4687933ca55949a34, type: 3}
-  spawnOnlyOnce: 0
-  replaceFloorAndCeiling: 0
+  prefab: {fileID: 4104794819873161169, guid: 661de4b83a5bc224abf00b1dce816406, type: 3}
+  spawnOnlyOnce: 1
+  lockRotation: 1
+  replaceFloorAndCeiling: 1
   removeInternalWalls: 1

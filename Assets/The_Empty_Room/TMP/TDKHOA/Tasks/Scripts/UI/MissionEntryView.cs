@@ -24,14 +24,15 @@ public sealed class MissionEntryView : MonoBehaviour
         MissionDefinition definition,
         bool selected,
         Action<string> selectCallback,
-        Action<string> pinCallback)
+        Action<string> pinCallback,
+        bool completed = false)
     {
         missionManager = manager;
         missionId = definition.Id;
         onSelected = selectCallback;
         onPinRequested = pinCallback;
 
-        missionName.text = definition.Title;
+        missionName.text = completed ? $"<s>{definition.Title}</s>" : definition.Title;
         SetSelected(selected);
 
         if (selectButton != null)
@@ -42,6 +43,7 @@ public sealed class MissionEntryView : MonoBehaviour
 
         if (pinButton != null)
         {
+            pinButton.interactable = !completed;
             pinButton.onClick.RemoveListener(TogglePin);
             pinButton.onClick.AddListener(TogglePin);
         }
