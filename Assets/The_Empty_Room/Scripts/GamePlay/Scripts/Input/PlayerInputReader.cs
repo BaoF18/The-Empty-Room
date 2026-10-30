@@ -26,6 +26,9 @@ namespace TER.Player.Input
         // Cờ cho thiết bị quan sát (SensoryDevice)
         public bool IsSensoryHolding { get; private set; }
 
+        // Giữ Alt trong một LookFocusZone thì camera quay về điểm nhìn.
+        public bool IsLookFocusHolding { get; private set; }
+
         // --- CÁC SỰ KIỆN NÚT BẤM (BUTTON EVENTS) ---
         public event Action OnJumpPressed;
         public event Action OnInteractPressed;
@@ -62,6 +65,7 @@ namespace TER.Player.Input
 
         private void OnDisable()
         {
+            IsLookFocusHolding = false;
             if (!IsLocalPlayer || inputActions == null) return;
             inputActions.Disable(); // Tắt cầu dao Input
         }
@@ -110,7 +114,24 @@ namespace TER.Player.Input
                 Vector2 lookData = inputActions.Player.Look.ReadValue<Vector2>();
                 MouseX = lookData.x;
                 MouseY = lookData.y;
+                IsLookFocusHolding = ReadLookFocusHeld();
             }
+            else
+            {
+                IsLookFocusHolding = false;
+            }
+        }
+
+        private static bool ReadLookFocusHeld()
+        {
+            if (Cursor.lockState != CursorLockMode.Locked)
+                return false;
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
+                return false;
+
+            return keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;
         }
 
 

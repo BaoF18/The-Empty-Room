@@ -171,7 +171,7 @@ namespace TER.Story
             bodyRect.offsetMax = Vector2.zero;
 
             Text hint = OverlayCanvas.CreateText(sheet.transform, "Hint", 18, TextAnchor.LowerCenter);
-            hint.text = "E / Esc — Đóng";
+            hint.text = "E — Đóng";
             hint.color = new Color(0.75f, 0.75f, 0.75f);
             RectTransform hintRect = hint.rectTransform;
             hintRect.anchorMin = new Vector2(0.08f, 0.02f);
