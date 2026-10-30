@@ -14,7 +14,7 @@ namespace TER.Generator
         private readonly System.Random random;
         private readonly float loopChance;
 
-        public LoopGenerator( int seed, float loopChance = 0.05f)
+        public LoopGenerator(int seed, float loopChance = 0.05f)
         {
             random = new System.Random(seed);
 
@@ -25,6 +25,9 @@ namespace TER.Generator
         {
             if (grid == null)
                 throw new ArgumentNullException(nameof(grid));
+
+            if (loopChance <= 0f)
+                return;
 
             for (int y = 0; y < grid.GridHeight; y++)
             {
@@ -38,6 +41,9 @@ namespace TER.Generator
         }
         private void ProcessCell(GridData grid, CellData cell)
         {
+            if (cell == null)
+                return;
+
             TryRemoveWall(grid, cell, Direction.North);
 
             TryRemoveWall(grid, cell, Direction.East);
