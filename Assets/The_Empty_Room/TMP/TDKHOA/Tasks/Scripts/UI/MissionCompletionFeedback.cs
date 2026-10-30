@@ -15,7 +15,7 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
     private MissionManager missionManager;
 
     [Header("Completion display")]
-    [SerializeField, Range(3f, 5f)] private float completedDisplaySeconds = 4f;
+    [SerializeField, Range(1f, 5f)] private float completedDisplaySeconds = 1f;
 
     [Header("Audio")]
     [SerializeField] private AudioClip missionCompletedClip;
@@ -23,6 +23,7 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
 
     private Coroutine completionRoutine;
     private bool isShowingCompletion;
+    private bool isDeferringMissionUnlocks;
     private string lastCueMissionId;
     private AudioSource fallbackAudioSource;
 
@@ -70,6 +71,12 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
             completionRoutine = null;
         }
 
+        if (isDeferringMissionUnlocks && missionManager != null)
+        {
+            missionManager.EndMissionCompletionDisplay();
+            isDeferringMissionUnlocks = false;
+        }
+
         isShowingCompletion = false;
     }
 
@@ -83,7 +90,13 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
         if (progress.State == MissionState.Completed)
         {
             if (completionRoutine != null)
+            {
                 StopCoroutine(completionRoutine);
+                completionRoutine = null;
+            }
+
+            missionManager?.BeginMissionCompletionDisplay();
+            isDeferringMissionUnlocks = missionManager != null;
 
             completionRoutine = StartCoroutine(ShowCompletedMission(progress));
             return;
@@ -103,7 +116,16 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
         missionJournal?.ShowCompletedMission(completedProgress);
         PlayCue(missionCompletedClip);
 
-        yield return new WaitForSeconds(Mathf.Clamp(completedDisplaySeconds, 3f, 5f));
+        yield return new WaitForSecondsRealtime(
+            Mathf.Clamp(completedDisplaySeconds, 1f, 5f));
+
+        // Signals were recorded during the display interval. Evaluate them now
+        // so the next mission unlocks and activates only after the UI is ready.
+        if (isDeferringMissionUnlocks)
+        {
+            missionManager.EndMissionCompletionDisplay();
+            isDeferringMissionUnlocks = false;
+        }
 
         isShowingCompletion = false;
         completionRoutine = null;

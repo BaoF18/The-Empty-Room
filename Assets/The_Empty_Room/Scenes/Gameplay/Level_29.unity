@@ -468,6 +468,26 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2053853807104104995, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: itemDefinitions.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2053853807104104995, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: 'itemDefinitions.Array.data[5]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 6dddb8fc1b3d2b74c91874c3eeb5f8c4, type: 2}
+    - target: {fileID: 3388549648878874973, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: dropMappings.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 3388549648878874973, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: dropMappings.Array.data[5].item
+      value: 
+      objectReference: {fileID: 11400000, guid: 6dddb8fc1b3d2b74c91874c3eeb5f8c4, type: 2}
+    - target: {fileID: 3388549648878874973, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: dropMappings.Array.data[5].pickupPrefab
+      value: 
+      objectReference: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
     - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_LocalPosition.x
       value: 36.56

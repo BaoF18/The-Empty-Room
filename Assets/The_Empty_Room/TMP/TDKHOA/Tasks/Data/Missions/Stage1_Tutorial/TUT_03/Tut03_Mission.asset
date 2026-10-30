@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: Tut03_Mission
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: tut03_sound
+  activation: 1
+  requiredSignals:
+  - tut02_completed
+  matchMode: 0
+  title: "D\u1EA5u v\u1EBFt \xE2m thanh"
+  description: "M\u1ED9t ti\u1EBFng r\xE8 b\u1EA5t th\u01B0\u1EDDng vang l\xEAn t\u1EEB
+    ph\xEDa tr\u01B0\u1EDBc. H\xE3y t\xECm ngu\u1ED3n g\u1ED1c \xE2m thanh n\xE0y
+    \u0111\u1EC3 xem \u0111i\u1EC1u g\xEC \u0111ang ph\xE1t ra t\xEDn hi\u1EC7u."
+  category: 0
+  sortOrder: 0
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 0
+  objectives:
+  - {fileID: 11400000, guid: 246a76d09c3427445a261372ccb0ad6e, type: 2}
+  completionSignalId: tut03_completed
