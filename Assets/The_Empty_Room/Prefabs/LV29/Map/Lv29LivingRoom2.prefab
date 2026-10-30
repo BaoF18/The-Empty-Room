@@ -666,33 +666,19 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 5017023592494704416}
-    - targetCorrespondingSourceObject: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 6890335518057346676}
     - targetCorrespondingSourceObject: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1613384599674429436}
+    - targetCorrespondingSourceObject: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3426037795515198439}
   m_SourcePrefab: {fileID: 100100000, guid: 521c8519266639e4ea36261571919906, type: 3}
 --- !u!1 &8369960786833151449 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
   m_PrefabInstance: {fileID: 5704177383397912878}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &5017023592494704416
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8369960786833151449}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6dd4e9006aecbe24f98637cf1f23cc52, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.StoryInspectable
-  story: {fileID: 11400000, guid: 1412cba4e7ec73b4dba00bb0577de171, type: 2}
-  addToInventory: {fileID: 0}
 --- !u!65 &6890335518057346676
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -730,6 +716,22 @@ MonoBehaviour:
   label: 
   icon: {fileID: 1589514912, guid: 1f2b620dbc4eaf847a4b93492c0eeba2, type: 3}
   iconSize: 0
+--- !u!114 &3426037795515198439
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8369960786833151449}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
+  item: {fileID: 11400000, guid: 6dddb8fc1b3d2b74c91874c3eeb5f8c4, type: 2}
+  addToInventory: 1
+  destroyOnPickup: 1
+  pickupSubtitle: {fileID: 0}
 --- !u!4 &9179394121907031907 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3479749012954562125, guid: 521c8519266639e4ea36261571919906, type: 3}

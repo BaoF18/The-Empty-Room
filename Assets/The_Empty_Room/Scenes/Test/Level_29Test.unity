@@ -1,5 +1,16 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-5894351733209517071 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8346341177398062632, guid: 198e56f47f3795648a068a5dbe18fd28, type: 3}
+  m_PrefabInstance: {fileID: 2064393355}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8afd7f4dfa46af4891b41147dfac685, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MissionJournalController
 --- !u!29 &1
 OcclusionCullingSettings:
   m_ObjectHideFlags: 0
@@ -1377,6 +1388,16 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+--- !u!1 &1806243002 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3408723362257369441, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+  m_PrefabInstance: {fileID: 1806243001}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1806243003 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1929115382631626498, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+  m_PrefabInstance: {fileID: 1806243001}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1825998961
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1702,6 +1723,10 @@ PrefabInstance:
       propertyPath: objectiveManager
       value: 
       objectReference: {fileID: 1825998962}
+    - target: {fileID: 6287415306624130041, guid: 198e56f47f3795648a068a5dbe18fd28, type: 3}
+      propertyPath: missionJournal
+      value: 
+      objectReference: {fileID: -5894351733209517071}
     - target: {fileID: 6399882573886174896, guid: 198e56f47f3795648a068a5dbe18fd28, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -1814,6 +1839,14 @@ PrefabInstance:
       propertyPath: objectiveManager
       value: 
       objectReference: {fileID: 1825998962}
+    - target: {fileID: 8346341177398062632, guid: 198e56f47f3795648a068a5dbe18fd28, type: 3}
+      propertyPath: 'settingRootsToHide.Array.data[0]'
+      value: 
+      objectReference: {fileID: 1806243003}
+    - target: {fileID: 8346341177398062632, guid: 198e56f47f3795648a068a5dbe18fd28, type: 3}
+      propertyPath: 'settingRootsToHide.Array.data[1]'
+      value: 
+      objectReference: {fileID: 1806243002}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1845,7 +1878,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1580234813630817760, guid: ca75a1ad5a137304f909901da7f318b3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.44
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 1580234813630817760, guid: ca75a1ad5a137304f909901da7f318b3, type: 3}
       propertyPath: m_LocalRotation.w
