@@ -12,10 +12,11 @@ public class LiveOrDieExitTrigger : MonoBehaviour
             // Set the transition flag to notify Level 0 of the player's return
             GameFlagStore flagStore = GameFlagStore.FindActiveStore();
             if (flagStore != null)
-            {
-                PlayerPrefs.SetInt("IsReturningFromMinigame", 1);
-                PlayerPrefs.Save();
-            }
+                flagStore.Set("Sinkhole_Cleared");
+
+            PlayerPrefs.SetInt("IsReturningFromMinigame", 1);
+            PlayerPrefs.SetInt("Sinkhole_Cleared", 1);
+            PlayerPrefs.Save();
 
             string sceneToLoad = PlayerPrefs.GetString("ReturnScene", "Level_0");
             GameSceneManager.Load(sceneToLoad);

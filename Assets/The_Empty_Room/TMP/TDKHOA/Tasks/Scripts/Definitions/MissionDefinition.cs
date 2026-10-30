@@ -14,6 +14,7 @@ public sealed class MissionDefinition : ScriptableObject
     [SerializeField] private MissionActivation activation = MissionActivation.RequireAccept;
     [SerializeField] private List<string> requiredSignals = new();
     [SerializeField] private SignalMatchMode matchMode = SignalMatchMode.Any;
+    [SerializeField] private bool persistProgressAcrossSceneLoads;
 
     [Header("Display")]
     [SerializeField] private string title;
@@ -38,6 +39,7 @@ public sealed class MissionDefinition : ScriptableObject
     public MissionActivation Activation => activation;
     public IReadOnlyList<string> RequiredSignals => requiredSignals;
     public SignalMatchMode MatchMode => matchMode;
+    public bool PersistProgressAcrossSceneLoads => persistProgressAcrossSceneLoads;
     public string Title => title;
     public string Description => description;
     public MissionCategory Category => category;
