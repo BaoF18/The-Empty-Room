@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4da29be070a81fd478308e1bdf415b47, type: 3}
+  m_Name: GoboardNPC
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleSequenceDefinition
+  lines:
+  - text: "Tr\xF4ng m\xE0y c\xF3 v\u1EBB ng\u1EDD ngh\u1EC7ch \u0111\u1EA5y"
+    voice: {fileID: 0}
+    charsPerSecond: 0
+    holdAfter: 0.6
+  - text: "Ch\u01A1i v\u1EDBi tao m\u1ED9t v\xE1n c\u1EDD, th\u1EAFng th\xEC tao
+      s\u1EBD b\u1EADt m\xED cho m\xE0y m\u1ED9t s\u1ED1 th\u1EE9"
+    voice: {fileID: 0}
+    charsPerSecond: 0
+    holdAfter: 0.6
+  defaultCharsPerSecond: 36
+  playOnce: 1
+  waitForVoice: 1
