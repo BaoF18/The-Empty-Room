@@ -64,6 +64,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2532761757852195428}
     - targetCorrespondingSourceObject: {fileID: 5470505779300200553, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8002389062148743179}
@@ -94,3 +97,26 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.01, y: 0.009999999, z: 0.000058835303}
   m_Center: {x: 0, y: 2.0902501e-19, z: -0.000029417652}
+--- !u!1 &7960462325711432348 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
+  m_PrefabInstance: {fileID: 7113531951707183053}
+  m_PrefabAsset: {fileID: 0}
+--- !u!205 &2532761757852195428
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7960462325711432348}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0, y: 0, z: 0}
+  m_Size: 1
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.1262401
+    fadeTransitionWidth: 0
+    renderers: []
+  m_Enabled: 1

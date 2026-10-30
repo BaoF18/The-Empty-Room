@@ -307,10 +307,18 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 8239560922055936187}
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6929629122637277852}
     - targetCorrespondingSourceObject: {fileID: 5470505779300200553, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8002389062148743179}
   m_SourcePrefab: {fileID: 100100000, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
+--- !u!23 &279041218302822571 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -2204779076495597722, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
+  m_PrefabInstance: {fileID: 7113531951707183053}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2977850889304090532 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5470505779300200553, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
@@ -342,3 +350,31 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
   m_PrefabInstance: {fileID: 7113531951707183053}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &7960462325711432348 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 56acacf12e2690b46b9132166608fc9a, type: 3}
+  m_PrefabInstance: {fileID: 7113531951707183053}
+  m_PrefabAsset: {fileID: 0}
+--- !u!205 &6929629122637277852
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7960462325711432348}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0, y: 0, z: -0.00014708823}
+  m_Size: 0.049999997
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.12583789
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 279041218302822571}
+  - screenRelativeHeight: 0.039249223
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 279041218302822571}
+  m_Enabled: 1
