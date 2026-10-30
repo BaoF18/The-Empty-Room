@@ -1,0 +1,138 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &9210625880544263932
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.029
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.029
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.029
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.809375
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.6712463
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -1.8173218
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.9563048
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.29237175
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 34
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_Name
+      value: deer_monster_sketchfab_03
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 39942ebedc079e64490e5f1708e1ba75, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5914980106005186221}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3664455100397221600}
+  m_SourcePrefab: {fileID: 100100000, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+--- !u!1 &8292216125695001517 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 38f07d4b3948ffc4ba60a8719cfa66d1, type: 3}
+  m_PrefabInstance: {fileID: 9210625880544263932}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &5914980106005186221
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8292216125695001517}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 102.98, y: 102.28822, z: 129.0379}
+  m_Center: {x: -0.00039046785, y: -45.806114, z: 51.23116}
+--- !u!114 &3664455100397221600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8292216125695001517}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9f9a6e21ac819d4bb0c65f65affe892, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleChainInteractable
+  steps:
+  - sequence: {fileID: 11400000, guid: d6474da5a4cc133419336a4c0001a589, type: 2}
+    requiredFlag: 
+    failMessage: 
+    completeFlag: Deer
+  - sequence: {fileID: 11400000, guid: 33c8ef8da4f417f43ae5995f702b1dde, type: 2}
+    requiredFlag: Deer
+    failMessage: 
+    completeFlag: Deer2
+  - sequence: {fileID: 11400000, guid: fad6f9a94fa93014db68c4de77b5eaab, type: 2}
+    requiredFlag: 
+    failMessage: 
+    completeFlag: Deer3
+  voiceSpeaker: {fileID: 0}
+  prompt: "Nh\u1EA5n E \u2014 Nghe"
