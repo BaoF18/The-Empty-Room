@@ -10,15 +10,17 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
-  m_Name: Objective_Sony
+  m_Name: Objective_CheckRadar
   m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
-  id: tut05_sony
-  title: "Nh\u1EB7t cu\u1ED9n b\u0103ng h\xECnh "
+  id: tut09_CheckRadar
+  title: "Check radar \u0111\u1EC3 t\u1EDBi \u0111\u1ECBa \u0111i\u1EC3m ti\u1EBFp
+    theo"
   description: 
   isOptional: 0
-  conditionType: 5
+  conditionType: 4
   requiredItemId: sony_tape
-  completionSignals: []
+  completionSignals:
+  - tut09_CheckRadar
   completionMatchMode: 0
   failSignals: []
   failMatchMode: 0

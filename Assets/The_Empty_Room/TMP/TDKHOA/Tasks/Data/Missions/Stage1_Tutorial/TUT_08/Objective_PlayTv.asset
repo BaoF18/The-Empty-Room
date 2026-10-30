@@ -10,15 +10,18 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
-  m_Name: Objective_Sony
+  m_Name: Objective_PlayTv
   m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
-  id: tut05_sony
-  title: "Nh\u1EB7t cu\u1ED9n b\u0103ng h\xECnh "
-  description: 
+  id: tut08_Play_TV
+  title: "N\u1ED1i d\u1EEF li\u1EC7u tr\xEAn tv"
+  description: "h\xE3y n\u1ED1i d\u1EEF li\u1EC7u tr\xEAn tv \u0111\u1EC3 th\u1EA5y
+    \u0111\u01B0\u1EE3c \u0111o\u1EA1n video b\u1ECB \u1EA9n gi\u1EA5u v\xE0 \u0111\u01B0\u1EE3c
+    th\u1EF1c th\u1EC3 b\xED \u1EA9n cho tho\xE1t kh\u1ECFi ph\xF2ng"
   isOptional: 0
-  conditionType: 5
-  requiredItemId: sony_tape
-  completionSignals: []
+  conditionType: 4
+  requiredItemId: tut08_Play_TV
+  completionSignals:
+  - tut08_Play_TV
   completionMatchMode: 0
   failSignals: []
   failMatchMode: 0

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
   m_Name: Tut07_Mission
   m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
-  id: tut07_Go_TV
+  id: tot07_go_to_TV
   activation: 1
   requiredSignals:
   - tut06_completed
@@ -24,5 +24,6 @@ MonoBehaviour:
   showInJournal: 1
   notifyWhenAvailable: 1
   completionMode: 0
-  objectives: []
-  completionSignalId: tut05_completed
+  objectives:
+  - {fileID: 11400000, guid: 2938ff8730da62c4abf312065e0dd34a, type: 2}
+  completionSignalId: tut07_completed

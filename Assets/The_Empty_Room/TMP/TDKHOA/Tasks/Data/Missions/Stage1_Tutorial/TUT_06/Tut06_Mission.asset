@@ -17,7 +17,7 @@ MonoBehaviour:
   requiredSignals:
   - tut05_completed
   matchMode: 0
-  title: "\u0110ii\u0111\u1EBFn ch\u1ED7 ph\xF2ng tivi"
+  title: "\u0110i \u0111\u1EBFn ch\u1ED7 ph\xF2ng tivi"
   description: "Sau khi nh\u1EB7t b\u0103ng h\xECnh, Radar t\u1EF1 \u0111\u1ED9ng
     chuy\u1EC3n \u0111\u1ED5i t\u1EA7n s\u1ED1, ch\u1EC9 \u0111\u01B0\u1EDDng \u0111\u1EBFn
     m\u1ED9t c\u0103n ph\xF2ng nh\u1ECF c\xF3 \u0111\u1EB7t m\u1ED9t chi\u1EBFc TV
@@ -27,5 +27,6 @@ MonoBehaviour:
   showInJournal: 1
   notifyWhenAvailable: 1
   completionMode: 0
-  objectives: []
+  objectives:
+  - {fileID: 11400000, guid: 76a696c898614d846a7b37f1bde9a366, type: 2}
   completionSignalId: tut06_completed

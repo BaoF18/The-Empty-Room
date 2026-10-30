@@ -1,36 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &79666930776005289
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4943066871966581831}
-  m_Layer: 0
-  m_Name: LookTarget
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &4943066871966581831
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 79666930776005289}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: -0.7071068}
-  m_LocalPosition: {x: 2.701, y: 1.43, z: -2.35}
-  m_LocalScale: {x: 0.99999976, y: 1, z: 0.99999976}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 480745704712039196}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &616576337599612690
 GameObject:
   m_ObjectHideFlags: 0
@@ -1082,6 +1051,137 @@ MonoBehaviour:
   m_ObsoleteUseShadowQualitySettings: 0
   m_ObsoleteCustomShadowResolution: 512
   m_ObsoleteContactShadows: 0
+--- !u!1 &2598722960416001407
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 433468802671227300}
+  - component: {fileID: 8392477104165092915}
+  - component: {fileID: 1922276802608184817}
+  - component: {fileID: 1092237582367897083}
+  - component: {fileID: 8700771954780713237}
+  - component: {fileID: 5543904245219773389}
+  m_Layer: 0
+  m_Name: TUT09
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &433468802671227300
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2598722960416001407}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: -0.7071068}
+  m_LocalPosition: {x: 4.79, y: 0.197, z: 12.01}
+  m_LocalScale: {x: 0.99999976, y: 1, z: 0.99999976}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 480745704712039196}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &8392477104165092915
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2598722960416001407}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.395547, y: 1.0690972, z: 3.4618893}
+  m_Center: {x: 0.31007814, y: 0.6167689, z: -0.07768154}
+--- !u!114 &1922276802608184817
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2598722960416001407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bee142b6ecc0894eb8915587025f3b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Interaction.LookFocusZone
+  lookTarget: {fileID: 0}
+  prompt: "Gi\u1EEF Alt \u2014 Nh\xECn"
+  priority: 0
+  requireLineOfSight: 0
+  occlusionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &1092237582367897083
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2598722960416001407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ddf0a0ebbfc8b64cba4e81a2a71a1bc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleTriggerZone
+  sequence: {fileID: 11400000, guid: ff2ebb1baf10a8f4fbb91a68d168c2a5, type: 2}
+  voiceSpeaker: {fileID: 0}
+  requirement:
+    requiredItem: {fileID: 0}
+    requiredFlag: 
+    lockedPrompt: 
+    failMessage: 
+  completeFlag: tut09_CheckRadar
+  playOnce: 1
+--- !u!114 &8700771954780713237
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2598722960416001407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 0}
+  iconSize: 0
+--- !u!114 &5543904245219773389
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2598722960416001407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f3a1c8e2b6d4f09a1e5c7d84b2a90f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.MissionRadarMarker
+  missionId: tut09_CheckRadar
+  objectiveId: tut09_CheckRadar
+  missionManager: {fileID: 0}
+  objectiveManager: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6317a709d55993c4d963cf990820c35e, type: 3}
+  iconSize: 4
 --- !u!1 &2830829607129583520
 GameObject:
   m_ObjectHideFlags: 0
@@ -3398,7 +3498,7 @@ GameObject:
   - component: {fileID: 5242764051265990311}
   - component: {fileID: 7236530053906791133}
   m_Layer: 0
-  m_Name: GameObject
+  m_Name: LockjTarget
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3438,8 +3538,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1.0690972, z: 1}
-  m_Center: {x: 0, y: 0.6167689, z: 0}
+  m_Size: {x: 2.395547, y: 1.0690972, z: 3.4618893}
+  m_Center: {x: 0.31007814, y: 0.6167689, z: -0.07768154}
 --- !u!114 &5242764051265990311
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3452,7 +3552,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9bee142b6ecc0894eb8915587025f3b5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Interaction.LookFocusZone
-  lookTarget: {fileID: 4943066871966581831}
+  lookTarget: {fileID: 0}
   prompt: "Gi\u1EEF Alt \u2014 Nh\xECn"
   priority: 0
   requireLineOfSight: 0
@@ -4200,6 +4300,37 @@ MonoBehaviour:
   m_ObsoleteUseShadowQualitySettings: 0
   m_ObsoleteCustomShadowResolution: 512
   m_ObsoleteContactShadows: 0
+--- !u!1 &9037506903032334161
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4650812555840342330}
+  m_Layer: 0
+  m_Name: keyPonit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4650812555840342330
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9037506903032334161}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: -0.7071068}
+  m_LocalPosition: {x: 2.816, y: 1.339, z: 0.869}
+  m_LocalScale: {x: 0.99999976, y: 1, z: 0.99999976}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 480745704712039196}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &81428553972485367
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4505,13 +4636,16 @@ PrefabInstance:
       addedObject: {fileID: 2507273350163506962}
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 4943066871966581831}
-    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1033535926020148926}
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 433468802671227300}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 6067068320298945312}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4650812555840342330}
     - targetCorrespondingSourceObject: {fileID: 542841089148766874, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7963542773824590792}
@@ -4742,6 +4876,9 @@ MonoBehaviour:
   openedFlag: 
   lockedPrompt: 
   failMessage: 
+  requiredFlagAfterClose: 
+  lockedPromptAfterClose: 
+  failMessageAfterClose: 
   locked: 1
   blockingCollider: {fileID: 0}
   openAngle: 90
@@ -5450,6 +5587,9 @@ MonoBehaviour:
   openedFlag: 
   lockedPrompt: 
   failMessage: 
+  requiredFlagAfterClose: 
+  lockedPromptAfterClose: 
+  failMessageAfterClose: 
   locked: 0
   blockingCollider: {fileID: 0}
   openAngle: 90
@@ -5809,37 +5949,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 2123589466458255230, guid: b003d6ff39b9ba64c986170782746d61, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3166599921342691028}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b003d6ff39b9ba64c986170782746d61, type: 3}
 --- !u!4 &46872081254758339 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1599712395955090884, guid: b003d6ff39b9ba64c986170782746d61, type: 3}
   m_PrefabInstance: {fileID: 1627440048878354951}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &859436855578520953 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 2123589466458255230, guid: b003d6ff39b9ba64c986170782746d61, type: 3}
-  m_PrefabInstance: {fileID: 1627440048878354951}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &3166599921342691028
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 859436855578520953}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 0
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1001 &2109206115052175740
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6199,37 +6315,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 5161456728023728578, guid: 039d8a07b62396c4a96a0e1692d793d3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3286115267076791995}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 039d8a07b62396c4a96a0e1692d793d3, type: 3}
 --- !u!4 &8598561955555784514 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5542520608397974392, guid: 039d8a07b62396c4a96a0e1692d793d3, type: 3}
   m_PrefabInstance: {fileID: 4305097827505204282}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &8944124834022387192 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 5161456728023728578, guid: 039d8a07b62396c4a96a0e1692d793d3, type: 3}
-  m_PrefabInstance: {fileID: 4305097827505204282}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &3286115267076791995
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8944124834022387192}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1001 &4543845735010712531
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6297,32 +6389,8 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 579817732345638217, guid: 189806b0fb8bfae41a705399d744fef5, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3101819980957136299}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 189806b0fb8bfae41a705399d744fef5, type: 3}
---- !u!1 &3964600030653027994 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 579817732345638217, guid: 189806b0fb8bfae41a705399d744fef5, type: 3}
-  m_PrefabInstance: {fileID: 4543845735010712531}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &3101819980957136299
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3964600030653027994}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!4 &4345628481491815456 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 234254849047230451, guid: 189806b0fb8bfae41a705399d744fef5, type: 3}
@@ -6339,6 +6407,10 @@ PrefabInstance:
     - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
       propertyPath: difficulty
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: unlockFlag
+      value: tut10_Play_GoBoard
       objectReference: {fileID: 0}
     - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
       propertyPath: requirement.failMessage
@@ -6434,13 +6506,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be732f19245faf34c9162915697e2705, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.LootDrop
-  requiredFlag: go_won
+  requiredFlag: tut10_Play_GoBoard
   loot: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
   animator: {fileID: 0}
   openTrigger: Open
   lootObject: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
   lootPickupPrefab: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
-  lootSpawnPoint: {fileID: 7215564942177293430}
+  lootSpawnPoint: {fileID: 4650812555840342330}
   lootSpawnOffset: {x: 0, y: 0.35, z: 0.25}
   lootPopVelocity: {x: 0, y: 2.2, z: 0.35}
   lootSpawnDelay: 2
@@ -6511,37 +6583,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 5294454402396597851, guid: fcc22b4f460193b41aedf0b3117cb794, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 8491982940731328622}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: fcc22b4f460193b41aedf0b3117cb794, type: 3}
 --- !u!4 &1241602864277231249 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4770014141621105889, guid: fcc22b4f460193b41aedf0b3117cb794, type: 3}
   m_PrefabInstance: {fileID: 5983438567138943600}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1905268480264522795 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 5294454402396597851, guid: fcc22b4f460193b41aedf0b3117cb794, type: 3}
-  m_PrefabInstance: {fileID: 5983438567138943600}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &8491982940731328622
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1905268480264522795}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 0
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1001 &6987781333810068761
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6609,37 +6657,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7621258589876749233, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 685980928038262216}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
 --- !u!4 &177435870198326290 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7102166589860993291, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
   m_PrefabInstance: {fileID: 6987781333810068761}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &665882208822967976 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 7621258589876749233, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
-  m_PrefabInstance: {fileID: 6987781333810068761}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &685980928038262216
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 665882208822967976}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 0
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1001 &7097247430628224249
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6769,32 +6793,8 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 1970134770457560238, guid: d024b4c374e78d149a57b167453d5444, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2155609549952271131}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d024b4c374e78d149a57b167453d5444, type: 3}
---- !u!1 &8240826878487730556 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 1970134770457560238, guid: d024b4c374e78d149a57b167453d5444, type: 3}
-  m_PrefabInstance: {fileID: 7568896487430839762}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &2155609549952271131
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8240826878487730556}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 0
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!4 &8725333739899503558 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1160947450575625748, guid: d024b4c374e78d149a57b167453d5444, type: 3}
@@ -6953,32 +6953,8 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7621258589876749233, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 6819132091257180399}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
---- !u!1 &1183915423206139066 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 7621258589876749233, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}
-  m_PrefabInstance: {fileID: 8766883949997811467}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &6819132091257180399
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1183915423206139066}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 0
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!4 &1956194337108704768 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7102166589860993291, guid: 6307dfce2f45fc14db9107320fa5081c, type: 3}

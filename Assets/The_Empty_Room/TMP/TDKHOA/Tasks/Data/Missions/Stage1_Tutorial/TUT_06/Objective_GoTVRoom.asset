@@ -10,16 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
-  m_Name: Objective_Radio
+  m_Name: Objective_GoTVRoom
   m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
   id: tut06_go_tv
-  title: "Nghe \u0111o\u1EA1n ghi \xE2m tr\xEAn radio"
+  title: "\u0110i t\u1EDBi c\u0103n ph\xF2ng hi\u1EC3n th\u1ECB tr\xEAn radar"
   description: 
   isOptional: 0
-  conditionType: 0
+  conditionType: 4
   requiredItemId: 
   completionSignals:
-  - tut04_radio_heard
+  - tut06_Go_TVRoom
   completionMatchMode: 0
   failSignals: []
   failMatchMode: 0
