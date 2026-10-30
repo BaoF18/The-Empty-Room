@@ -433,13 +433,7 @@ public class GameLiveOrDieManager : MonoBehaviour
         {
             audioSource.clip = audioVictory;
             audioSource.Play();
-
-            //Waiting audio done
-            StartCoroutine(LoadSceneAfterAudioRoutine(audioVictory.length));
-        }
-        else
-        {
-            SceneManager.LoadScene("TenSceneCuaBan");
+            Debug.Log("<color=green>VICTORY AUDIO PLAYING: Awaiting player to jump into the void...</color>");
         }
     }
 
