@@ -31,6 +31,23 @@ namespace TER.Generator
         private float floorHeight = 5f;
 
         //==================================================
+        // Maze Loops
+        //==================================================
+
+        [Header("Maze Loops")]
+
+        [Tooltip("Tỉ lệ đục tường tạo vòng lặp trong mê cung (0 = không đục / mê cung hoàn hảo, 0.05 = 5% tường được đục thêm)")]
+        [Range(0f, 1f)]
+        [SerializeField]
+        private float loopChance = 0.5f;
+
+        public float LoopChance
+        {
+            get => loopChance;
+            set => loopChance = Mathf.Clamp01(value);
+        }
+
+        //==================================================
         // Chunks
         //==================================================
 
@@ -410,6 +427,32 @@ namespace TER.Generator
             mazeGenerator.Generate(
                 grid
             );
+
+            //==================================================
+            // LOOPS (LOOP GENERATOR)
+            //
+            // Đục bớt một số tường để tạo vòng lặp (loop) trong mê cung.
+            // Phải chạy TRƯỚC WallResolver & WallTopologyResolver
+            // để topology và các điểm nối (Junction, 1-connection, 2-connections)
+            // được giải quyết chuẩn xác trước khi xây dựng tường vật lý.
+            //==================================================
+
+            if (loopChance > 0f)
+            {
+                int chunkLoopSeed =
+                    floorSeed +
+                    (chunk.ChunkX * 73856093 ^ chunk.ChunkY * 19349663);
+
+                LoopGenerator loopGenerator =
+                    new LoopGenerator(
+                        chunkLoopSeed,
+                        loopChance
+                    );
+
+                loopGenerator.Generate(
+                    grid
+                );
+            }
 
             //==================================================
             // WALL SEGMENTS
