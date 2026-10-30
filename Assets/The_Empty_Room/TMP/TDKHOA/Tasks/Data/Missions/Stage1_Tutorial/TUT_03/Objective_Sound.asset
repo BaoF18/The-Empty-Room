@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: Objective_Sound
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: tut03_reach_radio
+  title: "T\xECm \u0111\u1EBFn ngu\u1ED3n g\u1ED1c \xE2m thanh k\xEC l\u1EA1 \u0111\xF3"
+  description: 
+  isOptional: 0
+  conditionType: 0
+  requiredItemId: 
+  completionSignals:
+  - tut03_reached
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0
