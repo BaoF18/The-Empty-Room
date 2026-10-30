@@ -2237,6 +2237,7 @@ MonoBehaviour:
   floorCount: 1
   cellSize: 5
   floorHeight: 5
+  loopChance: 0.5
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
@@ -12178,7 +12179,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: m_Name
-      value: Player
+      value: PlayerSpawn
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 1274659378897200125, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
