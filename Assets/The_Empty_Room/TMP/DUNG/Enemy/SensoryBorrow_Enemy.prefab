@@ -143,6 +143,8 @@ GameObject:
   - component: {fileID: 1668705017924471570}
   - component: {fileID: 5547576573686980689}
   - component: {fileID: 3740531662408336843}
+  - component: {fileID: 6288703145965920015}
+  - component: {fileID: 6494874688581233591}
   m_Layer: 0
   m_Name: SensoryBorrow_Enemy
   m_TagString: Untagged
@@ -236,6 +238,9 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 8
+  wanderRadius: 15
+  wanderTime: 6
+  idleWaitTime: 4
   lookClip: {fileID: 8300000, guid: e259c3c1994e97d44beabd61f204b924, type: 3}
   crackClip: {fileID: 8300000, guid: c6f43b68e0221bf4394b0fbe260a0f3a, type: 3}
   screamClip: {fileID: 8300000, guid: 1bd713ec4847b1a48a22d3df566d48ca, type: 3}
@@ -365,6 +370,49 @@ AudioReverbZone:
   m_Density: 100
   m_LFReference: 250
   m_RoomLF: 0
+--- !u!114 &6288703145965920015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783604117114385829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2889125226
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &6494874688581233591
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783604117114385829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94be3bcf3cc982746ab27dbac00a8f65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.Networking.EnemyNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  syncInterval: 0.05
+  remoteLerpSpeed: 15
+  targetRetargetInterval: 0.25
 --- !u!1 &3132685908877602167
 GameObject:
   m_ObjectHideFlags: 0

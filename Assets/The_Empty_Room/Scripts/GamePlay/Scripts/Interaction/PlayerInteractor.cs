@@ -121,24 +121,36 @@ namespace TER.Interaction
             if (current != null && current.CanInteract(context))
             {
                 ItemPickup pickupTarget = (current as Component)?.GetComponentInParent<ItemPickup>();
-                Vector3 pickupPos = pickupTarget != null ? pickupTarget.transform.position : Vector3.zero;
-                string pickupItemId = pickupTarget != null && pickupTarget.Item != null ? pickupTarget.Item.Id : string.Empty;
-                int countBefore = inventory != null ? inventory.Items.Count : 0;
 
-                current.Interact(context); // <-- LỆNH GỐC GIỮ NGUYÊN
-
-                if (!string.IsNullOrEmpty(pickupItemId) && netSync != null && netSync.IsSpawned)
+                // 1. NẾU ĐANG CHƠI MULTIPLAYER & LÀ VẬT PHẨM NHẶT ĐƯỢC -> Gửi yêu cầu lên Server duyệt
+                if (pickupTarget != null && pickupTarget.Item != null && netSync != null && netSync.IsSpawned)
                 {
-                    int countAfter = inventory != null ? inventory.Items.Count : 0;
-                    if (countAfter > countBefore || pickupTarget == null || !pickupTarget.gameObject.activeInHierarchy)
-                    {
-                        netSync.NotifyItemPickedUp(pickupItemId, pickupPos);
-                    }
+                    var hotbar = GetComponent<TER.TDKHOA.Items.Inventory>();
+                    if (hotbar != null && hotbar.IsFull)
+                        return;
+
+                    netSync.RequestPickupItem(pickupTarget.Item.Id, pickupTarget.transform.position);
+                    return;
                 }
+
+                // 2. NẾU CHƠI SINGLE-PLAYER HOẶC TƯƠNG TÁC KHÁC (Cửa, Puzzle, Story) -> Chạy lệnh gốc
+                current.Interact(context);
                 return;
             }
 
             TryInspectSelectedStoryItem();
+        }
+
+        // Hàm được PlayerNetworkSync gọi sau khi Server xác nhận món đồ chưa bị ai nhặt
+        public void ExecuteConfirmedPickup(ItemPickup targetPickup)
+        {
+            if (targetPickup == null) return;
+
+            IInteractable interactable = targetPickup.GetComponentInParent<IInteractable>();
+            if (interactable != null && interactable.CanInteract(context))
+            {
+                interactable.Interact(context);
+            }
         }
 
         private void TryInspectSelectedStoryItem()

@@ -582,7 +582,7 @@ namespace TER.Generator
         //==================================================
         // Spawn Objects
         //==================================================
-
+        /*
         private void SpawnObjects()
         {
             GameObject[] floors =
@@ -607,6 +607,61 @@ namespace TER.Generator
 
                 
             }
+        }*/
+
+        //==================================================
+        // Spawn Objects (DÙNG CHUNG AN TOÀN CHO CẢ SINGLE & MULTI)
+        //==================================================
+
+        private void SpawnObjects()
+        {
+            GameObject[] floors =
+                GameObject.FindGameObjectsWithTag(
+                    "Floor"
+                );
+
+            // Lưu lại trạng thái Random hiện tại để không làm ảnh hưởng các script Single-player khác
+            UnityEngine.Random.State previousRandomState = UnityEngine.Random.state;
+
+            // Sắp xếp thứ tự sàn theo tọa độ để cả Single (cùng Seed) và Multi đều đẻ đồ đồng nhất
+            System.Array.Sort(floors, (a, b) =>
+            {
+                if (a == null || b == null) return 0;
+                Vector3 pa = a.transform.position;
+                Vector3 pb = b.transform.position;
+
+                int cmpX = Mathf.RoundToInt(pa.x * 10f).CompareTo(Mathf.RoundToInt(pb.x * 10f));
+                if (cmpX != 0) return cmpX;
+
+                int cmpZ = Mathf.RoundToInt(pa.z * 10f).CompareTo(Mathf.RoundToInt(pb.z * 10f));
+                if (cmpZ != 0) return cmpZ;
+
+                return Mathf.RoundToInt(pa.y * 10f).CompareTo(Mathf.RoundToInt(pb.y * 10f));
+            });
+
+            foreach (
+                GameObject floor
+                in floors)
+            {
+                if (floor == null)
+                    continue;
+
+                ObjectSpawner spawner =
+                    floor.GetComponent<ObjectSpawner>();
+
+                if (spawner != null)
+                {
+                    Vector3 pos = floor.transform.position;
+                    int floorUniqueSeed = seed
+                        ^ (Mathf.RoundToInt(pos.x * 10f) * 73856093)
+                        ^ (Mathf.RoundToInt(pos.z * 10f) * 19349663);
+
+                    UnityEngine.Random.InitState(floorUniqueSeed);
+                    spawner.Spawn();
+                }
+            }
+
+            UnityEngine.Random.state = previousRandomState;
         }
 
 
