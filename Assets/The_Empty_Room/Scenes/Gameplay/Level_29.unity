@@ -590,7 +590,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_Name
-      value: Player (1)
+      value: 'Player '
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_IsActive
@@ -626,6 +626,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7af361f5839e4b91b21f51c8fce83bb2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.Inventory
+--- !u!114 &244581234 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2053853807104104995, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 244581231}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 570233057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36c1227b778372746ba2b231f54aca63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InventoryCatalog
+--- !u!4 &244581235 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 244581231}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &269184310
 GameObject:
   m_ObjectHideFlags: 0
@@ -1268,7 +1284,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1449496051
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1835,15 +1851,15 @@ PrefabInstance:
     - target: {fileID: 4596422350661515471, guid: 1f96221ea3ed66641aaed3ea739bf103, type: 3}
       propertyPath: playerInventory
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 244581233}
     - target: {fileID: 4596422350661515471, guid: 1f96221ea3ed66641aaed3ea739bf103, type: 3}
       propertyPath: playerTransform
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 244581235}
     - target: {fileID: 4596422350661515471, guid: 1f96221ea3ed66641aaed3ea739bf103, type: 3}
       propertyPath: inventoryCatalog
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 244581234}
     - target: {fileID: 6527996980602506396, guid: 1f96221ea3ed66641aaed3ea739bf103, type: 3}
       propertyPath: m_Name
       value: SaveManager

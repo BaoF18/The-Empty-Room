@@ -39,12 +39,55 @@ namespace TER.TDKHOA.SaveSystem
 
         public static bool IsLoadingFromSave = false;
         public static LocalSaveData PendingSaveData = null;
+        public static bool LoadInventoryOnly = false;
+
+        // ==========================================
+        // LẮNG NGHE SỰ KIỆN KHI PLAYER ĐƯỢC SPAWN RA
+        // ==========================================
+        private void OnEnable()
+        {
+            TER.Player.Input.PlayerInputReader.OnLocalPlayerReady += BindLocalPlayer;
+        }
+
+        private void OnDisable()
+        {
+            TER.Player.Input.PlayerInputReader.OnLocalPlayerReady -= BindLocalPlayer;
+        }
+
+        private void BindLocalPlayer(TER.Player.Input.PlayerInputReader reader)
+        {
+            playerTransform = reader.transform;
+            playerInventory = reader.GetComponent<PlayerInventory>();
+            inventoryCatalog = reader.GetComponent<InventoryCatalog>();
+        }
+        // ==========================================
 
         private void Start()
         {
-            if (IsLoadingFromSave && PendingSaveData != null)
+            // Quét tìm ngay từ đầu cho các scene Offline (nhân vật đặt sẵn)
+            AutoFindPlayerIfNeeded();
+
+            // Nếu có cờ chuyển scene từ thang máy hoặc load game
+            if (IsLoadingFromSave)
             {
-                StartCoroutine(ApplySaveDataWithDelay());
+                if (PendingSaveData == null && File.Exists(SaveFilePath))
+                {
+                    try
+                    {
+                        byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
+                        string json = DecryptAES(encryptedData);
+                        PendingSaveData = JsonUtility.FromJson<LocalSaveData>(json);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogError($"[LOCAL SAVE] Lỗi đọc file save ngầm khi đổi scene: {e.Message}");
+                    }
+                }
+
+                if (PendingSaveData != null)
+                {
+                    StartCoroutine(ApplySaveDataWithDelay());
+                }
             }
         }
 
@@ -63,9 +106,10 @@ namespace TER.TDKHOA.SaveSystem
                 yield return new WaitForSeconds(0.5f);
             }
 
-            ApplyDataToPlayer(PendingSaveData);
+            ApplyDataToPlayer(PendingSaveData, LoadInventoryOnly);
 
             IsLoadingFromSave = false;
+            LoadInventoryOnly = false;
             PendingSaveData = null;
 
             Debug.Log("<color=cyan>[LOCAL SAVE] Đã áp dụng dữ liệu Load Game thành công vào Scene mới!</color>");
@@ -94,6 +138,7 @@ namespace TER.TDKHOA.SaveSystem
 
         public void UIButton_SaveGame()
         {
+            AutoFindPlayerIfNeeded();
             if (playerTransform == null || playerInventory == null) return;
 
             int currentSeed = worldGenerator != null ? worldGenerator.World.Seed : PlayerPrefs.GetInt("GameSeed", 123456);
@@ -139,16 +184,22 @@ namespace TER.TDKHOA.SaveSystem
             }
         }
 
-        private void ApplyDataToPlayer(LocalSaveData data)
+        private void ApplyDataToPlayer(LocalSaveData data, bool loadInventoryOnly = false)
         {
-            if (playerTransform != null)
+            // NẾU CHỈ LOAD TÚI ĐỒ (ĐI THANG MÁY), BỎ QUA VIỆC ĐÈ VỊ TRÍ PLAYER
+            if (!loadInventoryOnly && playerTransform != null)
             {
                 CharacterController cc = playerTransform.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
                 playerTransform.position = data.PlayerPosition;
                 if (cc != null) cc.enabled = true;
             }
+            else
+            {
+                Debug.Log("<color=cyan>[LOCAL SAVE] Giữ nguyên vị trí mặc định của Scene mới, tiến hành load túi đồ...</color>");
+            }
 
+            // LUÔN LUÔN NẠP LẠI TÚI ĐỒ (INVENTORY)
             if (playerInventory != null && inventoryCatalog != null)
             {
                 playerInventory.ClearInventory();
@@ -222,6 +273,29 @@ namespace TER.TDKHOA.SaveSystem
                             return srDecrypt.ReadToEnd();
                         }
                     }
+                }
+            }
+        }
+
+        private void AutoFindPlayerIfNeeded()
+        {
+            // Nếu đã gán sẵn rồi thì không cần tìm lại
+            if (playerTransform != null && playerInventory != null) return;
+
+            // Quét tất cả các túi đồ (Inventory) đang có trong Scene
+            var inventories = FindObjectsByType<PlayerInventory>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            foreach (var inv in inventories)
+            {
+                var netObj = inv.GetComponent<Unity.Netcode.NetworkObject>();
+
+                // Chấp nhận nếu chơi Offline (không có NetworkObject) HOẶC chơi Online và đây là nhân vật của mình (IsOwner)
+                if (netObj == null || (netObj.IsSpawned && netObj.IsOwner))
+                {
+                    playerTransform = inv.transform;
+                    playerInventory = inv;
+                    inventoryCatalog = inv.GetComponent<InventoryCatalog>();
+                    break;
                 }
             }
         }

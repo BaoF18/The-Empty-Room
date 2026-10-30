@@ -3,6 +3,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using Unity.Netcode;
 
 namespace TER.Player.Input
 {
@@ -45,8 +46,23 @@ namespace TER.Player.Input
 
         public event Action<int> OnSlotSelected;
 
+        public static event Action<PlayerInputReader> OnLocalPlayerReady;
+
         // Biến an toàn: Chỉ nhận lệnh nếu là nhân vật của chính máy tính đang chơi
-        private bool IsLocalPlayer => true;
+        private bool IsLocalPlayer
+        {
+            get
+            {
+                var netObj = GetComponent<Unity.Netcode.NetworkObject>();
+                // Nếu đang chơi Online, chỉ nhận lệnh nếu mình là Chủ của nhân vật này
+                if (netObj != null && netObj.IsSpawned)
+                {
+                    return netObj.IsOwner;
+                }
+                // Nếu chơi Offline (Test Level), luôn là của mình
+                return true;
+            }
+        }
 
         private void Awake()
         {
@@ -89,6 +105,19 @@ namespace TER.Player.Input
                 var moveCtrl = GetComponent<TER.Player.Core.PlayerMovementController>();
                 if (moveCtrl != null) moveCtrl.enabled = false;
             }
+
+            var netObj = GetComponent<NetworkObject>();
+            if (netObj != null && netObj.IsOwner)
+            {
+                // Nếu chơi Online và đây là nhân vật của mình -> Báo cáo!
+                OnLocalPlayerReady?.Invoke(this);
+            }
+            else if (netObj == null && IsLocalPlayer)
+            {
+                // Nếu chơi Offline -> Báo cáo!
+                OnLocalPlayerReady?.Invoke(this);
+            }
+
             else
             {
                 if (playerCamera != null) playerCamera.SetActive(IsLocalPlayer);
