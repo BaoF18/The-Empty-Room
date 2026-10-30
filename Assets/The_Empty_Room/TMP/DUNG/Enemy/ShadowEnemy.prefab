@@ -10195,6 +10195,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4126061499469454202}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6064013306222929136}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6306110205832048947}
   m_SourcePrefab: {fileID: 100100000, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
 --- !u!4 &349297122314873637 stripped
 Transform:
@@ -10443,6 +10449,49 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &6064013306222929136
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 940531387050853915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &6306110205832048947
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 940531387050853915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94be3bcf3cc982746ab27dbac00a8f65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.Networking.EnemyNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  syncInterval: 0.05
+  remoteLerpSpeed: 15
+  targetRetargetInterval: 0.25
 --- !u!4 &5776484497850682914 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -3321919801592875672, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}

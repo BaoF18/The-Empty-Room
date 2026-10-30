@@ -5,7 +5,7 @@ using UnityEngine;
 public class FacePlayer : MonoBehaviour
 {
     private Camera cam;
-
+    /*
     void Start()
     {
         cam = Camera.main;
@@ -17,5 +17,16 @@ public class FacePlayer : MonoBehaviour
         {
             transform.forward = cam.transform.forward;
         }
+    }*/
+
+    void LateUpdate()
+    {
+        if (cam == null || !cam.isActiveAndEnabled)
+        {
+            cam = Camera.main;
+            if (cam == null) return;
+        }
+
+        transform.forward = cam.transform.forward;
     }
 }
