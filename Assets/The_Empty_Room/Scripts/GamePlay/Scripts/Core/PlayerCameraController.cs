@@ -29,8 +29,12 @@ namespace TER.Player.Core
         [SerializeField] private float maxRoll = 4f;
         [SerializeField] private float tiltSmooth = 8f;
 
+        [Header("Focus Look")]
+        [SerializeField] private float focusTurnSpeed = 220f;
+
         private PlayerInputReader inputReader;
         private PlayerMovementController movement;
+        private LookFocusController focus;
         private Vector3 baseLocalPosition;
         private float xRotation;
         private float bobCycle;
@@ -71,7 +75,7 @@ namespace TER.Player.Core
             SyncMouseSensitivity();
 
             float mouseX = 0f;
-            if (!PlayerInteractionLock.IsBusy && !LookLocked)
+            if (!TryApplyFocus() && !PlayerInteractionLock.IsBusy && !LookLocked)
             {
                 mouseX = inputReader.MouseX * appliedSensitivity * Time.deltaTime;
                 transform.Rotate(Vector3.up * mouseX);
@@ -83,6 +87,43 @@ namespace TER.Player.Core
             }
 
             ApplyHeadMotion(mouseX);
+        }
+
+        private bool TryApplyFocus()
+        {
+            if (PlayerInteractionLock.IsBusy || LookLocked)
+                return false;
+            if (inputReader == null || !inputReader.IsLookFocusHolding || inputReader.IsSensoryHolding)
+                return false;
+
+            if (focus == null)
+                focus = GetComponent<LookFocusController>();
+            if (focus == null || !focus.TryGetHoldTarget(out Vector3 point))
+                return false;
+
+            StepToward(point);
+            return true;
+        }
+
+        private void StepToward(Vector3 worldPoint)
+        {
+            float step = Mathf.Max(1f, focusTurnSpeed) * Time.deltaTime;
+            Vector3 direction = worldPoint - motionPivot.position;
+            Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
+
+            if (flat.sqrMagnitude > 0.0001f)
+            {
+                float targetYaw = Quaternion.LookRotation(flat, Vector3.up).eulerAngles.y;
+                float yaw = Mathf.MoveTowardsAngle(transform.eulerAngles.y, targetYaw, step);
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+
+            float minPitch = -data.UpDownLookLimit;
+            const float maxPitch = 50f;
+            float targetPitch = -Mathf.Atan2(direction.y, flat.magnitude) * Mathf.Rad2Deg;
+            targetPitch = Mathf.Clamp(targetPitch, minPitch, maxPitch);
+            xRotation = Mathf.MoveTowards(xRotation, targetPitch, step);
+            xRotation = Mathf.Clamp(xRotation, minPitch, maxPitch);
         }
 
         private void SyncMouseSensitivity()

@@ -401,11 +401,6 @@ namespace TER.TDKHOA.NPC
             if (conversation == null)
                 return false;
 
-            if (conversation.UseCompletionSignal &&
-                raisedCompletionSignalKeys.Contains(
-                    GetCompletionSignalKey(conversation)))
-                return true;
-
             if (conversation.Triggers == null)
                 return false;
 

@@ -104,9 +104,10 @@ public class DoorController : MonoBehaviour, IInteractable
     private void CheckExitDoorResult()
     {
 
-            Debug.Log("<color=green>VICTORY: Correct exit door selected!</color>");
-            // TODO: Trigger Victory Sequence
-            if (gameManager != null)
+        Debug.Log("<color=green>VICTORY: Correct exit door selected!</color>");
+        PlayerPrefs.SetInt("LiveOrDieWin", 1);
+        // TODO: Trigger Victory Sequence
+        if (gameManager != null)
             {
                 gameManager.PlayVictoryAudio();
             }

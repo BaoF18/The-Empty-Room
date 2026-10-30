@@ -7,7 +7,10 @@ public class ObjectiveRowView : MonoBehaviour
     [SerializeField] private Image statusIcon;
     [SerializeField] private TMP_Text objectiveText;
 
-    public void Bind(ObjectiveDefinition definition, ObjectiveProgress progress)
+    public void Bind(
+        ObjectiveDefinition definition,
+        ObjectiveProgress progress,
+        bool dimIfOptional = false)
     {
         if (definition == null)
         {
@@ -35,6 +38,7 @@ public class ObjectiveRowView : MonoBehaviour
         }
 
         objectiveText.text = title;
+        objectiveText.alpha = dimIfOptional ? 0.65f : 1f;
 
         // The row currently uses the text marker as its checkbox. Its Image
         // has no sprite assigned, so leaving it visible would show a blank box.
