@@ -763,7 +763,6 @@ GameObject:
   - component: {fileID: 3088356634075725657}
   - component: {fileID: 7324782308517469393}
   - component: {fileID: 5689933449152933347}
-  - component: {fileID: 6553970792419777033}
   m_Layer: 0
   m_Name: KitchenCabinetRounded
   m_TagString: Untagged
@@ -865,22 +864,6 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 3356889709737919285, guid: 81a26639124f9ac4a8b491813249fb0d, type: 3}
---- !u!114 &6553970792419777033
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4328980137842316119}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
-  category: 1
-  label: 
-  icon: {fileID: 0}
-  iconSize: 0
 --- !u!1 &4908076186612255952
 GameObject:
   m_ObjectHideFlags: 0
@@ -1416,6 +1399,10 @@ PrefabInstance:
     - target: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
       propertyPath: m_Name
       value: Sony
+      objectReference: {fileID: 0}
+    - target: {fileID: 4251782769566049527, guid: 521c8519266639e4ea36261571919906, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: Tut06_Mission
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: tut06_TV
+  activation: 1
+  requiredSignals:
+  - tut05_completed
+  matchMode: 0
+  title: "\u0110ii\u0111\u1EBFn ch\u1ED7 ph\xF2ng tivi"
+  description: "Sau khi nh\u1EB7t b\u0103ng h\xECnh, Radar t\u1EF1 \u0111\u1ED9ng
+    chuy\u1EC3n \u0111\u1ED5i t\u1EA7n s\u1ED1, ch\u1EC9 \u0111\u01B0\u1EDDng \u0111\u1EBFn
+    m\u1ED9t c\u0103n ph\xF2ng nh\u1ECF c\xF3 \u0111\u1EB7t m\u1ED9t chi\u1EBFc TV
+    c\u0169 \u0111ang ph\xE1t ra \xE2m thanh k\u1EF3 l\u1EA1 "
+  category: 0
+  sortOrder: 4
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 0
+  objectives: []
+  completionSignalId: tut06_completed

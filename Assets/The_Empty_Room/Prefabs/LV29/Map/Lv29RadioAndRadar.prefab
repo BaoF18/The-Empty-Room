@@ -4546,6 +4546,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Tut03_BoxTrigger
       objectReference: {fileID: 0}
+    - target: {fileID: 5928568855957944598, guid: a1bb45ccd3da7694c85745b40bf8fd08, type: 3}
+      propertyPath: m_Size.x
+      value: 2.043949
+      objectReference: {fileID: 0}
+    - target: {fileID: 5928568855957944598, guid: a1bb45ccd3da7694c85745b40bf8fd08, type: 3}
+      propertyPath: m_Size.z
+      value: 3.056134
+      objectReference: {fileID: 0}
+    - target: {fileID: 5928568855957944598, guid: a1bb45ccd3da7694c85745b40bf8fd08, type: 3}
+      propertyPath: m_Center.x
+      value: 1.6471423
+      objectReference: {fileID: 0}
+    - target: {fileID: 5928568855957944598, guid: a1bb45ccd3da7694c85745b40bf8fd08, type: 3}
+      propertyPath: m_Center.z
+      value: -1.2909852
+      objectReference: {fileID: 0}
     - target: {fileID: 7289930420259834695, guid: a1bb45ccd3da7694c85745b40bf8fd08, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -4705,7 +4721,7 @@ MonoBehaviour:
     failMessage: 
   prompt: "Nh\u1EA5n E \u2014 Nghe"
   completeFlag: tut04_radio_heard
-  playOnce: 1
+  playOnce: 0
 --- !u!65 &3773521660068988728
 BoxCollider:
   m_ObjectHideFlags: 0

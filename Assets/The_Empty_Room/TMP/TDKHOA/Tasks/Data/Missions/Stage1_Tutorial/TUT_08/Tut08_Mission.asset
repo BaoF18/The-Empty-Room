@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: Tut08_Mission
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: tut08_Play_TV
+  activation: 1
+  requiredSignals:
+  - tut07_completed
+  matchMode: 0
+  title: "N\u1ED1i d\u1EEF li\u1EC7u tr\xEAn TV \u0111\u1EC3 tho\xE1t ra ngo\xE0i "
+  description: "N\u1ED1i d\u1EEF li\u1EC7u tr\xEAn TV \u0111\u1EC3 tho\xE1t ra ngo\xE0i
+    theo l\u1EDDi c\u1EE7a gi\u1ECDng n\xF3i b\xED \u1EA9n"
+  category: 0
+  sortOrder: 5
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 0
+  objectives:
+  - {fileID: 0}
+  completionSignalId: tut08_completed

@@ -5150,6 +5150,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameSceneManager
   fadeCanvasGroup: {fileID: 6874438430773772387, guid: 48cbb3649081a084ba7834693b1e49b3, type: 3}
   fadeDuration: 1
+  minimumVisibleTime: 0.5
 --- !u!4 &1531601500
 Transform:
   m_ObjectHideFlags: 0
@@ -6778,7 +6779,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SeedMenuHandler
   seedInputField: {fileID: 1098199206}
-  levelToLoad: ElevatorTest
+  levelToLoad: Part1
 --- !u!1 &2006372402
 GameObject:
   m_ObjectHideFlags: 0
