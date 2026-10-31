@@ -34,7 +34,11 @@ public class SinkholeController : MonoBehaviour
     private Inventory playerInventory;
     private GameFlagStore flagStore;
 
-    // === EVENT LISTENER FOR GLOBAL FLAGS ===
+    // === PERFORMANCE & SYNC OPTIMIZATION ===
+    private float initializationTimer = 0f;
+    private const float LOAD_GRACE_PERIOD = 1.5f;
+    // =======================================
+
     private void OnEnable()
     {
         GameFlagStore.FlagSet += HandleFlagSet;
@@ -56,11 +60,13 @@ public class SinkholeController : MonoBehaviour
             LockSinkhole();
         }
     }
-    // =======================================
 
     private void Start()
     {
-        playerInventory = Object.FindFirstObjectByType<Inventory>();
+        // PERFORMANCE FIX: Do NOT fetch the player's inventory here. On faster machines, 
+        // the sinkhole might initialize before the player spawns, causing null references.
+        // It is now dynamically fetched via Lazy Initialization in CheckPlayerHasKeys().
+
         flagStore = GameFlagStore.FindActiveStore();
         audioSource = GetComponent<AudioSource>();
 
@@ -96,7 +102,27 @@ public class SinkholeController : MonoBehaviour
     {
         if (!isHoleActive)
         {
-            if (CheckPlayerHasKeys() || Input.GetKeyDown(KeyCode.K))
+            // CRITICAL: Input detection must ALWAYS remain in Update() to prevent frame-skipping issues.
+            if (Input.GetKeyDown(KeyCode.K))
+            {
+                ActivateSinkhole();
+            }
+        }
+    }
+
+    private void FixedUpdate()
+    {
+        // Wait for the scene, network, and player entities to fully synchronize on varying hardware specs
+        if (initializationTimer < LOAD_GRACE_PERIOD)
+        {
+            initializationTimer += Time.fixedDeltaTime;
+            return;
+        }
+
+        if (!isHoleActive)
+        {
+            // OPTIMIZATION: Heavy polling logic is shifted to FixedUpdate for a consistent performance footprint.
+            if (CheckPlayerHasKeys())
             {
                 ActivateSinkhole();
             }
@@ -105,7 +131,14 @@ public class SinkholeController : MonoBehaviour
 
     private bool CheckPlayerHasKeys()
     {
-        if (playerInventory == null || requiredKey1 == null || requiredKey2 == null)
+        // LAZY INITIALIZATION: Safely locate the inventory only when needed, accommodating late player spawns.
+        if (playerInventory == null)
+        {
+            playerInventory = Object.FindFirstObjectByType<Inventory>();
+            if (playerInventory == null) return false;
+        }
+
+        if (requiredKey1 == null || requiredKey2 == null)
             return false;
 
         return playerInventory.Has(requiredKey1) && playerInventory.Has(requiredKey2);
@@ -157,6 +190,9 @@ public class SinkholeController : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
+        // GUARD CLAUSE: Ignore physical triggers during the initial loading phase to prevent instant-death bugs.
+        if (initializationTimer < LOAD_GRACE_PERIOD) return;
+
         bool isCleared = flagStore != null && flagStore.Has("Sinkhole_Cleared");
 
         if (isHoleActive && !isCleared && other.CompareTag("Player"))
