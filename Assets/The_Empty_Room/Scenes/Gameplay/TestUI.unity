@@ -1644,8 +1644,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.161, y: -0.0666}
-  m_SizeDelta: {x: 20, y: 5}
+  m_AnchoredPosition: {x: -0.1669, y: 0.114}
+  m_SizeDelta: {x: 11.703, y: 5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &747506487
 MonoBehaviour:
@@ -1708,9 +1708,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Mini
-
-    Game'
+  m_text: "MULTIPLAYER \nMODE"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: a1e395621578d5848996b94d9f016aa9, type: 2}
   m_sharedMaterial: {fileID: -2554656876343156823, guid: a1e395621578d5848996b94d9f016aa9, type: 2}
@@ -1737,8 +1735,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 25
-  m_fontSizeBase: 25
+  m_fontSize: 14.65
+  m_fontSizeBase: 14.65
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -1846,8 +1844,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0dfcc3ff29ac1348a4d6e9855b4270d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuUI
-  firstLevelName: LiveOrDie 1
-  targetText: {fileID: 631709668}
+  firstLevelName: HOME
+  targetText: {fileID: 747506489}
   normalColor: {r: 1, g: 1, b: 1, a: 1}
   hoverColor: {r: 1, g: 0.65729225, b: 0.33490568, a: 1}
   audioSource: {fileID: 0}
@@ -4532,7 +4530,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.161, y: 0.1234}
+  m_AnchoredPosition: {x: -0.161, y: -0.087}
   m_SizeDelta: {x: 20, y: 5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!65 &1452037681

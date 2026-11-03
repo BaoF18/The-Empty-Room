@@ -772,7 +772,7 @@ MonoBehaviour:
   floorCount: 1
   cellSize: 5
   floorHeight: 5
-  loopChance: 0.782
+  loopChance: 0.1
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
@@ -1173,6 +1173,121 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7458339137547153309, guid: a4f220ebd94c2f64aba7d16e78c5efc0, type: 3}
   m_PrefabInstance: {fileID: 804113474}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1021595184
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1021595189}
+  - component: {fileID: 1021595188}
+  - component: {fileID: 1021595187}
+  - component: {fileID: 1021595186}
+  - component: {fileID: 1021595185}
+  - component: {fileID: 1021595191}
+  - component: {fileID: 1021595190}
+  m_Layer: 0
+  m_Name: DEBUG_HARNESS
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1021595185
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c40591949a5e4094dba3728782d14603, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.DebugTools.TestGameplayDebugHarness
+  runOnStart: 1
+--- !u!114 &1021595186
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 400c8531d6a6c664badd80bb2be57a02, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.DebugTools.TestMissionDebugHarness
+  runOnStart: 1
+--- !u!114 &1021595187
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10fcfdab2554cd445a2792b0298a8524, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.DebugTools.TestPuzzleRunner
+--- !u!114 &1021595188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ca25b4f8538d734c85eba76375977e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.DebugTools.TestMapGenVisualizer
+  runOnStart: 1
+  defaultSeed: 12345
+--- !u!4 &1021595189
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 54.91446, y: 0, z: 53.71218}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1021595190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ff019887db18d346b4241a038bfd7cc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.DebugHarness.TestSystemDebugHarness
+  runOnStart: 1
+--- !u!114 &1021595191
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1021595184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c4d44b6f3762f74f915900e337348d3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.DebugHarness.TestPuzzleDebugHarness
+  runOnStart: 1
 --- !u!1001 &1422065712
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2459,3 +2574,4 @@ SceneRoots:
   - {fileID: 269184313}
   - {fileID: 4879747554457473730}
   - {fileID: 1759786165219295232}
+  - {fileID: 1021595189}

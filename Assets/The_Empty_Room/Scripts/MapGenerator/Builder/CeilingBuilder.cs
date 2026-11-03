@@ -163,13 +163,13 @@ namespace TER.Builder
             // DEBUG
             //==================================================
 
-            Debug.Log(
-                "[CEILING BUILD] " +
-                $"Cell=({cell.CellX}," +
-                $"{cell.CellY}) " +
-                $"Floor={floorIndex} " +
-                $"Prefab='{prefab.name}'"
-            );
+            //Debug.Log(
+            //    "[CEILING BUILD] " +
+            //    $"Cell=({cell.CellX}," +
+            //    $"{cell.CellY}) " +
+            //    $"Floor={floorIndex} " +
+            //    $"Prefab='{prefab.name}'"
+            //);
         }
 
         //==================================================

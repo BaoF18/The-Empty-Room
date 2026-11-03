@@ -23,7 +23,7 @@ public static class HexGridMath
     /// <summary>
     /// Rounds floating-point hex coordinates to the nearest integer grid coordinates.
     /// </summary>
-    private static Vector2Int HexRound(float q, float r)
+    public static Vector2Int HexRound(float q, float r)
     {
         float s = -q - r;
 
@@ -47,3 +47,4 @@ public static class HexGridMath
         return new Vector2Int(rx, ry);
     }
 }
+
