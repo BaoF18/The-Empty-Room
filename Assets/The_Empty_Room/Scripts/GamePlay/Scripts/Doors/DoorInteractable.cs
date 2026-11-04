@@ -8,19 +8,30 @@ namespace TER.Doors
 {
     public class DoorInteractable : MonoBehaviour, IInteractable
     {
+        [Header("Door Security & Requirements")]
         [SerializeField] private ItemDefinition requiredKey;
         [SerializeField] private string requiredFlag;
-        [Tooltip("Flag / Signal sẽ được bật khi cửa này mở thành công (dùng để hoàn thành Task hoặc mở khóa sự kiện khác).")]
+        [Tooltip("Flag / Signal will be set when this door successfully opens.")]
         [SerializeField] private string openedFlag;
         [SerializeField] private string lockedPrompt;
         [TextArea(1, 3)]
         [SerializeField] private string failMessage;
+        [Tooltip("Flag required to open the door again after it slams shut. Set this from a later puzzle or terminal, not from this door. Leave empty to keep the original requirement.")]
+        [SerializeField] private string requiredFlagAfterClose;
+        [Tooltip("Prompt shown after the slam. Applied only when Required Flag After Close is set. Empty falls back to the generic locked prompt.")]
+        [SerializeField] private string lockedPromptAfterClose;
+        [TextArea(1, 3)]
+        [SerializeField] private string failMessageAfterClose;
         [SerializeField] private bool locked = true;
         [SerializeField] private Collider blockingCollider;
+
+        [Header("Door Animation Settings")]
         [SerializeField] private float openAngle = 90f;
         [SerializeField] private float openDuration = 0.8f;
 
         private bool isOpen;
+        private Quaternion closedRotation;
+        private Quaternion openRotation;
 
         public ItemDefinition RequiredKey
         {
@@ -45,6 +56,8 @@ namespace TER.Doors
             get => locked;
             set => locked = value;
         }
+
+        public bool IsOpen => isOpen;
 
         public string Prompt
         {
@@ -72,6 +85,10 @@ namespace TER.Doors
         {
             if (blockingCollider == null)
                 blockingCollider = GetComponent<Collider>();
+
+            // Cache initial rotations for smooth closing and opening transitions
+            closedRotation = transform.rotation;
+            openRotation = closedRotation * Quaternion.Euler(0f, 0f, openAngle);
         }
 
         public bool CanInteract(InteractionContext context)
@@ -122,13 +139,68 @@ namespace TER.Doors
             if (blockingCollider != null)
                 blockingCollider.enabled = false;
 
-            StartCoroutine(OpenRoutine());
+            StopAllCoroutines();
+            StartCoroutine(RotateDoorRoutine(openRotation, false));
         }
 
-        private IEnumerator OpenRoutine()
+        // =========================================================================
+        // AUTOMATED ROOM EVENT METHODS (For Trigger Zones & Terminal Progression)
+        // =========================================================================
+
+        /// <summary>
+        /// Automatically slams and locks the door behind the player when entering the room.
+        /// </summary>
+        public void AutoCloseAndLock()
         {
-            Quaternion start = transform.rotation;
-            Quaternion end = start * Quaternion.Euler(0f, 0f, openAngle);
+            if (!isOpen)
+                return;
+
+            isOpen = false;
+            locked = true;
+            ApplyAfterCloseRequirements();
+
+            if (blockingCollider != null)
+                blockingCollider.enabled = true;
+
+            StopAllCoroutines();
+            StartCoroutine(RotateDoorRoutine(closedRotation, true));
+            Debug.Log($"<color=yellow>DOOR EVENT: {gameObject.name} was automatically closed and locked. Next flag: {requiredFlag}</color>");
+        }
+
+        private void ApplyAfterCloseRequirements()
+        {
+            if (string.IsNullOrEmpty(requiredFlagAfterClose))
+                return;
+
+            requiredFlag = requiredFlagAfterClose;
+            requiredKey = null;
+            lockedPrompt = lockedPromptAfterClose;
+            failMessage = failMessageAfterClose;
+        }
+
+        /// <summary>
+        /// Unlocks and opens the door automatically when the terminal hacking puzzle is cleared.
+        /// </summary>
+        public void AutoUnlockAndOpen()
+        {
+            isOpen = true;
+            locked = false;
+
+            if (blockingCollider != null)
+                blockingCollider.enabled = false;
+
+            StopAllCoroutines();
+            StartCoroutine(RotateDoorRoutine(openRotation, false));
+            Debug.Log($"<color=green>DOOR EVENT: {gameObject.name} was unlocked and opened upon completion.</color>");
+        }
+        // =========================================================================
+
+        /// <summary>
+        /// Smoothly rotates the door to a target rotation using a flexible coroutine.
+        /// </summary>
+        private IEnumerator RotateDoorRoutine(Quaternion targetRotation, bool isClosing)
+        {
+            Quaternion startRotation = transform.rotation;
             float duration = Mathf.Max(0.01f, openDuration);
             float elapsed = 0f;
 
@@ -136,11 +208,11 @@ namespace TER.Doors
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
-                transform.rotation = Quaternion.Slerp(start, end, t);
+                transform.rotation = Quaternion.Slerp(startRotation, targetRotation, t);
                 yield return null;
             }
 
-            transform.rotation = end;
+            transform.rotation = targetRotation;
         }
     }
 }

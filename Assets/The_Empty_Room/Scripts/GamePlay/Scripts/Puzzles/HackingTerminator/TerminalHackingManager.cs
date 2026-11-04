@@ -1,10 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Video;
 using System.Collections.Generic;
 using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
 using TMPro;
+using TER.Flags;
 using TER.Player.Core;
 
 public class TerminalHackingManager : MonoBehaviour
@@ -19,7 +21,7 @@ public class TerminalHackingManager : MonoBehaviour
     public GridLayoutGroup gridLayout;
     public GameObject nodePrefab;
     public GameObject hackGridPanel;
-    public TextMeshProUGUI passwordText;
+    public TextMeshProUGUI statusText;
     public Transform cameraTarget;
 
     [Header("Floating Arrow")]
@@ -30,7 +32,18 @@ public class TerminalHackingManager : MonoBehaviour
     public int screenMaterialIndex = 3;
     public Material blackMaterial;
 
+    [Header("Video Reward Setup")]
+    public VideoPlayer rewardVideo;
+
+    [Header("Flags")]
+    [Tooltip("Set once when the hack succeeds. Match the door's Required Flag After Close.")]
+    [SerializeField] private string unlockFlag = "terminal_cleared";
+    [Tooltip("Set when a hack attempt locks out. Leave empty to skip.")]
+    [SerializeField] private string failFlag = "terminal_failed";
+
     private Material[] originalMaterials;
+    private RenderTexture videoRenderTexture;
+    private Material videoMaterial;
 
     private string skipMinigameCode = "skipmini";
     private string currentInput = "";
@@ -54,13 +67,41 @@ public class TerminalHackingManager : MonoBehaviour
     private const float LOCKOUT_DURATION = 8f;
 
     private bool isHacked = false;
-    private string savedPassword = "";
+    private GameFlagStore flags;
 
     private CancellationTokenSource cancellationTokenSource;
+    private Dictionary<Renderer, bool> originalRendererStates = new Dictionary<Renderer, bool>();
+
 
     private void Awake()
     {
         mainCam = Camera.main;
+
+        if (rewardVideo != null)
+        {
+            // FORCE SETTINGS: Override Inspector settings to prevent accidental bugs
+            rewardVideo.playOnAwake = false;
+            rewardVideo.isLooping = false;
+
+            // DYNAMIC RENDER TEXTURE: Bulletproof method for multi-material screens
+            videoRenderTexture = new RenderTexture(1280, 720, 0);
+            rewardVideo.renderMode = VideoRenderMode.RenderTexture;
+            rewardVideo.targetTexture = videoRenderTexture;
+
+            rewardVideo.loopPointReached += OnVideoPlaybackComplete;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (rewardVideo != null)
+        {
+            rewardVideo.loopPointReached -= OnVideoPlaybackComplete;
+        }
+        if (videoRenderTexture != null)
+        {
+            videoRenderTexture.Release();
+        }
     }
 
     private void OnEnable()
@@ -74,18 +115,15 @@ public class TerminalHackingManager : MonoBehaviour
 
     private void Update()
     {
-        // Nếu kẹt camera thì không cho bấm gì cả
         if (isCameraMoving) return;
 
         HandleCheatCode();
 
-        // Right Click or Q to exit
         if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.T))
         {
             CloseTerminal();
         }
 
-        // Handle Penalty Countdown
         if (isLockedOut)
         {
             float remaining = lockoutEndTime - Time.time;
@@ -96,12 +134,12 @@ public class TerminalHackingManager : MonoBehaviour
             }
             else
             {
-                if (passwordText != null && passwordText.gameObject.activeInHierarchy)
+                if (statusText != null && statusText.gameObject.activeInHierarchy)
                 {
-                    passwordText.text = $"<color=red>SYSTEM LOCKOUT</color>\nSECURITY PROTOCOL ACTIVE\n\nRETRY IN: <color=yellow>{Mathf.CeilToInt(remaining)}s</color>\n\n<size=30>[Right Click] to exit</size>";
+                    statusText.text = $"<color=red>SYSTEM LOCKOUT</color>\nSECURITY PROTOCOL ACTIVE\n\nRETRY IN: <color=yellow>{Mathf.CeilToInt(remaining)}s</color>\n\n<size=30>[Right Click] to exit</size>";
                 }
             }
-            return; // Block game input while locked out
+            return;
         }
 
         if (isGameActive)
@@ -110,9 +148,6 @@ public class TerminalHackingManager : MonoBehaviour
         }
     }
 
-    // ==========================================
-    // 3D PHYSICS MOUSE DETECTION & FAIL LOGIC
-    // ==========================================
     private void HandleMouseInput()
     {
         if (minigameCam == null) return;
@@ -120,7 +155,6 @@ public class TerminalHackingManager : MonoBehaviour
         Ray ray = minigameCam.ScreenPointToRay(Input.mousePosition);
         TerminalNode hoveredNode = null;
 
-        // VÁ LỖI CHUỘT: Tăng độ dài tia Raycast và ép nó phải đụng chạm với Collider dạng Trigger
         RaycastHit[] hits = Physics.RaycastAll(ray, 1000f, Physics.AllLayers, QueryTriggerInteraction.Collide);
         foreach (RaycastHit hit in hits)
         {
@@ -177,26 +211,24 @@ public class TerminalHackingManager : MonoBehaviour
         {
             if (currentPath.Count > 0 && currentPath[currentPath.Count - 1] != endNode)
             {
-                TriggerFail("CONNECTION SEVERED"); // Released mouse early
+                TriggerFail("CONNECTION SEVERED");
             }
         }
     }
 
-    // ==========================================
-    // TERMINAL TOGGLE & SCREEN HANDLING
-    // ==========================================
-    public void OpenTerminal()
+    public void OpenTerminal(GameFlagStore flagStore = null)
     {
+        if (flagStore != null)
+            flags = flagStore;
+
         if (isCameraMoving) return;
 
-        // Đảm bảo script luôn chạy (đề phòng inspector vô tình bị tắt)
         this.enabled = true;
 
-        // TẮT MŨI TÊN KHI BẮT ĐẦU CHƠI
-        if (floatingIndicator != null)
-        {
-            floatingIndicator.SetActive(false);
-        }
+        if (floatingIndicator != null) floatingIndicator.SetActive(false);
+
+        // FORCE STOP: Ensure the video doesn't accidentally play from Unity's activation cycle
+        if (rewardVideo != null) rewardVideo.Stop();
 
         gameObject.SetActive(true);
         SwapScreenToBlack();
@@ -224,12 +256,18 @@ public class TerminalHackingManager : MonoBehaviour
             if (isLockedOut && Time.time < lockoutEndTime)
             {
                 if (hackGridPanel != null) hackGridPanel.SetActive(false);
-                if (passwordText != null) passwordText.gameObject.SetActive(true);
+                if (statusText != null) statusText.gameObject.SetActive(true);
             }
-            else
+            else if (!isHacked)
             {
                 isLockedOut = false;
                 StartNewPuzzleProcess();
+            }
+            else if (isHacked && rewardVideo != null && !rewardVideo.isPlaying)
+            {
+                // Re-apply video material and play if interacting with a hacked terminal
+                ApplyVideoMaterialToScreen();
+                rewardVideo.Play();
             }
         }));
     }
@@ -249,6 +287,11 @@ public class TerminalHackingManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
+        if (rewardVideo != null && rewardVideo.isPlaying)
+        {
+            rewardVideo.Stop();
+        }
+
         Vector3 returnPos = mainCam.transform.position;
         Quaternion returnRot = mainCam.transform.rotation;
 
@@ -259,25 +302,14 @@ public class TerminalHackingManager : MonoBehaviour
 
             if (minigameCam != null) Destroy(minigameCam.gameObject);
 
-            if (isHacked)
-            {
-                if (passwordText != null)
-                {
-                    passwordText.text = $"ACCESS GRANTED\n\nPASSWORD:\n<size=80><color=green>{savedPassword}</color></size>";
-                }
-                this.enabled = false;
-            }
-            else
-            {
-                RestoreOriginalScreen();
-                gameObject.SetActive(false);
-                this.enabled = false;
+            RestoreOriginalScreen();
 
-                // BẬT LẠI MŨI TÊN VÌ CHƯA HACK XONG ĐÃ THOÁT NGANG
-                if (floatingIndicator != null)
-                {
-                    floatingIndicator.SetActive(true);
-                }
+            gameObject.SetActive(false);
+            this.enabled = false;
+
+            if (!isHacked && floatingIndicator != null)
+            {
+                floatingIndicator.SetActive(true);
             }
         }));
     }
@@ -286,7 +318,11 @@ public class TerminalHackingManager : MonoBehaviour
     {
         if (monitorRenderer != null && blackMaterial != null)
         {
-            originalMaterials = monitorRenderer.materials;
+            if (originalMaterials == null)
+            {
+                originalMaterials = monitorRenderer.materials;
+            }
+
             Material[] newMats = monitorRenderer.materials;
             if (screenMaterialIndex >= 0 && screenMaterialIndex < newMats.Length)
             {
@@ -316,7 +352,7 @@ public class TerminalHackingManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-            if (camTransform != null) // Safety check
+            if (camTransform != null)
             {
                 camTransform.position = Vector3.Lerp(startPos, targetPos, t);
                 camTransform.rotation = Quaternion.Slerp(startRot, targetRot, t);
@@ -330,30 +366,51 @@ public class TerminalHackingManager : MonoBehaviour
             camTransform.rotation = targetRot;
         }
 
-        // BẮT BUỘC PHẢI MỞ KHÓA BIẾN NÀY ĐỂ TRÁNH LIỆT BÀN PHÍM
         isCameraMoving = false;
         onComplete?.Invoke();
     }
 
+    /// <summary>
+    /// Safely toggles the player's visibility during the terminal minigame.
+    /// Uses a caching mechanism to respect the network-synced visibility states 
+    /// managed by the PlayerVisibilityController (e.g., keeping the local head mesh hidden).
+    /// </summary>
     private void SetPlayerVisibility(bool isVisible)
     {
         if (mainCam != null && mainCam.transform.root != null)
         {
             Renderer[] playerRenderers = mainCam.transform.root.GetComponentsInChildren<Renderer>();
-            foreach (var r in playerRenderers)
+
+            if (!isVisible)
             {
-                r.enabled = isVisible;
+                // PHASE 1: ENTERING MINIGAME
+                // Cache the exact visibility state driven by PlayerVisibilityController, then turn everything off.
+                originalRendererStates.Clear();
+                foreach (var r in playerRenderers)
+                {
+                    originalRendererStates[r] = r.enabled;
+                    r.enabled = false;
+                }
+            }
+            else
+            {
+                // PHASE 2: EXITING MINIGAME
+                // Safely restore each renderer to its explicitly cached state.
+                foreach (var r in playerRenderers)
+                {
+                    if (originalRendererStates.TryGetValue(r, out bool wasEnabled))
+                    {
+                        r.enabled = wasEnabled;
+                    }
+                }
             }
         }
     }
 
-    // ==========================================
-    // PUZZLE GENERATION & MEMORY PHASE
-    // ==========================================
     private void GenerateBoardUI()
     {
         RectTransform boardRect = hackGridPanel.GetComponent<RectTransform>();
-        float finalSize = 100f; // Default fallback size
+        float finalSize = 100f;
 
         if (boardRect != null)
         {
@@ -379,7 +436,7 @@ public class TerminalHackingManager : MonoBehaviour
                 BoxCollider box = obj.GetComponent<BoxCollider>();
                 if (box == null) box = obj.AddComponent<BoxCollider>();
                 box.size = new Vector3(finalSize, finalSize, 10f);
-                box.center = new Vector3(0, 0, 5f); // Đẩy lùi về sau trục Z
+                box.center = new Vector3(0, 0, 5f);
                 box.isTrigger = true;
             }
         }
@@ -396,10 +453,10 @@ public class TerminalHackingManager : MonoBehaviour
         isGameActive = false;
 
         if (hackGridPanel != null) hackGridPanel.SetActive(false);
-        if (passwordText != null)
+        if (statusText != null)
         {
-            passwordText.text = "ESTABLISHING CONNECTION...\n<color=yellow>GENERATING DATA PATH</color>\nPLEASE WAIT.";
-            passwordText.gameObject.SetActive(true);
+            statusText.text = "ESTABLISHING CONNECTION...\n<color=yellow>GENERATING DATA PATH</color>\nPLEASE WAIT.";
+            statusText.gameObject.SetActive(true);
         }
 
         safeNodeCount = (rows * cols) - virusCount;
@@ -417,7 +474,7 @@ public class TerminalHackingManager : MonoBehaviour
     {
         isGameActive = false;
 
-        if (passwordText != null) passwordText.gameObject.SetActive(false);
+        if (statusText != null) statusText.gameObject.SetActive(false);
         if (hackGridPanel != null) hackGridPanel.SetActive(true);
 
         float flashInterval = 0.25f;
@@ -596,42 +653,129 @@ public class TerminalHackingManager : MonoBehaviour
         currentPath.Clear();
     }
 
-    // ==========================================
-    // WIN & FAIL PENALTY HANDLING
-    // ==========================================
     private void TriggerFail(string reason)
     {
+        if (!isHacked)
+            RaiseFlag(failFlag);
+
         isGameActive = false;
         isLockedOut = true;
         lockoutEndTime = Time.time + LOCKOUT_DURATION;
 
         if (hackGridPanel != null) hackGridPanel.SetActive(false);
-        if (passwordText != null)
+        if (statusText != null)
         {
-            passwordText.text = $"<color=red>SYSTEM LOCKOUT</color>\n{reason}\n\nRETRY IN: <color=yellow>20s</color>\n\n<size=30>[Right Click] to exit</size>";
-            passwordText.gameObject.SetActive(true);
+            statusText.text = $"<color=red>SYSTEM LOCKOUT</color>\n{reason}\n\nRETRY IN: <color=yellow>20s</color>\n\n<size=30>[Right Click] to exit</size>";
+            statusText.gameObject.SetActive(true);
         }
     }
 
     private void TriggerWin()
     {
+        if (!isHacked)
+            RaiseFlag(unlockFlag);
+
         isGameActive = false;
         isHacked = true;
 
         if (hackGridPanel != null) hackGridPanel.SetActive(false);
+        if (statusText != null) statusText.gameObject.SetActive(false);
 
-        // ĐÃ HACK XONG: Đảm bảo mũi tên bị giấu đi vĩnh viễn
         if (floatingIndicator != null)
         {
             floatingIndicator.SetActive(false);
         }
 
-        savedPassword = UnityEngine.Random.Range(100000, 999999).ToString();
-
-        if (passwordText != null)
+        if (rewardVideo != null)
         {
-            passwordText.text = $"ACCESS GRANTED\n\nPASSWORD:\n<size=80><color=green>{savedPassword}</color></size>\n\n<size=30>[Right Click] to exit</size>";
-            passwordText.gameObject.SetActive(true);
+            ApplyVideoMaterialToScreen();
+            rewardVideo.Play();
+            Debug.Log("<color=green>HACK SUCCESSFUL: Playing reward video dynamically.</color>");
+        }
+    }
+
+    private void RaiseFlag(string flag)
+    {
+        if (string.IsNullOrEmpty(flag))
+            return;
+
+        if (flags == null)
+            flags = GameFlagStore.FindActiveStore();
+
+        flags?.Set(flag);
+    }
+
+    /// <summary>
+    /// Dynamically creates a temporary material mapped to the video render texture
+    /// and injects it securely into the specified screen material index.
+    /// </summary>
+    private void ApplyVideoMaterialToScreen()
+    {
+        if (monitorRenderer == null || videoRenderTexture == null) return;
+
+        // FIX: Clone the ORIGINAL screen material instead of the black one, 
+        // to inherit the correct shader and emission properties.
+        if (videoMaterial == null)
+        {
+            if (originalMaterials != null && screenMaterialIndex >= 0 && screenMaterialIndex < originalMaterials.Length)
+            {
+                videoMaterial = new Material(originalMaterials[screenMaterialIndex]);
+            }
+            else
+            {
+                videoMaterial = new Material(Shader.Find("Standard"));
+            }
+        }
+
+        // CRITICAL FIX: Reset the base tint to pure white. 
+        // If the base color remains black, the video texture multiplied by black equals a black screen.
+        videoMaterial.color = Color.white;
+        if (videoMaterial.HasProperty("_BaseColor"))
+        {
+            videoMaterial.SetColor("_BaseColor", Color.white);
+        }
+
+        // Broadly assign the video texture to cover HDRP, URP, and Standard shader pipelines
+        videoMaterial.SetTexture("_BaseColorMap", videoRenderTexture); // HDRP
+        videoMaterial.SetTexture("_BaseMap", videoRenderTexture);      // URP
+        videoMaterial.SetTexture("_MainTex", videoRenderTexture);      // Standard
+        videoMaterial.mainTexture = videoRenderTexture;
+
+        // Make the screen glow organically if the shader supports emission
+        if (videoMaterial.HasProperty("_EmissionColor"))
+        {
+            videoMaterial.EnableKeyword("_EMISSION");
+            videoMaterial.SetColor("_EmissionColor", Color.white);
+        }
+
+        // Apply the newly generated video material to the specified slot
+        Material[] mats = monitorRenderer.materials;
+        if (screenMaterialIndex >= 0 && screenMaterialIndex < mats.Length)
+        {
+            mats[screenMaterialIndex] = videoMaterial;
+            monitorRenderer.materials = mats;
+        }
+    }
+
+    /// <summary>
+    /// Event callback triggered automatically when the VideoPlayer reaches the end of the clip.
+    /// Swaps the screen back to black and displays an exit prompt.
+    /// The original material will be restored when the player physically closes the terminal.
+    /// </summary>
+    private void OnVideoPlaybackComplete(VideoPlayer vp)
+    {
+        // Strict guard: Only execute if the terminal is actually hacked
+        if (isHacked)
+        {
+            Debug.Log("<color=cyan>VIDEO FINISHED: Swapping to black screen and showing exit prompt.</color>");
+
+            SwapScreenToBlack();
+
+            if (statusText != null)
+            {
+                statusText.text = "MINIGAME COMPLETE\n\nYou can now exit this room :)\n\n<size=40>[Right Click] or [T] to disconnect</size>";
+                statusText.gameObject.SetActive(true);
+            }
         }
     }
 

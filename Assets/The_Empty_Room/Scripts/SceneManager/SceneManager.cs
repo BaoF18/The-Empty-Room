@@ -1,16 +1,39 @@
 using System.Collections;
+using System.Collections.Generic;
+using TER.Generator;
 using TER.Player.Core;
 using TER.RunEnd;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class GameSceneManager : MonoBehaviour
 {
     public static GameSceneManager Instance { get; private set; }
 
-    [SerializeField] private CanvasGroup fadeCanvasGroup; // Để làm hiệu ứng Fade In/Out màn hình
+    [SerializeField] private CanvasGroup fadeCanvasGroup;
     [SerializeField] private float fadeDuration = 1.0f;
+    [SerializeField] private float minimumVisibleTime = 0.5f;
+
+    private bool isLoading;
+    private bool networkHooked;
+    private bool networkLoadFinished;
+    private AsyncOperation networkAsync;
+    private NetworkManager hookedManager;
+    private Image progressFill;
+    private Text progressLabel;
+    private static Sprite whiteSprite;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void EnsureInstance()
+    {
+        if (Instance != null)
+            return;
+
+        GameObject root = new GameObject("GameSceneManager");
+        root.AddComponent<GameSceneManager>();
+    }
 
     private void Awake()
     {
@@ -19,19 +42,48 @@ public class GameSceneManager : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        EnsureOverlay();
+        StartCoroutine(WatchNetworkSceneLoads());
     }
 
-    // Hàm dùng chung cho bất kỳ đâu muốn chuyển Scene bằng tên
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+
+        UnhookNetworkSceneLoads();
+    }
+
+    public static void Load(string sceneName)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName))
+            return;
+
+        if (Instance != null)
+        {
+            Instance.LoadScene(sceneName);
+            return;
+        }
+
+        SceneManager.LoadScene(sceneName);
+    }
+
     public void LoadScene(string sceneName)
     {
+        if (isLoading || string.IsNullOrWhiteSpace(sceneName))
+            return;
+
+        isLoading = true;
         StartCoroutine(LoadSceneRoutine(sceneName));
     }
 
     private IEnumerator LoadSceneRoutine(string sceneName)
     {
-        yield return StartCoroutine(Fade(1f));
+        SetProgress(0f, null);
+        yield return Fade(1f);
 
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player != null)
@@ -41,12 +93,143 @@ public class GameSceneManager : MonoBehaviour
         }
 
         AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
+        if (asyncLoad == null)
+        {
+            Debug.LogError("Không load được scene: " + sceneName);
+            yield return Fade(0f);
+            isLoading = false;
+            yield break;
+        }
+
+        asyncLoad.allowSceneActivation = false;
+        float elapsed = 0f;
+
+        while (asyncLoad.progress < 0.9f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            SetProgress(asyncLoad.progress / 0.9f, null);
+            yield return null;
+        }
+
+        SetProgress(1f, null);
+        while (elapsed < minimumVisibleTime)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        asyncLoad.allowSceneActivation = true;
         while (!asyncLoad.isDone)
             yield return null;
 
         SettleLoadedPlayer(player);
+        yield return WaitForWorldReady();
+        yield return Fade(0f);
+        isLoading = false;
+    }
 
-        yield return StartCoroutine(Fade(0f));
+    private IEnumerator WatchNetworkSceneLoads()
+    {
+        while (true)
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager != null && manager.SceneManager != null && manager != hookedManager)
+            {
+                UnhookNetworkSceneLoads();
+                manager.SceneManager.OnLoad += OnNetworkLoadStarted;
+                manager.SceneManager.OnLoadEventCompleted += OnNetworkLoadCompleted;
+                hookedManager = manager;
+                networkHooked = true;
+            }
+
+            yield return null;
+        }
+    }
+
+    private void UnhookNetworkSceneLoads()
+    {
+        if (hookedManager == null || hookedManager.SceneManager == null)
+        {
+            hookedManager = null;
+            return;
+        }
+
+        hookedManager.SceneManager.OnLoad -= OnNetworkLoadStarted;
+        hookedManager.SceneManager.OnLoadEventCompleted -= OnNetworkLoadCompleted;
+        hookedManager = null;
+    }
+
+    private void OnNetworkLoadStarted(ulong clientId, string sceneName, LoadSceneMode loadSceneMode, AsyncOperation asyncOperation)
+    {
+        NetworkManager manager = NetworkManager.Singleton;
+        if (manager != null && clientId != manager.LocalClientId)
+            return;
+
+        networkAsync = asyncOperation;
+        if (isLoading)
+            return;
+
+        networkLoadFinished = false;
+        isLoading = true;
+        StartCoroutine(NetworkLoadRoutine());
+    }
+
+    private void OnNetworkLoadCompleted(string sceneName, LoadSceneMode loadSceneMode, List<ulong> clientsCompleted, List<ulong> clientsTimedOut)
+    {
+        networkLoadFinished = true;
+    }
+
+    private IEnumerator NetworkLoadRoutine()
+    {
+        SetProgress(0f, null);
+        yield return Fade(1f);
+
+        float elapsed = 0f;
+        while (!networkLoadFinished && elapsed < 60f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float progress = networkAsync != null ? networkAsync.progress / 0.9f : 0f;
+            SetProgress(progress, null);
+            yield return null;
+        }
+
+        while (elapsed < minimumVisibleTime)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        yield return null;
+        yield return WaitForWorldReady();
+        yield return Fade(0f);
+        networkAsync = null;
+        isLoading = false;
+    }
+
+    private IEnumerator WaitForWorldReady()
+    {
+        yield return null;
+
+        float elapsed = 0f;
+        const float timeout = 20f;
+        while (elapsed < timeout)
+        {
+            WorldGenerator generator = FindAnyObjectByType<WorldGenerator>();
+            if (generator == null || generator.IsReady)
+                yield break;
+
+            if (!generator.GenerationStarted && !NetworkSessionActive() && elapsed > 0.5f)
+                yield break;
+
+            SetProgress(1f, "Đang dựng map...");
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+    }
+
+    private static bool NetworkSessionActive()
+    {
+        return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
     }
 
     public static void SettleLoadedPlayer(GameObject player = null)
@@ -60,18 +243,210 @@ public class GameSceneManager : MonoBehaviour
 
     private IEnumerator Fade(float targetAlpha)
     {
-        if (fadeCanvasGroup == null) yield break;
+        if (fadeCanvasGroup == null)
+            yield break;
 
+        fadeCanvasGroup.blocksRaycasts = true;
         float startAlpha = fadeCanvasGroup.alpha;
-        float time = 0;
+        float time = 0f;
 
         while (time < fadeDuration)
         {
-            time += Time.deltaTime;
-            fadeCanvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, time / fadeDuration);
+            time += Time.unscaledDeltaTime;
+            fadeCanvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, Mathf.Clamp01(time / fadeDuration));
             yield return null;
         }
+
         fadeCanvasGroup.alpha = targetAlpha;
+        fadeCanvasGroup.blocksRaycasts = targetAlpha > 0.01f;
+    }
+
+    private void SetProgress(float progress, string status)
+    {
+        progress = Mathf.Clamp01(progress);
+        if (progressFill != null)
+            progressFill.rectTransform.anchorMax = new Vector2(Mathf.Max(progress, 0.02f), 1f);
+
+        if (progressLabel == null)
+            return;
+
+        if (string.IsNullOrEmpty(status))
+            progressLabel.text = "Đang tải... " + Mathf.RoundToInt(progress * 100f) + "%";
+        else
+            progressLabel.text = status;
+    }
+
+    private void EnsureOverlay()
+    {
+        if (fadeCanvasGroup != null && !fadeCanvasGroup.gameObject.scene.IsValid())
+        {
+            CanvasGroup copy = Instantiate(fadeCanvasGroup, transform);
+            copy.name = "FadeCanvas";
+            fadeCanvasGroup = copy;
+        }
+        else if (fadeCanvasGroup != null && fadeCanvasGroup.transform.parent != transform)
+        {
+            fadeCanvasGroup.transform.SetParent(transform, false);
+        }
+
+        if (fadeCanvasGroup == null)
+            fadeCanvasGroup = CreateCanvas();
+
+        RectTransform rect = fadeCanvasGroup.transform as RectTransform;
+        if (rect != null)
+        {
+            rect.localScale = Vector3.one;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        Canvas canvas = fadeCanvasGroup.GetComponent<Canvas>();
+        if (canvas != null)
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 500;
+        }
+
+        CanvasScaler scaler = fadeCanvasGroup.GetComponent<CanvasScaler>();
+        if (scaler == null)
+            scaler = fadeCanvasGroup.gameObject.AddComponent<CanvasScaler>();
+
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        if (fadeCanvasGroup.GetComponent<GraphicRaycaster>() == null)
+            fadeCanvasGroup.gameObject.AddComponent<GraphicRaycaster>();
+
+        fadeCanvasGroup.alpha = 0f;
+        fadeCanvasGroup.interactable = false;
+        fadeCanvasGroup.blocksRaycasts = false;
+        BuildLoadingReadout(fadeCanvasGroup.transform);
+    }
+
+    private CanvasGroup CreateCanvas()
+    {
+        GameObject canvasObject = new GameObject("FadeCanvas", typeof(RectTransform));
+        canvasObject.transform.SetParent(transform, false);
+
+        Canvas canvas = canvasObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 500;
+        canvasObject.AddComponent<CanvasScaler>();
+        canvasObject.AddComponent<GraphicRaycaster>();
+
+        CanvasGroup group = canvasObject.AddComponent<CanvasGroup>();
+        Image backdrop = CreateImage("FadeImage", canvasObject.transform, Color.black);
+        RectTransform backdropRect = backdrop.rectTransform;
+        backdropRect.anchorMin = Vector2.zero;
+        backdropRect.anchorMax = Vector2.one;
+        backdropRect.offsetMin = Vector2.zero;
+        backdropRect.offsetMax = Vector2.zero;
+        return group;
+    }
+
+    private void BuildLoadingReadout(Transform parent)
+    {
+        Transform existing = parent.Find("LoadingReadout");
+        if (existing != null)
+        {
+            progressFill = existing.Find("Bar/Fill").GetComponent<Image>();
+            progressLabel = existing.Find("Label").GetComponent<Text>();
+            return;
+        }
+
+        RectTransform root = CreateRect("LoadingReadout", parent);
+        root.anchorMin = new Vector2(0.5f, 0.18f);
+        root.anchorMax = new Vector2(0.5f, 0.18f);
+        root.pivot = new Vector2(0.5f, 0.5f);
+        root.sizeDelta = new Vector2(560f, 90f);
+
+        Text label = CreateLabel(root);
+        progressLabel = label;
+
+        RectTransform bar = CreateRect("Bar", root);
+        bar.anchorMin = new Vector2(0.5f, 0f);
+        bar.anchorMax = new Vector2(0.5f, 0f);
+        bar.pivot = new Vector2(0.5f, 0f);
+        bar.sizeDelta = new Vector2(560f, 10f);
+        bar.anchoredPosition = Vector2.zero;
+
+        Image track = CreateImage("Track", bar, new Color(1f, 1f, 1f, 0.25f));
+        Stretch(track.rectTransform);
+
+        Image fill = CreateImage("Fill", bar, Color.white);
+        Stretch(fill.rectTransform);
+        fill.rectTransform.anchorMax = new Vector2(0.02f, 1f);
+        progressFill = fill;
+
+        SetProgress(0f, null);
+    }
+
+    private static Text CreateLabel(Transform parent)
+    {
+        RectTransform rect = CreateRect("Label", parent);
+        rect.anchorMin = new Vector2(0f, 0.2f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        Text label = rect.gameObject.AddComponent<Text>();
+        label.font = BuiltinFont();
+        label.fontSize = 32;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        label.text = "Đang tải...";
+        return label;
+    }
+
+    private static Font BuiltinFont()
+    {
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null)
+            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        return font;
+    }
+
+    private static Image CreateImage(string name, Transform parent, Color color)
+    {
+        RectTransform rect = CreateRect(name, parent);
+        Image image = rect.gameObject.AddComponent<Image>();
+        image.sprite = WhiteSprite();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private static RectTransform CreateRect(string name, Transform parent)
+    {
+        GameObject item = new GameObject(name, typeof(RectTransform));
+        item.transform.SetParent(parent, false);
+        return item.GetComponent<RectTransform>();
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static Sprite WhiteSprite()
+    {
+        if (whiteSprite != null)
+            return whiteSprite;
+
+        Texture2D texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        texture.SetPixel(0, 0, Color.white);
+        texture.Apply();
+        whiteSprite = Sprite.Create(texture, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+        return whiteSprite;
     }
 
     private static void PlacePlayer(GameObject player)

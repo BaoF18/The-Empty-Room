@@ -15,9 +15,6 @@ public class ComputerMissionSignalOnWin : MonoBehaviour
     {
         if (hackingManager == null)
             hackingManager = GetComponentInChildren<TerminalHackingManager>(true);
-
-        if (hackingManager != null)
-            passwordText = hackingManager.passwordText;
     }
 
     private void Update()

@@ -5,6 +5,22 @@ using UnityEngine;
 
 public sealed class MissionManager : MonoBehaviour
 {
+    private sealed class SavedMissionState
+    {
+        public readonly MissionProgress Progress;
+        public readonly HashSet<string> Signals;
+
+        public SavedMissionState(
+            MissionProgress progress,
+            HashSet<string> signals)
+        {
+            Progress = progress;
+            Signals = signals;
+        }
+    }
+
+    private static readonly Dictionary<string, SavedMissionState> SavedStates = new();
+
     [Header("Data")]
     [SerializeField] private MissionCatalog catalog;
     [SerializeField] private MissionEventChannel eventChannel;
@@ -15,6 +31,7 @@ public sealed class MissionManager : MonoBehaviour
 
     private readonly Dictionary<string, MissionProgress> _progress = new();
     private readonly HashSet<string> _receivedSignals = new();
+    private bool _deferMissionUnlockEvaluation;
 
     // [PIN]
     private string _pinnedMissionId;
@@ -50,6 +67,27 @@ public sealed class MissionManager : MonoBehaviour
 
         GameFlagStore store = ResolveFlagStore();
         return store != null && store.Has(signalId);
+    }
+
+    /// <summary>
+    /// Holds signal-based mission unlocks while the completed mission is shown.
+    /// Signals are still recorded and evaluated when the display interval ends.
+    /// </summary>
+    public void BeginMissionCompletionDisplay()
+    {
+        _deferMissionUnlockEvaluation = true;
+    }
+
+    /// <summary>
+    /// Resumes signal-based mission unlocks after the completed display interval.
+    /// </summary>
+    public void EndMissionCompletionDisplay()
+    {
+        if (!_deferMissionUnlockEvaluation)
+            return;
+
+        _deferMissionUnlockEvaluation = false;
+        EvaluateRules();
     }
 
     public GameFlagStore ResolveFlagStore()
@@ -94,6 +132,49 @@ public sealed class MissionManager : MonoBehaviour
         GameFlagStore.FlagSet -= HandleFlagSet;
     }
 
+    public void SaveProgressForSceneReturn()
+    {
+        if (catalog == null || catalog.Missions == null)
+            return;
+
+        foreach (MissionDefinition definition in catalog.Missions)
+        {
+            if (definition == null || !definition.PersistProgressAcrossSceneLoads ||
+                !_progress.TryGetValue(definition.Id, out MissionProgress progress))
+                continue;
+
+            HashSet<string> relevantSignals = new();
+            AddReceivedSignals(definition.RequiredSignals, relevantSignals);
+
+            if (definition.Objectives != null)
+            {
+                foreach (ObjectiveDefinition objective in definition.Objectives)
+                {
+                    if (objective == null)
+                        continue;
+
+                    AddReceivedSignals(objective.CompletionSignals, relevantSignals);
+                    AddReceivedSignals(objective.FailSignals, relevantSignals);
+                }
+            }
+
+            SavedStates[definition.Id] = new SavedMissionState(progress, relevantSignals);
+        }
+    }
+
+    private void AddReceivedSignals(
+        IReadOnlyList<string> candidates, HashSet<string> destination)
+    {
+        if (candidates == null)
+            return;
+
+        foreach (string signal in candidates)
+        {
+            if (!string.IsNullOrEmpty(signal) && _receivedSignals.Contains(signal))
+                destination.Add(signal);
+        }
+    }
+
     private void SyncExistingFlags()
     {
         GameFlagStore store = ResolveFlagStore();
@@ -127,8 +208,18 @@ public sealed class MissionManager : MonoBehaviour
         foreach (var def in catalog.Missions)
         {
             if (def == null) continue;
-            if (!_progress.ContainsKey(def.Id))
+
+            if (def.PersistProgressAcrossSceneLoads &&
+                SavedStates.TryGetValue(def.Id, out SavedMissionState saved))
+            {
+                _progress[def.Id] = saved.Progress;
+                _receivedSignals.UnionWith(saved.Signals);
+                SavedStates.Remove(def.Id);
+            }
+            else if (!_progress.ContainsKey(def.Id))
+            {
                 _progress[def.Id] = new MissionProgress(def.Id);
+            }
         }
     }
 
@@ -187,7 +278,8 @@ public sealed class MissionManager : MonoBehaviour
         if (logStateChanges)
             Debug.Log($"[MissionManager] Signal: {signalId}");
 
-        EvaluateRules();
+        if (!_deferMissionUnlockEvaluation)
+            EvaluateRules();
     }
 
     private void EvaluateRules()
@@ -473,6 +565,14 @@ public sealed class MissionManager : MonoBehaviour
     [ContextMenu("Debug/Reset All Progress")]
     public void ResetAllProgress()
     {
+        if (catalog != null && catalog.Missions != null)
+        {
+            foreach (MissionDefinition definition in catalog.Missions)
+            {
+                if (definition != null)
+                    SavedStates.Remove(definition.Id);
+            }
+        }
         _receivedSignals.Clear();
         _progress.Clear();
         _pinnedMissionId = null;   // [PIN]

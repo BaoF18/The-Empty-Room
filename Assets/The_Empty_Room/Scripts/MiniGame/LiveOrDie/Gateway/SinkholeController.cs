@@ -69,6 +69,22 @@ public class SinkholeController : MonoBehaviour
 
         if (rewardKey3Object != null) rewardKey3Object.SetActive(false);
 
+        if (PlayerPrefs.GetInt("DTH_RemoveStartingKeys", 0) == 1)
+        {
+            RemoveStartingKeyPickups();
+            PlayerPrefs.DeleteKey("DTH_RemoveStartingKeys");
+            PlayerPrefs.Save();
+        }
+
+        if (PlayerPrefs.GetInt("Sinkhole_Cleared", 0) == 1)
+        {
+            PlayerPrefs.DeleteKey("Sinkhole_Cleared");
+            PlayerPrefs.Save();
+            flagStore?.Set("Sinkhole_Cleared");
+            LockSinkhole();
+            return;
+        }
+
         // Verify if the sinkhole challenge has already been completed globally (e.g., loading a save file)
         if (flagStore != null && flagStore.Has("Sinkhole_Cleared"))
         {
@@ -147,6 +163,15 @@ public class SinkholeController : MonoBehaviour
         {
             Debug.Log("<color=magenta>PLAYER FELL: Transitioning to minigame...</color>");
 
+            if (CheckPlayerHasKeys())
+            {
+                MissionManager missionManager =
+                    Object.FindFirstObjectByType<MissionManager>();
+                missionManager?.SaveProgressForSceneReturn();
+            }
+
+            ClearInventoryBeforeMinigame();
+
             if (returnSpawnPoint != null)
             {
                 PlayerPrefs.SetFloat("ReturnPosX", returnSpawnPoint.position.x);
@@ -163,7 +188,44 @@ public class SinkholeController : MonoBehaviour
             PlayerPrefs.SetString("ReturnScene", SceneManager.GetActiveScene().name);
             PlayerPrefs.Save();
 
-            SceneManager.LoadScene(minigameSceneName);
+            GameSceneManager.Load(minigameSceneName);
+        }
+    }
+
+    private void ClearInventoryBeforeMinigame()
+    {
+        if (playerInventory == null)
+            return;
+
+        InventoryPresistence persistence =
+            playerInventory.GetComponent<InventoryPresistence>();
+        if (persistence != null)
+        {
+            persistence.ClearSavedInventory();
+            return;
+        }
+
+        while (playerInventory.Items.Count > 0)
+            playerInventory.Remove(playerInventory.Items[0]);
+    }
+
+    private static void RemoveStartingKeyPickups()
+    {
+        TER.Items.ItemPickup[] pickups = Object.FindObjectsByType<TER.Items.ItemPickup>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (TER.Items.ItemPickup pickup in pickups)
+        {
+            if (pickup == null || pickup.Item == null)
+                continue;
+
+            string itemId = pickup.Item.Id;
+            if (itemId != "key_1" && itemId != "key_2")
+                continue;
+
+            pickup.gameObject.SetActive(false);
+            Destroy(pickup.gameObject);
         }
     }
 }
