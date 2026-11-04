@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -132,7 +132,7 @@ namespace TER.DebugHarness
 
             // TC_IT_SAV_01: Inventory & state to save data serialization integration
             // Validates complete snapshot synchronization between PlayerInventory and LocalSaveData
-            LocalSaveData snapshot = new LocalSaveData
+            /*LocalSaveData snapshot = new LocalSaveData
             {
                 SceneName = "Floor_01",
                 MapSeed = 999888,
@@ -147,6 +147,49 @@ namespace TER.DebugHarness
             {
                 TestHarnessLogger.LogPass("TC_IT_SAV_01", "PlayerInventory to LocalSaveData integration", $"Player inventory ({snapshot.InventoryItemIDs.Count} items) serialized into LocalSaveData snapshot.");
                 passed++;
+            }*/
+
+            // TC_IT_SAV_01: Inventory & state to save data serialization integration
+            // Validates complete snapshot synchronization between PlayerInventory and LocalSaveData
+
+            // Bước 1: Giả lập một trạng thái game (playerInv đã có sẵn "item_access_card")
+            PlayerPrefs.SetInt("GameSeed", 999888);
+
+            // Bước 2: GỌI HÀM LƯU THỰC SỰ CỦA GAME (Nó sẽ ghi ra file)
+            saveSystem.UIButton_SaveGame();
+
+            // Bước 3: Đọc ngược lại từ file để kiểm chứng (để chắc chắn hệ thống lưu thành công)
+            bool isSeedSerialized = false;
+            bool isInventorySerialized = false;
+
+            if (File.Exists(savePath))
+            {
+                try
+                {
+                    // Giải mã giống hệt cách game load
+                    byte[] encryptedData = File.ReadAllBytes(savePath);
+                    // Lưu ý: Hàm DecryptAES trong LocalSaveSystem đang bị private. 
+                    // Nếu không đổi sang public được, ta đành phải giả lập việc Load.
+
+                    // CÁCH TEST QUA ĐƯỜNG VÒNG (Không cần đổi private/public của script gốc):
+                    saveSystem.UIButton_LoadGameFromMenu();
+                    if (LocalSaveSystem.PendingSaveData != null)
+                    {
+                        isSeedSerialized = (LocalSaveSystem.PendingSaveData.MapSeed == 999888);
+                        isInventorySerialized = LocalSaveSystem.PendingSaveData.InventoryItemIDs.Contains("item_access_card");
+                    }
+                }
+                catch (Exception) { }
+            }
+
+            if (isSeedSerialized && isInventorySerialized)
+            {
+                TestHarnessLogger.LogPass("TC_IT_SAV_01", "PlayerInventory to LocalSaveData integration", $"Player inventory successfully serialized and deserialized through file system.");
+                passed++;
+            }
+            else
+            {
+                Debug.LogError($"[TC_IT_SAV_01] Failed: Serialization mismatch. SeedCorrect={isSeedSerialized}, InventorySerialized={isInventorySerialized}");
             }
 
             // Cleanup created objects and test save file

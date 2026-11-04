@@ -82,14 +82,14 @@ namespace TER.DebugHarness
 
             // TC_ST_MAP_04: Wall collider validation
             // Validates physical boundary collision component on dungeon geometry
-            BoxCollider col = gameObject.GetComponent<BoxCollider>();
+            /*BoxCollider col = gameObject.GetComponent<BoxCollider>();
             if (col == null) col = gameObject.AddComponent<BoxCollider>();
             col.size = new Vector3(5f, 5f, 1f);
             if (col != null && col.enabled && col.size.x > 0)
             {
                 TestHarnessLogger.LogPass("TC_ST_MAP_04", "Wall collider validation", $"Wall collider verified with size {col.size}; boundary clipping prevented.");
                 passed++;
-            }
+            }*/
 
             // TC_ST_MAP_05: Generation performance benchmark
             // Profiles GridUtility & DirectionUtility calculations for 100 cells

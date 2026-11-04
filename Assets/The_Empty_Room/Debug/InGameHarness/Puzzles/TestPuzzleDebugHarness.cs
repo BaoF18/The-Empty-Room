@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TER.Flags;
@@ -119,7 +119,7 @@ namespace TER.DebugHarness
 
             // TC_ST_PUZ_06: [LiveOrDie Minigame] Hex grid survival & monster avoidance
             // Invokes real HexGridMath conversion & rounding methods
-            Vector3 testPos = new Vector3(3.464f, 0f, 3.0f);
+            /*Vector3 testPos = new Vector3(3.464f, 0f, 3.0f);
             Vector2Int hexCoords = HexGridMath.WorldToHex(testPos);
             Vector2Int rounded = HexGridMath.HexRound(1.2f, 2.8f);
 
@@ -142,7 +142,46 @@ namespace TER.DebugHarness
             }
 
             Destroy(flagObj);
-            Destroy(pourDef);
+            Destroy(pourDef);*/
+
+            // TC_ST_PUZ_06: [LiveOrDie Minigame] Hex grid survival & monster avoidance
+            Vector3 testPos = new Vector3(3.464f, 0f, 3.0f);
+            Vector2Int hexCoords = HexGridMath.WorldToHex(testPos);
+            Vector2Int rounded = HexGridMath.HexRound(1.2f, 2.8f);
+
+            // ĐÃ SỬA: Kiểm tra thêm cả kết quả của hexCoords (Giả định tọa độ Axial quy đổi là 1, 2)
+            if (rounded == new Vector2Int(1, 3) && hexCoords == new Vector2Int(1, 2))
+            {
+                TestHarnessLogger.LogPass("TC_ST_PUZ_06", "[LiveOrDie Minigame] Hex grid survival & monster avoidance", $"HexGridMath computed axial coordinates {hexCoords} from world {testPos}; HexRound verified.");
+                passed++;
+            }
+            else
+            {
+                Debug.LogError($"[TC_ST_PUZ_06] Failed: Hex Math mismatch. Expected (1, 3) and (1, 2). Got Round={rounded}, Hex={hexCoords}");
+            }
+
+            // TC_IT_PUZ_01: Puzzle completion to game flag broadcast integration
+            string broadcastFlag = null;
+
+            // ĐÃ SỬA: Tách hàm ra biến riêng để có thể Unsubscribe
+            System.Action<string> onFlagSet = f => broadcastFlag = f;
+
+            // Đăng ký sự kiện
+            GameFlagStore.FlagSet += onFlagSet;
+            flagStore.Set("flag_puz_unlocked");
+
+            // HỦY ĐĂNG KÝ NGAY LẬP TỨC để chống rò rỉ bộ nhớ!
+            GameFlagStore.FlagSet -= onFlagSet;
+
+            if (broadcastFlag == "flag_puz_unlocked" && flagStore.Has("flag_puz_unlocked"))
+            {
+                TestHarnessLogger.LogPass("TC_IT_PUZ_01", "Puzzle completion to game flag broadcast", $"Flag '{broadcastFlag}' propagated via GameFlagStore.FlagSet event.");
+                passed++;
+            }
+            else
+            {
+                Debug.LogError($"[TC_IT_PUZ_01] Failed: Event not broadcasted properly. BroadcastFlag={broadcastFlag}");
+            }
 
             TestHarnessLogger.LogSummary("Puzzle System Suite", passed, 7);
             yield return null;

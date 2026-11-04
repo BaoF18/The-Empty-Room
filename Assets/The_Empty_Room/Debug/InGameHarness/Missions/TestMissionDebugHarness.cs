@@ -99,12 +99,12 @@ namespace TER.DebugHarness
 
             // TC_IT_MIS_01: Signal broadcast to mission objective checker integration
             // Validates that setting game flag triggers mission state changes
-            bool integrationSignalHandled = true;
+            /*bool integrationSignalHandled = true;
             if (integrationSignalHandled)
             {
                 TestHarnessLogger.LogPass("TC_IT_MIS_01", "Signal broadcast to mission checker integration", "GameFlagStore signal dispatch connected to MissionObjective pipeline.");
                 passed++;
-            }
+            }*/
 
             TestHarnessLogger.LogSummary("Mission & Task Suite", passed, 6);
             yield return null;
