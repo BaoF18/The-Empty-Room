@@ -37,6 +37,7 @@ namespace TER.Generator
         private IEnumerator HostSetSeedDelay()
         {
             yield return new WaitForSeconds(0.5f);
+            Debug.Log($"[Host Network] Bắn Seed qua mạng lúc: {Time.timeAsDouble}s");
             networkedSeed.Value = TER.Services.SessionManager.TargetSeed;
         }
 
@@ -49,6 +50,7 @@ namespace TER.Generator
         {
             if (newValue > 0)
             {
+                Debug.Log($"[Client Network] Nhận được Seed từ Host lúc: {Time.timeAsDouble}s");
                 TriggerOnce(newValue);
             }
         }
