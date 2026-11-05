@@ -241,7 +241,35 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }
 
 
+        if (!isOpen)
+        {
+            // =========================================================================
+            // ĐOẠN CODE THÊM MỚI VÀO ĐÂY:
+            // 1. Tự động gọi lệnh lưu game hiện tại trước khi đổi cảnh
+            TER.TDKHOA.SaveSystem.LocalSaveSystem saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
+            if (saveSystem != null)
+            {
+                saveSystem.UIButton_SaveGame();
+                Debug.Log("<color=yellow>[ELEVATOR] Đã tự động lưu game trước khi đi thang máy!</color>");
+            }
 
+            // 2. Bật cờ đánh dấu: Sang Scene mới chỉ nạp túi đồ, không đè vị trí Player
+            TER.TDKHOA.SaveSystem.LocalSaveSystem.IsLoadingFromSave = true;
+            TER.TDKHOA.SaveSystem.LocalSaveSystem.LoadInventoryOnly = true;
+            // =========================================================================
+
+            // 3. Load Scene mục tiêu
+            if (GameSceneManager.Instance != null)
+            {
+                GameSceneManager.Instance.LoadScene(targetSceneName);
+            }
+            else
+            {
+                Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
+            }
+        }
+
+        /*
         if (!isOpen)
         {
             // 3. Load Scene
@@ -253,7 +281,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             {
                 Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
             }
-        }
+        }*/
+
+
         else
         {
             isTransitioning = false;

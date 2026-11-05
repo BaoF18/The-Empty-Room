@@ -126,9 +126,14 @@ namespace TER.EnemyAI.Networking
                     validPositions.RemoveAt(randomIndex);
 
                     GameObject enemyObj = Instantiate(config.enemyPrefab, spawnPosition, Quaternion.identity);
-
                     NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
-                    if (netObj != null && NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+
+                    // === BẪY BÁO LỖI: Kiểm tra xem Prefab có NetworkObject không ===
+                    if (netObj == null)
+                    {
+                        Debug.LogError($"<color=red>[LỖI NGHIÊM TRỌNG] Quái {config.enemyPrefab.name} CHƯA CÓ NetworkObject! Lệnh đẻ qua mạng bị hủy!</color>");
+                    }
+                    else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
                     {
                         netObj.Spawn(true);
                     }

@@ -76,6 +76,14 @@ namespace TER.Generator
                 worldGenerator.StartGenerationWithSeed(syncedSeed);
             }
 
+            yield return new WaitForSeconds(2.0f);
+
+            var itemSpawner = GetComponent<TER.Items.Spawning.MapItemSpawner>();
+            if (itemSpawner != null)
+            {
+                itemSpawner.SpawnItems(worldGenerator.World, syncedSeed);
+            }
+
             // 3. Chờ 1 giây cho Map xây xong sàn nhà và mạng đồng bộ hết Player(Clone)
             yield return new WaitForSeconds(1.0f);
 

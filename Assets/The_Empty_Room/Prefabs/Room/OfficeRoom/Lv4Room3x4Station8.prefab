@@ -4157,13 +4157,37 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3435811060693887817, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2111979571490563335}
   m_SourcePrefab: {fileID: 100100000, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
 --- !u!4 &6957500439020745825 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2658710754033938931, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
   m_PrefabInstance: {fileID: 4930212962196555154}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &7765843368130965211 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3435811060693887817, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+  m_PrefabInstance: {fileID: 4930212962196555154}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2111979571490563335
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7765843368130965211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 21300000, guid: 6317a709d55993c4d963cf990820c35e, type: 3}
+  iconSize: 0
 --- !u!1001 &5154822524362255256
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4985,6 +5009,9 @@ MonoBehaviour:
   openedFlag: 
   lockedPrompt: 
   failMessage: "C\xE2\u0300n chi\u0300a kho\u0301a "
+  requiredFlagAfterClose: 
+  lockedPromptAfterClose: 
+  failMessageAfterClose: 
   locked: 1
   blockingCollider: {fileID: 3626453926736350340}
   openAngle: 90
@@ -5401,6 +5428,9 @@ MonoBehaviour:
   openedFlag: 
   lockedPrompt: 
   failMessage: 
+  requiredFlagAfterClose: 
+  lockedPromptAfterClose: 
+  failMessageAfterClose: 
   locked: 0
   blockingCollider: {fileID: 5056922944116805260}
   openAngle: 90

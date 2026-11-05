@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using UnityEngine;
+using Unity.Services.Core.Environments;
 
 namespace TER.Services
 {
@@ -37,6 +38,7 @@ namespace TER.Services
                 {
                     var options = new InitializationOptions();
                     options.SetProfile(Guid.NewGuid().ToString().Substring(0, 8));
+                    options.SetEnvironmentName("production");
                     await UnityServices.InitializeAsync(options);
                 }
 

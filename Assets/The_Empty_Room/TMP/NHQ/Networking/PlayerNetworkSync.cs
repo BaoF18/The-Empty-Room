@@ -70,7 +70,7 @@ namespace TER.Player.Networking
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         [Header("Cấu hình Tối ưu Mạng")]
-        [SerializeField] private float syncInterval = 0.05f; // 20 ticks/giây
+        [SerializeField] private float syncInterval = 0.05f; 
         [SerializeField] private float remoteLerpSpeed = 15f;
 
         private PlayerVisibilityController visibility;
