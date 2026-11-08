@@ -41,6 +41,91 @@ namespace TER.Services
         {
             try
             {
+                // BẮT BUỘC: Gắn luật Approval TRƯỚC KHI tạo phòng vì SDK sẽ tự động StartHost()
+                if (NetworkManager.Singleton != null)
+                {
+                    NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
+                }
+
+                SessionOptions options = new SessionOptions()
+                {
+                    MaxPlayers = maxPlayersPerRoom,
+                    Name = roomName,
+                    IsPrivate = false,
+                    IsLocked = false
+                };
+
+                // Bật Relay cho Host
+                options.WithRelayNetwork();
+
+                if (!string.IsNullOrEmpty(password))
+                {
+                    options.Password = password;
+                }
+
+                // Hàm này sẽ tự động khởi tạo Relay và gọi NetworkManager.Singleton.StartHost()
+                currentSession = await MultiplayerService.Instance.CreateSessionAsync(options);
+                Debug.Log($"[SessionManager] Tạo phòng thành công! Tên: {currentSession.Name}, Mã Code: {currentSession.Code}");
+
+                // KHÔNG GỌI THỦ CÔNG StartNetcode(true) NỮA
+                OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
+                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
+            }
+            catch (SessionException e)
+            {
+                Debug.LogError($"[SessionManager] Lỗi tạo phòng: {e.Message}");
+                OnError?.Invoke(e.Message);
+            }
+        }
+
+        // --- 3. JOIN BẰNG CODE ---
+        public async void JoinSessionByCodeAsync(string joinCode, string password = "")
+        {
+            try
+            {
+                JoinSessionOptions joinOptions = new JoinSessionOptions();
+                if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
+
+                // Hàm này sẽ tự động tải Relay IP và gọi NetworkManager.Singleton.StartClient()
+                currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
+
+                // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
+                OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
+                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
+            }
+            catch (SessionException e)
+            {
+                HandleJoinException(e, joinCode, true, password);
+            }
+        }
+
+        // --- 4. JOIN BẰNG ID (DANH SÁCH) ---
+        public async void JoinSessionByIdAsync(string sessionId, string password = "")
+        {
+            try
+            {
+                JoinSessionOptions joinOptions = new JoinSessionOptions();
+                if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
+
+                currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
+
+                // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
+                OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
+                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
+            }
+            catch (SessionException e)
+            {
+                HandleJoinException(e, sessionId, false, password);
+            }
+        }
+
+        // Ông có thể XÓA HẲN hàm StartNetcode(bool isHost) cũ đi vì không cần dùng nữa.
+        /*
+        // --- 1. TẠO PHÒNG ---
+        public async void CreateSessionAsync(string roomName, string password = "")
+        {
+            try
+            {
                 SessionOptions options = new SessionOptions()
                 {
                     MaxPlayers = maxPlayersPerRoom,
@@ -68,7 +153,7 @@ namespace TER.Services
                 Debug.LogError($"[SessionManager] Lỗi tạo phòng: {e.Message}");
                 OnError?.Invoke(e.Message);
             }
-        }
+        }*/
 
         // --- 2. TÌM PHÒNG ---
         public async void RefreshSessionListAsync()
@@ -85,7 +170,7 @@ namespace TER.Services
                 Debug.LogWarning($"[SessionManager] Lỗi tải danh sách: {e.Message}");
             }
         }
-
+        /*
         // --- 3. JOIN BẰNG CODE ---
         public async void JoinSessionByCodeAsync(string joinCode, string password = "")
         {
@@ -93,6 +178,8 @@ namespace TER.Services
             {
                 JoinSessionOptions joinOptions = new JoinSessionOptions();
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
+
+                joinOptions.WithRelayNetwork();
 
                 currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
                 StartNetcode(false);
@@ -113,6 +200,8 @@ namespace TER.Services
                 JoinSessionOptions joinOptions = new JoinSessionOptions();
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
 
+                joinOptions.WithRelayNetwork();
+
                 currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
                 StartNetcode(false);
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
@@ -122,7 +211,7 @@ namespace TER.Services
             {
                 HandleJoinException(e, sessionId, false, password);
             }
-        }
+        }*/
 
         // --- 5. RỜI PHÒNG (LEAVE SESSION) ---
         public async void LeaveSessionAsync()

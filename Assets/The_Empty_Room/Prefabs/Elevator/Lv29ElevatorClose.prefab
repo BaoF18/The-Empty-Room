@@ -739,7 +739,7 @@ MonoBehaviour:
     lockedPrompt: 
     failMessage: "C\xE2\u0300n co\u0301 chi\u0300a kho\u0301a m\u01A1\u0309 t\u01B0\u0300
       ho\u0300m grey room"
-  locked: 0
+  locked: 1
   usedFlag: 
   isRepair: 0
   textBeforeRepair: "H\xECnh nh\u01B0 c\xF3 ti\u1EBFng \u0111\u1ED9ng \u0111\u1EADp
@@ -753,6 +753,10 @@ MonoBehaviour:
   elevatorErrorLoopSound: {fileID: 0}
   movingLoopAudioType: 2
   movingSoundDuration: 8
+  shakeDuration: 5
+  shakeIntensity: 0.04
+  rotationalShakeIntensity: 1.2
+  shakeRoughness: 25
   isOpen: 0
 --- !u!114 &4171714784969747010
 MonoBehaviour:
