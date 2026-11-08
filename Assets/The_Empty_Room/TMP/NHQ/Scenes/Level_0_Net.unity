@@ -1999,6 +1999,7 @@ MonoBehaviour:
   floorCount: 1
   cellSize: 5
   floorHeight: 5
+  loopChance: 0.5
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
@@ -2086,7 +2087,7 @@ MonoBehaviour:
     minCount: 1
     maxCount: 5
     spawnChance: 100
-  - itemPrefab: {fileID: 6279605910727095451, guid: 56fdf93901009dd48bf382f13bee3dbc, type: 3}
+  - itemPrefab: {fileID: 3629393517929530804, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
@@ -3034,6 +3035,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameSceneManager
   fadeCanvasGroup: {fileID: 6874438430773772387, guid: 48cbb3649081a084ba7834693b1e49b3, type: 3}
   fadeDuration: 1
+  minimumVisibleTime: 0.5
 --- !u!1 &522550411
 GameObject:
   m_ObjectHideFlags: 0
