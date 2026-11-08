@@ -80,19 +80,11 @@ namespace TER.MiniGame.Casino
         [Tooltip("Âm thanh cảnh báo khi không đủ 3 coin để chơi")]
         [SerializeField] private AudioClip notEnoughCoinsClip;
 
-        [Header("Âm thanh Thu hút Bên ngoài (3D Idle Attraction)")]
-        [Tooltip("Nhạc nền máy slot phát lặp lại trong không gian 3D khi người chơi đứng bên ngoài (lại gần mới nghe)")]
-        [SerializeField] private AudioClip idleOutsideLoopClip;
-
-        [Tooltip("Khoảng cách tối đa nghe được tiếng máy ngoài đời (mét)")]
-        [SerializeField] private float maxSoundDistance = 10f;
-
-        [Tooltip("Khoảng cách nghe rõ nhất (mét)")]
-        [SerializeField] private float minSoundDistance = 1.5f;
-
         [Header("Nguồn phát âm thanh độc lập")]
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioSource loopAudioSource;
+
+        public event Action OnGameClosed;
 
         private int currentCoins;
         private bool isSpinning;
@@ -104,19 +96,9 @@ namespace TER.MiniGame.Casino
         {
             if (audioSource == null)
             {
-                var machine = FindObjectOfType<CasinoMachineInteractable>();
-                if (machine != null)
-                {
-                    audioSource = machine.GetComponent<AudioSource>();
-                    if (audioSource == null)
-                        audioSource = machine.gameObject.AddComponent<AudioSource>();
-                }
-                else
-                {
-                    audioSource = GetComponent<AudioSource>();
-                    if (audioSource == null)
-                        audioSource = gameObject.AddComponent<AudioSource>();
-                }
+                audioSource = GetComponent<AudioSource>();
+                if (audioSource == null)
+                    audioSource = gameObject.AddComponent<AudioSource>();
                 audioSource.playOnAwake = false;
             }
 
@@ -188,14 +170,7 @@ namespace TER.MiniGame.Casino
 
         private void Start()
         {
-            // Mặc định ẩn UI khi bắt đầu game
-            if (uiController != null)
-            {
-                uiController.gameObject.SetActive(false);
-            }
-
-            // Bắt đầu phát nhạc thu hút 3D ngoài đời
-            PlayOutsideIdleLoop();
+            // Để trống, không tắt Canvas ở đây
         }
 
         public void OpenGame()
@@ -207,7 +182,7 @@ namespace TER.MiniGame.Casino
                 uiController.OpenUI();
             }
 
-            // Dừng nhạc nền ngoài đời và chuyển sang phát readyClip trong UI
+            // Phát readyClip trong UI
             if (audioSource != null)
             {
                 audioSource.Stop();
@@ -235,22 +210,7 @@ namespace TER.MiniGame.Casino
                 loopAudioSource.Stop();
             }
 
-            // Khởi động lại nhạc nền thu hút 3D bên ngoài
-            PlayOutsideIdleLoop();
-        }
-
-        private void PlayOutsideIdleLoop()
-        {
-            if (idleOutsideLoopClip == null || audioSource == null) return;
-
-            audioSource.Stop();
-            audioSource.clip = idleOutsideLoopClip;
-            audioSource.loop = true;
-            audioSource.spatialBlend = 1f; // 3D Audio - lại gần mới nghe
-            audioSource.minDistance = minSoundDistance;
-            audioSource.maxDistance = maxSoundDistance;
-            audioSource.rolloffMode = AudioRolloffMode.Linear;
-            audioSource.Play();
+            OnGameClosed?.Invoke();
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System;
 using TER.Interaction;
 using UnityEngine;
 
@@ -6,9 +7,8 @@ namespace TER.MiniGame.Casino
     /// <summary>
     /// Gắn lên chiếc máy Casino Bar-777 3D trong thế giới.
     /// Tích hợp trực tiếp với hệ thống Raycast IInteractable của game.
-    /// Cho phép bạn thoải mái tắt SetActive(false) GameObject CanvasCasino từ trước khi nhấn Play.
-    /// Khi ngắm vào máy -> Hiện Prompt [E] Chơi Bar-777.
-    /// Khi nhấn E -> Đánh thức CanvasCasino (SetActive true) và mở game.
+    /// Quản lý âm thanh 3D thu hút ngoài đời (Idle Outside Loop) độc lập với Canvas.
+    /// Cho phép bạn thoải mái tắt SetActive(false) CanvasCasino trong Editor.
     /// </summary>
     public class CasinoMachineInteractable : MonoBehaviour, IInteractable
     {
@@ -18,6 +18,19 @@ namespace TER.MiniGame.Casino
 
         [Tooltip("Script CasinoGame (sẽ tự động lấy từ casinoCanvasRoot nếu chưa gán)")]
         [SerializeField] private CasinoGame casinoGame;
+
+        [Header("Âm thanh Thu hút Bên ngoài (3D Idle Attraction)")]
+        [Tooltip("Nhạc nền máy slot phát lặp lại trong không gian 3D khi người chơi đứng bên ngoài (lại gần mới nghe)")]
+        [SerializeField] private AudioClip idleOutsideLoopClip;
+
+        [Tooltip("AudioSource 3D trên máy SlotMachine (tự động nhận nếu có trên GameObject)")]
+        [SerializeField] private AudioSource machineAudioSource;
+
+        [Tooltip("Khoảng cách tối đa nghe được tiếng máy ngoài đời (mét)")]
+        [SerializeField] private float maxSoundDistance = 10f;
+
+        [Tooltip("Khoảng cách nghe rõ nhất (mét)")]
+        [SerializeField] private float minSoundDistance = 1.5f;
 
         [Header("Giao diện tương tác")]
         [Tooltip("Dòng chữ nhắc lệnh của hệ thống Raycast")]
@@ -30,6 +43,15 @@ namespace TER.MiniGame.Casino
 
         private void Awake()
         {
+            if (machineAudioSource == null)
+            {
+                machineAudioSource = GetComponent<AudioSource>();
+                if (machineAudioSource == null)
+                {
+                    machineAudioSource = gameObject.AddComponent<AudioSource>();
+                }
+            }
+
             ResolveReferences();
 
             if (customBlackBoxPromptUI != null)
@@ -46,14 +68,8 @@ namespace TER.MiniGame.Casino
 
         private void Start()
         {
-            // Nếu bạn đã tắt SetActive(false) CanvasCasino từ ngoài Editor:
-            // Đánh thức nhẹ 1 frame lúc start để CasinoGame nạp dữ liệu & bật nhạc 3D ngoài đời, sau đó tắt lại
-            if (casinoCanvasRoot != null && !casinoCanvasRoot.activeSelf)
-            {
-                casinoCanvasRoot.SetActive(true);
-                ResolveReferences();
-                casinoCanvasRoot.SetActive(false);
-            }
+            // Bắt đầu phát nhạc thu hút 3D ngoài đời ngay khi vào game
+            PlayOutsideIdleSound();
         }
 
         private void ResolveReferences()
@@ -80,11 +96,49 @@ namespace TER.MiniGame.Casino
                     casinoCanvasRoot = casinoGame.gameObject;
                 }
             }
+
+            if (casinoGame != null)
+            {
+                casinoGame.OnGameClosed -= HandleGameClosed;
+                casinoGame.OnGameClosed += HandleGameClosed;
+            }
+        }
+
+        public void PlayOutsideIdleSound()
+        {
+            if (idleOutsideLoopClip == null || machineAudioSource == null) return;
+
+            machineAudioSource.clip = idleOutsideLoopClip;
+            machineAudioSource.loop = true;
+            machineAudioSource.spatialBlend = 1f; // 3D Audio - lại gần mới nghe
+            machineAudioSource.minDistance = minSoundDistance;
+            machineAudioSource.maxDistance = maxSoundDistance;
+            machineAudioSource.rolloffMode = AudioRolloffMode.Linear;
+            machineAudioSource.playOnAwake = false;
+
+            if (!machineAudioSource.isPlaying)
+            {
+                machineAudioSource.Play();
+            }
+        }
+
+        public void StopOutsideIdleSound()
+        {
+            if (machineAudioSource != null && machineAudioSource.isPlaying)
+            {
+                machineAudioSource.Stop();
+            }
+        }
+
+        private void HandleGameClosed()
+        {
+            // Khi đóng Canvas thì bật lại nhạc 3D ngoài đời của cây máy
+            PlayOutsideIdleSound();
         }
 
         public bool CanInteract(InteractionContext context)
         {
-            // Nếu có tham chiếu Canvas GameObject: kiểm tra xem Canvas đang mở hay đóng
+            // Cho phép tương tác khi Canvas đang bị tắt (chưa mở chơi)
             if (casinoCanvasRoot != null)
             {
                 return !casinoCanvasRoot.activeSelf;
@@ -102,38 +156,48 @@ namespace TER.MiniGame.Casino
         {
             if (!CanInteract(context)) return;
 
+            // 1. Tắt nhạc thu hút 3D bên ngoài
+            StopOutsideIdleSound();
+
             if (customBlackBoxPromptUI != null)
             {
                 customBlackBoxPromptUI.SetActive(false);
             }
 
-            // 1. Đánh thức GameObject CanvasCasino dậy
+            // 2. Đánh thức GameObject CanvasCasino dậy
             if (casinoCanvasRoot != null)
             {
                 casinoCanvasRoot.SetActive(true);
             }
 
-            // 2. Lấy lại tham chiếu CasinoGame nếu chưa có
+            // 3. Lấy lại tham chiếu CasinoGame nếu chưa có
             if (casinoGame == null && casinoCanvasRoot != null)
             {
                 casinoGame = casinoCanvasRoot.GetComponentInChildren<CasinoGame>(true);
             }
 
-            // 3. Mở giao diện chơi game
+            // 4. Mở giao diện chơi game
             if (casinoGame != null)
             {
+                casinoGame.OnGameClosed -= HandleGameClosed;
+                casinoGame.OnGameClosed += HandleGameClosed;
                 casinoGame.OpenGame();
             }
         }
 
-        /// <summary>
-        /// Cho phép bật/tắt ô chữ nhật nền đen tùy chỉnh khi người chơi rà tia raycast vào/ra
-        /// </summary>
         public void SetCustomPromptVisible(bool visible)
         {
             if (customBlackBoxPromptUI != null)
             {
                 customBlackBoxPromptUI.SetActive(visible);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (casinoGame != null)
+            {
+                casinoGame.OnGameClosed -= HandleGameClosed;
             }
         }
     }
