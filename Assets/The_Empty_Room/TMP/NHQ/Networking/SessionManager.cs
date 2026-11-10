@@ -307,6 +307,8 @@ namespace TER.Services
             // 1. Host tung xúc xắc chốt Seed
             TargetSeed = UnityEngine.Random.Range(10000, 99999);
 
+            Debug.Log($"[Host] Bắt đầu chốt Seed và Load Map lúc: {Time.timeAsDouble}s");
+
             // 2. Host tung xúc xắc chọn Scene Map (thêm bớt tên map vào mảng này tùy ý bác)
             string[] mapScenes = { "Level_0_Net", "Level_29_Net" };
             string selectedScene = mapScenes[UnityEngine.Random.Range(0, mapScenes.Length)];

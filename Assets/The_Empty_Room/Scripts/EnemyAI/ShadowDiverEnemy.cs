@@ -29,7 +29,7 @@ namespace TER.EnemyAI
         public float glitchTriggerRadius = 15f;
 
         [Header("Stalking Jumpscare (Punishment)")]
-        [Tooltip("Giữ AudioSource này ở dạng 2D (Spatial Blend = 0) cho Jumpscare")]
+        [Tooltip("Keep this AudioSource in 2D (Spatial Blend = 0) for Jumpscare effects")]
         public AudioSource audioSource;
         public AudioClip[] jumpscareClips;
         [Range(1, 5)] public int jumpscareVolumeBoost = 2;
@@ -41,17 +41,25 @@ namespace TER.EnemyAI
         public AudioClip approachingClip;
         public AudioClip[] attackJumpscareClips;
 
-        // --- MODIFIED AUDIO FIELDS ---
         [Header("Ambience & Vanish Audio (3D)")]
-        public AudioSource ambientSource; // Dedicated 3D AudioSource
+        public AudioSource ambientSource;
         public AudioClip[] ambientClips;
         public AudioClip vanishClip;
         public float minAmbientInterval = 3f;
         public float maxAmbientInterval = 8f;
-
-        // Use a static timer to share cooldown across all enemy instances
         private static float globalAmbientNextTime = 0f;
-        // ------------------------------
+
+        // --- NEW FLEE SETTINGS ---
+        [Header("Flee Behavior")]
+        [Tooltip("The movement speed applied when the entity runs away from the flashlight.")]
+        public float fleeSpeed = 12f;
+        [Tooltip("How long the entity will run away before resuming normal behaviors.")]
+        public float fleeDuration = 3.5f;
+
+        private bool isFleeing = false;
+        private float fleeTimer = 0f;
+        private float defaultSpeed = 3.5f; // Cached normal speed
+        // -------------------------
 
         [Header("Integration Hooks")]
         public UnityEvent OnPlayerRooted;
@@ -83,23 +91,22 @@ namespace TER.EnemyAI
             propBlock = new MaterialPropertyBlock();
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
 
-            // --- AUDIO SETUP ---
-            // Auto-create a dedicated 3D AudioSource for ambience if not assigned
             if (ambientSource == null)
             {
                 ambientSource = gameObject.AddComponent<AudioSource>();
-                ambientSource.spatialBlend = 1f; // Force 100% 3D
-                ambientSource.rolloffMode = AudioRolloffMode.Linear; // Linear makes 3D sound much more realistic
-                ambientSource.minDistance = 3f; // Full volume within 3m
-                ambientSource.maxDistance = 25f; // Fully silent beyond 25m
+                ambientSource.spatialBlend = 1f;
+                ambientSource.rolloffMode = AudioRolloffMode.Linear;
+                ambientSource.minDistance = 3f;
+                ambientSource.maxDistance = 25f;
             }
 
-            // Initialize the global timer once
             if (globalAmbientNextTime == 0f)
             {
                 globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
             }
-            // -------------------
+
+            // Cache the original agent speed to restore after fleeing
+            if (agent != null) defaultSpeed = agent.speed;
 
             DecideBehavior();
         }
@@ -114,6 +121,7 @@ namespace TER.EnemyAI
             isHuntingMode = forceHuntingMode || (Random.value > 0.7f);
             isReaching = false;
             isJumpscaring = false;
+            isFleeing = false;
             ChangeState(isHuntingMode ? EnemyState.Chasing : EnemyState.Idle);
         }
 
@@ -121,6 +129,26 @@ namespace TER.EnemyAI
         {
             CheckFlashlightExposure();
             if (isJumpscaring) return;
+
+            // --- FLEEING LOGIC INJECTION ---
+            if (isFleeing)
+            {
+                fleeTimer -= Time.deltaTime;
+                if (fleeTimer <= 0)
+                {
+                    // Fleeing finished, restore normal speed and resume AI behavior
+                    isFleeing = false;
+                    agent.speed = defaultSpeed;
+                    DecideBehavior();
+                }
+                else if (agent.remainingDistance < 2f)
+                {
+                    // If it reaches the flee destination too quickly, assign a new point further away
+                    AssignFleeDestination();
+                }
+                return; // Suspend hunting/stalking logic while fleeing
+            }
+            // -------------------------------
 
             PlayAmbientSounds();
 
@@ -155,22 +183,17 @@ namespace TER.EnemyAI
             else ProcessHunting(distanceToPlayer);
         }
 
-        // --- MODIFIED AMBIENT LOGIC ---
         private void PlayAmbientSounds()
         {
             if (ambientClips == null || ambientClips.Length == 0 || ambientSource == null) return;
 
-            // Only one enemy in the map will pass this check at a time
             if (Time.time >= globalAmbientNextTime)
             {
                 AudioClip clip = ambientClips[Random.Range(0, ambientClips.Length)];
                 ambientSource.PlayOneShot(clip, 1f);
-
-                // Set cooldown for ALL enemies
                 globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
             }
         }
-        // ------------------------------
 
         private void ProcessStalking(float distance)
         {
@@ -428,7 +451,7 @@ namespace TER.EnemyAI
 
                 if (isHitByLight)
                 {
-                    Debug.Log("Shadow Diver has been flashlighted!");
+                    Debug.Log("Shadow Diver exposed to flashlight! Initiating flee protocol.");
 
                     if (vanishClip != null)
                     {
@@ -440,9 +463,71 @@ namespace TER.EnemyAI
                         CancelCinematicAttack();
                     }
 
-                    VanishAndRelocate();
+                    // Replace relocation with dynamic fleeing
+                    InitiateFleeSequence();
                 }
             }
+        }
+
+        /// <summary>
+        /// Forces the entity into a panicked state, running directly away from the player.
+        /// </summary>
+        private void InitiateFleeSequence()
+        {
+            isFleeing = true;
+            fleeTimer = fleeDuration;
+
+            if (agent.isOnNavMesh)
+            {
+                agent.speed = fleeSpeed;
+                agent.isStopped = false;
+                AssignFleeDestination();
+            }
+        }
+
+        /// <summary>
+        /// Calculates an optimal NavMesh point to flee towards.
+        /// Uses multi-angle NavMesh raycasting to prevent the entity from getting stuck against walls.
+        /// </summary>
+        private void AssignFleeDestination()
+        {
+            if (playerTransform == null || !agent.isOnNavMesh) return;
+
+            // Determine the base direction strictly away from the player
+            Vector3 baseFleeDirection = (transform.position - playerTransform.position).normalized;
+
+            Vector3 bestFleePoint = transform.position;
+            float maxDistanceFromPlayer = -1f;
+
+            // Evaluate multiple escape angles (0 straight back, 45/-45 diagonal, 90/-90 sideways, etc.)
+            float[] escapeAngles = { 0f, 45f, -45f, 90f, -90f, 135f, -135f };
+
+            foreach (float angle in escapeAngles)
+            {
+                // Rotate the base flee direction by the current angle
+                Vector3 testDirection = Quaternion.Euler(0, angle, 0) * baseFleeDirection;
+                Vector3 testTargetPos = transform.position + testDirection * 20f;
+
+                NavMeshHit hit;
+
+                // Cast a ray strictly on the NavMesh.
+                // Returns true if the path is obstructed by a NavMesh boundary (e.g., a wall).
+                bool isBlocked = NavMesh.Raycast(transform.position, testTargetPos, out hit, NavMesh.AllAreas);
+
+                // If blocked by a wall, use the point right before the wall. Otherwise, use the full target.
+                Vector3 validPoint = isBlocked ? hit.position : testTargetPos;
+
+                float distToPlayer = Vector3.Distance(validPoint, playerTransform.position);
+
+                // Select the evaluated point that keeps the entity furthest from the player
+                if (distToPlayer > maxDistanceFromPlayer)
+                {
+                    maxDistanceFromPlayer = distToPlayer;
+                    bestFleePoint = validPoint;
+                }
+            }
+            // Command the agent to move to the best evaluated escape route
+            agent.SetDestination(bestFleePoint);
         }
     }
 }
