@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEngine;
 
 namespace TER.TDKHOA.Pangea
@@ -5,12 +6,9 @@ namespace TER.TDKHOA.Pangea
     [CreateAssetMenu(fileName = "PangeaConfig", menuName = "TER/TDKHOA/Pangea/Pangea Config")]
     public class PangeaConfig : ScriptableObject
     {
-        [Header("API Configuration")]
-        [Tooltip("Google Gemini API Key. Để trống nếu muốn chạy chế độ Offline/Mock demo.")]
-        [SerializeField] private string apiKey = "";
-
-        [Tooltip("Tên model Gemini sử dụng (Theo tài liệu SRS/SDD: gemini-1.5-flash)")]
-        [SerializeField] private string modelName = "gemini-1.5-flash";
+        [Header("Model Configuration")]
+        [Tooltip("Tên model Gemini sử dụng (Ví dụ: gemini-flash-lite-latest hoặc gemini-1.5-flash)")]
+        [SerializeField] private string modelName = "gemini-flash-lite-latest";
 
         [Header("Persona & System Prompt")]
         [TextArea(6, 15)]
@@ -33,11 +31,71 @@ namespace TER.TDKHOA.Pangea
         [Range(5f, 30f)]
         [SerializeField] private float timeoutSeconds = 15f;
 
-        public string ApiKey => apiKey;
+        /// <summary>
+        /// CHỈ đọc API Key trực tiếp từ file .env (được bảo vệ trong .gitignore).
+        /// Nếu không có file .env, trả về rỗng để game tự động chạy chế độ Offline.
+        /// </summary>
+        public string ApiKey => LoadApiKeyFromEnv();
+
         public string ModelName => modelName;
         public string SystemPrompt => systemPrompt;
         public string DefaultGreeting => defaultGreeting;
         public float TimeoutSeconds => timeoutSeconds;
+
+        private string LoadApiKeyFromEnv()
+        {
+            // Chỉ kiểm tra và đọc duy nhất từ file .env trong project
+            string[] candidatePaths = new string[]
+            {
+                Path.Combine(Directory.GetCurrentDirectory(), ".env"),
+                Path.Combine(Application.dataPath, "..", ".env"),
+                Path.Combine(Application.dataPath, "The_Empty_Room/TMP/TDKHOA/PANGEA/.env"),
+                Path.Combine(Application.persistentDataPath, ".env")
+            };
+
+            foreach (var path in candidatePaths)
+            {
+                try
+                {
+                    string fullPath = Path.GetFullPath(path);
+                    if (File.Exists(fullPath))
+                    {
+                        var lines = File.ReadAllLines(fullPath);
+                        foreach (var rawLine in lines)
+                        {
+                            string line = rawLine.Trim();
+                            if (string.IsNullOrEmpty(line) || line.StartsWith("#"))
+                                continue;
+
+                            int eqIdx = line.IndexOf('=');
+                            if (eqIdx > 0)
+                            {
+                                string key = line.Substring(0, eqIdx).Trim();
+                                string val = line.Substring(eqIdx + 1).Trim();
+
+                                // Loại bỏ dấu nháy đơn hoặc nháy kép nếu có: "..." hoặc '...'
+                                if ((val.StartsWith("\"") && val.EndsWith("\"")) || (val.StartsWith("'") && val.EndsWith("'")))
+                                {
+                                    if (val.Length >= 2)
+                                        val = val.Substring(1, val.Length - 2);
+                                }
+
+                                if ((key == "GEMINI_API_KEY" || key == "PANGEA_API_KEY") && !string.IsNullOrWhiteSpace(val))
+                                {
+                                    return val.Trim();
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    Debug.LogWarning($"[PangeaConfig] Không thể đọc file .env tại {path}: {ex.Message}");
+                }
+            }
+
+            return string.Empty;
+        }
     }
 }
 

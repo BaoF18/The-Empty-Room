@@ -59,3 +59,11 @@ Assets/The_Empty_Room/TMP/DUNG/Sora.meta
 # Vivox / Package settings
 ProjectSettings/Packages/com.unity.services.vivox/Settings.json
 **/com.unity.services.vivox/Settings.json
+
+# Environment files & secrets
+.env
+.env.*
+*.env
+*.env.meta
+!.env.example
+
