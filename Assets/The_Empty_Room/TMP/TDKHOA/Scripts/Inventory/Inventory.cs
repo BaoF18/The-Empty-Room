@@ -27,13 +27,19 @@ namespace TER.TDKHOA.Items
         private void OnEnable()
         {
             if (inputReader != null)
+            {
                 inputReader.OnSlotSelected += HandleSlotKeyPressed;
+                inputReader.OnUseItemPressed += UseSelectedItem;
+            }
         }
 
         private void OnDisable()
         {
             if (inputReader != null)
+            {
                 inputReader.OnSlotSelected -= HandleSlotKeyPressed;
+                inputReader.OnUseItemPressed -= UseSelectedItem;
+            }
         }
 
         private void HandleSlotKeyPressed(int index)
@@ -95,6 +101,32 @@ namespace TER.TDKHOA.Items
             if (SelectedSlot == -1) return;
             SelectedSlot = Mathf.Clamp(SelectedSlot, 0, MaxItems - 1);
         }
+        /// <summary>
+        /// Polymorphism
+        /// </summary>
+        public void UseSelectedItem()
+        {
+            ItemDefinition itemToUse = SelectedItem;
+            if (itemToUse == null) return;
+
+            // 1. Find player tag
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player == null)
+            {
+                Debug.LogError("[Inventory] Exception: No tag 'Player'.");
+                return;
+            }
+
+            // 2. Use the item on the player
+            bool wasUsed = itemToUse.Use(player);
+
+            // 3. Delete the item from inventory if it was used successfully
+            if (wasUsed && itemToUse.ConsumedOnUse)
+            {
+                RemoveSelectedItem(out _);
+            }
+        }
+
 
         public bool RemoveSelectedItem(
     out ItemDefinition removedItem)

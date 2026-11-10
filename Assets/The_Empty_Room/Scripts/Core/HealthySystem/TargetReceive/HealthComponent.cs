@@ -19,10 +19,15 @@ public class HealthComponent : MonoBehaviour, IDamageable
     [Tooltip("Fired when the entity takes damage. Useful for playing hit sounds or animations.")]
     public UnityEvent OnTakeDamage;
 
+    [Header("Heal Events")]
+    [Tooltip("Triggered when the entity successfully restores health.")]
+    public UnityEvent OnHeal;
+
     [Tooltip("Fired when health reaches zero. Useful for triggering death animations or dropping loot.")]
     public UnityEvent OnDie;
 
     private bool isDead = false;
+    public bool IsDead => isDead;
 
     private void Start()
     {
@@ -56,5 +61,22 @@ public class HealthComponent : MonoBehaviour, IDamageable
     {
         isDead = true;
         OnDie?.Invoke();
+    }
+    /// <summary>
+    /// Restores health to the entity, capping at the maximum health value.
+    /// </summary>
+    /// <param name="amount">The amount of health to restore.</param>
+    public void Heal(float amount)
+    {
+        if (isDead) return;
+
+        // Calculate new health and clamp it so it doesn't exceed Max Health
+        currentHealth = Mathf.Clamp(currentHealth + amount, 0, maxHealth);
+
+        // Trigger side-effects (e.g., Green healing particles, sound effects)
+        OnHeal?.Invoke();
+
+        // Update the UI Health Bar
+        OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
     }
 }
