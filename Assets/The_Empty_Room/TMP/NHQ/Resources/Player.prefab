@@ -761,6 +761,104 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4753600261911009529
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8482286839675508857}
+  - component: {fileID: 5972132766398326071}
+  m_Layer: 6
+  m_Name: Volume_Glitch
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8482286839675508857
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4753600261911009529}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3531582589352855770}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5972132766398326071
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4753600261911009529}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 100
+  blendDistance: 0
+  weight: 0
+  sharedProfile: {fileID: 11400000, guid: f203843ded8b0104f8565179447a7d53, type: 2}
+--- !u!1 &5249740887611719816
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2322623791991922947}
+  - component: {fileID: 8818971178601459742}
+  m_Layer: 6
+  m_Name: Volume_Blindness
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &2322623791991922947
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5249740887611719816}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3531582589352855770}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8818971178601459742
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5249740887611719816}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 100
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: 8f263fbe663cc3f4c9d0a408fcc885ae, type: 2}
 --- !u!1 &5613858201166190622
 GameObject:
   m_ObjectHideFlags: 0
@@ -1006,6 +1104,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b8d2294ed88610a4d987c077c50c6568, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.CameraGlitchEffect
+  cameraTransform: {fileID: 0}
   glitchVolume: {fileID: 0}
   shakeIntensity: 0.15
   shakeSpeed: 0.05
@@ -1446,6 +1545,8 @@ GameObject:
   - component: {fileID: 440892264867783055}
   - component: {fileID: 5962415402690477757}
   - component: {fileID: 5902585028628590854}
+  - component: {fileID: -2681739903188469059}
+  - component: {fileID: -4756388849643949280}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1474,6 +1575,8 @@ Transform:
   - {fileID: 4976763046357261370}
   - {fileID: 8129073201884815961}
   - {fileID: 7058393939778947573}
+  - {fileID: 8482286839675508857}
+  - {fileID: 2322623791991922947}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!95 &4164937334173858917
@@ -2002,7 +2105,7 @@ MonoBehaviour:
   holdKey: 116
   playerCam: {fileID: 1217101594705220889}
   lookAwayText: {fileID: 124888015346998880}
-  blindnessVolume: {fileID: 0}
+  blindnessVolume: {fileID: 5249740887611719816}
   maxShake: 0.3
   maxTextShake: 20
 --- !u!114 &3388549648878874973
@@ -2166,8 +2269,60 @@ MonoBehaviour:
         m_CallState: 2
   OnTakeDamage:
     m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: -4756388849643949280}
+        m_TargetAssemblyTypeName: TER.Player.Systems.PlayerItemConsumer, Assembly-CSharp
+        m_MethodName: InterruptConsumption
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  OnHeal:
+    m_PersistentCalls:
       m_Calls: []
   OnDie:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &-2681739903188469059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8d2294ed88610a4d987c077c50c6568, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.CameraGlitchEffect
+  cameraTransform: {fileID: 5038544124642374857}
+  glitchVolume: {fileID: 5972132766398326071}
+  shakeIntensity: 0.15
+  shakeSpeed: 0.05
+--- !u!114 &-4756388849643949280
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fedc56fb09055874aa5a6ab957a5b923, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Systems.PlayerItemConsumer
+  onConsumeStart:
+    m_PersistentCalls:
+      m_Calls: []
+  onConsumeComplete:
+    m_PersistentCalls:
+      m_Calls: []
+  onConsumeInterrupt:
     m_PersistentCalls:
       m_Calls: []
 --- !u!1 &8059294972364606307

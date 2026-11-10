@@ -6655,10 +6655,61 @@ MonoBehaviour:
         m_CallState: 2
   OnTakeDamage:
     m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1182216370}
+        m_TargetAssemblyTypeName: TER.Player.Systems.PlayerItemConsumer, Assembly-CSharp
+        m_MethodName: InterruptConsumption
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  OnHeal:
+    m_PersistentCalls:
       m_Calls: []
   OnDie:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &1182216370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1182216316}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fedc56fb09055874aa5a6ab957a5b923, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Systems.PlayerItemConsumer
+  onConsumeStart:
+    m_PersistentCalls:
+      m_Calls: []
+  onConsumeComplete:
+    m_PersistentCalls:
+      m_Calls: []
+  onConsumeInterrupt:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1182216395
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1182216316}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8d2294ed88610a4d987c077c50c6568, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.CameraGlitchEffect
+  glitchVolume: {fileID: 297975861}
+  shakeIntensity: 0.15
+  shakeSpeed: 0.05
 --- !u!1 &1185414249
 GameObject:
   m_ObjectHideFlags: 0
@@ -12620,6 +12671,10 @@ PrefabInstance:
       propertyPath: toolbar
       value: 
       objectReference: {fileID: 1779357109}
+    - target: {fileID: 6996131738350352255, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      propertyPath: blindnessVolume
+      value: 
+      objectReference: {fileID: 641471226}
     - target: {fileID: 7052638750288132516, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       propertyPath: playerCamera
       value: 
@@ -12655,6 +12710,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1182216369}
+    - targetCorrespondingSourceObject: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1182216370}
+    - targetCorrespondingSourceObject: {fileID: 7775170450674405404, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1182216395}
   m_SourcePrefab: {fileID: 100100000, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

@@ -6,6 +6,10 @@ namespace TER.EnemyAI
 {
     public class CameraGlitchEffect : MonoBehaviour
     {
+        [Header("References")]
+        [Tooltip("Main Camera")]
+        public Transform cameraTransform;
+
         [Header("Post-Processing Glitch")]
         public Volume glitchVolume;
 
@@ -18,24 +22,25 @@ namespace TER.EnemyAI
 
         private void Start()
         {
-            // Cache original position to return to normal later
-            originalLocalPos = transform.localPosition;
+            if (cameraTransform == null) cameraTransform = Camera.main.transform;
+            // Lưu lại vị trí TƯƠNG ĐỐI của camera so với cơ thể (thường là ngang tầm mắt)
+            originalLocalPos = cameraTransform.localPosition;
             if (glitchVolume != null) glitchVolume.weight = 0f;
         }
 
-        // Called by ShadowDiverEnemy's OnGlitchStart event
         public void StartCinematicGlitch()
         {
             if (activeGlitch != null) StopCoroutine(activeGlitch);
+            // Cập nhật lại vị trí phòng khi đang lén lút (Crouch) làm thay đổi chiều cao camera
+            originalLocalPos = cameraTransform.localPosition;
             activeGlitch = StartCoroutine(GlitchRoutine());
         }
 
-        // Called by ShadowDiverEnemy's OnGlitchStop event
         public void StopCinematicGlitch()
         {
             if (activeGlitch != null) StopCoroutine(activeGlitch);
 
-            transform.localPosition = originalLocalPos;
+            cameraTransform.localPosition = originalLocalPos;
             if (glitchVolume != null) glitchVolume.weight = 0f;
         }
 
@@ -43,10 +48,9 @@ namespace TER.EnemyAI
         {
             while (true)
             {
-                // Randomly shake camera position
-                transform.localPosition = originalLocalPos + Random.insideUnitSphere * shakeIntensity;
+                // Chỉ rung lắc cái Camera, cơ thể Player đứng im
+                cameraTransform.localPosition = originalLocalPos + Random.insideUnitSphere * shakeIntensity;
 
-                // Flicker the volume weight for a "lagging/glitching" feel
                 if (glitchVolume != null) glitchVolume.weight = Random.Range(0.6f, 1f);
 
                 yield return new WaitForSeconds(shakeSpeed);
