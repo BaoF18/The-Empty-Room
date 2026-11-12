@@ -76,8 +76,16 @@ namespace TER.EnemyAI.Networking
             InitializeNavigation();
 
             // 3. CHỈ MÁY CHỦ (HOST / SERVER) MỚI ĐƯỢC QUYỀN ĐẺ QUÁI LÊN MẠNG
+            //    Đợi hết popup luật (phase Combat) rồi mới đẻ, để người chơi không bị đánh trong lúc đọc.
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
             {
+                while (TER.Combat.CombatFloorDirector.Instance == null ||
+                       !TER.Combat.CombatFloorDirector.Instance.IsSpawned ||
+                       TER.Combat.CombatFloorDirector.Instance.phase.Value != TER.Combat.CombatPhase.Combat)
+                {
+                    yield return null;
+                }
+
                 if (NetworkManager.Singleton.IsServer && !hasSpawned)
                 {
                     hasSpawned = true;
@@ -88,6 +96,21 @@ namespace TER.EnemyAI.Networking
             {
                 // Dự phòng nếu chạy thử trực tiếp không qua mạng
                 SpawnNetworkEnemies(worldGenerator.World);
+            }
+        }
+
+        public int PlannedKillCount
+        {
+            get
+            {
+                int total = 0;
+                if (enemiesToSpawn == null)
+                    return 0;
+
+                for (int i = 0; i < enemiesToSpawn.Count; i++)
+                    total += Mathf.Max(0, enemiesToSpawn[i].spawnCount);
+
+                return total;
             }
         }
 
@@ -126,6 +149,7 @@ namespace TER.EnemyAI.Networking
                     validPositions.RemoveAt(randomIndex);
 
                     GameObject enemyObj = Instantiate(config.enemyPrefab, spawnPosition, Quaternion.identity);
+                    TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
                     NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
 
                     // === BẪY BÁO LỖI: Kiểm tra xem Prefab có NetworkObject không ===

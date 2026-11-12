@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
+using TER.Combat;
 using TER.Interaction;
 using TER.Story;
+using Unity.Netcode;
 using Unity.VisualScripting;
 using UnityEngine;
 
@@ -88,7 +90,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }
 
 
-        if(playLiveOrDie == 1)
+        if(playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
         {
             leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
@@ -109,6 +111,14 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             if (isTransitioning)
                 return string.Empty;
 
+            if (IsNetworkSession())
+            {
+                if (NetworkExitOpen())
+                    return "Nhấn E — Đi thang máy";
+
+                return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
+            }
+
             if (locked){
                 return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
             }
@@ -128,6 +138,12 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     {
         if (isTransitioning)
             return;
+
+        if (IsNetworkSession())
+        {
+            HandleNetworkInteract(context);
+            return;
+        }
 
         if (locked)
         {
@@ -155,6 +171,33 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }
 
         StartCoroutine(ElevatorSequence());
+    }
+
+    private static bool IsNetworkSession()
+    {
+        return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+    }
+
+    private void HandleNetworkInteract(InteractionContext context)
+    {
+        CombatFloorDirector director = CombatFloorDirector.Instance;
+        if (director != null && director.IsSpawned && director.phase.Value == CombatPhase.GoToElevator)
+        {
+            director.RequestElevatorServerRpc();
+            return;
+        }
+
+        StoryFeedback.Notify(
+            context,
+            requirement.ResolveFailMessage("Cần diệt đủ quái trước khi đi thang máy."));
+    }
+
+    private static bool NetworkExitOpen()
+    {
+        CombatFloorDirector director = CombatFloorDirector.Instance;
+        return director != null &&
+               director.IsSpawned &&
+               director.phase.Value == CombatPhase.GoToElevator;
     }
 
     private IEnumerator ElevatorSequence()

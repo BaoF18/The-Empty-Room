@@ -124,6 +124,8 @@ namespace TER.EnemyAI.Networking
             // Nếu đang chơi Single-player (không bật mạng), tự động tắt script đồng bộ này để game chạy 100% như gốc
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
             {
+                if (agent != null) agent.enabled = true;
+                if (baseEnemy != null) baseEnemy.enabled = true;
                 enabled = false;
             }
         }
@@ -132,9 +134,13 @@ namespace TER.EnemyAI.Networking
         {
             if (IsServer)
             {
-                // MÁY CHỦ: Giữ nguyên AI gốc và NavMeshAgent hoạt động
+                // MÁY CHỦ: Bật NavMeshAgent và gắn vào NavMesh trước, rồi mới bật AI gốc
+                if (agent != null)
+                {
+                    agent.enabled = true;
+                    agent.Warp(transform.position);
+                }
                 if (baseEnemy != null) baseEnemy.enabled = true;
-                if (agent != null) agent.enabled = true;
             }
             else
             {
@@ -245,15 +251,16 @@ namespace TER.EnemyAI.Networking
             // Nếu ShadowDiver đang khóa cứng 1 nạn nhân thì giữ nguyên mục tiêu đó
             if (wasReachingOnServer) return;
 
-            var allPlayers = FindObjectsByType<PlayerVisibilityController>(FindObjectsSortMode.None);
+            var allPlayers = PlayerVisibilityController.ActivePlayers;
             Transform closestPlayer = null;
             float closestDist = float.MaxValue;
 
             Transform activeRadarPlayer = null;
             float closestRadarDist = float.MaxValue;
 
-            foreach (var p in allPlayers)
+            for (int i = 0; i < allPlayers.Count; i++)
             {
+                var p = allPlayers[i];
                 if (p == null || p.isInLobby || !p.gameObject.activeInHierarchy) continue;
 
                 float d = Vector3.Distance(transform.position, p.transform.position);

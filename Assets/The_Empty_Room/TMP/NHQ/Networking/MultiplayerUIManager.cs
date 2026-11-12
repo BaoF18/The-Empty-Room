@@ -77,13 +77,25 @@ namespace TER.UI
             Services.SessionManager.Instance.OnSessionListUpdated += CacheAndRenderRoomList;
             Services.SessionManager.Instance.OnRequirePassword += ShowPasswordPopup;
 
-            SwitchPanel(lobbyPanel);
             passwordPopupPanel.SetActive(false);
 
-            // ẨN SÀN NHÀ KHI ĐỨNG Ở SẢNH CHỜ
-            if (floorPlane != null) floorPlane.SetActive(false);
+            string roomName = string.Empty;
+            string roomCode = string.Empty;
+            bool stillInRoom = NetworkManager.Singleton != null
+                && NetworkManager.Singleton.IsListening
+                && Services.SessionManager.Instance.TryGetCurrentRoom(out roomName, out roomCode);
 
-            Services.SessionManager.Instance.RefreshSessionListAsync();
+            if (stillInRoom)
+            {
+                HandleJoinSuccess(roomName, roomCode);
+            }
+            else
+            {
+                SwitchPanel(lobbyPanel);
+                if (floorPlane != null) floorPlane.SetActive(false);
+                Services.SessionManager.Instance.RefreshSessionListAsync();
+            }
+
             InvokeRepeating(nameof(AutoRefreshLobby), 5f, 5f); // Quét phòng 5s/lần
 
             if (NetworkManager.Singleton != null)
@@ -163,13 +175,19 @@ namespace TER.UI
 
         private void AutoRefreshLobby()
         {
-            if (lobbyPanel.activeSelf) Services.SessionManager.Instance.RefreshSessionListAsync();
+            if (this == null || lobbyPanel == null || !lobbyPanel.activeInHierarchy)
+                return;
+
+            Services.SessionManager.Instance.RefreshSessionListAsync();
         }
 
         // --- XỬ LÝ LỌC DANH SÁCH ---
         private void CacheAndRenderRoomList(List<ISessionInfo> sessions)
         {
             cachedSessions = sessions;
+            if (this == null || roomListContent == null || searchRoom_Input == null)
+                return;
+
             RenderRooms(searchRoom_Input.text);
         }
 
@@ -180,6 +198,9 @@ namespace TER.UI
 
         private void RenderRooms(string filterText)
         {
+            if (this == null || roomListContent == null)
+                return;
+
             foreach (Transform child in roomListContent) Destroy(child.gameObject);
 
             string lowerFilter = filterText.ToLower().Trim();

@@ -1547,6 +1547,7 @@ GameObject:
   - component: {fileID: 5902585028628590854}
   - component: {fileID: -2681739903188469059}
   - component: {fileID: -4756388849643949280}
+  - component: {fileID: 810041}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -2777,3 +2778,18 @@ SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 5128063986421979777, guid: 23556abba88e6b045838b28ef7f42c79, type: 3}
   m_PrefabInstance: {fileID: 310081597995758165}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &810041
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af714d2e501c4b9d2f3e405162738495, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.PlayerMeleeAttack
+  range: 2.2
+  damage: 100
+  radius: 0.6
