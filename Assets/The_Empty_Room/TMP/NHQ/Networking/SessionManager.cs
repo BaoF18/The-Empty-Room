@@ -10,6 +10,18 @@ namespace TER.Services
     public class SessionManager : MonoBehaviour
     {
         public static int TargetSeed = 0;
+        public static int RunTotalKills;
+        public static float RunTotalTime;
+        public static int FloorIndex;
+
+        public static readonly string[] MapScenes = { "Level_0_Net", "Level_29_Net" };
+
+        public static bool IsFinalFloor => FloorIndex >= MapScenes.Length - 1;
+
+        public static string CurrentMapScene =>
+            MapScenes.Length == 0
+                ? string.Empty
+                : MapScenes[Mathf.Clamp(FloorIndex, 0, MapScenes.Length - 1)];
 
         public static SessionManager Instance { get; private set; }
 
@@ -34,6 +46,69 @@ namespace TER.Services
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+        }
+
+        bool sceneHooked;
+
+        private void Update()
+        {
+            TryHookSceneManager();
+        }
+
+        private void OnDestroy()
+        {
+            if (!sceneHooked || NetworkManager.Singleton == null || NetworkManager.Singleton.SceneManager == null)
+                return;
+
+            NetworkManager.Singleton.SceneManager.OnLoadEventCompleted -= HandleNetworkSceneLoaded;
+            sceneHooked = false;
+        }
+
+        public static void ResetRun()
+        {
+            RunTotalKills = 0;
+            RunTotalTime = 0f;
+            FloorIndex = 0;
+        }
+
+        public bool TryGetCurrentRoom(out string roomName, out string roomCode)
+        {
+            if (currentSession == null)
+            {
+                roomName = string.Empty;
+                roomCode = string.Empty;
+                return false;
+            }
+
+            roomName = currentSession.Name;
+            roomCode = currentSession.Code;
+            return true;
+        }
+
+        private void TryHookSceneManager()
+        {
+            if (sceneHooked || NetworkManager.Singleton == null || NetworkManager.Singleton.SceneManager == null)
+                return;
+
+            NetworkManager.Singleton.SceneManager.OnLoadEventCompleted += HandleNetworkSceneLoaded;
+            sceneHooked = true;
+        }
+
+        private void HandleNetworkSceneLoaded(
+            string sceneName,
+            UnityEngine.SceneManagement.LoadSceneMode loadSceneMode,
+            System.Collections.Generic.List<ulong> clientsCompleted,
+            System.Collections.Generic.List<ulong> clientsTimedOut)
+        {
+            if (sceneName != "Multiplayer")
+                return;
+
+            var list = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null)
+                    list[i].SetLobbyState(true);
+            }
         }
 
         // --- 1. TẠO PHÒNG ---
@@ -304,18 +379,16 @@ namespace TER.Services
                 return;
             }
 
-            // 1. Host tung xúc xắc chốt Seed
+            ResetRun();
+            TryHookSceneManager();
+
+            // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.
             TargetSeed = UnityEngine.Random.Range(10000, 99999);
 
-            Debug.Log($"[Host] Bắt đầu chốt Seed và Load Map lúc: {Time.timeAsDouble}s");
+            string selectedScene = CurrentMapScene;
+            Debug.Log($"[Host] Bắt đầu chuỗi map tại {selectedScene} | Seed: {TargetSeed}.");
 
-            // 2. Host tung xúc xắc chọn Scene Map (thêm bớt tên map vào mảng này tùy ý bác)
-            string[] mapScenes = { "Level_0_Net", "Level_29_Net" };
-            string selectedScene = mapScenes[UnityEngine.Random.Range(0, mapScenes.Length)];
-
-            Debug.Log($"[Host] Đã chốt Map: {selectedScene} | Seed: {TargetSeed}. Đang bế cả phòng sang...");
-
-            // 3. Sử dụng công cụ kéo Scene của Netcode (Tất cả Client sẽ bị màn hình đen và tự động đi theo Host)
+            // 2. Kéo cả phòng sang tầng đầu. Tầng kế do CombatFloorDirector load.
             NetworkManager.Singleton.SceneManager.LoadScene(selectedScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
     }

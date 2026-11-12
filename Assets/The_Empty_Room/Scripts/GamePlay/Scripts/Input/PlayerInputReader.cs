@@ -41,6 +41,7 @@ namespace TER.Player.Input
         public event Action OnDropPressed;        // Nhả đồ
         public event Action OnRadarTogglePressed; // Bật tắt Radar
         public event Action OnAttackPressed;      // Tấn công / Dùng đồ
+        public event Action OnUseItemPressed;     // Húp đồ
 
         public event Action OnMenuPressed;
 
@@ -191,6 +192,12 @@ namespace TER.Player.Input
             if (SceneManager.GetActiveScene().name == "Multiplayer") return;
             if (context.started) OnInteractPressed?.Invoke();
         }
+        public void OnUseItem(InputAction.CallbackContext context)
+        {
+            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (context.started) OnUseItemPressed?.Invoke();
+        }
+
 
         // Shared use-item input, including the NPC green cube command.
         public bool WasUseItemPressedThisFrame()

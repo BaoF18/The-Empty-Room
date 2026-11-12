@@ -2,7 +2,9 @@ using TER.Flags;
 using TER.Interaction;
 using TER.Player.Core;
 using TER.Player.Input;
+using TER.Player.Networking;
 using TER.Story;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -37,6 +39,12 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
 
             return prompt;
         }
+    }
+
+    public void SetUnlockFlag(string flag)
+    {
+        if (!string.IsNullOrEmpty(flag))
+            unlockFlag = flag;
     }
 
     public void BindMinigame(GameObject prefab, string flag)
@@ -155,19 +163,60 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         OpenMinigame(player != null ? player.gameObject : null);
     }
 
-    private void HandleUnlocked()
+    public void MarkOpened()
     {
         solved = true;
 
-        if (!string.IsNullOrEmpty(unlockFlag))
-        {
-            if (flags == null)
-                flags = FindFirstObjectByType<GameFlagStore>();
+        if (isMinigameOpen)
+            CloseMinigame();
+    }
 
-            flags?.Set(unlockFlag);
+    private void HandleUnlocked()
+    {
+        solved = true;
+        CloseMinigame();
+
+        if (string.IsNullOrEmpty(unlockFlag))
+            return;
+
+        if (TryNotifyChestOpened())
+            return;
+
+        if (flags == null)
+            flags = FindFirstObjectByType<GameFlagStore>();
+
+        flags?.Set(unlockFlag);
+    }
+
+    private bool TryNotifyChestOpened()
+    {
+        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            return false;
+
+        ChestNetworkSync sync = null;
+        if (flags != null)
+            sync = flags.GetComponent<ChestNetworkSync>();
+        if (sync == null && inputReader != null)
+            sync = inputReader.GetComponent<ChestNetworkSync>();
+
+        if (sync == null || !sync.IsSpawned || !sync.IsOwner)
+        {
+            ChestNetworkSync[] players = FindObjectsByType<ChestNetworkSync>(FindObjectsSortMode.None);
+            for (int i = 0; i < players.Length; i++)
+            {
+                if (players[i] != null && players[i].IsSpawned && players[i].IsOwner)
+                {
+                    sync = players[i];
+                    break;
+                }
+            }
         }
 
-        CloseMinigame();
+        if (sync == null || !sync.IsSpawned)
+            return false;
+
+        sync.NotifyChestOpened(unlockFlag, transform.position);
+        return true;
     }
 
     private void BindPlayer(GameObject player)

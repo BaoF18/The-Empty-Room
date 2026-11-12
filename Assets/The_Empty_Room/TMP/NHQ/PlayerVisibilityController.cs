@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using TER.Player.Core;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -19,6 +20,19 @@ namespace TER.Player.Visibility
         [Header("Trạng thái Game")]
         public bool isInLobby = false;
 
+        public static readonly List<PlayerVisibilityController> ActivePlayers = new List<PlayerVisibilityController>(4);
+
+        private void OnEnable()
+        {
+            if (!ActivePlayers.Contains(this))
+                ActivePlayers.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            ActivePlayers.Remove(this);
+        }
+
         private void Start()
         {
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
@@ -35,26 +49,32 @@ namespace TER.Player.Visibility
             ApplyVisibility();
 
             if (isInLobby)
-            {
-                int maxPlayers = 4;
-                int playerIndex = (int)(OwnerClientId % (ulong)maxPlayers);
-                float spacing = 2f;
-                float xPos = (playerIndex * spacing) - ((maxPlayers - 1) * spacing / 2f);
-
-                var cc = GetComponent<CharacterController>();
-                if (cc != null) cc.enabled = false;
-
-                transform.position = new Vector3(xPos, 0f, 0f);
-                transform.rotation = Quaternion.Euler(0, 180, 0);
-
-                if (cc != null) cc.enabled = true;
-            }
+                PlaceInLobbySlot();
         }
 
         public void SetLobbyState(bool inLobby)
         {
             isInLobby = inLobby;
+            if (inLobby)
+                PlaceInLobbySlot();
             ApplyVisibility();
+        }
+
+        void PlaceInLobbySlot()
+        {
+            int maxPlayers = 4;
+            ulong ownerId = IsSpawned ? OwnerClientId : 0;
+            int playerIndex = (int)(ownerId % (ulong)maxPlayers);
+            float spacing = 2f;
+            float xPos = (playerIndex * spacing) - ((maxPlayers - 1) * spacing / 2f);
+
+            var cc = GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+
+            transform.position = new Vector3(xPos, 0f, 0f);
+            transform.rotation = Quaternion.Euler(0, 180, 0);
+
+            if (cc != null) cc.enabled = true;
         }
 
         public void ApplyVisibility()
@@ -135,7 +155,7 @@ namespace TER.Player.Visibility
             // 4. XỬ LÝ CON TRỎ CHUỘT
             if (isLocal)
             {
-                if (isInLobby)
+                if (isInLobby || PlayerInteractionLock.IsBusy)
                 {
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;

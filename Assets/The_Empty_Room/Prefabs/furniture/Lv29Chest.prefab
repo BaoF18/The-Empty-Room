@@ -55,21 +55,61 @@ PrefabInstance:
       propertyPath: lootPickupPrefab
       value: 
       objectReference: {fileID: 2793782464490940052, guid: a07b94d4da9703544b6ebc700f59b287, type: 3}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[0].item
+      value: 
+      objectReference: {fileID: 11400000, guid: 7dd0b0e1e4a43a64d84e2cafdbb62f9e, type: 2}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[1].item
+      value: 
+      objectReference: {fileID: 11400000, guid: 829f002e376291d4aa9b367f1242e7ad, type: 2}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[2].item
+      value: 
+      objectReference: {fileID: 11400000, guid: 656108cd0d056954e89ea5eec23bc4d0, type: 2}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[0].prefab
+      value: 
+      objectReference: {fileID: 5459944666023427339, guid: a83c774a1e505c54ea2ac8838da6a495, type: 3}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[0].weight
+      value: 30
+      objectReference: {fileID: 0}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[1].prefab
+      value: 
+      objectReference: {fileID: 4727739142715224499, guid: 439826b1810c69e49a8bea3712a065c5, type: 3}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[1].weight
+      value: 30
+      objectReference: {fileID: 0}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[2].prefab
+      value: 
+      objectReference: {fileID: 7506509814359460131, guid: bb33f41c1ea98764dbb353c80bfa6464, type: 3}
+    - target: {fileID: 3458012356524937605, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
+      propertyPath: lootTable.Array.data[2].weight
+      value: 40
+      objectReference: {fileID: 0}
     - target: {fileID: 4911911819461225418, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
       propertyPath: m_Name
       value: Lv29Chest
       objectReference: {fileID: 0}
     - target: {fileID: 5719938123253100912, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 7.718387
+      value: 38.632656
       objectReference: {fileID: 0}
     - target: {fileID: 5719938123253100912, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.305
+      value: 0.663
       objectReference: {fileID: 0}
     - target: {fileID: 5719938123253100912, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 12.690387
+      value: 5.1136837
       objectReference: {fileID: 0}
     - target: {fileID: 5719938123253100912, guid: 563d95b32c53e4f438a4010ade007932, type: 3}
       propertyPath: m_LocalRotation.w

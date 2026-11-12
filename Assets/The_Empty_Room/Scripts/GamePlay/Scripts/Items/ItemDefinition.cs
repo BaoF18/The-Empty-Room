@@ -17,5 +17,17 @@ namespace TER.Items
         public Sprite Icon;
         public SubtitleSequenceDefinition PickupSubtitle;
 
+        /// <summary>
+        /// Base virtual method for item usage. 
+        /// Let the item itself decide how it affects the user (Polymorphism).
+        /// </summary>
+        /// <param name="user">The GameObject using this item (usually the Player).</param>
+        /// <returns>True if the item was successfully used, false otherwise.</returns>
+        public virtual bool Use(GameObject user)
+        {
+            // Base items like raw crafting materials or loot do nothing when clicked
+            Debug.Log($"[{DisplayName}] has no usable effect.");
+            return false;
+        }
     }
 }

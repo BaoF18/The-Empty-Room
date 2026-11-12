@@ -90,9 +90,10 @@ namespace TER.Generator
             yield return new WaitForSeconds(1.0f);
 
             // 4. QUÉT TẤT CẢ PLAYER TRONG PHÒNG (CẢ MÌNH LẪN ĐỒNG ĐỘI)
-            var allPlayers = FindObjectsByType<PlayerVisibilityController>(FindObjectsSortMode.None);
-            foreach (var playerVis in allPlayers)
+            var allPlayers = PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < allPlayers.Count; i++)
             {
+                var playerVis = allPlayers[i];
                 if (playerVis == null) continue;
 
                 // Đưa tất cả nhân vật vào điểm xuất phát của Map (xếp cạnh nhau quanh tọa độ 5, 0.1, 5)
@@ -110,7 +111,7 @@ namespace TER.Generator
                 playerVis.SetLobbyState(false);
             }
 
-            Debug.Log($"<color=green>[MapSyncManager] Đã kích hoạt và đồng bộ điểm xuất phát cho {allPlayers.Length} người chơi!</color>");
+            Debug.Log($"<color=green>[MapSyncManager] Đã kích hoạt và đồng bộ điểm xuất phát cho {allPlayers.Count} người chơi!</color>");
         }
     }
 }

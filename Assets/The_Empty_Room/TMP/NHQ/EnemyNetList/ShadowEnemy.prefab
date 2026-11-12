@@ -10201,6 +10201,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6306110205832048947}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 810031}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 810032}
   m_SourcePrefab: {fileID: 100100000, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
 --- !u!4 &349297122314873637 stripped
 Transform:
@@ -10224,7 +10230,7 @@ NavMeshAgent:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 940531387050853915}
-  m_Enabled: 1
+  m_Enabled: 0
   m_AgentTypeID: 0
   m_Radius: 0.5
   m_Speed: 3.5
@@ -10497,3 +10503,40 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -3321919801592875672, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
   m_PrefabInstance: {fileID: 129506534840908618}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &810031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 940531387050853915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
+  maxHealth: 100
+  OnHealthPercentChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnTakeDamage:
+    m_PersistentCalls:
+      m_Calls: []
+  OnHeal:
+    m_PersistentCalls:
+      m_Calls: []
+  OnDie:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &810032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 940531387050853915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e603c1d4f0b4a8c1e2d3f4051627384, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.EnemyDeathReporter
