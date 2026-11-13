@@ -127,6 +127,7 @@ GameObject:
   - component: {fileID: 3462910039947076022}
   - component: {fileID: 1752138065620839175}
   - component: {fileID: 6006948236161948692}
+  - component: {fileID: 5934064224895198116}
   m_Layer: 6
   m_Name: HealthFill
   m_TagString: Untagged
@@ -204,6 +205,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthBarUI
   healthFillImage: {fileID: 1752138065620839175}
+  enableStealthVisibility: 1
+  maxVisibilityDistance: 15
+  lookThreshold: 0.7
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 0
+--- !u!225 &5934064224895198116
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4496435856009497128}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &5656871641690674477
 GameObject:
   m_ObjectHideFlags: 0
@@ -504,6 +523,9 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   OnTakeDamage:
+    m_PersistentCalls:
+      m_Calls: []
+  OnHeal:
     m_PersistentCalls:
       m_Calls: []
   OnDie:

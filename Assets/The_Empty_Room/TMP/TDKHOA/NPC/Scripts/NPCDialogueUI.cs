@@ -22,6 +22,11 @@ namespace TER.TDKHOA.NPC
         [SerializeField] private NPCDialogueOptionDefinition exitOption;
         [SerializeField, Min(1f)] private float charactersPerSecond = 35f;
 
+        [Header("Option Buttons Layout")]
+        [SerializeField, Min(50f)] private float minButtonWidth = 150f;
+        [SerializeField, Min(0f)] private float maxButtonWidth = 500f;
+        [SerializeField, Min(0f)] private float horizontalPadding = 60f;
+
         public event Action<NPCDialogueChoice> ChoiceSelected;
         public event Action ExitRequested;
         public event Action Closed;
@@ -109,6 +114,8 @@ namespace TER.TDKHOA.NPC
             exitButton.gameObject.SetActive(true);
             exitButton.interactable = true;
 
+            AdjustOptionButtonsWidth();
+
             var story = node.Response.Story;
             dialogueText.text = story.Body;
             dialogueText.maxVisibleCharacters = 0;
@@ -138,6 +145,7 @@ namespace TER.TDKHOA.NPC
             dialogueText.maxVisibleCharacters = count;
             ready = true;
             optionsRoot.SetActive(true);
+            AdjustOptionButtonsWidth();
             typing = null;
         }
 
@@ -158,6 +166,79 @@ namespace TER.TDKHOA.NPC
              // if (IsOpen && ready)
             if (IsOpen)
                 ExitRequested?.Invoke();
+        }
+
+        private void AdjustOptionButtonsWidth()
+        {
+            if (optionsRoot == null)
+                return;
+
+            List<Button> activeList = new List<Button>();
+            for (int i = 0; i < displayedChoices.Count; i++)
+            {
+                if (i < optionButtons.Count && optionButtons[i] != null && optionButtons[i].gameObject.activeSelf)
+                {
+                    activeList.Add(optionButtons[i]);
+                }
+            }
+
+            if (exitButton != null && exitButton.gameObject.activeSelf)
+            {
+                activeList.Add(exitButton);
+            }
+
+            if (activeList.Count == 0)
+                return;
+
+            float calculatedMax = minButtonWidth;
+            foreach (Button btn in activeList)
+            {
+                TMP_Text tmp = btn.GetComponentInChildren<TMP_Text>(true);
+                if (tmp != null)
+                {
+                    tmp.ForceMeshUpdate();
+                    float textWidth = tmp.preferredWidth + horizontalPadding;
+                    if (textWidth > calculatedMax)
+                    {
+                        calculatedMax = textWidth;
+                    }
+                }
+            }
+
+            if (maxButtonWidth > 0f && calculatedMax > maxButtonWidth)
+            {
+                calculatedMax = maxButtonWidth;
+            }
+
+            foreach (Button btn in activeList)
+            {
+                Image img = btn.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.preserveAspect = false;
+                }
+
+                LayoutElement le = btn.GetComponent<LayoutElement>();
+                if (le != null)
+                {
+                    le.preferredWidth = calculatedMax;
+                    le.minWidth = minButtonWidth;
+                    le.flexibleWidth = 0;
+                }
+
+                RectTransform rt = btn.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.sizeDelta = new Vector2(calculatedMax, rt.sizeDelta.y > 0 ? rt.sizeDelta.y : 25f);
+                }
+            }
+
+            RectTransform rootRt = optionsRoot.GetComponent<RectTransform>();
+            if (rootRt != null)
+            {
+                rootRt.sizeDelta = new Vector2(calculatedMax, rootRt.sizeDelta.y);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(rootRt);
+            }
         }
 
         private void StopTypingAndVoice()
