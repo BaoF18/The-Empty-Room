@@ -24,6 +24,9 @@ namespace TER.EnemyAI.Networking
         [Tooltip("Để trống sẽ tự động lấy danh sách từ EnemySpawner gốc trên cùng GameObject")]
         [SerializeField] private List<EnemySpawnConfig> enemiesToSpawn = new List<EnemySpawnConfig>();
 
+        [Tooltip("Bật để tự động đẻ đúng 10 (Easy), 15 (Medium), 20 (Hard) con quái theo GDD")]
+        [SerializeField] private bool useGddDifficultyCount = true;
+
         private NavMeshSurface navMeshSurface;
         private bool hasSpawned = false;
 
@@ -75,6 +78,8 @@ namespace TER.EnemyAI.Networking
             // 2. Xây dựng mặt phẳng tìm đường NavMesh
             InitializeNavigation();
 
+            yield return new WaitForSeconds(1.0f);
+
             // 3. CHỈ MÁY CHỦ (HOST / SERVER) MỚI ĐƯỢC QUYỀN ĐẺ QUÁI LÊN MẠNG
             //    Đợi hết popup luật (phase Combat) rồi mới đẻ, để người chơi không bị đánh trong lúc đọc.
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
@@ -103,6 +108,9 @@ namespace TER.EnemyAI.Networking
         {
             get
             {
+                if (useGddDifficultyCount)
+                    return TER.Services.SessionManager.GetTargetEnemyCount();
+
                 int total = 0;
                 if (enemiesToSpawn == null)
                     return 0;
@@ -135,6 +143,52 @@ namespace TER.EnemyAI.Networking
                 Debug.LogWarning("[EnemySpawnerNetwork] Không tìm thấy ô sàn Walkable nào để spawn quái.");
                 return;
             }
+
+            if (useGddDifficultyCount)
+            {
+                List<GameObject> validPrefabs = new List<GameObject>();
+                foreach (var cfg in enemiesToSpawn)
+                {
+                    if (cfg.enemyPrefab != null)
+                        validPrefabs.Add(cfg.enemyPrefab);
+                }
+
+                if (validPrefabs.Count > 0)
+                {
+                    int targetCount = TER.Services.SessionManager.GetTargetEnemyCount();
+                    int spawned = 0;
+
+                    for (int i = 0; i < targetCount; i++)
+                    {
+                        if (validPositions.Count == 0) break;
+
+                        int randomIndex = Random.Range(0, validPositions.Count);
+                        Vector3 spawnPosition = validPositions[randomIndex];
+                        validPositions.RemoveAt(randomIndex);
+
+                        // Chia đều luân phiên giữa 3 loại quái (Shadow, Sensory, Static)
+                        GameObject prefabToSpawn = validPrefabs[i % validPrefabs.Count];
+                        GameObject enemyObj = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
+                        TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
+
+                        NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
+                        if (netObj == null)
+                        {
+                            Debug.LogError($"<color=red>[LỖI NGHIÊM TRỌNG] Quái {prefabToSpawn.name} CHƯA CÓ NetworkObject!</color>");
+                        }
+                        else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                        {
+                            netObj.Spawn(true);
+                        }
+                        spawned++;
+                    }
+
+                    Debug.Log($"<color=cyan>[EnemySpawnerNetwork] Đã spawn {spawned}/{targetCount} quái theo độ khó {TER.Services.SessionManager.SelectedDifficulty} (Hệ số x{TER.Services.SessionManager.GetDifficultyStatMultiplier():0.0})!</color>");
+                    return; // Đã đẻ xong theo chuẩn GDD, kết thúc hàm
+                }
+            }
+            // -------------------------------------------------------------------------
+
 
             foreach (var config in enemiesToSpawn)
             {
@@ -193,19 +247,31 @@ namespace TER.EnemyAI.Networking
                                     floor.FloorIndex * floorHeight,
                                     cell.CellY * cellSize + halfCell
                                 );
-
-                                // Tránh đẻ quái ngay sát đầu người chơi lúc mới vào map
-                                if (Vector3.Distance(cellPosition, mapSpawnCenter) >= minDistanceFromPlayers)
-                                {
-                                    positions.Add(cellPosition);
-                                }
+                                positions.Add(cellPosition);
                             }
                         }
                     }
                 }
             }
 
-            return positions;
+            // Lọc ra các vị trí an toàn (xa người chơi)
+            List<Vector3> safePositions = new List<Vector3>();
+            foreach (var pos in positions)
+            {
+                if (Vector3.Distance(pos, mapSpawnCenter) >= minDistanceFromPlayers)
+                {
+                    safePositions.Add(pos);
+                }
+            }
+
+            // Nếu map quá hẹp, không đủ chỗ an toàn, lấy luôn toàn bộ các ô sàn đi được để đẻ quái
+            if (safePositions.Count == 0)
+            {
+                Debug.LogWarning($"[EnemySpawnerNetwork] Map quá nhỏ, bỏ qua khoảng cách an toàn {minDistanceFromPlayers}m để ép đẻ quái.");
+                return positions;
+            }
+
+            return safePositions;
         }
     }
 }

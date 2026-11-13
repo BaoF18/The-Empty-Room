@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TER.EnemyAI.Base;
 using TER.Player.Core;
 using TER.Flashlight;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Events;
@@ -22,6 +23,8 @@ namespace TER.EnemyAI
         [Header("Shadow Diver Settings")]
         public float vanishRadius = 2.5f;
         public float reachRadius = 6f;
+        public float attackDamage = 12f;
+        [HideInInspector] public float difficultyMultiplier = 1f;
         public LayerMask lightLayer;
         public LayerMask obstacleLayer;
 
@@ -109,6 +112,12 @@ namespace TER.EnemyAI
             if (agent != null) defaultSpeed = agent.speed;
 
             DecideBehavior();
+        }
+
+        public override void SetGddSpeed(float speed)
+        {
+            base.SetGddSpeed(speed);
+            defaultSpeed = speed;
         }
 
         private void OnDisable()
@@ -328,7 +337,19 @@ namespace TER.EnemyAI
             if (reachParticles != null) reachParticles.Stop();
 
             if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
-            OnPlayerInstaKill?.Invoke();
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                if (NetworkManager.Singleton.IsServer && playerTransform != null)
+                {
+                    HealthComponent hc = playerTransform.GetComponentInParent<HealthComponent>();
+                    hc?.TakeDamage(attackDamage * difficultyMultiplier, gameObject);
+                }
+            }
+            else
+            {
+                OnPlayerInstaKill?.Invoke();
+            }
 
             ResetAgentState(originalSpeed, originalStoppingDist, playerMovement);
             VanishAndRelocate();
@@ -463,8 +484,16 @@ namespace TER.EnemyAI
                         CancelCinematicAttack();
                     }
 
-                    // Replace relocation with dynamic fleeing
-                    InitiateFleeSequence();
+                    // Trong chế độ Multiplayer (GDD 5.2): Shadow Diver biến mất khi bị rọi đèn pin
+                    if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                    {
+                        VanishAndRelocate();
+                    }
+                    else
+                    {
+                        // Replace relocation with dynamic fleeing
+                        InitiateFleeSequence();
+                    }
                 }
             }
         }

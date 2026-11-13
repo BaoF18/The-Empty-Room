@@ -232,7 +232,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.SensoryBorrowEnemy
   enemyID: 2
   enemyName: The_Sensory_Face
-  moveSpeed: 3.5
+  moveSpeed: 15
   acceleration: 8
   stoppingDistance: 1
   maxToleranceTime: 3
@@ -789,7 +789,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
-  maxHealth: 100
+  maxHealth: 200
   OnHealthPercentChanged:
     m_PersistentCalls:
       m_Calls: []

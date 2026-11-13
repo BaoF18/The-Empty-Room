@@ -1,23 +1,20 @@
-﻿using System.Collections;
+using System.Collections;
+using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TER.Items
 {
-    public interface IDamageable
-    {
-        void TakeDamage(float amount, Vector3 explosionOrigin);
-    }
-
     [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(AudioSource))]
-    public class ThrowableBomb : MonoBehaviour
+    public class ThrowableBomb : NetworkBehaviour
     {
         [Header("1. Thông số Nổ & Sát thương")]
         [Tooltip("Thời gian đếm ngược tính từ lúc chạm đất (giây)")]
         [SerializeField] private float countdownTime = 3.0f;
         [Tooltip("Bán kính vùng gây sát thương (mét)")]
         [SerializeField] private float damageRadius = 5.0f;
-        [Tooltip("Lượng sát thương gây ra")]
-        [SerializeField] private float explosionDamage = 100f;
+        [Tooltip("Lượng sát thương gây ra (Normal: 60, Large: 95, Super: 125)")]
+        [SerializeField] private float explosionDamage = 60f;
         [Tooltip("Lực đẩy vật lý khi nổ")]
         [SerializeField] private float explosionForce = 500f;
         [Tooltip("Các Layer sẽ nhận sát thương (Enemy, Player, Destructible...)")]
@@ -45,39 +42,79 @@ namespace TER.Items
         private AudioSource audioSource;
         private bool hasTouchedGround = false;
         private bool hasExploded = false;
+        private GameObject throwerObject;
 
         private void Awake()
         {
             rb = GetComponent<Rigidbody>();
             audioSource = GetComponent<AudioSource>();
 
-            // Bật Continuous để ném mạnh không bị xuyên tường/sàn
             rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-            audioSource.spatialBlend = 1.0f; // Âm thanh 3D theo vị trí
+            audioSource.spatialBlend = 1.0f;
 
             if (indicatorLight != null)
                 indicatorLight.enabled = false;
         }
 
+        public void SetThrower(GameObject thrower)
+        {
+            throwerObject = thrower;
+        }
+
+        public void ConfigureStats(float damage, float radius)
+        {
+            if (damage > 0f) explosionDamage = damage;
+            if (radius > 0f) damageRadius = radius;
+        }
+
         /// <summary>
-        /// Gọi hàm này từ script của Player khi người chơi bấm nút ném bom
+        /// Gọi hàm này khi ném bom (Server gọi qua Network hoặc local ở Single-player).
         /// </summary>
         public void Throw(Vector3 forwardDirection)
         {
+            ApplyThrowPhysics(forwardDirection);
+            if (IsSpawned && IsServer)
+            {
+                SyncThrowPhysicsClientRpc(transform.position, forwardDirection);
+            }
+        }
+
+        [ClientRpc]
+        private void SyncThrowPhysicsClientRpc(Vector3 startPos, Vector3 forwardDirection)
+        {
+            if (IsServer) return;
+            transform.position = startPos;
+            ApplyThrowPhysics(forwardDirection);
+        }
+
+        private void ApplyThrowPhysics(Vector3 forwardDirection)
+        {
+            if (rb == null) rb = GetComponent<Rigidbody>();
             rb.isKinematic = false;
             Vector3 forceToAdd = forwardDirection.normalized * throwForce + Vector3.up * upwardForce;
             rb.AddForce(forceToAdd, ForceMode.Impulse);
-
-            // Tạo độ xoáy để quả bom lăn tự nhiên khi tiếp đất
             rb.AddTorque(Random.insideUnitSphere * rollTorque, ForceMode.Impulse);
         }
 
         private void OnCollisionEnter(Collision collision)
         {
-            // Bỏ qua nếu đã kích hoạt, đã nổ, hoặc vừa va chạm ngay vào tay Player lúc ném
+            if (IsSpawned && !IsServer)
+                return;
+
             if (hasTouchedGround || hasExploded) return;
             if (collision.gameObject.CompareTag("Player")) return;
 
+            hasTouchedGround = true;
+            if (IsSpawned && IsServer)
+                StartCountdownClientRpc();
+
+            StartCoroutine(CountdownRoutine());
+        }
+
+        [ClientRpc]
+        private void StartCountdownClientRpc()
+        {
+            if (IsServer || hasTouchedGround) return;
             hasTouchedGround = true;
             StartCoroutine(CountdownRoutine());
         }
@@ -95,8 +132,6 @@ namespace TER.Items
                 if (elapsed >= nextBeepTime)
                 {
                     PlayBeepAndBlink(progress);
-
-                    // Rút ngắn khoảng cách giữa các tiếng bíp khi càng gần lúc nổ
                     float currentInterval = Mathf.Lerp(startBeepInterval, minBeepInterval, progress * progress);
                     nextBeepTime = elapsed + currentInterval;
                 }
@@ -104,14 +139,16 @@ namespace TER.Items
                 yield return null;
             }
 
-            Explode();
+            if (!IsSpawned || IsServer)
+            {
+                Explode();
+            }
         }
 
         private void PlayBeepAndBlink(float progress)
         {
             if (beepClip != null)
             {
-                // Tăng nhẹ cao độ (Pitch) từ 1.0 lên 1.6 để tạo cảm giác dồn dập
                 audioSource.pitch = Mathf.Lerp(1.0f, 1.6f, progress);
                 audioSource.PlayOneShot(beepClip);
             }
@@ -137,46 +174,73 @@ namespace TER.Items
 
             Vector3 bombPos = transform.position;
 
-            // 1. Sinh Prefab VFX vụ nổ 4 lớp
-            if (explosionVfxPrefab != null)
+            if (IsSpawned && IsServer)
             {
-                GameObject vfx = Instantiate(explosionVfxPrefab, bombPos, Quaternion.identity);
-                Destroy(vfx, vfxDestroyDelay);
+                SpawnExplosionEffectsClientRpc(bombPos);
+            }
+            else
+            {
+                SpawnExplosionEffectsLocal(bombPos);
             }
 
-            // 2. Phát âm thanh nổ tại vị trí quả bom (không bị mất tiếng khi bom tự hủy)
-            if (explosionClip != null)
-            {
-                AudioSource.PlayClipAtPoint(explosionClip, bombPos, 1.0f);
-            }
-
-            // 3. Quét hình cầu gây sát thương và đẩy vật lý
+            // Quét hình cầu gây sát thương (chỉ tính 1 lần cho mỗi HealthComponent để tránh multi-collider hit trùng)
             Collider[] hitColliders = Physics.OverlapSphere(bombPos, damageRadius, damageableLayers);
+            HashSet<HealthComponent> damagedTargets = new HashSet<HealthComponent>();
+
             foreach (Collider hit in hitColliders)
             {
-                // Gây sát thương qua Interface IDamageable
-                if (hit.TryGetComponent<IDamageable>(out IDamageable damageable))
+                HealthComponent hc = hit.GetComponentInParent<HealthComponent>();
+                if (hc != null && !damagedTargets.Contains(hc))
                 {
-                    damageable.TakeDamage(explosionDamage, bombPos);
+                    damagedTargets.Add(hc);
+                    hc.TakeDamage(explosionDamage, throwerObject != null ? throwerObject : gameObject);
                 }
-                else
+                else if (hc == null)
                 {
-                    // Dự phòng cho các script máu cũ dùng hàm TakeDamage(float)
-                    hit.SendMessage("TakeDamage", explosionDamage, SendMessageOptions.DontRequireReceiver);
+                    IDamageable dmgTarget = hit.GetComponentInParent<IDamageable>();
+                    dmgTarget?.TakeDamage(explosionDamage, throwerObject != null ? throwerObject : gameObject);
                 }
 
-                // Tác động lực hất văng lên các vật thể có Rigidbody xung quanh
                 if (hit.TryGetComponent<Rigidbody>(out Rigidbody targetRb))
                 {
                     targetRb.AddExplosionForce(explosionForce, bombPos, damageRadius, 1.0f, ForceMode.Impulse);
                 }
             }
 
-            // 4. Xóa quả bom khỏi màn chơi
-            Destroy(gameObject);
+            if (IsSpawned && IsServer)
+            {
+                NetworkObject netObj = GetComponent<NetworkObject>();
+                if (netObj != null && netObj.IsSpawned)
+                    netObj.Despawn(true);
+                else
+                    Destroy(gameObject);
+            }
+            else
+            {
+                Destroy(gameObject);
+            }
         }
 
-        // Vẽ vòng cầu màu đỏ trong Scene View để dễ căn chỉnh bán kính nổ
+        [ClientRpc]
+        private void SpawnExplosionEffectsClientRpc(Vector3 bombPos)
+        {
+            SpawnExplosionEffectsLocal(bombPos);
+        }
+
+        private void SpawnExplosionEffectsLocal(Vector3 bombPos)
+        {
+            if (explosionVfxPrefab != null)
+            {
+                GameObject vfx = Instantiate(explosionVfxPrefab, bombPos, Quaternion.identity);
+                Destroy(vfx, vfxDestroyDelay);
+            }
+
+            if (explosionClip != null)
+            {
+                AudioSource.PlayClipAtPoint(explosionClip, bombPos, 1.0f);
+            }
+        }
+
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(1f, 0.2f, 0.2f, 0.35f);

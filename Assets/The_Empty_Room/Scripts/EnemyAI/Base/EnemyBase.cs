@@ -22,6 +22,9 @@ namespace TER.EnemyAI.Base
         protected EnemyState previousState;
         protected float stateTime;
 
+        private float oilStunTimer;
+        public bool IsStunnedByOil => oilStunTimer > 0f;
+
         protected virtual void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
@@ -38,8 +41,52 @@ namespace TER.EnemyAI.Base
 
         protected virtual void Update()
         {
+            if (oilStunTimer > 0f)
+            {
+                oilStunTimer = Mathf.Max(0f, oilStunTimer - Time.deltaTime);
+                if (agent != null && agent.enabled && agent.isOnNavMesh)
+                {
+                    agent.isStopped = true;
+                    agent.velocity = Vector3.zero;
+                }
+
+                if (oilStunTimer <= 0f && agent != null && agent.enabled && agent.isOnNavMesh)
+                {
+                    agent.isStopped = false;
+                }
+                return;
+            }
+
+            if (TER.Combat.BaseSafeZone.TryGetSafeZoneAt(transform.position, out var safeZone))
+            {
+                if (agent != null && agent.enabled && agent.isOnNavMesh)
+                {
+                    Vector3 exitPoint = safeZone.GetNearestExitPoint(transform.position);
+                    agent.isStopped = false;
+                    agent.SetDestination(exitPoint);
+                }
+                return;
+            }
+
             stateTime += Time.deltaTime;
             HandleStateMachine();
+        }
+
+        public void ApplyOilSlip(float duration)
+        {
+            oilStunTimer = Mathf.Max(oilStunTimer, duration);
+            if (agent != null && agent.enabled && agent.isOnNavMesh)
+            {
+                agent.isStopped = true;
+                agent.velocity = Vector3.zero;
+            }
+        }
+
+        public virtual void SetGddSpeed(float speed)
+        {
+            moveSpeed = speed;
+            if (agent != null)
+                agent.speed = speed;
         }
 
         protected abstract void HandleStateMachine();

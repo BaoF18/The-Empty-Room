@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TER.Player.Core;
 using Unity.Netcode;
 using UnityEngine;
@@ -21,6 +21,20 @@ namespace TER.Player.Visibility
         public bool isInLobby = false;
 
         public static readonly List<PlayerVisibilityController> ActivePlayers = new List<PlayerVisibilityController>(4);
+
+        // Đồng bộ máu của Player qua mạng
+        private readonly NetworkVariable<float> netHealth = new NetworkVariable<float>(
+            100f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+        private HealthComponent healthComponent;
+
+        private void Awake()
+        {
+            healthComponent = GetComponent<HealthComponent>();
+        }
 
         private void OnEnable()
         {
@@ -46,17 +60,108 @@ namespace TER.Player.Visibility
             string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             isInLobby = (sceneName == "Home" || sceneName == "Multiplayer");
 
+            SetupHealthNetworkSync();
             ApplyVisibility();
 
             if (isInLobby)
                 PlaceInLobbySlot();
         }
 
+        public override void OnNetworkDespawn()
+        {
+            CleanupHealthNetworkSync();
+        }
+
+        private void SetupHealthNetworkSync()
+        {
+            if (healthComponent == null) return;
+
+            healthComponent.isNetworkControlled = true;
+            healthComponent.isServerAuthority = IsServer;
+
+            if (IsServer)
+            {
+                netHealth.Value = healthComponent.CurrentHealth;
+                healthComponent.OnServerHealthModified += HandleServerHealthModified;
+            }
+            else
+            {
+                healthComponent.ApplyNetworkHealth(netHealth.Value);
+                netHealth.OnValueChanged += HandleNetHealthChanged;
+                if (IsOwner)
+                {
+                    healthComponent.OnLocalHealRequested += HandleClientHealRequested;
+                }
+            }
+        }
+
+        private void CleanupHealthNetworkSync()
+        {
+            if (healthComponent != null)
+            {
+                healthComponent.OnServerHealthModified -= HandleServerHealthModified;
+                healthComponent.OnLocalHealRequested -= HandleClientHealRequested;
+                healthComponent.isNetworkControlled = false;
+                healthComponent.isServerAuthority = true;
+            }
+            netHealth.OnValueChanged -= HandleNetHealthChanged;
+        }
+
+        private void HandleServerHealthModified(float newHealth)
+        {
+            if (IsServer && IsSpawned)
+            {
+                netHealth.Value = newHealth;
+            }
+        }
+
+        private void HandleNetHealthChanged(float previousValue, float newValue)
+        {
+            if (!IsServer && healthComponent != null)
+            {
+                healthComponent.ApplyNetworkHealth(newValue);
+            }
+        }
+
+        private void HandleClientHealRequested(float healAmount)
+        {
+            if (IsOwner && !IsServer)
+            {
+                RequestHealServerRpc(healAmount);
+            }
+        }
+
+        [ServerRpc]
+        private void RequestHealServerRpc(float healAmount)
+        {
+            if (healthComponent != null)
+            {
+                healthComponent.Heal(healAmount);
+            }
+        }
+
         public void SetLobbyState(bool inLobby)
         {
             isInLobby = inLobby;
             if (inLobby)
+            {
                 PlaceInLobbySlot();
+                if (IsServer)
+                {
+                    var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+                    if (survival != null)
+                        survival.ResetSurvivalOnServer();
+                    else if (healthComponent != null)
+                        healthComponent.ResetHealth();
+                }
+
+                if (IsOwner)
+                {
+                    var spectator = GetComponent<TER.Player.Survival.PlayerSpectatorController>();
+                    if (spectator != null)
+                        spectator.ExitSpectatorMode();
+                }
+            }
             ApplyVisibility();
         }
 
@@ -88,19 +193,22 @@ namespace TER.Player.Visibility
             if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>(true);
             if (audioListener == null) audioListener = GetComponentInChildren<AudioListener>(true);
 
-            // 1. XỬ LÝ BODY MESH (Ở sảnh hiện hết; Vào trận thì ẩn đầu/thân của mình, hiện full người của đồng đội)
+            var survivalState = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            bool isDead = survivalState != null && survivalState.IsCompletelyDead;
+            bool isDowned = survivalState != null && survivalState.IsDowned;
+
+            // 1. XỬ LÝ BODY MESH
             foreach (Renderer part in bodyPartsToHide)
             {
                 if (part != null)
                 {
-                    if (isInLobby) part.enabled = true;
+                    if (isDead) part.enabled = false;
+                    else if (isInLobby) part.enabled = true;
                     else part.enabled = !isLocal;
                 }
             }
 
             // 2. XỬ LÝ CAMERA & AUDIO
-            // QUAN TRỌNG: Phải bật GameObject chứa Camera cho cả đồng đội (nhưng tắt Component Camera và AudioListener)
-            // để xương cánh tay (HeldItemController) và Đèn pin của đồng đội có thể xoay theo hướng nhìn!
             if (isInLobby)
             {
                 if (playerCamera != null)
@@ -110,35 +218,39 @@ namespace TER.Player.Visibility
                 }
                 if (audioListener != null) audioListener.enabled = false;
             }
-            else
+            else if (!isDead)
             {
+                bool spectated = TER.Player.Survival.PlayerSpectatorController.LocalSpectator != null &&
+                                 TER.Player.Survival.PlayerSpectatorController.LocalSpectator.IsSpectating &&
+                                 TER.Player.Survival.PlayerSpectatorController.LocalSpectator.CurrentTargetClientId == OwnerClientId;
+
                 if (playerCamera != null)
                 {
                     playerCamera.gameObject.SetActive(true);
-                    playerCamera.enabled = isLocal;
+                    playerCamera.enabled = isLocal || spectated;
                 }
-                if (audioListener != null) audioListener.enabled = isLocal;
+                if (audioListener != null) audioListener.enabled = isLocal || spectated;
             }
 
             // 3. XỬ LÝ SCRIPT ĐIỀU KHIỂN & CÁCH LY SCRIPT CÁ NHÂN
-            bool canControl = !isInLobby && isLocal;
+            bool canControl = !isInLobby && isLocal && !isDead;
 
             foreach (MonoBehaviour script in controlScripts)
             {
                 if (script != null) script.enabled = canControl;
             }
 
-            //ToggleComponent<TER.Player.Input.PlayerInputReader>(canControl);
             ToggleComponent<TER.Player.Core.PlayerMovementController>(canControl);
             ToggleComponent<TER.Player.Core.PlayerCameraController>(canControl);
             ToggleComponent<TER.Player.Animation.PlayerAnimationController>(canControl);
-            ToggleComponent<TER.Interaction.PlayerInteractor>(canControl);
+            ToggleComponent<TER.Interaction.PlayerInteractor>(canControl && !isDowned);
             ToggleComponent<TER.Interaction.InteractionPromptUI>(canControl);
             ToggleComponent<TER.Story.StoryInspectUI>(canControl);
             ToggleComponent<TER.Puzzles.PuzzleSession>(canControl);
             ToggleComponent<TER.TDKHOA.Items.InventoryToolbarUI>(canControl);
-            ToggleComponent<TER.TDKHOA.Items.ItemDropController>(canControl);
-            ToggleComponent<TER.PlayerSystems.SensoryDevice>(canControl);
+            ToggleComponent<TER.TDKHOA.Items.ItemDropController>(canControl && !isDowned);
+            ToggleComponent<TER.PlayerSystems.SensoryDevice>(canControl && !isDowned);
+            ToggleComponent<TER.Player.Systems.PlayerItemConsumer>(canControl && !isDowned);
 
             var flashlight = GetComponent<TER.Flashlight.FlashlightController>();
             if (flashlight != null) flashlight.SetRemoteMode(!isLocal);

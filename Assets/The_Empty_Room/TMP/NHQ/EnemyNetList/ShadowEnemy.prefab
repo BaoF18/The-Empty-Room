@@ -10259,7 +10259,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.ShadowDiverEnemy
   enemyID: SE194760
   enemyName: Shadow Diver
-  moveSpeed: 3.5
+  moveSpeed: 8
   acceleration: 8
   stoppingDistance: 1
   lightCheckInterval: 0.2
@@ -10515,7 +10515,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
-  maxHealth: 100
+  maxHealth: 150
   OnHealthPercentChanged:
     m_PersistentCalls:
       m_Calls: []

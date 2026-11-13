@@ -44,6 +44,10 @@ namespace TER.TDKHOA.Items
 
         private void HandleSlotKeyPressed(int index)
         {
+            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && survival.IsCompletelyDead)
+                return;
+
             if (SelectedSlot == index)
             {
                 SelectSlot(-1); 
@@ -106,16 +110,15 @@ namespace TER.TDKHOA.Items
         /// </summary>
         public void UseSelectedItem()
         {
+            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return;
+
             ItemDefinition itemToUse = SelectedItem;
             if (itemToUse == null) return;
 
-            // 1. Find player tag
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player == null)
-            {
-                Debug.LogError("[Inventory] Exception: No tag 'Player'.");
-                return;
-            }
+            // Dùng chính GameObject đang gắn Inventory thay vì FindGameObjectWithTag (tránh dùng nhầm lên Host trong Multiplayer)
+            GameObject player = this.gameObject;
 
             // 2. Use the item on the player
             bool wasUsed = itemToUse.Use(player);

@@ -108,7 +108,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StaticDistanceEnemy
   enemyID: 1
   enemyName: StaticInvinsibleEnemy
-  moveSpeed: 3.5
+  moveSpeed: 12
   acceleration: 8
   stoppingDistance: 1
   signalThresholdToEstimate: 1
@@ -120,7 +120,7 @@ MonoBehaviour:
   wanderTime: 6
   idleWaitTime: 4
   proximityAttackRadius: 3
-  attackDamage: 25
+  attackDamage: 16
   attackCooldown: 2
   enemyRenderer: {fileID: 1571488230354163735}
   originalMaterial:

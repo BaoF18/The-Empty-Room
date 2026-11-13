@@ -22,9 +22,20 @@ namespace TER.Player.Systems
             healthComponent = GetComponent<HealthComponent>();
         }
 
+        private void OnDisable()
+        {
+            if (isConsuming)
+            {
+                InterruptConsumption();
+            }
+        }
+
         public void ConsumeItem(RestorativeItemDefinition item)
         {
-            if (isConsuming || healthComponent.IsDead) return;
+            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive) return;
+
+            if (item == null || isConsuming || healthComponent == null || healthComponent.IsDead) return;
 
             if (item.useDuration <= 0f)
             {
@@ -43,18 +54,42 @@ namespace TER.Player.Systems
             isConsuming = true;
             onConsumeStart?.Invoke();
 
-            // Chờ đủ 3 giây
-            yield return new WaitForSeconds(item.useDuration);
+            // Chờ đủ thời gian sử dụng (ví dụ 3 giây)
+            float elapsed = 0f;
+            while (elapsed < item.useDuration)
+            {
+                var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+                if ((survival != null && !survival.IsAlive) || healthComponent == null || healthComponent.IsDead)
+                {
+                    isConsuming = false;
+                    onConsumeInterrupt?.Invoke();
+                    yield break;
+                }
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (healthComponent == null || healthComponent.IsDead)
+            {
+                isConsuming = false;
+                yield break;
+            }
 
             ApplyHeal(item.healAmount);
 
-            // [FIX] SAU KHI HỒI MÁU XONG, TỰ TAY XÓA ITEM KHỎI TÚI ĐỒ
+            // SAU KHI HỒI MÁU XONG, TỰ TAY XÓA ITEM KHỎI TÚI ĐỒ (cập nhật SelectedSlot chuẩn)
             if (item.ConsumedOnUse)
             {
-                var inventory = GetComponent<TER.Items.Inventory>();
-                if (inventory != null)
+                var tdkhoaInv = GetComponent<TER.TDKHOA.Items.Inventory>();
+                if (tdkhoaInv != null && tdkhoaInv.SelectedItem == item)
                 {
-                    inventory.Remove(item); // Xóa đích danh hộp Medkit này
+                    tdkhoaInv.RemoveSelectedItem(out _);
+                }
+                else
+                {
+                    var inventory = GetComponent<TER.Items.Inventory>();
+                    if (inventory != null)
+                        inventory.Remove(item);
                 }
             }
 

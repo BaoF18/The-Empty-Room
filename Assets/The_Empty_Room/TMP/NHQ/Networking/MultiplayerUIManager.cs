@@ -44,6 +44,12 @@ namespace TER.UI
         [SerializeField] private Button leaveRoom_Btn;
         [SerializeField] private TMP_Text insideRoomName_Text;
         [SerializeField] private TMP_Text insideRoomCode_Text;
+        [Tooltip("Tùy chọn: Text hiển thị lỗi ở Sảnh/Trong phòng (VD: Cần tối thiểu 2 người chơi)")]
+        [SerializeField] private TMP_Text errorNotification_Text;
+        [Tooltip("Tùy chọn: Text hiển thị số người trong phòng (VD: Người chơi: 2/4)")]
+        [SerializeField] private TMP_Text insideRoomPlayers_Text;
+
+        private Coroutine errorHideRoutine;
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
         private string currentJoinTarget = "";
@@ -119,6 +125,14 @@ namespace TER.UI
                 {
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;
+                }
+
+                if (insideRoomPlayers_Text != null && insideRoomPanel != null && insideRoomPanel.activeInHierarchy && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                {
+                    int count = NetworkManager.Singleton.IsServer
+                        ? NetworkManager.Singleton.ConnectedClientsIds.Count
+                        : TER.Player.Visibility.PlayerVisibilityController.ActivePlayers.Count;
+                    insideRoomPlayers_Text.text = $"Người chơi: {Mathf.Max(1, count)}/4 (Tối thiểu 2)";
                 }
             }
         }
@@ -289,6 +303,21 @@ namespace TER.UI
         private void HandleError(string errorMsg)
         {
             Debug.LogError($"[UI] Server báo lỗi: {errorMsg}");
+            if (errorNotification_Text != null)
+            {
+                errorNotification_Text.text = errorMsg;
+                errorNotification_Text.gameObject.SetActive(true);
+                if (errorHideRoutine != null) StopCoroutine(errorHideRoutine);
+                errorHideRoutine = StartCoroutine(HideErrorAfterDelay());
+            }
+        }
+
+        private System.Collections.IEnumerator HideErrorAfterDelay()
+        {
+            yield return new WaitForSeconds(3.5f);
+            if (errorNotification_Text != null)
+                errorNotification_Text.gameObject.SetActive(false);
+            errorHideRoutine = null;
         }
 
         private void SwitchPanel(GameObject activePanel)

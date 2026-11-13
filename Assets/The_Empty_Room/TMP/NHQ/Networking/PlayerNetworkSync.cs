@@ -1,4 +1,4 @@
-﻿using Unity.Collections;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using TER.Player.Core;
@@ -497,6 +497,68 @@ namespace TER.Player.Networking
             {
                 heldCtrl.PlayPickupAnimation();
             }
+        }
+
+        // ====================================================
+        // NÉM BOM & ĐỔ DẦU ĐỒNG BỘ MẠNG (GDD MỤC 5.5)
+        // ====================================================
+        [Rpc(SendTo.Server)]
+        public void RequestThrowBombServerRpc(FixedString64Bytes prefabName, Vector3 spawnPos, Vector3 forward, float damage, float radius)
+        {
+            GameObject prefab = FindRegisteredPrefabByName(prefabName.ToString());
+            if (prefab == null)
+            {
+                Debug.LogError($"[PlayerNetworkSync] Không tìm thấy Prefab Bom '{prefabName}' trong NetworkPrefabsList hoặc Resources!");
+                return;
+            }
+
+            GameObject obj = Instantiate(prefab, spawnPos, Quaternion.identity);
+            var bomb = obj.GetComponent<ThrowableBomb>();
+            if (bomb != null)
+            {
+                bomb.SetThrower(gameObject);
+                bomb.ConfigureStats(damage, radius);
+            }
+
+            var netObj = obj.GetComponent<NetworkObject>();
+            if (netObj != null)
+                netObj.Spawn(true);
+
+            bomb?.Throw(forward);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestSpawnOilServerRpc(FixedString64Bytes prefabName, Vector3 spawnPos, Quaternion rot)
+        {
+            GameObject prefab = FindRegisteredPrefabByName(prefabName.ToString());
+            if (prefab == null)
+            {
+                Debug.LogError($"[PlayerNetworkSync] Không tìm thấy Prefab Oil '{prefabName}' trong NetworkPrefabsList hoặc Resources!");
+                return;
+            }
+
+            GameObject obj = Instantiate(prefab, spawnPos, rot);
+            var netObj = obj.GetComponent<NetworkObject>();
+            if (netObj != null)
+                netObj.Spawn(true);
+        }
+
+        private static GameObject FindRegisteredPrefabByName(string prefabName)
+        {
+            if (string.IsNullOrEmpty(prefabName))
+                return null;
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.NetworkConfig?.Prefabs != null)
+            {
+                var list = NetworkManager.Singleton.NetworkConfig.Prefabs.Prefabs;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].Prefab != null && list[i].Prefab.name == prefabName)
+                        return list[i].Prefab;
+                }
+            }
+
+            return Resources.Load<GameObject>(prefabName);
         }
     }
 }

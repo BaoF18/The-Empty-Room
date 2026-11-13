@@ -254,6 +254,7 @@ GameObject:
   - component: {fileID: 3015711072411990885}
   - component: {fileID: 4703549435576247679}
   - component: {fileID: 7860049242833420528}
+  - component: {fileID: 397554832555862425}
   - component: {fileID: 3455855423809166254}
   - component: {fileID: 8796710140124693361}
   - component: {fileID: 8364033055106104184}
@@ -482,6 +483,33 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &397554832555862425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4678088215757964073}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 205903524
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
 --- !u!114 &3455855423809166254
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -494,6 +522,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a2b4b02c994b69488730c05a86a36c2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ThrowableBomb
+  ShowTopMostFoldoutHeaderGroup: 1
   countdownTime: 3
   damageRadius: 5
   explosionDamage: 100

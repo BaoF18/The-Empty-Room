@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -48,6 +48,11 @@ namespace TER.EnemyAI.Networking
         private readonly NetworkVariable<EnemySyncState> netState = new NetworkVariable<EnemySyncState>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        private readonly NetworkVariable<float> netEnemyHealth = new NetworkVariable<float>(
+            100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        private HealthComponent enemyHealth;
+
         [Header("Cấu hình Đồng bộ AAA")]
         [SerializeField] private float syncInterval = 0.05f; // 20Hz
         [SerializeField] private float remoteLerpSpeed = 15f;
@@ -92,6 +97,7 @@ namespace TER.EnemyAI.Networking
             shadowEnemy = GetComponent<ShadowDiverEnemy>();
             agent = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>();
+            enemyHealth = GetComponent<HealthComponent>();
 
             CacheReflectionInfos();
         }
@@ -132,6 +138,9 @@ namespace TER.EnemyAI.Networking
 
         public override void OnNetworkSpawn()
         {
+            if (enemyHealth == null)
+                enemyHealth = GetComponent<HealthComponent>();
+
             if (IsServer)
             {
                 // MÁY CHỦ: Bật NavMeshAgent và gắn vào NavMesh trước, rồi mới bật AI gốc
@@ -141,12 +150,30 @@ namespace TER.EnemyAI.Networking
                     agent.Warp(transform.position);
                 }
                 if (baseEnemy != null) baseEnemy.enabled = true;
+
+                if (enemyHealth != null)
+                {
+                    enemyHealth.isNetworkControlled = true;
+                    enemyHealth.isServerAuthority = true;
+                    netEnemyHealth.Value = enemyHealth.CurrentHealth;
+                    enemyHealth.OnServerHealthModified += HandleServerEnemyHealthModified;
+                }
             }
             else
             {
                 // MÁY KHÁCH (CLIENT): Tắt AI gốc và NavMeshAgent để đi theo sự điều khiển của Host
                 if (baseEnemy != null) baseEnemy.enabled = false;
                 if (agent != null) agent.enabled = false;
+
+                TER.Combat.EnemyDeathReporter.ApplyGddDifficultyStats(gameObject);
+                if (enemyHealth == null) enemyHealth = GetComponent<HealthComponent>();
+                if (enemyHealth != null)
+                {
+                    enemyHealth.isNetworkControlled = true;
+                    enemyHealth.isServerAuthority = false;
+                    enemyHealth.ApplyNetworkHealth(netEnemyHealth.Value);
+                    netEnemyHealth.OnValueChanged += HandleClientEnemyHealthChanged;
+                }
 
                 // Giữ đăng ký trong danh sách tĩnh để SensoryDevice (phím T) và đèn trên máy Client vẫn nhận diện được quái
                 if (sensoryEnemy != null && !SensoryBorrowEnemy.AllEnemies.Contains(sensoryEnemy))
@@ -165,12 +192,32 @@ namespace TER.EnemyAI.Networking
 
         public override void OnNetworkDespawn()
         {
-            if (!IsServer)
+            if (IsServer)
             {
+                if (enemyHealth != null)
+                    enemyHealth.OnServerHealthModified -= HandleServerEnemyHealthModified;
+            }
+            else
+            {
+                if (enemyHealth != null)
+                    enemyHealth.OnServerHealthModified -= HandleServerEnemyHealthModified;
+                netEnemyHealth.OnValueChanged -= HandleClientEnemyHealthChanged;
                 netState.OnValueChanged -= OnNetStateChanged;
                 if (sensoryEnemy != null) SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
                 if (shadowEnemy != null) ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
             }
+        }
+
+        private void HandleServerEnemyHealthModified(float currentHp)
+        {
+            if (IsServer && IsSpawned)
+                netEnemyHealth.Value = currentHp;
+        }
+
+        private void HandleClientEnemyHealthChanged(float prev, float current)
+        {
+            if (!IsServer && enemyHealth != null)
+                enemyHealth.ApplyNetworkHealth(current);
         }
 
         private void Update()
@@ -252,8 +299,10 @@ namespace TER.EnemyAI.Networking
             if (wasReachingOnServer) return;
 
             var allPlayers = PlayerVisibilityController.ActivePlayers;
-            Transform closestPlayer = null;
-            float closestDist = float.MaxValue;
+            Transform closestAlivePlayer = null;
+            float closestAliveDist = float.MaxValue;
+            Transform closestDownedPlayer = null;
+            float closestDownedDist = float.MaxValue;
 
             Transform activeRadarPlayer = null;
             float closestRadarDist = float.MaxValue;
@@ -263,21 +312,39 @@ namespace TER.EnemyAI.Networking
                 var p = allPlayers[i];
                 if (p == null || p.isInLobby || !p.gameObject.activeInHierarchy) continue;
 
+                var survival = p.GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+                if (survival != null && survival.IsCompletelyDead) continue;
+
+                // Bỏ qua người chơi đang đứng trong khu vực Base an toàn tuyệt đối (GDD Mục 2)
+                if (TER.Combat.BaseSafeZone.IsPositionSafe(p.transform.position)) continue;
+
                 float d = Vector3.Distance(transform.position, p.transform.position);
-                if (d < closestDist)
+                bool isDowned = survival != null && survival.IsDowned;
+
+                if (!isDowned)
                 {
-                    closestDist = d;
-                    closestPlayer = p.transform;
+                    if (d < closestAliveDist)
+                    {
+                        closestAliveDist = d;
+                        closestAlivePlayer = p.transform;
+                    }
+                }
+                else if (d < closestDownedDist)
+                {
+                    closestDownedDist = d;
+                    closestDownedPlayer = p.transform;
                 }
 
                 // Kiểm tra xem người chơi này có đang bật Radar không
                 var radar = p.GetComponent<RadarSystem>();
-                if (radar != null && radar.IsRadarActive && d < closestRadarDist)
+                if (!isDowned && radar != null && radar.IsRadarActive && d < closestRadarDist)
                 {
                     closestRadarDist = d;
                     activeRadarPlayer = p.transform;
                 }
             }
+
+            Transform closestPlayer = closestAlivePlayer != null ? closestAlivePlayer : closestDownedPlayer;
 
             // Nếu là StaticDistanceEnemy và có người đang bật Radar -> Ưu tiên bắt sóng người đó!
             if (staticEnemy != null && f_staticReceivingSignal != null && f_staticSignalOrigin != null)

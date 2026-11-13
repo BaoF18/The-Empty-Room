@@ -2,6 +2,7 @@ using System;
 using TER.EnemyAI.Base;
 using TER.Interaction;
 using TER.Items;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -25,8 +26,9 @@ namespace TER.EnemyAI
 
         [Header("Proximity Attack & Combat")]
         public float proximityAttackRadius = 1.5f;
-        public int attackDamage = 25;
+        public int attackDamage = 16;
         public float attackCooldown = 2.0f;
+        [HideInInspector] public float difficultyMultiplier = 1f;
 
         [Header("Visuals & Animation")]
         [Tooltip("The MeshRenderer of the enemy to toggle visibility.")]
@@ -316,10 +318,18 @@ namespace TER.EnemyAI
 
             if (animator != null) animator.SetTrigger("Attack");
 
-            var playerHealth = playerTransform.GetComponent<Collider>();
+            if (NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.IsListening &&
+                !NetworkManager.Singleton.IsServer)
+                return;
+
+            if (playerTransform == null)
+                return;
+
+            HealthComponent playerHealth = playerTransform.GetComponentInParent<HealthComponent>();
             if (playerHealth != null)
             {
-                playerHealth.SendMessage("TakeDamage", attackDamage, SendMessageOptions.DontRequireReceiver);
+                playerHealth.TakeDamage(attackDamage * difficultyMultiplier, gameObject);
             }
         }
 
