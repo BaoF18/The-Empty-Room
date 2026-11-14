@@ -41,15 +41,30 @@ namespace TER.EnemyAI
         private bool isSuperChasing = false;
         private Camera mainCam;
         private float stareGraceTimer = 0f;
+        [Header("AoE Damage Settings")]
+        [Tooltip("Time interval (in seconds) between each damage tick.")]
+        public float aoeDamageTickRate = 1.0f;
+        private float nextAoEDamageTime = 0f;
+        private DamageDealer damageDealer;
 
         protected override void Awake()
         {
             base.Awake();
             mainCam = Camera.main;
+            damageDealer = GetComponent<DamageDealer>();
         }
 
-        private void OnEnable() => AllEnemies.Add(this);
-        private void OnDisable() => AllEnemies.Remove(this);
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            AllEnemies.Add(this);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            AllEnemies.Remove(this);
+        }
 
         protected override void HandleStateMachine()
         {
@@ -191,6 +206,56 @@ namespace TER.EnemyAI
                 musicSource.volume = 1f;
                 musicSource.Play();
             }
+        }
+        /// <summary>
+        /// Handles continuous Area of Effect (AoE) damage using the standard OOP DamageDealer pipeline.
+        /// Requires a SphereCollider with 'Is Trigger' enabled on the enemy.
+        /// </summary>
+        private void OnTriggerStay(Collider other)
+        {
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+
+            // Enforce damage tick rate (cooldown)
+            if (Time.time >= nextAoEDamageTime)
+            {
+                if (other.transform.root == playerTransform)
+                {
+                    if (damageDealer != null)
+                    {
+                        // Delegate the actual damage calculation and execution to the OOP DamageDealer
+                        damageDealer.DealDamageTo(other.gameObject);
+                        Debug.Log("[SensoryBorrowEnemy] AoE Aura ticked via DamageDealer!");
+                    }
+
+                    nextAoEDamageTime = Time.time + aoeDamageTickRate;
+                }
+            }
+        }
+        /// <summary>
+        /// Override the method base to turn off the sounds and doing damage
+        /// Ensure that the scream and music sources are stopped when the enemy is disabled or destroyed.
+        /// </summary>
+        protected override void HandleDeath()
+        {
+            base.HandleDeath();
+
+            // Stop any couroutines running in the background
+            StopAllCoroutines();
+
+            if (buildUpSource != null) buildUpSource.Stop();
+            if (screamSource != null) screamSource.Stop();
+            if (musicSource != null) musicSource.Stop();
+
+            // Release the camera sensory
+            isObservedByDevice = false;
+            currentAnger = 0f;
+            if (isSuperChasing)
+            {
+                isSuperChasing = false;
+                OnSuperChaseTriggered?.Invoke(false);
+            }
+
+            Debug.Log("[SensoryBorrowEnemy] Died. All activations muted.");
         }
     }
 }

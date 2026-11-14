@@ -205,8 +205,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthBarUI
   healthFillImage: {fileID: 1752138065620839175}
+  rootCanvasGroup: {fileID: 6456322354941841842}
   enableStealthVisibility: 1
-  maxVisibilityDistance: 15
+  maxVisibilityDistance: 5
   lookThreshold: 0.7
   obstacleLayers:
     serializedVersion: 2
@@ -234,6 +235,7 @@ GameObject:
   - component: {fileID: 5030840259345796852}
   - component: {fileID: 8303047588028966909}
   - component: {fileID: 8730507826305393315}
+  - component: {fileID: 6456322354941841842}
   m_Layer: 6
   m_Name: HealthBackground
   m_TagString: Untagged
@@ -299,6 +301,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!225 &6456322354941841842
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5656871641690674477}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &6675329951467434226
 GameObject:
   m_ObjectHideFlags: 0
@@ -312,7 +326,6 @@ GameObject:
   - component: {fileID: 5959806397180590270}
   - component: {fileID: 4286145860716203999}
   - component: {fileID: 465592580977091513}
-  - component: {fileID: -8339231567178001088}
   - component: {fileID: 4523795468634807873}
   - component: {fileID: 1487209920740795428}
   - component: {fileID: 7322850407619614267}
@@ -429,28 +442,6 @@ MonoBehaviour:
   - {fileID: 2100000, guid: bf25d7f26015ff744ab75f5c7fd39e50, type: 2}
   voiceClip: {fileID: 8300000, guid: 537dd96a1d28ca146bcf47bb91b591e5, type: 3}
   musicClip: {fileID: 8300000, guid: 67d7a824f7c1ad94d9ce4510b0d87666, type: 3}
---- !u!95 &-8339231567178001088
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6675329951467434226}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: d143b4350a2289b4eaf41805e4d4784f, type: 2}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
 --- !u!114 &4523795468634807873
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -463,7 +454,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1528072441
+  GlobalObjectIdHash: 1913070828
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -591,12 +582,26 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
       objectReference: {fileID: 2100000, guid: bf25d7f26015ff744ab75f5c7fd39e50, type: 2}
+    - target: {fileID: 5811486473241233115, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: d143b4350a2289b4eaf41805e4d4784f, type: 2}
+    - target: {fileID: 5811486473241233115, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 469486802003095456, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
     - {fileID: 7272451040105990667, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 9168226523819292918, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2519839853608133307}
+    - targetCorrespondingSourceObject: {fileID: 9168226523819292918, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2887076300474799113}
   m_SourcePrefab: {fileID: 100100000, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
 --- !u!4 &144497582554951602 stripped
 Transform:
@@ -608,3 +613,46 @@ SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 1263531333604698884, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
   m_PrefabInstance: {fileID: 308491306779472659}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &8897967478323465189 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 9168226523819292918, guid: b00d949c80575844698142e4ba13b6a3, type: 3}
+  m_PrefabInstance: {fileID: 308491306779472659}
+  m_PrefabAsset: {fileID: 0}
+--- !u!135 &2519839853608133307
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8897967478323465189}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 0.35
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2887076300474799113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8897967478323465189}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
+  damageAmount: 20
+  weaponData: {fileID: 0}
+  onDamageDealt:
+    m_PersistentCalls:
+      m_Calls: []

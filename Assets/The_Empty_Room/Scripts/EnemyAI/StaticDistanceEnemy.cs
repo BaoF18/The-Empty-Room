@@ -26,12 +26,16 @@ namespace TER.EnemyAI
         [Header("Proximity Attack & Combat")]
         public float proximityAttackRadius = 1.5f;
         public int attackDamage = 25;
+        // [FIX] Cooldown should generally be longer than the attack animation duration
         public float attackCooldown = 2.0f;
 
         [Header("Visuals & Animation")]
         [Tooltip("The MeshRenderer of the enemy to toggle visibility.")]
         public SkinnedMeshRenderer enemyRenderer;
+
+        [Tooltip("The Animator component attached to the visual model.")]
         private Animator animator;
+
         public Material[] originalMaterial;
         public Material[] transparentMaterial;
 
@@ -53,6 +57,9 @@ namespace TER.EnemyAI
         private Vector3 estimatedPlayerPosition;
         private float lastAttackTime = -99f;
 
+        // [FIX] Flag to lock state transitions while an attack is actively executing
+        private bool isCurrentlyAttacking = false;
+
         protected override void Awake()
         {
             base.Awake();
@@ -61,14 +68,15 @@ namespace TER.EnemyAI
 
         private void OnEnable()
         {
+            base.OnEnable();
             RadarSystem.OnRadarSignalBroadcast += HandleIncomingSignal;
         }
 
         private void OnDisable()
         {
+            base.OnDisable();
             RadarSystem.OnRadarSignalBroadcast -= HandleIncomingSignal;
 
-            // Failsafe: Remove audio contribution if disabled
             if (isContributingToAudio)
             {
                 activeAttackers--;
@@ -81,7 +89,6 @@ namespace TER.EnemyAI
         {
             base.ChangeState(newState);
 
-            // Trigger global 2D audio strictly on attack state changes
             if (newState == EnemyState.Attacking)
             {
                 if (!isContributingToAudio)
@@ -146,6 +153,24 @@ namespace TER.EnemyAI
 
         protected override void HandleStateMachine()
         {
+            // [FIX] Prevent state changes if locked in an attack animation
+            if (isCurrentlyAttacking)
+            {
+                // Force rotation towards player even while locked in attack state
+                if (playerTransform != null)
+                {
+                    Vector3 directionToPlayer = (playerTransform.position - transform.position).normalized;
+                    directionToPlayer.y = 0;
+                    if (directionToPlayer != Vector3.zero)
+                    {
+                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(directionToPlayer), Time.deltaTime * 10f);
+                    }
+                }
+                UpdateVisuals();
+                UpdateLocomotionAnimation();
+                return;
+            }
+
             CheckProximityAttack();
 
             if (currentState != EnemyState.Attacking)
@@ -154,6 +179,7 @@ namespace TER.EnemyAI
             }
 
             UpdateVisuals();
+            UpdateLocomotionAnimation();
 
             switch (currentState)
             {
@@ -181,13 +207,15 @@ namespace TER.EnemyAI
 
             float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
 
+            // [FIX] Add a small hysteresis (buffer) to prevent rapid toggling between Attack and Search
             if (distanceToPlayer <= proximityAttackRadius)
             {
                 estimatedPlayerPosition = playerTransform.position;
                 ChangeState(EnemyState.Attacking);
             }
-            else if (currentState == EnemyState.Attacking && distanceToPlayer > proximityAttackRadius)
+            else if (currentState == EnemyState.Attacking && distanceToPlayer > proximityAttackRadius + 0.5f)
             {
+                // The +0.5f buffer ensures the enemy doesn't instantly cancel the attack if the player moves 0.1m away
                 estimatedPlayerPosition = playerTransform.position;
                 ChangeState(EnemyState.Searching);
             }
@@ -224,7 +252,6 @@ namespace TER.EnemyAI
 
         private void ProcessIdleState()
         {
-            // Wander logic while idle
             wanderTimer -= Time.deltaTime;
             if (wanderTimer <= 0)
             {
@@ -243,17 +270,12 @@ namespace TER.EnemyAI
                 }
                 else if (agent.isOnNavMesh) agent.isStopped = true;
             }
-
-            // Sync animation with movement
-            if (agent.isStopped || agent.velocity.sqrMagnitude < 0.1f) UpdateAnimation(0f);
-            else UpdateAnimation(0.5f); // Walking speed
         }
 
         private void ProcessEstimatingState()
         {
             agent.isStopped = true;
             UpdateEstimatedPosition();
-            UpdateAnimation(0f);
         }
 
         private void ProcessApproachingState()
@@ -261,13 +283,11 @@ namespace TER.EnemyAI
             agent.isStopped = false;
             UpdateEstimatedPosition();
             agent.SetDestination(estimatedPlayerPosition);
-            UpdateAnimation(1f);
         }
 
         private void ProcessSearchingState()
         {
             agent.isStopped = false;
-            UpdateAnimation(0.5f);
 
             if (stateTime == 0f || agent.remainingDistance <= agent.stoppingDistance)
             {
@@ -285,13 +305,8 @@ namespace TER.EnemyAI
 
         private void ProcessAttackingState()
         {
-            agent.isStopped = false;
-            UpdateAnimation(1f);
-
             if (playerTransform != null)
             {
-                agent.SetDestination(playerTransform.position);
-
                 Vector3 directionToPlayer = (playerTransform.position - transform.position).normalized;
                 directionToPlayer.y = 0;
 
@@ -300,12 +315,19 @@ namespace TER.EnemyAI
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(directionToPlayer), Time.deltaTime * 10f);
                 }
 
+                // [FIX] Enforce cooldown. The logic only allows triggering if enough time has passed.
                 if (Time.time >= lastAttackTime + attackCooldown)
                 {
-                    if (Vector3.Distance(transform.position, playerTransform.position) <= agent.stoppingDistance + 0.5f)
+                    if (Vector3.Distance(transform.position, playerTransform.position) <= proximityAttackRadius)
                     {
                         PerformAttack();
                     }
+                }
+                else
+                {
+                    // Keep pursuing player if on cooldown but still in attack range
+                    agent.isStopped = false;
+                    agent.SetDestination(playerTransform.position);
                 }
             }
         }
@@ -314,13 +336,56 @@ namespace TER.EnemyAI
         {
             lastAttackTime = Time.time;
 
-            if (animator != null) animator.SetTrigger("Attack");
+            // [FIX] Halt movement entirely and lock state changes while attacking
+            agent.isStopped = true;
+            isCurrentlyAttacking = true;
 
-            var playerHealth = playerTransform.GetComponent<Collider>();
-            if (playerHealth != null)
+            if (animator != null)
             {
-                playerHealth.SendMessage("TakeDamage", attackDamage, SendMessageOptions.DontRequireReceiver);
+                animator.SetTrigger("Attack");
+                Debug.Log($"[StaticDistanceEnemy] Triggered Attack Animation");
             }
+
+            // [FIX] Failsafe: Unlock the attack state after a reasonable duration
+            // This prevents soft-locks if the Animator fails to exit the attack state.
+            // Ideally, this is unlocked via an Animation Event at the end of the swing.
+            Invoke(nameof(UnlockAttackState), 1.5f);
+        }
+
+        /// <summary>
+        /// Called strictly via Animation Event when the physical strike hits the apex.
+        /// Ensure the DamageDealer component is attached to this enemy or its hand.
+        /// </summary>
+        public void TriggerAttackImpact()
+        {
+            if (currentState == EnemyState.Stun || currentState == EnemyState.Dead) return;
+
+            if (playerTransform != null)
+            {
+                float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
+
+                // [FIX] Slightly larger tolerance to ensure the hit registers even if the player steps back minimally
+                if (distanceToPlayer <= proximityAttackRadius + 0.8f)
+                {
+                    var damageDealer = GetComponentInChildren<DamageDealer>();
+                    if (damageDealer != null)
+                    {
+                        damageDealer.DealDamageTo(playerTransform.gameObject);
+                        Debug.Log("[StaticDistanceEnemy] Strike landed! Damage dealt.");
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[StaticDistanceEnemy] Missing DamageDealer component!");
+                    }
+                }
+            }
+        }
+
+        // --- NEW METHOD: Unlocks the AI when the attack is finished ---
+        private void UnlockAttackState()
+        {
+            isCurrentlyAttacking = false;
+            // The agent will naturally resume chasing in the next HandleStateMachine loop
         }
 
         private void UpdateEstimatedPosition()
@@ -332,11 +397,12 @@ namespace TER.EnemyAI
             estimatedPlayerPosition = signalOrigin + noise;
         }
 
-        private void UpdateAnimation(float speed)
+        private void UpdateLocomotionAnimation()
         {
             if (animator != null)
             {
-                animator.SetFloat("Speed", speed, 0.1f, Time.deltaTime);
+                float currentSpeed = agent.velocity.magnitude;
+                animator.SetFloat("Speed", currentSpeed, 0.1f, Time.deltaTime);
             }
         }
 

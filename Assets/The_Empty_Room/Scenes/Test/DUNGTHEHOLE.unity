@@ -4504,14 +4504,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 2936512920313876613, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: lookThreshold
-      value: 0.7
-      objectReference: {fileID: 0}
-    - target: {fileID: 2936512920313876613, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: obstacleLayers.m_Bits
-      value: 1
-      objectReference: {fileID: 0}
+    - target: {fileID: -2681739903188469059, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: glitchVolume
+      value: 
+      objectReference: {fileID: 297975861}
     - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_LocalPosition.x
       value: 24.78833
@@ -4552,6 +4548,50 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4593950726447886030, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: m_Name
+      value: CameraDamageShaker
+      objectReference: {fileID: 0}
+    - target: {fileID: 4753600261911009529, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: maxHealth
+      value: 10000
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_Mode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_Target
+      value: 
+      objectReference: {fileID: 745388545}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
+      value: PlayDamageShake
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_TargetAssemblyTypeName
+      value: TER.PlayerSystems.CameraShakeController, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_ObjectArgumentAssemblyTypeName
+      value: UnityEngine.Object, UnityEngine
+      objectReference: {fileID: 0}
+    - target: {fileID: 6996131738350352255, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: blindnessVolume
+      value: 
+      objectReference: {fileID: 641471227}
     - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -4564,11 +4604,23 @@ PrefabInstance:
       propertyPath: m_Name
       value: PlayerSpawn
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 2647368216172262655, guid: d39a53abf775d79428a41493199bb920, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d39a53abf775d79428a41493199bb920, type: 3}
+--- !u!114 &745388545 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4923647084762639413, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 745388544}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50cf9deea716c104b9c17fb27958206a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.PlayerSystems.CameraShakeController
 --- !u!1 &754060008
 GameObject:
   m_ObjectHideFlags: 0
@@ -8863,6 +8915,26 @@ PrefabInstance:
     - target: {fileID: 3968672857861908896, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_IsActive
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: startDelay
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: enemies.Array.data[0].weight
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: enemies.Array.data[0].maxAliveOfThisType
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: enemies.Array.data[2].maxAliveOfThisType
+      value: 2
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
