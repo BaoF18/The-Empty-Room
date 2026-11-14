@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 3544716584027851202}
   - component: {fileID: 9197759283695074795}
   - component: {fileID: 675304210698044906}
+  - component: {fileID: 5847362910473826150}
   m_Layer: 0
   m_Name: EnemyManager
   m_TagString: Untagged
@@ -90,3 +91,44 @@ MonoBehaviour:
   - enemyName: Shadow Diver Guy
     enemyPrefab: {fileID: 940531387050853915, guid: 07bba44fa226dc8488adef5a90502af4, type: 3}
     spawnCount: 5
+--- !u!114 &5847362910473826150
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3968672857861908896}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7c3e91b4d6f48e2b1c0d5a9e8f70411, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StoryEnemyDirector
+  replaceLegacySpawner: 1
+  worldGenerator: {fileID: 0}
+  maxAliveOnFloor: 7
+  maxAliveInWorld: 0
+  startDelay: 3
+  windowDuration: 20
+  spawnInterval: 4
+  cooldownDuration: 15
+  pollInterval: 0.25
+  minDistance: 12
+  clearRadius: 2
+  navSampleRadius: 2
+  navGraceTime: 1
+  floorHeight: 5
+  teleportDistance: 8
+  tieSlack: 0.5
+  enemies:
+  - enemyName: Static Distant Guy
+    prefab: {fileID: 6675329951467434226, guid: 9a4e8c1cc06141e4e8499abfb060f7ae, type: 3}
+    weight: 1
+    maxAliveOfThisType: 1
+  - enemyName: Sensory Guy
+    prefab: {fileID: 2783604117114385829, guid: 0cbe4aa6f36ec334c8de787a0c13d1cc, type: 3}
+    weight: 1
+    maxAliveOfThisType: 1
+  - enemyName: Shadow Diver Guy
+    prefab: {fileID: 940531387050853915, guid: 07bba44fa226dc8488adef5a90502af4, type: 3}
+    weight: 5
+    maxAliveOfThisType: 5

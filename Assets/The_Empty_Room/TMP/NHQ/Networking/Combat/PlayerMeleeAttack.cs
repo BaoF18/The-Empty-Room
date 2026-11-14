@@ -19,6 +19,22 @@ namespace TER.Combat
         float nextLocalAttackTime;
         float nextServerAttackTime;
 
+        void Start()
+        {
+            if (IsNetworkSession())
+                return;
+
+            BindInput();
+        }
+
+        void OnDestroy()
+        {
+            if (IsNetworkSession())
+                return;
+
+            UnbindInput();
+        }
+
         public override void OnNetworkSpawn()
         {
             if (!IsOwner)
@@ -27,20 +43,23 @@ namespace TER.Combat
                 return;
             }
 
-            inputReader = GetComponent<PlayerInputReader>();
-            if (inputReader != null)
-                inputReader.OnAttackPressed += HandleAttack;
+            BindInput();
         }
 
         public override void OnNetworkDespawn()
         {
-            if (inputReader != null)
-                inputReader.OnAttackPressed -= HandleAttack;
+            UnbindInput();
         }
 
         void HandleAttack()
         {
-            if (!IsOwner || PlayerInteractionLock.IsBusy)
+            if (IsNetworkSession())
+            {
+                if (!IsSpawned || !IsOwner)
+                    return;
+            }
+
+            if (PlayerInteractionLock.IsBusy)
                 return;
 
             if (Time.unscaledTime < nextLocalAttackTime)
@@ -55,7 +74,34 @@ namespace TER.Combat
                 ? view.transform.forward
                 : transform.forward;
 
-            AttackServerRpc(origin, direction);
+            if (IsNetworkSession())
+                AttackServerRpc(origin, direction);
+            else
+                DamageAlongRay(origin, direction, transform, gameObject, false);
+        }
+
+        void BindInput()
+        {
+            if (inputReader == null)
+                inputReader = GetComponent<PlayerInputReader>();
+            if (inputReader == null)
+                return;
+
+            inputReader.OnAttackPressed -= HandleAttack;
+            inputReader.OnAttackPressed += HandleAttack;
+        }
+
+        void UnbindInput()
+        {
+            if (inputReader == null)
+                return;
+
+            inputReader.OnAttackPressed -= HandleAttack;
+        }
+
+        bool IsNetworkSession()
+        {
+            return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
         }
 
         [ServerRpc]
@@ -81,6 +127,16 @@ namespace TER.Combat
             else
                 direction.Normalize();
 
+            DamageAlongRay(origin, direction, player.transform, player.gameObject, true);
+        }
+
+        void DamageAlongRay(Vector3 origin, Vector3 direction, Transform attacker, GameObject damageSource, bool enemiesOnly)
+        {
+            if (direction.sqrMagnitude < 0.0001f)
+                direction = attacker.forward;
+            else
+                direction.Normalize();
+
             int hitCount = Physics.SphereCastNonAlloc(
                 origin,
                 radius,
@@ -99,7 +155,7 @@ namespace TER.Combat
                 if (collider == null)
                     continue;
 
-                if (collider.transform == player.transform || collider.transform.IsChildOf(player.transform))
+                if (collider.transform == attacker || collider.transform.IsChildOf(attacker))
                     continue;
 
                 if (HitBuffer[i].distance < nearest)
@@ -116,10 +172,10 @@ namespace TER.Combat
             if (health == null || health.IsDead)
                 return;
 
-            if (health.GetComponent<EnemyDeathReporter>() == null)
+            if (enemiesOnly && health.GetComponent<EnemyDeathReporter>() == null)
                 return;
 
-            health.TakeDamage(damage, player.gameObject);
+            health.TakeDamage(damage, damageSource);
         }
     }
 }

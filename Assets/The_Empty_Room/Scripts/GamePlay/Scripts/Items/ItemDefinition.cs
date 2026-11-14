@@ -17,6 +17,10 @@ namespace TER.Items
         public Sprite Icon;
         public SubtitleSequenceDefinition PickupSubtitle;
 
+        [Header("Drop")]
+        [Tooltip("Tiếng 3D phát khi prefab được đặt xuống sàn. Để trống thì im lặng. Âm lượng theo Master × SFX trong Setting.")]
+        public AudioClip DropItemSound;
+
         /// <summary>
         /// Base virtual method for item usage. 
         /// Let the item itself decide how it affects the user (Polymorphism).
