@@ -41,6 +41,8 @@ namespace TER.Player.Input
         public event Action OnDropPressed;        // Nhả đồ
         public event Action OnRadarTogglePressed; // Bật tắt Radar
         public event Action OnAttackPressed;      // Tấn công / Dùng đồ
+        public event Func<bool> TryConsumeAttackForThrow;
+        public event Action OnAttackReleased;
         public event Action OnUseItemPressed;     // Húp đồ
 
         public event Action OnMenuPressed;
@@ -211,7 +213,37 @@ namespace TER.Player.Input
         public void OnAttack(InputAction.CallbackContext context)
         {
             if (SceneManager.GetActiveScene().name == "Multiplayer") return;
-            if (context.started) OnAttackPressed?.Invoke();
+
+            if (context.started)
+            {
+                if (IsMouseButton(context) && ConsumeAttackForThrow())
+                    return;
+
+                OnAttackPressed?.Invoke();
+            }
+            else if (context.canceled)
+            {
+                OnAttackReleased?.Invoke();
+            }
+        }
+
+        private static bool IsMouseButton(InputAction.CallbackContext context)
+        {
+            return context.control != null && context.control.device is Mouse;
+        }
+
+        private bool ConsumeAttackForThrow()
+        {
+            if (TryConsumeAttackForThrow == null)
+                return false;
+
+            foreach (Func<bool> handler in TryConsumeAttackForThrow.GetInvocationList())
+            {
+                if (handler())
+                    return true;
+            }
+
+            return false;
         }
 
         public void OnDrop(InputAction.CallbackContext context)

@@ -342,6 +342,27 @@ namespace TER.Player.Networking
                 dropCtrl.SpawnRemoteDroppedItem(itemId.ToString(), dropPos, dropRot);
             }
         }
+
+        public void NotifyItemThrown(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        {
+            if (!IsSpawned) return;
+            SyncItemThrownServerRpc(itemId, origin, rotation, velocity);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SyncItemThrownServerRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        {
+            SyncItemThrownClientRpc(itemId, origin, rotation, velocity);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void SyncItemThrownClientRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        {
+            if (IsOwner) return;
+            var throwCtrl = GetComponent<ItemThrowController>();
+            if (throwCtrl != null)
+                throwCtrl.SpawnRemoteThrownItem(itemId.ToString(), origin, rotation, velocity);
+        }
         /*
         public void NotifyItemPickedUp(string itemId, Vector3 worldPos)
         {

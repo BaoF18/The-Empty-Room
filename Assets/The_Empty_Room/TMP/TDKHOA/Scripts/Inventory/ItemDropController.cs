@@ -94,6 +94,9 @@ namespace TER.TDKHOA.Items
             }
 
             inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
+
+            if (GetComponent<ItemThrowController>() == null)
+                gameObject.AddComponent<ItemThrowController>();
         }
 
         private void OnEnable()
@@ -135,6 +138,8 @@ namespace TER.TDKHOA.Items
         {
             if (IsDropping || inventory.SelectedItem == null || (heldItems != null && heldItems.IsPickingUp))
                 return;
+
+            GetComponent<ItemThrowController>()?.CancelCharge();
             int layer = animator != null && animator.runtimeAnimatorController != null
                 ? animator.GetLayerIndex("DropLayer") : -1;
             var movement = GetComponent<TER.TDKHOA.Gameplay.Modified_PlayerMovementController>();
@@ -326,6 +331,38 @@ namespace TER.TDKHOA.Items
                     return mapping.pickupPrefab;
             }
             return null;
+        }
+
+        public LayerMask GroundMask => groundMask;
+
+        public Transform AimPoint => dropPoint != null ? dropPoint : transform;
+
+        public GameObject GetDropPrefab(ItemDefinition item)
+        {
+            return FindPickupPrefab(item);
+        }
+
+        public bool TryResolveDrop(string itemId, out ItemDefinition item, out GameObject prefab)
+        {
+            item = null;
+            prefab = null;
+            if (string.IsNullOrWhiteSpace(itemId))
+                return false;
+
+            for (int i = 0; i < dropMappings.Count; i++)
+            {
+                ItemDropMapping mapping = dropMappings[i];
+                if (mapping == null || mapping.item == null || mapping.pickupPrefab == null)
+                    continue;
+                if (mapping.item.Id != itemId)
+                    continue;
+
+                item = mapping.item;
+                prefab = mapping.pickupPrefab;
+                return true;
+            }
+
+            return false;
         }
 
         private static void PlayDropItemSound(ItemDefinition item, Vector3 position)

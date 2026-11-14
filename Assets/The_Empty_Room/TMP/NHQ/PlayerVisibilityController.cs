@@ -138,6 +138,7 @@ namespace TER.Player.Visibility
             ToggleComponent<TER.Puzzles.PuzzleSession>(canControl);
             ToggleComponent<TER.TDKHOA.Items.InventoryToolbarUI>(canControl);
             ToggleComponent<TER.TDKHOA.Items.ItemDropController>(canControl);
+            ToggleComponent<TER.TDKHOA.Items.ItemThrowController>(canControl);
             ToggleComponent<TER.PlayerSystems.SensoryDevice>(canControl);
 
             var flashlight = GetComponent<TER.Flashlight.FlashlightController>();
