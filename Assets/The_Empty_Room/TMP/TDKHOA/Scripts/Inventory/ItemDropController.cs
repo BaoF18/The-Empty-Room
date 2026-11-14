@@ -270,6 +270,8 @@ namespace TER.TDKHOA.Items
                 return false;
             }
 
+            PlayDropItemSound(removedItem, dropPosition);
+
             if (netSync != null && netSync.IsSpawned)
             {
                 netSync.NotifyItemDropped(removedItem.Id, dropPosition, pickupPrefab.transform.rotation);
@@ -324,6 +326,14 @@ namespace TER.TDKHOA.Items
                     return mapping.pickupPrefab;
             }
             return null;
+        }
+
+        private static void PlayDropItemSound(ItemDefinition item, Vector3 position)
+        {
+            if (item == null || item.DropItemSound == null || AudioManager.Instance == null)
+                return;
+
+            AudioManager.Instance.PlaySFX_3D(item.DropItemSound, position, 1f, AudioType.SFX);
         }
 
         private bool TryGetGroundPosition(
@@ -400,7 +410,11 @@ namespace TER.TDKHOA.Items
                 if (m != null && m.item != null && m.pickupPrefab != null && m.item.Id == itemId)
                 {
                     GameObject obj = Instantiate(m.pickupPrefab, dropPosition, dropRotation);
-                    if (obj != null && heldItems != null)
+                    if (obj == null)
+                        return;
+
+                    PlayDropItemSound(m.item, dropPosition);
+                    if (heldItems != null)
                     {
                         var pickup = obj.GetComponent<TER.Items.ItemPickup>();
                         if (pickup != null) heldItems.RegisterTemplate(pickup);

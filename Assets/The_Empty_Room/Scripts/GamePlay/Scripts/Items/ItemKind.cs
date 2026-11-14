@@ -6,6 +6,7 @@ namespace TER.Items
         Key,
         Story,
         PuzzlePiece,
-        Flashlight
+        Flashlight,
+        ItemAttack
     }
 }
