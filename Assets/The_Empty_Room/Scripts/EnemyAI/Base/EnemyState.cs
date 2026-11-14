@@ -10,7 +10,7 @@ namespace TER.EnemyAI.Base
         Searching,   // Lost signal, searching last known area
         Chasing,
         Attacking,
-        Stunned,
+        Stun,
         Dead
     }
 }
