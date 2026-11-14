@@ -1,6 +1,7 @@
 using UnityEngine;
 using TMPro;
 using TER.EnemyAI;
+using UnityEngine.Rendering;
 
 namespace TER.PlayerSystems
 {
@@ -10,35 +11,39 @@ namespace TER.PlayerSystems
         public KeyCode holdKey = KeyCode.T;
 
         [Header("Cinematic Effects")]
-        public Camera playerCam;
         public TextMeshProUGUI lookAwayText;
-        public GameObject blindnessVolume;
+        public Volume blindnessVolume;
+
         public float maxShake = 0.3f;
         public float maxTextShake = 20f;
 
-        private Vector3 originalCamLocalPos;
-        private Quaternion originalCamLocalRot;
-        private Transform originalCamParent;
         private Vector2 originalTextPos;
-
         private SensoryBorrowEnemy currentEnemy;
         private bool isBorrowing = false;
         private bool isPenaltyActive = false;
 
         private TER.Player.Input.PlayerInputReader inputReader;
 
+        // Define the camera offset used when borrowing vision
+        private readonly Vector3 borrowOffset = Vector3.up * 1.5f;
+
         private void Awake()
         {
-            if (playerCam != null)
-            {
-                originalCamLocalPos = playerCam.transform.localPosition;
-                originalCamLocalRot = playerCam.transform.localRotation;
-                originalCamParent = playerCam.transform.parent;
-            }
             if (lookAwayText != null)
             {
                 originalTextPos = lookAwayText.rectTransform.anchoredPosition;
                 lookAwayText.gameObject.SetActive(false);
+            }
+
+            // Utilize the controller for initial volume setup if it's ready, otherwise handle locally.
+            if (CameraShakeController.Instance != null)
+            {
+                CameraShakeController.Instance.SetVolumeActive(blindnessVolume, false);
+            }
+            else if (blindnessVolume != null)
+            {
+                blindnessVolume.weight = 0f;
+                blindnessVolume.gameObject.SetActive(false);
             }
 
             inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
@@ -56,16 +61,18 @@ namespace TER.PlayerSystems
 
         private void Update()
         {
+            // Failsafe: Ensure the central controller exists
+            if (CameraShakeController.Instance == null) return;
+
             bool wantsToBorrow = inputReader != null && inputReader.IsSensoryHolding;
 
             if (wantsToBorrow && !isBorrowing) StartBorrowing();
             if (!wantsToBorrow && isBorrowing) StopBorrowing();
 
-
+            // Continuous camera tracking handled via controller
             if (isBorrowing && currentEnemy != null)
             {
-                playerCam.transform.position = currentEnemy.transform.position + Vector3.up * 1.5f;
-                playerCam.transform.rotation = currentEnemy.transform.rotation;
+                CameraShakeController.Instance.AttachCameraToPoint(currentEnemy.transform, borrowOffset);
             }
 
             if (!isPenaltyActive)
@@ -82,8 +89,6 @@ namespace TER.PlayerSystems
             }
         }
 
-        
-
         private void StartBorrowing()
         {
             if (isPenaltyActive) return;
@@ -93,22 +98,20 @@ namespace TER.PlayerSystems
 
             isBorrowing = true;
             currentEnemy.isObservedByDevice = true;
-            playerCam.transform.SetParent(null);
-
         }
 
         private void StopBorrowing()
         {
             if (!isBorrowing) return;
             isBorrowing = false;
+
             if (currentEnemy != null) currentEnemy.isObservedByDevice = false;
 
-            playerCam.transform.SetParent(originalCamParent);
-            playerCam.transform.localPosition = originalCamLocalPos;
-            playerCam.transform.localRotation = originalCamLocalRot;
+            if (CameraShakeController.Instance != null)
+            {
+                CameraShakeController.Instance.RestoreCameraToPlayer();
+            }
         }
-
-        
 
         private void FindClosestEnemy()
         {
@@ -124,31 +127,20 @@ namespace TER.PlayerSystems
                     currentEnemy = enemy;
                 }
             }
-
-            
         }
-
-
 
         private void UpdateEffects(float dangerPct)
         {
-            if (isPenaltyActive) return;
+            // Delegate the camera shaking and FOV adjustment to the feedback controller
+            if (CameraShakeController.Instance != null)
+            {
+                Transform targetTrans = currentEnemy != null ? currentEnemy.transform : null;
+                CameraShakeController.Instance.ApplyContinuousShake(dangerPct, maxShake, isBorrowing, targetTrans, borrowOffset);
+            }
 
+            // Handle UI text shake locally, as it pertains strictly to this specific device
             if (dangerPct > 0.1f)
             {
-                playerCam.fieldOfView = Mathf.Lerp(60f, 35f, dangerPct);
-
-                Vector3 basePos = originalCamLocalPos;
-                if (isBorrowing && currentEnemy != null)
-                {
-                    basePos = currentEnemy.transform.position + Vector3.up * 1.5f;
-                }
-
-                if (isBorrowing)
-                    playerCam.transform.position = basePos + Random.insideUnitSphere * (maxShake * dangerPct);
-                else
-                    playerCam.transform.localPosition = basePos + Random.insideUnitSphere * (maxShake * dangerPct);
-
                 if (lookAwayText != null)
                 {
                     lookAwayText.gameObject.SetActive(true);
@@ -159,11 +151,6 @@ namespace TER.PlayerSystems
             else
             {
                 if (lookAwayText != null) lookAwayText.gameObject.SetActive(false);
-                if (!isBorrowing)
-                {
-                    playerCam.fieldOfView = Mathf.Lerp(playerCam.fieldOfView, 60f, Time.deltaTime * 5f);
-                    playerCam.transform.localPosition = Vector3.Lerp(playerCam.transform.localPosition, originalCamLocalPos, Time.deltaTime * 10f);
-                }
             }
         }
 
@@ -171,13 +158,15 @@ namespace TER.PlayerSystems
         {
             isPenaltyActive = state;
 
-            if (blindnessVolume != null) blindnessVolume.SetActive(state);
+            // Delegate volume control and camera restoration
+            if (CameraShakeController.Instance != null)
+            {
+                CameraShakeController.Instance.SetVolumeActive(blindnessVolume, state);
+            }
+
             if (lookAwayText != null) lookAwayText.gameObject.SetActive(false);
 
             StopBorrowing();
-
-            playerCam.fieldOfView = 60f;
-            playerCam.transform.localPosition = originalCamLocalPos;
         }
     }
 }
