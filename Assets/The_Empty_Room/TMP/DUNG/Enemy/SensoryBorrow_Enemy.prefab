@@ -261,6 +261,8 @@ GameObject:
   - component: {fileID: 6288703145965920015}
   - component: {fileID: 6494874688581233591}
   - component: {fileID: 1064018133790797071}
+  - component: {fileID: 2004644995210807593}
+  - component: {fileID: 4368094979288196159}
   m_Layer: 0
   m_Name: SensoryBorrow_Enemy
   m_TagString: Untagged
@@ -366,6 +368,7 @@ MonoBehaviour:
   screamSource: {fileID: 7658554599663273389}
   musicSource: {fileID: 5409205845261528510}
   isObservedByDevice: 0
+  aoeDamageTickRate: 0.5
 --- !u!82 &5547576573686980689
 AudioSource:
   m_ObjectHideFlags: 0
@@ -561,7 +564,48 @@ MonoBehaviour:
   OnTakeDamage:
     m_PersistentCalls:
       m_Calls: []
+  OnHeal:
+    m_PersistentCalls:
+      m_Calls: []
   OnDie:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!135 &2004644995210807593
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783604117114385829}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 1.6
+  m_Center: {x: 0, y: 0.89, z: 0}
+--- !u!114 &4368094979288196159
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783604117114385829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
+  damageAmount: 20
+  weaponData: {fileID: 0}
+  onDamageDealt:
     m_PersistentCalls:
       m_Calls: []
 --- !u!1 &3132685908877602167
@@ -678,6 +722,7 @@ GameObject:
   - component: {fileID: 668645827757232211}
   - component: {fileID: 2384381253983474210}
   - component: {fileID: 2428962320385647345}
+  - component: {fileID: 1365932870147015424}
   m_Layer: 6
   m_Name: HealthBackground
   m_TagString: Untagged
@@ -743,6 +788,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!225 &1365932870147015424
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5868338557733884901}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &7271096445546361952
 GameObject:
   m_ObjectHideFlags: 0
@@ -884,6 +941,7 @@ GameObject:
   - component: {fileID: 6308243176445161098}
   - component: {fileID: 3952833126612720288}
   - component: {fileID: 3220005024450315619}
+  - component: {fileID: 6364083294671172825}
   m_Layer: 6
   m_Name: HealthFill
   m_TagString: Untagged
@@ -961,6 +1019,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthBarUI
   healthFillImage: {fileID: 3952833126612720288}
+  rootCanvasGroup: {fileID: 1365932870147015424}
+  enableStealthVisibility: 1
+  maxVisibilityDistance: 5
+  lookThreshold: 0.7
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 0
+--- !u!225 &6364083294671172825
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7988257595781528078}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &8583601566082022620
 GameObject:
   m_ObjectHideFlags: 0

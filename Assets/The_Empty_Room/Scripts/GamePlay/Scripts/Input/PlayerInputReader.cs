@@ -12,6 +12,7 @@ namespace TER.Player.Input
     {
         [Header("Lobby Settings")]
         public GameObject playerCamera;
+        public GameObject playerHealthHUD;
 
         // --- HỆ THỐNG INPUT MỚI ---
         private InputSystem_Actions inputActions;
@@ -95,6 +96,7 @@ namespace TER.Player.Input
             if (SceneManager.GetActiveScene().name == "Multiplayer")
             {
                 if (playerCamera != null) playerCamera.SetActive(false);
+                if (playerHealthHUD != null) playerHealthHUD.SetActive(false);
 
                 if (IsLocalPlayer)
                 {
@@ -124,6 +126,7 @@ namespace TER.Player.Input
             else
             {
                 if (playerCamera != null) playerCamera.SetActive(IsLocalPlayer);
+                if (playerHealthHUD != null) playerHealthHUD.SetActive(IsLocalPlayer);
 
                 if (IsLocalPlayer)
                 {

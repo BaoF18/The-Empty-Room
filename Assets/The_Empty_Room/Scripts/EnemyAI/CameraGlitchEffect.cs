@@ -1,15 +1,11 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
+using TER.PlayerSystems; // Required to access the central controller
 
 namespace TER.EnemyAI
 {
     public class CameraGlitchEffect : MonoBehaviour
     {
-        [Header("References")]
-        [Tooltip("Main Camera")]
-        public Transform cameraTransform;
-
         [Header("Post-Processing Glitch")]
         public Volume glitchVolume;
 
@@ -17,43 +13,39 @@ namespace TER.EnemyAI
         public float shakeIntensity = 0.15f;
         public float shakeSpeed = 0.05f;
 
-        private Vector3 originalLocalPos;
-        private Coroutine activeGlitch;
-
-        private void Start()
+        // [FIX] Changed from Start() to Awake() to ensure the volume is suppressed at the very first frame.
+        private void Awake()
         {
-            if (cameraTransform == null) cameraTransform = Camera.main.transform;
-            // Lưu lại vị trí TƯƠNG ĐỐI của camera so với cơ thể (thường là ngang tầm mắt)
-            originalLocalPos = cameraTransform.localPosition;
-            if (glitchVolume != null) glitchVolume.weight = 0f;
+            // Attempt to initialize via the centralized controller
+            if (CameraShakeController.Instance != null)
+            {
+                CameraShakeController.Instance.SetVolumeActive(glitchVolume, false);
+            }
+            // Fallback: If the controller isn't awake yet due to execution order, manually suppress the volume
+            else if (glitchVolume != null)
+            {
+                glitchVolume.weight = 0f;
+                glitchVolume.gameObject.SetActive(false);
+            }
         }
 
         public void StartCinematicGlitch()
         {
-            if (activeGlitch != null) StopCoroutine(activeGlitch);
-            // Cập nhật lại vị trí phòng khi đang lén lút (Crouch) làm thay đổi chiều cao camera
-            originalLocalPos = cameraTransform.localPosition;
-            activeGlitch = StartCoroutine(GlitchRoutine());
+            if (CameraShakeController.Instance != null)
+            {
+                CameraShakeController.Instance.StartCinematicShake(shakeIntensity, shakeSpeed, glitchVolume);
+            }
+            else
+            {
+                Debug.LogWarning("[CameraGlitchEffect] CameraShakeController instance is missing!");
+            }
         }
 
         public void StopCinematicGlitch()
         {
-            if (activeGlitch != null) StopCoroutine(activeGlitch);
-
-            cameraTransform.localPosition = originalLocalPos;
-            if (glitchVolume != null) glitchVolume.weight = 0f;
-        }
-
-        private IEnumerator GlitchRoutine()
-        {
-            while (true)
+            if (CameraShakeController.Instance != null)
             {
-                // Chỉ rung lắc cái Camera, cơ thể Player đứng im
-                cameraTransform.localPosition = originalLocalPos + Random.insideUnitSphere * shakeIntensity;
-
-                if (glitchVolume != null) glitchVolume.weight = Random.Range(0.6f, 1f);
-
-                yield return new WaitForSeconds(shakeSpeed);
+                CameraShakeController.Instance.StopCinematicShake(glitchVolume);
             }
         }
     }

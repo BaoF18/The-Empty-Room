@@ -1,46 +1,78 @@
 using UnityEngine;
-using UnityEngine.Events; // Bắt buộc phải có dòng này để dùng UnityEvent
+using UnityEngine.Events;
+using TER.Items; // Required to access WeaponItemDefinition
+using TER.EnemyAI.Base; // Required to access EnemyBase and Stun mechanics
 
 public class DamageDealer : MonoBehaviour
 {
     [Header("Damage Settings")]
-    [Tooltip("The amount of damage to inflict upon the target.")]
+    [Tooltip("The default damage inflicted. Used if weaponData is null (e.g., for generic traps).")]
     public float damageAmount = 20f;
 
+    [Tooltip("Optional: Assign a WeaponItemDefinition to override the default damage and apply weapon-specific effects (like Stun).")]
+    public WeaponItemDefinition weaponData;
+
     [Header("Events")]
-    [Tooltip("Triggered when this object successfully deals damage to a valid target.")]
+    [Tooltip("Triggered when this object successfully deals damage or applies stun to a valid target.")]
     public UnityEvent onDamageDealt;
 
     /// <summary>
-    /// Triggered upon collision (ideal for traps, projectiles, or environmental hazards).
+    /// Triggered upon physical collision (ideal for traps, projectiles, or environmental hazards).
     /// </summary>
     private void OnTriggerEnter(Collider other)
     {
-
-        // Verify if the collided object implements the IDamageable interface.
-        IDamageable damageableTarget = other.GetComponent<IDamageable>();
-
-        if (damageableTarget != null)
-        {
-            damageableTarget.TakeDamage(damageAmount, this.gameObject);
-            onDamageDealt?.Invoke();
-        }
+        ProcessHit(other.gameObject);
     }
 
     /// <summary>
-    /// Actively deals damage to a specific target (e.g., used in FSM for melee attacks).
+    /// Actively deals damage to a specific target (e.g., called via Animation Events for melee attacks).
     /// </summary>
     public void DealDamageTo(GameObject target)
     {
-        // Check for IDamageable on the specific target.
+        ProcessHit(target);
+    }
+
+    /// <summary>
+    /// Centralized logic to evaluate the target and apply corresponding Damage and/or Stun.
+    /// </summary>
+    private void ProcessHit(GameObject target)
+    {
+        // 1. Determine active stats (Fallback to default damage if no weapon data is assigned)
+        float finalDamage = weaponData != null ? weaponData.damageAmount : damageAmount;
+        float finalStun = weaponData != null ? weaponData.stunDuration : 0f;
+
+        bool hitSuccess = false;
+
+        // 2. Apply Health Reduction (Supports both Player and Enemies via IDamageable)
         IDamageable damageableTarget = target.GetComponent<IDamageable>();
-
-        if (damageableTarget != null)
+        if (damageableTarget != null && finalDamage > 0f)
         {
-            damageableTarget.TakeDamage(damageAmount, this.gameObject);
+            damageableTarget.TakeDamage(finalDamage, this.gameObject);
+            hitSuccess = true;
+        }
 
-            // Trigger side-effects (e.g., Audio, VFX) via the Inspector.
+        // 3. Apply Stun Effect (Specifically targeting AI systems inheriting from EnemyBase)
+        if (finalStun > 0f)
+        {
+            EnemyBase enemy = target.GetComponent<EnemyBase>();
+            if (enemy != null)
+            {
+                enemy.ApplyStun(finalStun);
+                hitSuccess = true;
+            }
+        }
+
+        // 4. Trigger Callbacks and Audio on successful impact
+        if (hitSuccess)
+        {
             onDamageDealt?.Invoke();
+
+            if (weaponData != null && weaponData.impactSound != null)
+            {
+                // Optionally play the assigned impact sound at the target's location
+                // AudioSource.PlayClipAtPoint(weaponData.impactSound, target.transform.position);
+                Debug.Log($"[DamageDealer] Played impact sound: {weaponData.impactSound.name}");
+            }
         }
     }
 }

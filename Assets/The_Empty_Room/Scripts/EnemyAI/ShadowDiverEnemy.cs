@@ -62,9 +62,7 @@ namespace TER.EnemyAI
         // -------------------------
 
         [Header("Integration Hooks")]
-        public UnityEvent OnPlayerRooted;
-        public UnityEvent OnPlayerReleased;
-        public UnityEvent OnPlayerInstaKill;
+
         public ParticleSystem reachParticles;
 
         private bool isHuntingMode = false;
@@ -84,9 +82,17 @@ namespace TER.EnemyAI
 
         private MaterialPropertyBlock propBlock;
         private Dictionary<Renderer, Color> originalEmissions = new Dictionary<Renderer, Color>();
+        private DamageDealer damageDealer;
+        protected override void Awake()
+        {
+            base.Awake();
 
+            // Cache the DamageDealer from the child component (Because the collider of the parent is being used to toggle lights as its extreme large)
+            damageDealer = GetComponentInChildren<DamageDealer>();
+        }
         private void OnEnable()
         {
+            base.OnEnable();
             activeDivers.Add(this);
             propBlock = new MaterialPropertyBlock();
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
@@ -113,6 +119,7 @@ namespace TER.EnemyAI
 
         private void OnDisable()
         {
+            base.OnDisable();
             activeDivers.Remove(this);
         }
 
@@ -280,7 +287,6 @@ namespace TER.EnemyAI
             if (playerMovement != null) playerMovement.enabled = false;
 
             if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
-            OnPlayerRooted?.Invoke();
 
             if (audioSource != null && corruptionClip != null)
                 audioSource.PlayOneShot(corruptionClip, 1f);
@@ -328,10 +334,29 @@ namespace TER.EnemyAI
             if (reachParticles != null) reachParticles.Stop();
 
             if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
-            OnPlayerInstaKill?.Invoke();
+            if (playerTransform != null && damageDealer != null)
+            {
+                // Deal damage without collider interaction
+                damageDealer.DealDamageTo(playerTransform.gameObject);
+                Debug.Log("[ShadowDiverEnemy] Jumpscare finished. Insta-Kill triggered via OOP DamageDealer!");
+            }
 
             ResetAgentState(originalSpeed, originalStoppingDist, playerMovement);
             VanishAndRelocate();
+        }
+        /// <summary>
+        /// Overloaded method to reset the agent state, including restoring player movement.
+        /// and cancelling any ongoing cinematic glitch effects if get killed.
+        /// </summary>
+        protected override void HandleDeath()
+        {
+            base.HandleDeath(); // Chạy quy trình chết chuẩn của EnemyBase
+
+            if (isReaching || isJumpscaring)
+            {
+                CancelCinematicAttack(); // Hủy Coroutine và nhả Camera về cho người chơi
+                Debug.Log("[ShadowDiverEnemy] Killed mid-jumpscare! Attack canceled.");
+            }
         }
 
         private float GetFlatDistance(Vector3 pos1, Vector3 pos2)
@@ -424,7 +449,6 @@ namespace TER.EnemyAI
                 if (playerMovement != null) playerMovement.enabled = true;
             }
 
-            OnPlayerReleased?.Invoke();
         }
 
         private void VanishAndRelocate()

@@ -11,6 +11,48 @@ public class HealthBarUI : MonoBehaviour
     [Tooltip("The UI Image component representing the health bar. Image Type must be set to 'Filled'.")]
     [SerializeField] private Image healthFillImage;
 
+    [Tooltip("Drag the parent object containing BOTH background and fill here (must have a CanvasGroup). If left empty, the script will try to find it automatically.")]
+    [SerializeField] private CanvasGroup rootCanvasGroup;
+
+    [Header("Stealth & Visibility (World Space Only)")]
+    [Tooltip("Enable this ONLY for enemies. If false, the health bar is always visible (used for the Player HUD).")]
+    [SerializeField] private bool enableStealthVisibility = false;
+
+    [Tooltip("Maximum distance from the camera for the health bar to be visible.")]
+    [SerializeField] private float maxVisibilityDistance = 5f;
+
+    [Tooltip("Required alignment (Dot Product) between the camera's forward vector and the direction to the UI. (1 = center, 0.85 = focused)")]
+    [Range(0.5f, 1f)]
+    [SerializeField] private float lookThreshold = 0.85f;
+
+    [Tooltip("Layers that block the line of sight (e.g., Default, Wall). Do NOT include the Enemy layer.")]
+    [SerializeField] private LayerMask obstacleLayers;
+
+    private Camera mainCamera;
+
+    private void Awake()
+    {
+        mainCamera = Camera.main;
+
+        if (enableStealthVisibility)
+        {
+            if (rootCanvasGroup == null)
+            {
+                // Tự động quét tìm CanvasGroup ở các object bọc ngoài (VD: HealthBackground)
+                rootCanvasGroup = GetComponentInParent<CanvasGroup>();
+
+                // Nếu cha không có, tự động tạo mới tại object hiện tại
+                if (rootCanvasGroup == null)
+                {
+                    rootCanvasGroup = gameObject.AddComponent<CanvasGroup>();
+                }
+            }
+
+            // Tắt UI của quái lúc mới spawn để tránh bị giật hình (pop-in)
+            SetVisibility(false);
+        }
+    }
+
     /// <summary>
     /// Updates the visual fill of the health bar. 
     /// This method is designed to be called directly from a HealthComponent's UnityEvent via the Inspector.
@@ -25,6 +67,58 @@ public class HealthBarUI : MonoBehaviour
         else
         {
             Debug.LogWarning("HealthBarUI: Missing Image reference on " + gameObject.name);
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // Bỏ qua toàn bộ tính toán tàng hình nếu đây là thanh máu của Player (HUD)
+        if (!enableStealthVisibility || mainCamera == null) return;
+
+        // Lấy tâm xoay là object cha để xoay CẢ background và fill
+        Transform targetTransform = rootCanvasGroup != null ? rootCanvasGroup.transform : transform;
+
+        // 1. Billboard Effect: Xoay toàn bộ UI đối diện với Camera
+        targetTransform.forward = mainCamera.transform.forward;
+
+        // 2. Distance Check: Nếu đứng quá xa thì tắt luôn cho nhẹ máy
+        float distanceToPlayer = Vector3.Distance(mainCamera.transform.position, targetTransform.position);
+        if (distanceToPlayer > maxVisibilityDistance)
+        {
+            SetVisibility(false);
+            return;
+        }
+
+        // 3. Look Direction Check (Dot Product): Kiểm tra xem tâm nhìn của Player có đang rọi vào quái không
+        Vector3 directionToUI = (targetTransform.position - mainCamera.transform.position).normalized;
+        float lookAlignment = Vector3.Dot(mainCamera.transform.forward, directionToUI);
+
+        if (lookAlignment >= lookThreshold)
+        {
+            // 4. Line of Sight Check (Raycast): Đảm bảo không có bức tường nào chắn giữa Camera và Quái
+            if (!Physics.Raycast(mainCamera.transform.position, directionToUI, distanceToPlayer, obstacleLayers))
+            {
+                SetVisibility(true);
+            }
+            else
+            {
+                SetVisibility(false); // Bị vật cản che khuất
+            }
+        }
+        else
+        {
+            SetVisibility(false); // Player không nhìn trực diện
+        }
+    }
+
+    /// <summary>
+    /// Toggles the CanvasGroup alpha to show or hide the entire health bar smoothly.
+    /// </summary>
+    private void SetVisibility(bool isVisible)
+    {
+        if (rootCanvasGroup != null)
+        {
+            rootCanvasGroup.alpha = isVisible ? 1f : 0f;
         }
     }
 }
