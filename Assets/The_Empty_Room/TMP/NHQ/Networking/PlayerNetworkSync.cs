@@ -1,6 +1,7 @@
 ﻿using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using TER.Combat;
 using TER.Player.Core;
 using TER.Player.Input;
 using TER.Player.Visibility;
@@ -343,25 +344,76 @@ namespace TER.Player.Networking
             }
         }
 
-        public void NotifyItemThrown(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        public void NotifyItemThrown(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity, int throwId)
         {
             if (!IsSpawned) return;
-            SyncItemThrownServerRpc(itemId, origin, rotation, velocity);
+            SyncItemThrownServerRpc(itemId, origin, rotation, velocity, throwId);
         }
 
         [Rpc(SendTo.Server)]
-        private void SyncItemThrownServerRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        private void SyncItemThrownServerRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity, int throwId)
         {
-            SyncItemThrownClientRpc(itemId, origin, rotation, velocity);
+            SyncItemThrownClientRpc(itemId, origin, rotation, velocity, throwId);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void SyncItemThrownClientRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        private void SyncItemThrownClientRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity, int throwId)
         {
             if (IsOwner) return;
             var throwCtrl = GetComponent<ItemThrowController>();
             if (throwCtrl != null)
-                throwCtrl.SpawnRemoteThrownItem(itemId.ToString(), origin, rotation, velocity);
+                throwCtrl.SpawnRemoteThrownItem(itemId.ToString(), origin, rotation, velocity, throwId);
+        }
+
+        public void NotifyThrownItemHit(int throwId, string itemId, ulong enemyNetworkObjectId, Vector3 hitPoint)
+        {
+            if (!IsSpawned) return;
+            ThrownItemHitServerRpc(throwId, itemId, enemyNetworkObjectId, hitPoint);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void ThrownItemHitServerRpc(int throwId, FixedString32Bytes itemId, ulong enemyNetworkObjectId, Vector3 hitPoint)
+        {
+            var throwCtrl = GetComponent<ItemThrowController>();
+            if (throwCtrl != null
+                && throwCtrl.TryGetWeapon(itemId.ToString(), out WeaponItemDefinition weapon)
+                && ItemThrowController.WeaponHasEffect(weapon)
+                && TryGetLivingReportedEnemy(enemyNetworkObjectId, out HealthComponent health))
+            {
+                ItemThrowController.ApplyWeaponHit(health, weapon, gameObject);
+            }
+
+            ThrownItemHitClientRpc(throwId, itemId, hitPoint);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ThrownItemHitClientRpc(int throwId, FixedString32Bytes itemId, Vector3 hitPoint)
+        {
+            if (IsOwner) return;
+            var throwCtrl = GetComponent<ItemThrowController>();
+            if (throwCtrl != null)
+                throwCtrl.PlayRemoteImpact(throwId, itemId.ToString(), hitPoint);
+        }
+
+        static bool TryGetLivingReportedEnemy(ulong enemyNetworkObjectId, out HealthComponent health)
+        {
+            health = null;
+            if (NetworkManager.Singleton == null)
+                return false;
+
+            if (!NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(enemyNetworkObjectId, out NetworkObject enemy))
+                return false;
+
+            EnemyDeathReporter reporter = enemy.GetComponent<EnemyDeathReporter>();
+            if (reporter == null)
+                reporter = enemy.GetComponentInChildren<EnemyDeathReporter>();
+            if (reporter == null)
+                return false;
+
+            health = reporter.GetComponent<HealthComponent>();
+            if (health == null)
+                health = reporter.GetComponentInParent<HealthComponent>();
+            return health != null && !health.IsDead;
         }
         /*
         public void NotifyItemPickedUp(string itemId, Vector3 worldPos)
