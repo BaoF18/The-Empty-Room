@@ -1,9 +1,14 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Unity.Netcode;
+using TER.Combat;
+using TER.EnemyAI.Base;
 using TER.Player.Core;
 
 using ItemDefinition = TER.Items.ItemDefinition;
 using ItemPickup = TER.Items.ItemPickup;
+using WeaponItemDefinition = TER.Items.WeaponItemDefinition;
 
 namespace TER.TDKHOA.Items
 {
@@ -33,6 +38,8 @@ namespace TER.TDKHOA.Items
         bool isCharging;
         float chargeStartTime;
         ItemDefinition chargedItem;
+        int nextThrowId;
+        readonly Dictionary<int, GameObject> thrownCopies = new Dictionary<int, GameObject>();
 
         GameObject barRoot;
         Image chargeFill;
@@ -132,14 +139,87 @@ namespace TER.TDKHOA.Items
             Throw(item, charge);
         }
 
-        public void SpawnRemoteThrownItem(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        public void SpawnRemoteThrownItem(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity, int throwId)
         {
             if (dropController == null || !dropController.TryResolveDrop(itemId, out ItemDefinition item, out GameObject prefab))
                 return;
             if (!CanThrowPrefab(prefab))
                 return;
 
-            SpawnProjectile(prefab, item, origin, rotation, velocity);
+            SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, false);
+        }
+
+        public void PlayRemoteImpact(int throwId, string itemId, Vector3 point)
+        {
+            if (TryGetWeapon(itemId, out WeaponItemDefinition weapon))
+                PlayImpact(weapon, point);
+            DestroyThrown(throwId);
+        }
+
+        public bool TryGetWeapon(string itemId, out WeaponItemDefinition weapon)
+        {
+            weapon = null;
+            if (dropController == null || !dropController.TryResolveDrop(itemId, out ItemDefinition item, out _))
+                return false;
+
+            weapon = item as WeaponItemDefinition;
+            return weapon != null;
+        }
+
+        public static bool WeaponHasEffect(WeaponItemDefinition weapon)
+        {
+            return weapon != null && (weapon.damageAmount > 0f || weapon.stunDuration > 0f);
+        }
+
+        public static bool IsEnemy(HealthComponent health)
+        {
+            if (health == null)
+                return false;
+
+            return health.GetComponentInParent<EnemyBase>() != null
+                || health.GetComponentInParent<EnemyDeathReporter>() != null;
+        }
+
+        public static void ApplyWeaponHit(HealthComponent health, WeaponItemDefinition weapon, GameObject source)
+        {
+            if (health == null || health.IsDead || !WeaponHasEffect(weapon))
+                return;
+
+            if (weapon.damageAmount > 0f)
+                health.TakeDamage(weapon.damageAmount, source);
+
+            if (weapon.stunDuration <= 0f)
+                return;
+
+            EnemyBase enemy = health.GetComponent<EnemyBase>();
+            if (enemy == null)
+                enemy = health.GetComponentInParent<EnemyBase>();
+            if (enemy != null)
+                enemy.ApplyStun(weapon.stunDuration);
+        }
+
+        public bool ReportEnemyHit(int throwId, HealthComponent health, WeaponItemDefinition weapon, Vector3 point)
+        {
+            if (!WeaponHasEffect(weapon) || health == null || health.IsDead || !IsEnemy(health))
+                return false;
+
+            bool networked = netSync != null && netSync.IsSpawned;
+            if (networked)
+            {
+                NetworkObject enemyNet = health.GetComponentInParent<NetworkObject>();
+                if (enemyNet == null || !enemyNet.IsSpawned)
+                    return false;
+
+                PlayImpact(weapon, point);
+                DestroyThrown(throwId);
+                netSync.NotifyThrownItemHit(throwId, weapon.Id, enemyNet.NetworkObjectId, point);
+                return true;
+            }
+
+            ApplyWeaponHit(health, weapon, gameObject);
+            PlayImpact(weapon, point);
+            DestroyThrown(throwId);
+            return true;
         }
 
         float Charge01 => Mathf.Clamp01((Time.time - chargeStartTime) / chargeDuration);
@@ -180,24 +260,32 @@ namespace TER.TDKHOA.Items
 
             GetThrowPose(out Vector3 origin, out Quaternion rotation, out Vector3 velocity, charge);
 
-            GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity);
+            int throwId = ++nextThrowId;
+            GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, true);
             if (thrown == null)
                 return;
 
             if (!inventory.RemoveSelectedItem(out ItemDefinition removed) || removed != item)
             {
-                Destroy(thrown);
+                DestroyThrown(throwId);
                 return;
             }
 
             if (netSync != null && netSync.IsSpawned)
-                netSync.NotifyItemThrown(item.Id, origin, rotation, velocity);
+                netSync.NotifyItemThrown(item.Id, origin, rotation, velocity, throwId);
 
             if (toolbarUI != null)
                 toolbarUI.ShowTemporarily();
         }
 
-        GameObject SpawnProjectile(GameObject prefab, ItemDefinition item, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        GameObject SpawnProjectile(
+            GameObject prefab,
+            ItemDefinition item,
+            Vector3 origin,
+            Quaternion rotation,
+            Vector3 velocity,
+            int throwId,
+            bool reportHits)
         {
             GameObject thrown = Instantiate(prefab, origin, rotation);
             if (thrown == null)
@@ -216,7 +304,8 @@ namespace TER.TDKHOA.Items
                 impact = body.gameObject.AddComponent<ThrownItemImpact>();
 
             LayerMask ground = dropController != null ? dropController.GroundMask : (LayerMask)Physics.DefaultRaycastLayers;
-            impact.Launch(item, ground, velocity, transform, playerIgnoreDuration);
+            impact.Launch(item, ground, velocity, transform, playerIgnoreDuration, this, throwId, reportHits);
+            thrownCopies[throwId] = thrown;
 
             Collider[] colliders = thrown.GetComponentsInChildren<Collider>(true);
             for (int i = 0; i < colliders.Length; i++)
@@ -236,6 +325,24 @@ namespace TER.TDKHOA.Items
             }
 
             return thrown;
+        }
+
+        public void DestroyThrown(int throwId)
+        {
+            if (!thrownCopies.TryGetValue(throwId, out GameObject thrown))
+                return;
+
+            thrownCopies.Remove(throwId);
+            if (thrown != null)
+                Destroy(thrown);
+        }
+
+        static void PlayImpact(WeaponItemDefinition weapon, Vector3 point)
+        {
+            if (weapon == null || weapon.impactSound == null || AudioManager.Instance == null)
+                return;
+
+            AudioManager.Instance.PlaySFX_3D(weapon.impactSound, point, 1f, AudioType.SFX);
         }
 
         void GetThrowPose(out Vector3 origin, out Quaternion rotation, out Vector3 velocity, float charge)
