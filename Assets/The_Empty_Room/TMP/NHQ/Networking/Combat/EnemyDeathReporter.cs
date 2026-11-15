@@ -1,3 +1,5 @@
+using TER.EnemyAI;
+using TER.EnemyAI.Base;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -38,6 +40,56 @@ namespace TER.Combat
 
             if (enemy.GetComponent<EnemyDeathReporter>() == null)
                 enemy.AddComponent<EnemyDeathReporter>();
+
+            ApplyGddDifficultyStats(enemy);
+        }
+
+        public static void ApplyGddDifficultyStats(GameObject enemy)
+        {
+            if (enemy == null)
+                return;
+
+            float mult = TER.Services.SessionManager.GetDifficultyStatMultiplier();
+            float baseHp = 100f;
+
+            var shadow = enemy.GetComponent<ShadowDiverEnemy>();
+            var sensory = enemy.GetComponent<SensoryBorrowEnemy>();
+            var staticDist = enemy.GetComponent<StaticDistanceEnemy>();
+
+            if (shadow != null)
+            {
+                baseHp = 150f;
+                shadow.SetGddSpeed(8f);
+                shadow.attackDamage = 12f;
+                shadow.difficultyMultiplier = mult;
+            }
+            else if (sensory != null)
+            {
+                baseHp = 200f;
+                sensory.SetGddSpeed(15f);
+                sensory.attackDamage = 20f;
+                sensory.difficultyMultiplier = mult;
+            }
+            else if (staticDist != null)
+            {
+                baseHp = 100f;
+                staticDist.SetGddSpeed(12f);
+                staticDist.attackDamage = 16;
+                staticDist.difficultyMultiplier = mult;
+            }
+            else
+            {
+                string lowerName = enemy.name.ToLowerInvariant();
+                if (lowerName.Contains("shadow")) baseHp = 150f;
+                else if (lowerName.Contains("sensory")) baseHp = 200f;
+                else if (lowerName.Contains("static")) baseHp = 100f;
+            }
+
+            HealthComponent hc = enemy.GetComponent<HealthComponent>();
+            if (hc != null)
+            {
+                hc.ConfigureGddStats(baseHp, mult);
+            }
         }
 
         void Report()
@@ -53,7 +105,8 @@ namespace TER.Combat
             }
 
             reported = true;
-            CombatFloorDirector.Instance?.RegisterKill();
+            ulong killerId = health != null ? health.LastAttackerClientId : ulong.MaxValue;
+            CombatFloorDirector.Instance?.RegisterKill(killerId);
 
             NetworkObject netObj = GetComponent<NetworkObject>();
             if (netObj != null && netObj.IsSpawned)

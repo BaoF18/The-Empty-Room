@@ -1,13 +1,16 @@
+using System.Collections.Generic;
 using TER.Player.Core;
+using TER.Player.Survival;
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace TER.Combat
 {
     /// <summary>
-    /// Hiện HUD và các panel theo phase của CombatFloorDirector.
-    /// Dựng Canvas trong scene rồi kéo các object vào Inspector. Script không tạo UI.
+    /// Hiện HUD và các panel theo phase của CombatFloorDirector,
+    /// kèm HUD Sinh tồn (Downed 40s), Chế độ Khán giả (Spectator 1-4) và Thống kê Kill cá nhân.
     /// </summary>
     public class CombatMatchUI : MonoBehaviour
     {
@@ -15,34 +18,44 @@ namespace TER.Combat
         [Tooltip("Để trống thì tự tìm CombatFloorDirector trong scene.")]
         [SerializeField] private CombatFloorDirector director;
 
-        [Header("HUD")]
-        [Tooltip("Khung góc trên trái. Bật khi đang diệt quái hoặc khi đã đủ số.")]
+        [Header("HUD (Góc trên trái - GDD Mục 4)")]
         [SerializeField] private GameObject hudRoot;
         [SerializeField] private TMP_Text hudText;
-        [Tooltip("Để trống thì thời gian được ghi thêm một dòng dưới số quái.")]
         [SerializeField] private TMP_Text hudTimeText;
-        [SerializeField] private string killFormat = "Quái đã diệt: {0}/{1}";
+        [SerializeField] private TMP_Text hudTeamCoinText;
+        [SerializeField] private string killFormat = "Số quái đã giết: {0}/{1}";
         [SerializeField] private string timeFormat = "Thời gian: {0}";
-        [SerializeField] private string elevatorPrompt = "Đi đến thang máy...";
+        [SerializeField] private string elevatorPrompt = "Đi đến thang máy để sang tầng tiếp theo";
 
-        [Header("Popup luật")]
-        [Tooltip("Panel tắt sẵn. Nút Đã hiểu: OnClick gọi OnBriefingConfirmed.")]
+        [Header("Popup luật (Briefing - GDD Mục 2)")]
         [SerializeField] private GameObject briefingRoot;
         [SerializeField] private Button briefingButton;
+        [SerializeField] private TMP_Text briefingWaitingText;
 
-        [Header("Hết giờ")]
-        [Tooltip("Panel tắt sẵn. Nút về sảnh: OnClick gọi OnReturnToLobby.")]
+        [Header("Thua cuộc (Game Over - GDD Mục 3)")]
         [SerializeField] private GameObject gameOverRoot;
+        [SerializeField] private TMP_Text gameOverReasonText;
         [SerializeField] private Button gameOverButton;
+        [SerializeField] private string timeOutReason = "Hết thời gian (30 phút) mà chưa tiêu diệt đủ quái vật!";
+        [SerializeField] private string wipeOutReason = "Toàn bộ thành viên trong đội đã gục ngã hoặc tử trận!";
 
-        [Header("Tổng kết")]
-        [Tooltip("Panel tắt sẵn. Nút về sảnh: OnClick gọi OnReturnToLobby.")]
+        [Header("Tổng kết (Victory - GDD Mục 4)")]
         [SerializeField] private GameObject victoryRoot;
         [SerializeField] private TMP_Text victoryKillsText;
         [SerializeField] private TMP_Text victoryTimeText;
+        [SerializeField] private TMP_Text victoryPlayerKillsText;
         [SerializeField] private Button victoryButton;
-        [SerializeField] private string victoryKillsFormat = "Tổng quái diệt: {0}";
-        [SerializeField] private string victoryTimeFormat = "Tổng thời gian: {0}";
+        [SerializeField] private string victoryKillsFormat = "Tổng số quái đã tiêu diệt: {0}";
+        [SerializeField] private string victoryTimeFormat = "Tổng thời gian hoàn thành: {0}";
+
+        [Header("Sinh tồn & Khán giả (GDD Mục 3 - Tùy chọn gắn thêm UI)")]
+        [SerializeField] private GameObject downedBannerRoot;
+        [SerializeField] private TMP_Text downedTimerText;
+        [SerializeField] private GameObject spectatorBannerRoot;
+        [SerializeField] private TMP_Text spectatorTargetText;
+        [SerializeField] private GameObject teamStatusPanelRoot;
+        [SerializeField] private Button[] playerSlotButtons = new Button[4];
+        [SerializeField] private TMP_Text[] playerSlotLabels = new TMP_Text[4];
 
         bool bound;
         bool briefingDismissed;
@@ -55,8 +68,12 @@ namespace TER.Combat
 
             SetActive(hudRoot, false);
             SetActive(briefingRoot, false);
+            SetActive(briefingWaitingText != null ? briefingWaitingText.gameObject : null, false);
             SetActive(gameOverRoot, false);
             SetActive(victoryRoot, false);
+            SetActive(downedBannerRoot, false);
+            SetActive(spectatorBannerRoot, false);
+            SetActive(teamStatusPanelRoot, false);
         }
 
         void OnEnable()
@@ -67,6 +84,18 @@ namespace TER.Combat
                 gameOverButton.onClick.AddListener(OnReturnToLobby);
             if (victoryButton != null)
                 victoryButton.onClick.AddListener(OnReturnToLobby);
+
+            for (int i = 0; i < playerSlotButtons.Length; i++)
+            {
+                int slotIdx = i;
+                if (playerSlotButtons[i] != null)
+                {
+                    playerSlotButtons[i].onClick.AddListener(() => OnSpectateSlotClicked(slotIdx));
+                }
+            }
+
+            PlayerSurvivalState.OnAnySurvivalStateChanged += RefreshSurvivalUI;
+            PlayerSpectatorController.OnSpectatorChanged += RefreshSurvivalUI;
 
             TryBind();
         }
@@ -89,6 +118,15 @@ namespace TER.Combat
             if (victoryButton != null)
                 victoryButton.onClick.RemoveListener(OnReturnToLobby);
 
+            for (int i = 0; i < playerSlotButtons.Length; i++)
+            {
+                if (playerSlotButtons[i] != null)
+                    playerSlotButtons[i].onClick.RemoveAllListeners();
+            }
+
+            PlayerSurvivalState.OnAnySurvivalStateChanged -= RefreshSurvivalUI;
+            PlayerSpectatorController.OnSpectatorChanged -= RefreshSurvivalUI;
+
             if (modalApplied)
                 SetModal(false);
 
@@ -108,6 +146,11 @@ namespace TER.Combat
         {
             if (director != null && director.IsSpawned)
                 director.ReturnToLobbyServerRpc();
+        }
+
+        public void OnSpectateSlotClicked(int slotIndex)
+        {
+            PlayerSpectatorController.LocalSpectator?.SpectateSlot(slotIndex);
         }
 
         void TryBind()
@@ -131,6 +174,7 @@ namespace TER.Combat
 
             CombatPhase current = director.phase.Value;
             bool showBriefing = current == CombatPhase.Briefing && !briefingDismissed;
+            bool waitingTeammates = current == CombatPhase.Briefing && briefingDismissed;
             bool showHud = current == CombatPhase.Combat || current == CombatPhase.GoToElevator;
 
             SetActive(hudRoot, showHud);
@@ -147,11 +191,22 @@ namespace TER.Combat
                         : string.Format(killFormat, director.kills.Value, director.requiredKills.Value);
                     hudText.text = hudTimeText != null ? killLine : killLine + "\n" + timeLine;
                 }
+
+                if (hudTeamCoinText != null)
+                {
+                    hudTeamCoinText.text = $"Xu đội: {director.teamCoins.Value}";
+                }
             }
 
             SetActive(briefingRoot, showBriefing);
+            SetActive(briefingWaitingText != null ? briefingWaitingText.gameObject : null, waitingTeammates);
             SetActive(gameOverRoot, current == CombatPhase.GameOver);
             SetActive(victoryRoot, current == CombatPhase.Victory);
+
+            if (current == CombatPhase.GameOver && gameOverReasonText != null)
+            {
+                gameOverReasonText.text = director.gameOverReason.Value == 2 ? wipeOutReason : timeOutReason;
+            }
 
             if (current == CombatPhase.Victory)
             {
@@ -160,10 +215,103 @@ namespace TER.Combat
 
                 if (victoryTimeText != null)
                     victoryTimeText.text = string.Format(victoryTimeFormat, FormatTime(director.totalTime.Value));
+
+                if (victoryPlayerKillsText != null)
+                    victoryPlayerKillsText.text = director.playerKillSummary.Value.ToString();
             }
 
             bool modal = showBriefing || current == CombatPhase.GameOver || current == CombatPhase.Victory;
             SetModal(modal);
+            RefreshSurvivalUI();
+        }
+
+        void RefreshSurvivalUI()
+        {
+            if (director == null)
+                return;
+
+            CombatPhase current = director.phase.Value;
+            bool inMatch = current == CombatPhase.Combat || current == CombatPhase.GoToElevator;
+
+            SetActive(teamStatusPanelRoot, inMatch);
+
+            if (!inMatch)
+            {
+                SetActive(downedBannerRoot, false);
+                SetActive(spectatorBannerRoot, false);
+                return;
+            }
+
+            List<PlayerSlotSnapshot> snapshots = PlayerSpectatorController.GetPlayerSnapshots();
+            PlayerSurvivalState localSurvival = null;
+            string spectatedName = string.Empty;
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClient?.PlayerObject != null)
+            {
+                localSurvival = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<PlayerSurvivalState>();
+            }
+
+            bool isLocalDowned = localSurvival != null && localSurvival.IsDowned;
+            bool isLocalDead = localSurvival != null && localSurvival.IsCompletelyDead;
+
+            SetActive(downedBannerRoot, isLocalDowned);
+            if (isLocalDowned && downedTimerText != null)
+            {
+                int sec = Mathf.CeilToInt(localSurvival.BleedOutRemaining.Value);
+                downedTimerText.text = $"BẠN ĐÃ GỤC NGÃ — CHỜ ĐỒNG ĐỘI CỨU ({sec}s)";
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                if (i < snapshots.Count)
+                {
+                    PlayerSlotSnapshot snap = snapshots[i];
+                    if (snap.IsBeingSpectated)
+                        spectatedName = snap.DisplayName;
+
+                    string statusText;
+                    switch (snap.Status)
+                    {
+                        case SurvivalStatus.Downed:
+                            statusText = $"<color=#FFB800>Gục ({Mathf.CeilToInt(snap.BleedOutRemaining)}s)</color>";
+                            break;
+                        case SurvivalStatus.Dead:
+                            statusText = "<color=#FF4D4D>Đã chết</color>";
+                            break;
+                        default:
+                            statusText = "<color=#4DFF73>Sống</color>";
+                            break;
+                    }
+
+                    if (i < playerSlotLabels.Length && playerSlotLabels[i] != null)
+                    {
+                        playerSlotLabels[i].gameObject.SetActive(true);
+                        string prefix = snap.IsBeingSpectated ? "▶ " : "";
+                        playerSlotLabels[i].text = $"{prefix}[{i + 1}] {snap.DisplayName} — {statusText}";
+                    }
+
+                    if (i < playerSlotButtons.Length && playerSlotButtons[i] != null)
+                    {
+                        playerSlotButtons[i].gameObject.SetActive(true);
+                        playerSlotButtons[i].interactable = isLocalDead && !snap.IsLocal && snap.Status != SurvivalStatus.Dead;
+                    }
+                }
+                else
+                {
+                    if (i < playerSlotLabels.Length && playerSlotLabels[i] != null)
+                        playerSlotLabels[i].gameObject.SetActive(false);
+                    if (i < playerSlotButtons.Length && playerSlotButtons[i] != null)
+                        playerSlotButtons[i].gameObject.SetActive(false);
+                }
+            }
+
+            SetActive(spectatorBannerRoot, isLocalDead);
+            if (isLocalDead && spectatorTargetText != null)
+            {
+                spectatorTargetText.text = string.IsNullOrEmpty(spectatedName)
+                    ? "CHẾ ĐỘ KHÁN GIẢ — Không còn đồng đội khả dụng"
+                    : $"CHẾ ĐỘ KHÁN GIẢ — Đang xem: {spectatedName} (Nhấn 1–4 hoặc chọn bên cạnh)";
+            }
         }
 
         void SetModal(bool open)

@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using TER.Player.Visibility;
@@ -84,6 +84,23 @@ namespace TER.Generator
             if (itemSpawner != null)
             {
                 itemSpawner.SpawnItems(worldGenerator.World, syncedSeed);
+            }
+
+            var baseItemSpawner = FindFirstObjectByType<TER.Environment.BaseItemSpawner>();
+            if (baseItemSpawner != null)
+            {
+                baseItemSpawner.SpawnAtBaseDeterministic(syncedSeed);
+            }
+
+            // Đảm bảo luôn có vùng Base an toàn tuyệt đối quanh mapSpawnCenter (GDD Mục 2)
+            if (TER.Combat.BaseSafeZone.ActiveZones.Count == 0)
+            {
+                GameObject safeObj = new GameObject("Auto_BaseSafeZone");
+                safeObj.transform.position = mapSpawnCenter + Vector3.up * 1.5f;
+                BoxCollider box = safeObj.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = new Vector3(10f, 4f, 10f);
+                safeObj.AddComponent<TER.Combat.BaseSafeZone>();
             }
 
             // 3. Chờ 1 giây cho Map xây xong sàn nhà và mạng đồng bộ hết Player(Clone)

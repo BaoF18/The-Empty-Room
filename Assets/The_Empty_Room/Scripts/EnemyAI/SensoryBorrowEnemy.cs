@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using TER.EnemyAI.Base;
@@ -23,6 +24,13 @@ namespace TER.EnemyAI
         public float idleWaitTime = 4f;
         private float wanderTimer = 0f;
         private bool isWandering = false;
+
+        [Header("Combat Settings (GDD 5.2)")]
+        public float attackDamage = 20f;
+        public float attackRange = 2.0f;
+        public float attackCooldown = 1.5f;
+        [HideInInspector] public float difficultyMultiplier = 1f;
+        private float lastAttackTime = -99f;
 
         [Header("Audio Settings")]
         public AudioClip lookClip;
@@ -72,8 +80,17 @@ namespace TER.EnemyAI
             {
                 if (playerTransform != null)
                 {
-                    agent.SetDestination(playerTransform.position);
-                    agent.isStopped = false;
+                    if (agent != null && agent.enabled && agent.isOnNavMesh)
+                    {
+                        agent.SetDestination(playerTransform.position);
+                        agent.isStopped = false;
+                    }
+
+                    if (Time.time >= lastAttackTime + attackCooldown &&
+                        Vector3.Distance(transform.position, playerTransform.position) <= attackRange)
+                    {
+                        PerformAttack();
+                    }
                 }
                 return;
             }
@@ -185,6 +202,22 @@ namespace TER.EnemyAI
 
             StartCoroutine(PlayChaseAudioRoutine());
             OnSuperChaseTriggered?.Invoke(true);
+        }
+
+        private void PerformAttack()
+        {
+            lastAttackTime = Time.time;
+
+            if (NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.IsListening &&
+                !NetworkManager.Singleton.IsServer)
+                return;
+
+            if (playerTransform == null)
+                return;
+
+            HealthComponent hc = playerTransform.GetComponentInParent<HealthComponent>();
+            hc?.TakeDamage(attackDamage * difficultyMultiplier, gameObject);
         }
 
         private IEnumerator PlayChaseAudioRoutine()

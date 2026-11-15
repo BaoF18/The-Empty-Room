@@ -2,6 +2,7 @@ using System;
 using TER.Interaction;
 using TER.Items;
 using UnityEngine;
+using Unity.Netcode;
 
 namespace TER.MiniGame.Casino
 {
@@ -11,7 +12,7 @@ namespace TER.MiniGame.Casino
     /// Tự động cộng số xu ngẫu nhiên (Min - Max) vào PlayerPrefs và thông báo lên HUD.
     /// Hoàn toàn độc lập, không can thiệp hay sửa đổi hệ thống Inventory cũ.
     /// </summary>
-    public class CoinPickup : MonoBehaviour, IInteractable
+    public class CoinPickup : NetworkBehaviour, IInteractable
     {
         [Header("Thông tin Tiền tệ (Item Definition)")]
         [Tooltip("Kéo ItemDefinition của đồng xu vào đây để lấy Icon Sprite và Tên hiển thị")]
@@ -69,8 +70,16 @@ namespace TER.MiniGame.Casino
         {
             if (!CanInteract(context)) return;
 
-            // 1. Tính toán số lượng ngẫu nhiên trong khoảng [minAmount, maxAmount]
             int rolledAmount = UnityEngine.Random.Range(minAmount, Mathf.Max(minAmount, maxAmount) + 1);
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                ulong localId = NetworkManager.Singleton.LocalClientId;
+                PlayPickupAudio();
+                RequestPickupCoinServerRpc(rolledAmount, localId);
+
+                return; // Ngắt hàm tại đây, không chạy xuống code Offline phía dưới
+            }
 
             // 2. Lưu vào PlayerPrefs
             int currentCoins = PlayerPrefs.GetInt(playerPrefsKey, 0);
@@ -108,6 +117,23 @@ namespace TER.MiniGame.Casino
             else
             {
                 AudioSource.PlayClipAtPoint(pickupSound, transform.position);
+            }
+        }
+
+        [ServerRpc(RequireOwnership = false)]
+        private void RequestPickupCoinServerRpc(int amount, ulong pickerClientId)
+        {
+            if (TER.Combat.CombatFloorDirector.Instance != null)
+            {
+                TER.Combat.CombatFloorDirector.Instance.AddTeamCoin(amount, pickerClientId);
+            }
+
+            // Hủy object đồng bộ mạng
+            if (destroyOnPickup)
+            {
+                var netObj = GetComponentInParent<NetworkObject>();
+                if (netObj != null && netObj.IsSpawned) netObj.Despawn(true);
+                else Destroy(transform.root.gameObject); // Đề phòng
             }
         }
     }

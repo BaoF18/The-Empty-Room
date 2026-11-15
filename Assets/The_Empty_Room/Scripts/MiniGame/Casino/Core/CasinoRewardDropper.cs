@@ -52,24 +52,48 @@ namespace TER.MiniGame.Casino
                 return;
             }
 
-            StartCoroutine(DropRoutine(itemPrefab, amount));
+            StartCoroutine(DropRoutine(itemPrefab, amount, -1));
         }
 
-        private IEnumerator DropRoutine(GameObject itemPrefab, int amount)
+        public void DropRewardItemsDeterministic(GameObject itemPrefab, int amount, int seed)
+        {
+            if (itemPrefab == null || dropAreaCollider == null)
+                return;
+
+            StartCoroutine(DropRoutine(itemPrefab, amount, seed));
+        }
+
+        private IEnumerator DropRoutine(GameObject itemPrefab, int amount, int seed)
         {
             Bounds bounds = dropAreaCollider.bounds;
+            System.Random rng = seed >= 0 ? new System.Random(seed) : null;
 
             for (int i = 0; i < amount; i++)
             {
+                float rx = rng != null ? (float)rng.NextDouble() : Random.value;
+                float rz = rng != null ? (float)rng.NextDouble() : Random.value;
+
                 // Chọn vị trí ngẫu nhiên trong khoảng nửa trên của khay
                 Vector3 spawnPos = new Vector3(
-                    Random.Range(bounds.min.x + 0.05f, bounds.max.x - 0.05f),
+                    Mathf.Lerp(bounds.min.x + 0.05f, bounds.max.x - 0.05f, rx),
                     bounds.max.y - 0.02f,
-                    Random.Range(bounds.min.z + 0.05f, bounds.max.z - 0.05f)
+                    Mathf.Lerp(bounds.min.z + 0.05f, bounds.max.z - 0.05f, rz)
                 );
 
-                Quaternion randomRot = Random.rotation;
+                Quaternion randomRot = Quaternion.Euler(
+                    (rng != null ? (float)rng.NextDouble() : Random.value) * 360f,
+                    (rng != null ? (float)rng.NextDouble() : Random.value) * 360f,
+                    (rng != null ? (float)rng.NextDouble() : Random.value) * 360f
+                );
                 GameObject spawned = Instantiate(itemPrefab, spawnPos, randomRot);
+
+                var pickup = spawned.GetComponent<TER.Items.ItemPickup>();
+                if (pickup != null)
+                {
+                    var allHeld = FindObjectsByType<TER.TDKHOA.Items.HeldItemController>(FindObjectsSortMode.None);
+                    for (int h = 0; h < allHeld.Length; h++)
+                        allHeld[h]?.RegisterTemplate(pickup);
+                }
 
                 // Thêm lực vật lý nếu item có Rigidbody
                 if (spawned.TryGetComponent<Rigidbody>(out var rb))

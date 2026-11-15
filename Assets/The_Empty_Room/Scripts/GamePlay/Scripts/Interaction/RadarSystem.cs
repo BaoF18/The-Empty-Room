@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using UnityEngine;
 using TMPro;
@@ -338,6 +338,12 @@ namespace TER.Items
             isRemote = true;
             if (isActive == active) return;
             ApplyRadarState(active);
+        }
+
+        public void FillCharge()
+        {
+            activeTimer = 0f;
+            UpdateCountdownUI();
         }
     }
 }

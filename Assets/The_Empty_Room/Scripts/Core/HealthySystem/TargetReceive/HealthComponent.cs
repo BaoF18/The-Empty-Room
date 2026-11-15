@@ -1,3 +1,5 @@
+using System;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -28,55 +30,189 @@ public class HealthComponent : MonoBehaviour, IDamageable
 
     private bool isDead = false;
     public bool IsDead => isDead;
+    public float CurrentHealth => currentHealth;
+    public float MaxHealth => maxHealth;
+
+    // Sự kiện nội bộ hỗ trợ đồng bộ mạng trên Player
+    public event Action<float> OnLocalHealRequested;
+    public event Action<float> OnServerHealthModified;
+
+    /// <summary>
+    /// Cho phép PlayerSurvivalState chặn cái chết trực tiếp để chuyển sang trạng thái Gục ngã (Downed).
+    /// Trả về true nếu đã xử lý chuyển sang Downed (không gọi Die ngay).
+    /// </summary>
+    public event Func<bool> OnBeforeDeath;
+
+    public ulong LastAttackerClientId { get; private set; } = ulong.MaxValue;
+
+    [HideInInspector] public bool isNetworkControlled = false;
+    [HideInInspector] public bool isServerAuthority = true;
+    [HideInInspector] public bool interceptDeathWithDowned = false;
+
+    private void Awake()
+    {
+        currentHealth = maxHealth;
+    }
 
     private void Start()
     {
-        currentHealth = maxHealth;
         // Broadcast initial health state to update UI upon spawning
-        OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+        if (maxHealth > 0f)
+        {
+            OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+        }
     }
 
     /// <summary>
     /// Applies damage to the entity and triggers corresponding events.
     /// </summary>
-    /// <param name="amount">The amount of damage to deduct.</param>
-    /// <param name="damageSource">The GameObject that dealt the damage (optional).</param>
     public void TakeDamage(float amount, GameObject damageSource = null)
     {
-        if (isDead) return;
+        if (isDead || amount <= 0f) return;
 
-        currentHealth -= amount;
+        // Trong chế độ mạng, chỉ Host (Server) mới tính sát thương rồi đồng bộ về Client
+        if (isNetworkControlled && !isServerAuthority) return;
+
+        // Player đứng trong khu vực Base an toàn tuyệt đối -> miễn nhiễm sát thương
+        if (CompareTag("Player") && TER.Combat.BaseSafeZone.IsPositionSafe(transform.position))
+            return;
+
+        if (damageSource != null)
+        {
+            NetworkObject attackerNet = damageSource.GetComponentInParent<NetworkObject>();
+            if (attackerNet != null)
+                LastAttackerClientId = attackerNet.OwnerClientId;
+        }
+
+        currentHealth = Mathf.Clamp(currentHealth - amount, 0f, maxHealth);
 
         OnTakeDamage?.Invoke();
         OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+        OnServerHealthModified?.Invoke(currentHealth);
 
         if (currentHealth <= 0f)
         {
-            currentHealth = 0f;
+            if (OnBeforeDeath != null && OnBeforeDeath.Invoke())
+                return;
+
             Die();
         }
     }
 
+    public void ForceSetDeadState()
+    {
+        currentHealth = 0f;
+        OnHealthPercentChanged?.Invoke(0f);
+        OnServerHealthModified?.Invoke(0f);
+        Die();
+    }
+
+    public void ReviveWithHealth(float restoreAmount)
+    {
+        isDead = false;
+        currentHealth = Mathf.Clamp(restoreAmount, 1f, maxHealth);
+        OnHeal?.Invoke();
+        if (maxHealth > 0f)
+        {
+            OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+        }
+        OnServerHealthModified?.Invoke(currentHealth);
+    }
+
     private void Die()
     {
+        if (isDead) return;
         isDead = true;
         OnDie?.Invoke();
     }
+
     /// <summary>
     /// Restores health to the entity, capping at the maximum health value.
     /// </summary>
-    /// <param name="amount">The amount of health to restore.</param>
     public void Heal(float amount)
     {
-        if (isDead) return;
+        if (isDead || amount <= 0f) return;
 
-        // Calculate new health and clamp it so it doesn't exceed Max Health
-        currentHealth = Mathf.Clamp(currentHealth + amount, 0, maxHealth);
+        // Nếu là Client tự uống máu, cập nhật ngay UI của mình và gửi yêu cầu lên Host
+        if (isNetworkControlled && !isServerAuthority)
+        {
+            currentHealth = Mathf.Clamp(currentHealth + amount, 0f, maxHealth);
+            OnHeal?.Invoke();
+            OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+            OnLocalHealRequested?.Invoke(amount);
+            return;
+        }
 
-        // Trigger side-effects (e.g., Green healing particles, sound effects)
+        currentHealth = Mathf.Clamp(currentHealth + amount, 0f, maxHealth);
         OnHeal?.Invoke();
-
-        // Update the UI Health Bar
         OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+        OnServerHealthModified?.Invoke(currentHealth);
+    }
+
+    /// <summary>
+    /// Đồng bộ máu từ Host (Server) truyền về máy Client
+    /// </summary>
+    public void ApplyNetworkHealth(float newHealth)
+    {
+        float clamped = Mathf.Clamp(newHealth, 0f, maxHealth);
+        float prev = currentHealth;
+        currentHealth = clamped;
+
+        if (clamped < prev - 0.01f)
+        {
+            OnTakeDamage?.Invoke();
+        }
+        else if (clamped > prev + 0.01f)
+        {
+            OnHeal?.Invoke();
+        }
+
+        if (maxHealth > 0f)
+        {
+            OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
+        }
+
+        if (currentHealth <= 0f && !isDead)
+        {
+            if (!interceptDeathWithDowned)
+                Die();
+        }
+        else if (currentHealth > 0f && isDead)
+        {
+            isDead = false;
+        }
+    }
+
+    /// <summary>
+    /// Khôi phục lại đầy máu khi qua tầng mới hoặc về sảnh
+    /// </summary>
+    public void ResetHealth()
+    {
+        isDead = false;
+        currentHealth = maxHealth;
+        if (maxHealth > 0f)
+        {
+            OnHealthPercentChanged?.Invoke(1f);
+        }
+        OnServerHealthModified?.Invoke(currentHealth);
+    }
+
+
+    /// <summary>
+    /// Thiết lập máu gốc theo GDD (5.2) và nhân hệ số Độ khó (5.4: Easy x1.0, Medium x1.2, Hard x1.5)
+    /// </summary>
+    public void ConfigureGddStats(float baseHp, float multiplier)
+    {
+        if (baseHp <= 0f) baseHp = maxHealth;
+        if (multiplier <= 0f) multiplier = 1f;
+
+        maxHealth = Mathf.RoundToInt(baseHp * multiplier);
+        currentHealth = maxHealth;
+        isDead = false;
+
+        if (maxHealth > 0f)
+        {
+            OnHealthPercentChanged?.Invoke(1f);
+        }
     }
 }

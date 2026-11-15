@@ -1,27 +1,57 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Unity.Collections;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 using Unity.Netcode;
 
 namespace TER.Services
 {
+    public enum GameDifficulty
+    {
+        Easy = 0,
+        Medium = 1,
+        Hard = 2
+    }
+
     public class SessionManager : MonoBehaviour
     {
         public static int TargetSeed = 0;
         public static int RunTotalKills;
         public static float RunTotalTime;
         public static int FloorIndex;
+        public static int RunTeamCoins;
+        public static readonly Dictionary<ulong, int> RunKillsPerPlayer = new Dictionary<ulong, int>();
+
+        // --- [BƯỚC 1 - CẤU HÌNH ĐỘ KHÓ & SỐ MÀN THEO GDD] ---
+        public static GameDifficulty SelectedDifficulty = GameDifficulty.Easy;
+        public static int SelectedLevelCount = 2; // 1 = Chỉ chơi 1 màn, 2 = Chơi cả 2 màn
+        public static int SelectedSingleFloorIndex = 0; // 0 = Level_0_Net, 1 = Level_29_Net
+
+        public static event Action OnRoomConfigSynced;
+
+        [Header("GDD Room Rules")]
+        [SerializeField] private int minPlayersToStart = 2;
+        [Tooltip("Bật true để bạn có thể tự bấm Start 1 mình khi test trong Editor")]
+        [SerializeField] private bool allowSoloTestInEditor = false;
 
         public static readonly string[] MapScenes = { "Level_0_Net", "Level_29_Net" };
 
-        public static bool IsFinalFloor => FloorIndex >= MapScenes.Length - 1;
+        public static bool IsFinalFloor =>
+            SelectedLevelCount <= 1 || FloorIndex >= Mathf.Clamp(SelectedLevelCount, 1, MapScenes.Length) - 1;
 
-        public static string CurrentMapScene =>
-            MapScenes.Length == 0
-                ? string.Empty
-                : MapScenes[Mathf.Clamp(FloorIndex, 0, MapScenes.Length - 1)];
+        public static string CurrentMapScene
+        {
+            get
+            {
+                if (MapScenes.Length == 0) return string.Empty;
+                if (SelectedLevelCount <= 1)
+                    return MapScenes[Mathf.Clamp(SelectedSingleFloorIndex, 0, MapScenes.Length - 1)];
+
+                return MapScenes[Mathf.Clamp(FloorIndex, 0, MapScenes.Length - 1)];
+            }
+        }
 
         public static SessionManager Instance { get; private set; }
 
@@ -49,19 +79,29 @@ namespace TER.Services
         }
 
         bool sceneHooked;
+        bool messagingHooked;
+        private const string RoomConfigMsgName = "TER_RoomConfig";
 
         private void Update()
         {
             TryHookSceneManager();
+            TryHookRoomConfigMessaging();
         }
 
         private void OnDestroy()
         {
-            if (!sceneHooked || NetworkManager.Singleton == null || NetworkManager.Singleton.SceneManager == null)
-                return;
+            if (sceneHooked && NetworkManager.Singleton != null && NetworkManager.Singleton.SceneManager != null)
+            {
+                NetworkManager.Singleton.SceneManager.OnLoadEventCompleted -= HandleNetworkSceneLoaded;
+                sceneHooked = false;
+            }
 
-            NetworkManager.Singleton.SceneManager.OnLoadEventCompleted -= HandleNetworkSceneLoaded;
-            sceneHooked = false;
+            if (messagingHooked && NetworkManager.Singleton != null)
+            {
+                NetworkManager.Singleton.OnClientConnectedCallback -= HandleClientConnectedForConfig;
+                NetworkManager.Singleton.CustomMessagingManager?.UnregisterNamedMessageHandler(RoomConfigMsgName);
+                messagingHooked = false;
+            }
         }
 
         public static void ResetRun()
@@ -69,6 +109,18 @@ namespace TER.Services
             RunTotalKills = 0;
             RunTotalTime = 0f;
             FloorIndex = 0;
+            RunTeamCoins = 0;
+            RunKillsPerPlayer.Clear();
+        }
+
+        public static void AddPlayerKill(ulong clientId)
+        {
+            if (clientId == ulong.MaxValue)
+                return;
+
+            if (!RunKillsPerPlayer.ContainsKey(clientId))
+                RunKillsPerPlayer[clientId] = 0;
+            RunKillsPerPlayer[clientId]++;
         }
 
         public bool TryGetCurrentRoom(out string roomName, out string roomCode)
@@ -92,6 +144,63 @@ namespace TER.Services
 
             NetworkManager.Singleton.SceneManager.OnLoadEventCompleted += HandleNetworkSceneLoaded;
             sceneHooked = true;
+        }
+
+        private void TryHookRoomConfigMessaging()
+        {
+            if (messagingHooked || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening || NetworkManager.Singleton.CustomMessagingManager == null)
+                return;
+
+            NetworkManager.Singleton.CustomMessagingManager.RegisterNamedMessageHandler(RoomConfigMsgName, HandleRoomConfigMessage);
+            NetworkManager.Singleton.OnClientConnectedCallback += HandleClientConnectedForConfig;
+            messagingHooked = true;
+        }
+
+        private void HandleClientConnectedForConfig(ulong clientId)
+        {
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer && clientId != NetworkManager.Singleton.LocalClientId)
+            {
+                SendRoomConfigToClient(clientId);
+            }
+        }
+
+        private void BroadcastRoomConfig()
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.CustomMessagingManager == null)
+                return;
+
+            using var writer = new FastBufferWriter(12, Allocator.Temp);
+            writer.WriteValueSafe((byte)SelectedDifficulty);
+            writer.WriteValueSafe((byte)SelectedLevelCount);
+            writer.WriteValueSafe((byte)SelectedSingleFloorIndex);
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessageToAll(RoomConfigMsgName, writer);
+        }
+
+        private void SendRoomConfigToClient(ulong clientId)
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.CustomMessagingManager == null)
+                return;
+
+            using var writer = new FastBufferWriter(12, Allocator.Temp);
+            writer.WriteValueSafe((byte)SelectedDifficulty);
+            writer.WriteValueSafe((byte)SelectedLevelCount);
+            writer.WriteValueSafe((byte)SelectedSingleFloorIndex);
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(RoomConfigMsgName, clientId, writer);
+        }
+
+        private void HandleRoomConfigMessage(ulong senderClientId, FastBufferReader reader)
+        {
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                return;
+
+            reader.ReadValueSafe(out byte diffByte);
+            reader.ReadValueSafe(out byte countByte);
+            reader.ReadValueSafe(out byte singleByte);
+
+            SelectedDifficulty = (GameDifficulty)Mathf.Clamp(diffByte, 0, 2);
+            SelectedLevelCount = Mathf.Clamp(countByte, 1, MapScenes.Length);
+            SelectedSingleFloorIndex = Mathf.Clamp(singleByte, 0, MapScenes.Length - 1);
+            OnRoomConfigSynced?.Invoke();
         }
 
         private void HandleNetworkSceneLoaded(
@@ -378,6 +487,16 @@ namespace TER.Services
                 Debug.LogWarning("[SessionManager] Chỉ Host mới có quyền bấm bắt đầu game!");
                 return;
             }
+            
+            int connectedCount = NetworkManager.Singleton.ConnectedClientsIds.Count;
+            bool bypassMinCheck = Application.isEditor && allowSoloTestInEditor;
+            if (!bypassMinCheck && connectedCount < minPlayersToStart)
+            {
+                string msg = $"Cần tối thiểu {minPlayersToStart} người chơi để bắt đầu! (Hiện có: {connectedCount})";
+                Debug.LogWarning($"[SessionManager] {msg}");
+                OnError?.Invoke(msg);
+                return;
+            }
 
             ResetRun();
             TryHookSceneManager();
@@ -390,6 +509,56 @@ namespace TER.Services
 
             // 2. Kéo cả phòng sang tầng đầu. Tầng kế do CombatFloorDirector load.
             NetworkManager.Singleton.SceneManager.LoadScene(selectedScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+        }
+
+        // --- [BƯỚC 1 - HÀM LẤY THÔNG SỐ THEO BẢNG 5.4 GDD] ---
+        public static int GetTargetEnemyCount()
+        {
+            switch (SelectedDifficulty)
+            {
+                case GameDifficulty.Easy: return 10;
+                case GameDifficulty.Medium: return 15;
+                case GameDifficulty.Hard: return 20;
+                default: return 10;
+            }
+        }
+
+        public static float GetDifficultyStatMultiplier()
+        {
+            switch (SelectedDifficulty)
+            {
+                case GameDifficulty.Easy: return 1.0f;   // Gốc (x1.0)
+                case GameDifficulty.Medium: return 1.2f; // Tăng 20% (x1.2)
+                case GameDifficulty.Hard: return 1.5f;   // Tăng 50% (x1.5)
+                default: return 1.0f;
+            }
+        }
+
+        public static float GetFloorTimeLimitSeconds()
+        {
+            return 1800f; // 30 Phút = 1800 giây theo bảng 5.4 GDD
+        }
+
+        // Gắn vào Dropdown hoặc 3 nút Easy(0) / Medium(1) / Hard(2) ở UI Tạo phòng
+        public void SetDifficultyFromUI(int difficultyIndex)
+        {
+            SelectedDifficulty = (GameDifficulty)Mathf.Clamp(difficultyIndex, 0, 2);
+            BroadcastRoomConfig();
+            Debug.Log($"[SessionManager] Đã chọn độ khó: {SelectedDifficulty} | Số quái: {GetTargetEnemyCount()} | Hệ số: x{GetDifficultyStatMultiplier()}");
+        }
+
+        // Gắn vào Dropdown hoặc 2 nút chọn 1 màn (1) / 2 màn (2) ở UI Tạo phòng
+        public void SetLevelCountFromUI(int count)
+        {
+            SelectedLevelCount = Mathf.Clamp(count, 1, MapScenes.Length);
+            BroadcastRoomConfig();
+            Debug.Log($"[SessionManager] Đã chọn số màn chơi: {SelectedLevelCount}");
+        }
+
+        public void SetSingleFloorFromUI(int floorIdx)
+        {
+            SelectedSingleFloorIndex = Mathf.Clamp(floorIdx, 0, MapScenes.Length - 1);
+            BroadcastRoomConfig();
         }
     }
 }

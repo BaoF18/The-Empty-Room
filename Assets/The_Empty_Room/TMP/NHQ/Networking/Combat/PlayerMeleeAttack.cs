@@ -62,6 +62,10 @@ namespace TER.Combat
             if (PlayerInteractionLock.IsBusy)
                 return;
 
+            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return;
+
             if (Time.unscaledTime < nextLocalAttackTime)
                 return;
             nextLocalAttackTime = Time.unscaledTime + attackCooldown;
