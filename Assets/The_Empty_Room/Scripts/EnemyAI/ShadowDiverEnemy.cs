@@ -117,6 +117,12 @@ namespace TER.EnemyAI
             DecideBehavior();
         }
 
+        public override void SetGddSpeed(float speed)
+        {
+            base.SetGddSpeed(speed);
+            defaultSpeed = moveSpeed;
+        }
+
         private void OnDisable()
         {
             base.OnDisable();

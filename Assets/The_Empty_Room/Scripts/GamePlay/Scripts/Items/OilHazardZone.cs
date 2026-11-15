@@ -73,7 +73,7 @@ namespace TER.Items
                     if (CanAffect(id))
                     {
                         nextTriggerTime[id] = Time.time + perTargetCooldown;
-                        enemy.ApplyOilSlip(slipDuration);
+                        enemy.ApplyStun(slipDuration);
                         PlaySlipFeedback(enemy.transform.position);
                     }
                     return;

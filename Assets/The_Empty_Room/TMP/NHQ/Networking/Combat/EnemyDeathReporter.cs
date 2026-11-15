@@ -60,8 +60,7 @@ namespace TER.Combat
             {
                 baseHp = 150f;
                 shadow.SetGddSpeed(8f);
-                shadow.attackDamage = 12f;
-                shadow.difficultyMultiplier = mult;
+                ApplyDealerDamage(enemy, 12f * mult);
             }
             else if (sensory != null)
             {
@@ -75,7 +74,7 @@ namespace TER.Combat
                 baseHp = 100f;
                 staticDist.SetGddSpeed(12f);
                 staticDist.attackDamage = 16;
-                staticDist.difficultyMultiplier = mult;
+                ApplyDealerDamage(enemy, 16f * mult);
             }
             else
             {
@@ -89,6 +88,19 @@ namespace TER.Combat
             if (hc != null)
             {
                 hc.ConfigureGddStats(baseHp, mult);
+            }
+        }
+
+        static void ApplyDealerDamage(GameObject enemy, float damage)
+        {
+            if (damage <= 0f)
+                return;
+
+            DamageDealer[] dealers = enemy.GetComponentsInChildren<DamageDealer>(true);
+            for (int i = 0; i < dealers.Length; i++)
+            {
+                if (dealers[i] != null && dealers[i].weaponData == null)
+                    dealers[i].damageAmount = damage;
             }
         }
 

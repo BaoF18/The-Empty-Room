@@ -103,6 +103,16 @@ namespace TER.EnemyAI.Base
             }
         }
 
+        /// <summary>
+        /// Gán tốc độ GDD sau khi Awake đã copy moveSpeed sang NavMeshAgent.
+        /// </summary>
+        public virtual void SetGddSpeed(float speed)
+        {
+            moveSpeed = Mathf.Max(0.1f, speed);
+            if (agent != null)
+                agent.speed = moveSpeed;
+        }
+
         #region Combat & Status Effects
 
         /// <summary>
