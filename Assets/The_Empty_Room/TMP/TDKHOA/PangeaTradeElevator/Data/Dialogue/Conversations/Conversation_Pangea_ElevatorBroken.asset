@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 331f349051d243d494434495f258c33c, type: 3}
+  m_Name: Conversation_Pangea_ElevatorBroken
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCConversationDefinition
+  conversationId: pangea_elevator_broken
+  missionId: pangea_elevator_quest
+  openingNode: {fileID: 11400000, guid: 83aac9d032cc4f3f890dff1ce85f5d37, type: 2}
+  revisitNode: {fileID: 11400000, guid: 83aac9d032cc4f3f890dff1ce85f5d37, type: 2}
+  missionEventChannel: {fileID: 0}
+  triggers: []
+  useCompletionSignal: 0
+  completionSignalId: 
