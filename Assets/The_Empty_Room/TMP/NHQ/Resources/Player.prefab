@@ -163,8 +163,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -20, y: -60}
-  m_SizeDelta: {x: 914.0615, y: 61.53662}
+  m_AnchoredPosition: {x: 0.00018310547, y: -90}
+  m_SizeDelta: {x: 450, y: 40}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &3126683447327785810
 CanvasRenderer:
@@ -269,8 +269,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.0047607, y: 0.0049133}
-  m_SizeDelta: {x: 3840, y: 2160}
+  m_AnchoredPosition: {x: 0, y: 0.0000061034225}
+  m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8143124825371582264
 CanvasRenderer:
@@ -415,12 +415,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
+  m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 800, y: 600}
+  m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -552,8 +552,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.0047607, y: 0.0049133}
-  m_SizeDelta: {x: 3840, y: 2160}
+  m_AnchoredPosition: {x: 0, y: 0.0000061034225}
+  m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &403122437749434220
 CanvasRenderer:
@@ -1286,7 +1286,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.CameraGlitchEffect
   glitchVolume: {fileID: 0}
-  sceneVolumeObjectName: SanityGlitchVolume
   shakeIntensity: 0.15
   shakeSpeed: 0.05
 --- !u!1 &6615321236457462393
@@ -1825,6 +1824,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Input.PlayerInputReader
   playerCamera: {fileID: 5613858201166190622}
+  playerHealthHUD: {fileID: 0}
 --- !u!114 &1136679752856150100
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2001,16 +2001,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2577873685
-  InScenePlacedSourceGlobalObjectIdHash: 0
+  GlobalObjectIdHash: 2922974358
+  InScenePlacedSourceGlobalObjectIdHash: 2577873685
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
+  SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
   DontDestroyWithOwner: 0
   AutoObjectParentSync: 1
@@ -2290,7 +2290,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.PlayerSystems.SensoryDevice
   holdKey: 116
   lookAwayText: {fileID: 124888015346998880}
-  blindnessVolume: {fileID: 8818971178601459742}
+  blindnessVolume: {fileID: 0}
   maxShake: 0.3
   maxTextShake: 20
 --- !u!114 &3388549648878874973
@@ -2336,6 +2336,8 @@ MonoBehaviour:
     pickupPrefab: {fileID: 835980768550771034, guid: b059b0099b75edd46b4a4119e325bc19, type: 3}
   - item: {fileID: 11400000, guid: 3e67ed681aee31f4394f4f4669e901bd, type: 2}
     pickupPrefab: {fileID: 4036416988799677388, guid: 861d61aff2bf0a64c9f9f518410e6017, type: 3}
+  - item: {fileID: 11400000, guid: 26514c85b430c704882de42bfa5410d7, type: 2}
+    pickupPrefab: {fileID: 6786117268693369244, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
   releaseNormalizedTime: 0.5
 --- !u!114 &304970001680122974
 MonoBehaviour:
@@ -2390,6 +2392,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 61ff4712bf183cc4ab168fae045f72cb, type: 2}
   - {fileID: 11400000, guid: f3fc45c9de44537459384dd975063c39, type: 2}
   - {fileID: 11400000, guid: 3e67ed681aee31f4394f4f4669e901bd, type: 2}
+  - {fileID: 11400000, guid: 26514c85b430c704882de42bfa5410d7, type: 2}
 --- !u!114 &440892264867783055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2445,7 +2448,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
-  maxHealth: 100
+  maxHealth: 10000
   OnHealthPercentChanged:
     m_PersistentCalls:
       m_Calls:
@@ -2509,8 +2512,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b8d2294ed88610a4d987c077c50c6568, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.CameraGlitchEffect
-  glitchVolume: {fileID: 5972132766398326071}
-  sceneVolumeObjectName: SanityGlitchVolume
+  glitchVolume: {fileID: 0}
   shakeIntensity: 0.15
   shakeSpeed: 0.05
 --- !u!114 &-4756388849643949280
@@ -2802,12 +2804,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
+  m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 800, y: 600}
+  m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -2904,12 +2906,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
+  m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 800, y: 600}
+  m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
