@@ -31,11 +31,13 @@ namespace TER.TDKHOA.NPC
         public event Action ExitRequested;
         public event Action Closed;
         public bool IsOpen { get; private set; }
+        public bool AllowExit { get; set; } = true;
 
         private readonly List<Button> optionButtons = new List<Button>();
         private readonly List<NPCDialogueChoice> displayedChoices = new List<NPCDialogueChoice>();
         private bool ready;
         private Coroutine typing;
+        private Action currentTypingCallback;
 
         public bool IsConfigured => panel != null && panel != gameObject &&
             nameText != null && dialogueText != null && optionsRoot != null &&
@@ -65,7 +67,11 @@ namespace TER.TDKHOA.NPC
 
             IsOpen = true;
             panel.SetActive(true);
-            nameText.text = speaker;
+            if (nameText != null)
+            {
+                nameText.text = speaker ?? string.Empty;
+                nameText.gameObject.SetActive(!string.IsNullOrEmpty(speaker));
+            }
             if (ShowNode(node))
                 return true;
             Close();
@@ -114,6 +120,11 @@ namespace TER.TDKHOA.NPC
             exitButton.gameObject.SetActive(true);
             exitButton.interactable = true;
 
+            if (nameText != null && !string.IsNullOrEmpty(nameText.text))
+            {
+                nameText.gameObject.SetActive(true);
+            }
+
             AdjustOptionButtonsWidth();
 
             var story = node.Response.Story;
@@ -127,11 +138,21 @@ namespace TER.TDKHOA.NPC
                     AudioManager.Instance.PlaySFX_2D(story.Voice, 1f, AudioType.Voice);
                 }
             }
-            typing = StartCoroutine(RevealLine());
+            currentTypingCallback = () =>
+            {
+                optionsRoot.SetActive(true);
+                AdjustOptionButtonsWidth();
+            };
+            typing = StartCoroutine(RevealLine(() =>
+            {
+                Action cb = currentTypingCallback;
+                currentTypingCallback = null;
+                cb?.Invoke();
+            }));
             return true;
         }
 
-        private IEnumerator RevealLine()
+        private IEnumerator RevealLine(Action onComplete = null)
         {
             int count = dialogueText.textInfo.characterCount;
             float visible = 0f;
@@ -144,9 +165,8 @@ namespace TER.TDKHOA.NPC
 
             dialogueText.maxVisibleCharacters = count;
             ready = true;
-            optionsRoot.SetActive(true);
-            AdjustOptionButtonsWidth();
             typing = null;
+            onComplete?.Invoke();
         }
 
         private void SelectChoice(int index)
@@ -164,8 +184,11 @@ namespace TER.TDKHOA.NPC
         private void RequestExit()
         {
              // if (IsOpen && ready)
-            if (IsOpen)
+            if (IsOpen && AllowExit)
+            {
                 ExitRequested?.Invoke();
+                Close();
+            }
         }
 
         private void AdjustOptionButtonsWidth()
@@ -174,9 +197,9 @@ namespace TER.TDKHOA.NPC
                 return;
 
             List<Button> activeList = new List<Button>();
-            for (int i = 0; i < displayedChoices.Count; i++)
+            for (int i = 0; i < optionButtons.Count; i++)
             {
-                if (i < optionButtons.Count && optionButtons[i] != null && optionButtons[i].gameObject.activeSelf)
+                if (optionButtons[i] != null && optionButtons[i].gameObject.activeSelf)
                 {
                     activeList.Add(optionButtons[i]);
                 }
@@ -260,8 +283,16 @@ namespace TER.TDKHOA.NPC
             bool wasOpen = IsOpen;
             IsOpen = false;
             ready = false;
+            currentTypingCallback = null;
             StopTypingAndVoice();
             displayedChoices.Clear();
+            if (nameText != null)
+                nameText.gameObject.SetActive(false);
+            foreach (var btn in optionButtons)
+            {
+                if (btn != null) btn.gameObject.SetActive(false);
+            }
+            if (exitButton != null) exitButton.gameObject.SetActive(false);
             if (optionsRoot != null)
                 optionsRoot.SetActive(false);
             if (panel != null && panel != gameObject)
@@ -273,8 +304,189 @@ namespace TER.TDKHOA.NPC
         private void Update()
         {
             if (IsOpen && (panel == null || !panel.activeInHierarchy))
+            {
                 Close();
+                return;
+            }
+
+            // Phím Escape để thoát hội thoại (nếu được phép)
+            if (IsOpen && AllowExit && UnityEngine.Input.GetKeyDown(KeyCode.Escape))
+            {
+                RequestExit();
+                return;
+            }
+
+            // Bấm chuột hoặc phím Space để bỏ qua hiệu ứng chạy chữ
+            if (IsOpen && typing != null && (UnityEngine.Input.GetMouseButtonDown(0) || UnityEngine.Input.GetKeyDown(KeyCode.Space)))
+            {
+                StopTypingAndVoice();
+                dialogueText.maxVisibleCharacters = dialogueText.textInfo.characterCount;
+                ready = true;
+                Action cb = currentTypingCallback;
+                currentTypingCallback = null;
+                if (cb != null)
+                {
+                    cb.Invoke();
+                }
+                else if (optionsRoot != null)
+                {
+                    bool hasActiveOption = false;
+                    foreach (var btn in optionButtons)
+                    {
+                        if (btn != null && btn.gameObject.activeSelf)
+                        {
+                            hasActiveOption = true;
+                            break;
+                        }
+                    }
+                    if (hasActiveOption || (exitButton != null && exitButton.gameObject.activeSelf))
+                    {
+                        optionsRoot.SetActive(true);
+                        AdjustOptionButtonsWidth();
+                    }
+                }
+            }
         }
+
+        #region Dynamic / Pangea Dialogue API
+
+        /// <summary>
+        /// Cập nhật text hội thoại trực tiếp không cần hiệu ứng chạy chữ (phục vụ đếm ngược timer).
+        /// </summary>
+        public void UpdateDialogueText(string text)
+        {
+            if (dialogueText != null)
+            {
+                dialogueText.text = text ?? string.Empty;
+                dialogueText.maxVisibleCharacters = int.MaxValue;
+            }
+        }
+
+        /// <summary>
+        /// Mở hộp thoại tự do với tên người nói và câu thoại, hỗ trợ callback khi chạy chữ xong.
+        /// Tương thích 100% với giao diện có sẵn mà không cần ScriptableObject.
+        /// </summary>
+        public bool Open(string speaker, string line, Action onComplete = null)
+        {
+            if (panel == null || dialogueText == null) return false;
+
+            IsOpen = true;
+            if (panel != null && panel != gameObject)
+                panel.SetActive(true);
+
+            if (nameText != null)
+            {
+                nameText.text = speaker ?? string.Empty;
+                nameText.gameObject.SetActive(!string.IsNullOrEmpty(speaker));
+            }
+
+            if (optionsRoot != null)
+                optionsRoot.SetActive(false);
+
+            SetLine(line, onComplete);
+            return true;
+        }
+
+        /// <summary>
+        /// Đổi nội dung câu thoại đang hiển thị với hiệu ứng chạy chữ.
+        /// </summary>
+        public void SetLine(string line, Action onComplete = null)
+        {
+            if (!IsOpen || dialogueText == null) return;
+
+            StopTypingAndVoice();
+            ready = false;
+            if (optionsRoot != null)
+                optionsRoot.SetActive(false);
+
+            if (nameText != null && !string.IsNullOrEmpty(nameText.text))
+            {
+                nameText.gameObject.SetActive(true);
+            }
+
+            // Ẩn tất cả các nút cũ để không lưu vết các nút từ Node trước đó
+            foreach (var btn in optionButtons)
+            {
+                if (btn != null) btn.gameObject.SetActive(false);
+            }
+            if (exitButton != null) exitButton.gameObject.SetActive(false);
+
+            dialogueText.text = line ?? string.Empty;
+            dialogueText.maxVisibleCharacters = 0;
+            dialogueText.ForceMeshUpdate();
+
+            currentTypingCallback = onComplete;
+            typing = StartCoroutine(RevealLine(() =>
+            {
+                Action cb = currentTypingCallback;
+                currentTypingCallback = null;
+                cb?.Invoke();
+            }));
+        }
+
+        /// <summary>
+        /// Hiển thị danh sách nút bấm lựa chọn động (A, B, C, D hoặc [1], [2], [3]).
+        /// </summary>
+        public void ShowOptions(IList<string> options, Action<int> onSelect, string exitOptionText = null)
+        {
+            if (!IsOpen || optionsRoot == null || optionButtonTemplate == null) return;
+
+            displayedChoices.Clear();
+
+            // Ẩn các nút cũ
+            foreach (var btn in optionButtons)
+            {
+                if (btn != null)
+                    btn.gameObject.SetActive(false);
+            }
+
+            int count = options != null ? options.Count : 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (i >= optionButtons.Count)
+                {
+                    Button newBtn = Instantiate(optionButtonTemplate, optionsRoot.transform);
+                    optionButtons.Add(newBtn);
+                }
+
+                Button btn = optionButtons[i];
+                btn.onClick.RemoveAllListeners();
+                int idx = i;
+                btn.onClick.AddListener(() =>
+                {
+                    onSelect?.Invoke(idx);
+                });
+
+                var tmp = btn.GetComponentInChildren<TMP_Text>(true);
+                if (tmp != null)
+                    tmp.text = options[i];
+
+                btn.interactable = true;
+                btn.transform.SetAsLastSibling();
+                btn.gameObject.SetActive(true);
+            }
+
+            if (exitButton != null)
+            {
+                if (!string.IsNullOrEmpty(exitOptionText) && AllowExit)
+                {
+                    var exitTmp = exitButton.GetComponentInChildren<TMP_Text>(true);
+                    if (exitTmp != null) exitTmp.text = exitOptionText;
+                    exitButton.gameObject.SetActive(true);
+                    exitButton.interactable = true;
+                    exitButton.transform.SetAsLastSibling();
+                }
+                else
+                {
+                    exitButton.gameObject.SetActive(false);
+                }
+            }
+
+            optionsRoot.SetActive(true);
+            AdjustOptionButtonsWidth();
+        }
+
+        #endregion
 
         private void OnDisable() => Close();
 

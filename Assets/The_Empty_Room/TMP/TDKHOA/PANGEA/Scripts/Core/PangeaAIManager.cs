@@ -13,6 +13,15 @@ namespace TER.TDKHOA.Pangea
 
         [SerializeField] private PangeaConfig config;
 
+        [Header("Trade Quiz Prompt Settings")]
+        [Tooltip("Prompt yêu cầu Gemini sinh ra 3 câu đố trắc nghiệm dạng JSON")]
+        [TextArea(4, 10)]
+        [SerializeField] private string tradeQuizPrompt =
+            "Bạn là Pangea - thực thể AI bí ẩn trong game kinh dị The Empty Room.\n" +
+            "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt về sinh tồn, logic tư duy hoặc bí ẩn căn phòng.\n" +
+            "Yêu cầu bắt buộc trả về đúng định dạng JSON thuần túy (KHÔNG dùng markdown, KHÔNG viết ```json):\n" +
+            "[{\"question\":\"Nội dung câu hỏi?\",\"options\":[\"Đáp án A\",\"Đáp án B\",\"Đáp án C\",\"Đáp án D\"],\"correctIndex\":0}, ...]";
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -347,6 +356,69 @@ namespace TER.TDKHOA.Pangea
                 return string.Empty;
             }
         }
+
+        #region TRADE QUIZ GENERATION
+
+        /// <summary>
+        /// Tạo 3 câu đố trắc nghiệm cho minigame Trade: gọi Gemini Flash API và tự parse JSON, có sẵn fallback offline.
+        /// </summary>
+        public void GenerateTradeQuiz(Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>> onReady)
+        {
+            if (config == null || string.IsNullOrWhiteSpace(config.ApiKey))
+            {
+                onReady?.Invoke(TER.TDKHOA.PangeaTrade.PangeaOfflineQuizBank.GetRandomQuestions(3));
+                return;
+            }
+
+            string prompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt) ? tradeQuizPrompt : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
+
+            SendMessageToAI(prompt, null, (reply) =>
+            {
+                var questions = ParseQuizJson(reply);
+                if (questions != null && questions.Count >= 3)
+                {
+                    onReady?.Invoke(questions.GetRange(0, 3));
+                }
+                else
+                {
+                    Debug.LogWarning("[PANGEA AI] Lỗi parse JSON đố vui từ Gemini -> Dùng ngân hàng Offline dự phòng.");
+                    onReady?.Invoke(TER.TDKHOA.PangeaTrade.PangeaOfflineQuizBank.GetRandomQuestions(3));
+                }
+            });
+        }
+
+        private List<TER.TDKHOA.PangeaTrade.TradeQuizItem> ParseQuizJson(string rawReply)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rawReply)) return null;
+
+                string cleaned = rawReply.Trim();
+                if (cleaned.StartsWith("```json")) cleaned = cleaned.Substring(7);
+                if (cleaned.StartsWith("```")) cleaned = cleaned.Substring(3);
+                if (cleaned.EndsWith("```")) cleaned = cleaned.Substring(0, cleaned.Length - 3);
+                cleaned = cleaned.Trim();
+
+                int startIdx = cleaned.IndexOf('[');
+                int endIdx = cleaned.LastIndexOf(']');
+                if (startIdx >= 0 && endIdx > startIdx)
+                {
+                    cleaned = cleaned.Substring(startIdx, endIdx - startIdx + 1);
+                }
+
+                string wrappedJson = "{\"questions\":" + cleaned + "}";
+                var pkg = JsonUtility.FromJson<TER.TDKHOA.PangeaTrade.TradeQuizPackage>(wrappedJson);
+                if (pkg != null && pkg.questions != null && pkg.questions.Count >= 3)
+                    return pkg.questions;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PANGEA AI] Parse quiz exception: {ex.Message}");
+            }
+            return null;
+        }
+
+        #endregion
     }
 }
 
