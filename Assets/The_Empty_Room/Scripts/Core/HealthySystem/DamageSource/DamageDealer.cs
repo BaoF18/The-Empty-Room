@@ -37,6 +37,14 @@ public class DamageDealer : MonoBehaviour
     /// </summary>
     private void ProcessHit(GameObject target)
     {
+        EnemyBase owner = GetComponentInParent<EnemyBase>();
+        if (owner != null)
+        {
+            HealthComponent ownerHealth = owner.GetComponent<HealthComponent>();
+            if (ownerHealth != null && ownerHealth.IsDead)
+                return;
+        }
+
         // 1. Determine active stats (Fallback to default damage if no weapon data is assigned)
         float finalDamage = weaponData != null ? weaponData.damageAmount : damageAmount;
         float finalStun = weaponData != null ? weaponData.stunDuration : 0f;

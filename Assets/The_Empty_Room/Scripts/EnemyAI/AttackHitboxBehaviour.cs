@@ -53,6 +53,15 @@ namespace TER.EnemyAI
         {
             if (hitboxCollider == null) return;
 
+            // Destroy chạy cuối frame. Không được bật lại hitbox sau khi enemy đã chết.
+            if (IsOwnerDead(animator))
+            {
+                hitboxCollider.enabled = false;
+                hasHitboxStarted = true;
+                hasHitboxEnded = true;
+                return;
+            }
+
             // Lấy thời gian hiện tại của đòn đánh (chạy từ 0.00 đến 1.00)
             float normalizedTime = stateInfo.normalizedTime % 1f;
 
@@ -84,6 +93,13 @@ namespace TER.EnemyAI
         }
 
         // Hàm hỗ trợ tìm kiếm thẻ con giấu sâu bên trong xương (Bones)
+        private static bool IsOwnerDead(Animator animator)
+        {
+            if (animator == null) return false;
+            HealthComponent health = animator.GetComponentInParent<HealthComponent>();
+            return health != null && health.IsDead;
+        }
+
         private Transform FindChildRecursive(Transform parent, string exactName)
         {
             if (parent.name == exactName) return parent;
