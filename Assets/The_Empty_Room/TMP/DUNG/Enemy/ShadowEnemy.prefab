@@ -10684,8 +10684,8 @@ MonoBehaviour:
   acceleration: 8
   stoppingDistance: 1
   lightCheckInterval: 0.2
-  forceHuntingMode: 0
-  stopAutoTrackDistance: 15
+  forceHuntingMode: 1
+  stopAutoTrackDistance: 30
   vanishRadius: 3
   reachRadius: 6
   lightLayer:
@@ -10693,7 +10693,7 @@ MonoBehaviour:
     m_Bits: 512
   obstacleLayer:
     serializedVersion: 2
-    m_Bits: 8
+    m_Bits: 10248
   glitchTriggerRadius: 15
   audioSource: {fileID: 4126061499469454202}
   jumpscareClips:
@@ -10720,6 +10720,7 @@ MonoBehaviour:
   minAmbientInterval: 10
   maxAmbientInterval: 18
   chaseAudioSource: {fileID: 4126061499469454202}
+  screamAudioSource: {fileID: 4126061499469454202}
   chaseMusicClip: {fileID: 8300000, guid: b5db87301ed87a64997f24bcd687f89e, type: 3}
   spotScreamClip: {fileID: 8300000, guid: 6821b3c584557814599f48da52b01424, type: 3}
   fleeSpeed: 12
@@ -10864,7 +10865,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1330378948
+  GlobalObjectIdHash: 2053643345
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
