@@ -34,7 +34,7 @@ namespace TER.Services
         [Header("GDD Room Rules")]
         [SerializeField] private int minPlayersToStart = 2;
         [Tooltip("Bật true để bạn có thể tự bấm Start 1 mình khi test trong Editor")]
-        [SerializeField] private bool allowSoloTestInEditor = false;
+        [SerializeField] private bool allowSoloTestInEditor = true;
 
         public static readonly string[] MapScenes = { "Level_0_Net", "Level_29_Net" };
 
@@ -53,7 +53,24 @@ namespace TER.Services
             }
         }
 
-        public static SessionManager Instance { get; private set; }
+        private static SessionManager _instance;
+        public static SessionManager Instance
+        {
+            get
+            {
+                if (_instance == null)
+                {
+                    _instance = FindFirstObjectByType<SessionManager>();
+                    if (_instance == null)
+                    {
+                        GameObject go = new GameObject("SessionManager_Auto");
+                        _instance = go.AddComponent<SessionManager>();
+                    }
+                }
+                return _instance;
+            }
+            private set => _instance = value;
+        }
 
         [Header("Settings")]
         [SerializeField] private int maxPlayersPerRoom = 4;
@@ -69,12 +86,12 @@ namespace TER.Services
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
+            if (_instance != null && _instance != this)
             {
                 Destroy(gameObject);
                 return;
             }
-            Instance = this;
+            _instance = this;
             DontDestroyOnLoad(gameObject);
         }
 
@@ -536,7 +553,7 @@ namespace TER.Services
 
         public static float GetFloorTimeLimitSeconds()
         {
-            return 1800f; // 30 Phút = 1800 giây theo bảng 5.4 GDD
+            return 800f; // 30 Phút = 1800 giây theo bảng 5.4 GDD
         }
 
         // Gắn vào Dropdown hoặc 3 nút Easy(0) / Medium(1) / Hard(2) ở UI Tạo phòng

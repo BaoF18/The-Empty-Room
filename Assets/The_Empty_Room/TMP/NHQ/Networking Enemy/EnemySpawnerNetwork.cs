@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -18,14 +18,15 @@ namespace TER.EnemyAI.Networking
         [Header("Spawn Configuration")]
         [SerializeField] private float cellSize = 5f;
         [SerializeField] private float floorHeight = 5f;
-        [Tooltip("Khoảng cách an toàn tối thiểu cách chỗ xuất phát của người chơi")]
+        [Tooltip("Khoảng cách an toàn tối thiểu cách chỗ xuất phát của người chơi (Base)")]
         [SerializeField] private float minDistanceFromPlayers = 12f;
 
-        [Tooltip("Để trống sẽ tự động lấy danh sách từ EnemySpawner gốc trên cùng GameObject")]
-        [SerializeField] private List<EnemySpawnConfig> enemiesToSpawn = new List<EnemySpawnConfig>();
-
-        [Tooltip("Bật để tự động đẻ đúng 10 (Easy), 15 (Medium), 20 (Hard) con quái theo GDD")]
+        [Header("Chế độ Spawn Quái Multiplayer (GDD 5.2 & 5.4)")]
+        [Tooltip("BẬT (Khuyến nghị GDD): Tự động đẻ đúng số quái theo độ khó phòng (Easy: 10, Medium: 15, Hard: 20) và chia đều luân phiên theo danh sách Prefabs bên dưới. TẮT: Đẻ theo đúng số lượng spawnCount của từng con.")]
         [SerializeField] private bool useGddDifficultyCount = true;
+
+        [Tooltip("Danh sách quái vật tham gia trận đấu. PHẢI dùng Prefab trong thư mục 'EnemyNetList' (đã có NetworkObject).")]
+        [SerializeField] private List<EnemySpawnConfig> enemiesToSpawn = new List<EnemySpawnConfig>();
 
         private NavMeshSurface navMeshSurface;
         private bool hasSpawned = false;
@@ -34,28 +35,19 @@ namespace TER.EnemyAI.Networking
         {
             navMeshSurface = GetComponent<NavMeshSurface>();
 
-            // Tự động tắt EnemySpawner (Single) nếu EnemySpawnerNetwork (Multi) đang được bật
+            // Vô hiệu hóa triệt để các Spawner Singleplayer/Story để tránh đẻ quái trùng lặp
             var singleSpawner = GetComponent<EnemySpawner>();
-            if (singleSpawner != null)
+            if (singleSpawner != null && singleSpawner.enabled)
             {
-                // Tự động sao chép danh sách cấu hình quái từ script Single sang nếu chưa kéo
-                if (enemiesToSpawn == null || enemiesToSpawn.Count == 0)
-                {
-                    FieldInfo listField = typeof(EnemySpawner).GetField("enemiesToSpawn", BindingFlags.NonPublic | BindingFlags.Instance);
-                    if (listField != null)
-                    {
-                        var copiedList = listField.GetValue(singleSpawner) as List<EnemySpawnConfig>;
-                        if (copiedList != null && copiedList.Count > 0)
-                        {
-                            enemiesToSpawn = new List<EnemySpawnConfig>(copiedList);
-                        }
-                    }
-                }
+                singleSpawner.enabled = false;
+                Debug.Log("<color=yellow>[EnemySpawnerNetwork] Đã vô hiệu hóa EnemySpawner (Single) để tránh xung đột.</color>");
+            }
 
-                if (singleSpawner.enabled)
-                {
-                    singleSpawner.enabled = false;
-                }
+            var storyDirector = GetComponent<StoryEnemyDirector>();
+            if (storyDirector != null && storyDirector.enabled)
+            {
+                storyDirector.enabled = false;
+                Debug.Log("<color=yellow>[EnemySpawnerNetwork] Đã vô hiệu hóa StoryEnemyDirector trên scene Multiplayer.</color>");
             }
         }
 
@@ -171,6 +163,19 @@ namespace TER.EnemyAI.Networking
                         GameObject enemyObj = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
                         TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
 
+                        // Áp dụng hệ số độ khó theo GDD 5.4 (Easy x1.0, Medium x1.2, Hard x1.5)
+                        float diffMultiplier = TER.Services.SessionManager.GetDifficultyStatMultiplier();
+                        HealthComponent enemyHealth = enemyObj.GetComponent<HealthComponent>();
+                        if (enemyHealth != null)
+                        {
+                            enemyHealth.ConfigureGddStats(enemyHealth.MaxHealth, diffMultiplier);
+                        }
+                        SensoryBorrowEnemy sensory = enemyObj.GetComponent<SensoryBorrowEnemy>();
+                        if (sensory != null)
+                        {
+                            sensory.difficultyMultiplier = diffMultiplier;
+                        }
+
                         NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
                         if (netObj == null)
                         {
@@ -204,6 +209,20 @@ namespace TER.EnemyAI.Networking
 
                     GameObject enemyObj = Instantiate(config.enemyPrefab, spawnPosition, Quaternion.identity);
                     TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
+
+                    // Áp dụng hệ số độ khó theo GDD 5.4
+                    float diffMultiplier = TER.Services.SessionManager.GetDifficultyStatMultiplier();
+                    HealthComponent enemyHealth = enemyObj.GetComponent<HealthComponent>();
+                    if (enemyHealth != null)
+                    {
+                        enemyHealth.ConfigureGddStats(enemyHealth.MaxHealth, diffMultiplier);
+                    }
+                    SensoryBorrowEnemy sensory = enemyObj.GetComponent<SensoryBorrowEnemy>();
+                    if (sensory != null)
+                    {
+                        sensory.difficultyMultiplier = diffMultiplier;
+                    }
+
                     NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
 
                     // === BẪY BÁO LỖI: Kiểm tra xem Prefab có NetworkObject không ===

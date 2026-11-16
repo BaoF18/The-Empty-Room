@@ -1730,6 +1730,7 @@ GameObject:
   - component: {fileID: 810041}
   - component: {fileID: 6922657491065869526}
   - component: {fileID: 6887246192869388930}
+  - component: {fileID: 1048893029559767509}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1838,6 +1839,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Core.PlayerMovementController
   data: {fileID: 11400000, guid: bf3987323aabb514981371301cee300b, type: 2}
+  crouchHeightRatio: 0.5
+  crouchTransitionSpeed: 12
+  headObstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!114 &5899101142704102848
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2001,7 +2007,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2922974358
+  GlobalObjectIdHash: 2577873685
   InScenePlacedSourceGlobalObjectIdHash: 2577873685
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -2448,7 +2454,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
-  maxHealth: 10000
+  maxHealth: 100
   OnHealthPercentChanged:
     m_PersistentCalls:
       m_Calls:
@@ -2593,6 +2599,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Survival.PlayerSpectatorController
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &1048893029559767509
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43beba639970cce41acc5d4b9a44fb5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.ItemThrowController
+  minThrowSpeed: 2
+  maxThrowSpeed: 10
+  chargeDuration: 1
+  upwardBias: 0.2
+  spawnClearance: 0.2
+  playerIgnoreDuration: 0.2
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0
