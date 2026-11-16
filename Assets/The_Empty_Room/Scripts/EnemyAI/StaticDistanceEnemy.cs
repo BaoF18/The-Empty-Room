@@ -358,7 +358,8 @@ namespace TER.EnemyAI
         /// </summary>
         public void TriggerAttackImpact()
         {
-            if (currentState == EnemyState.Stun || currentState == EnemyState.Dead) return;
+            if (currentState == EnemyState.Stun || currentState == EnemyState.Dead ||
+                (healthComponent != null && healthComponent.IsDead)) return;
 
             if (playerTransform != null)
             {

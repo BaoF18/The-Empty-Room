@@ -153,7 +153,7 @@ namespace TER.EnemyAI.Base
 
         /// <summary>
         /// Called automatically when HealthComponent health reaches 0.
-        /// Disables AI processing and physical collisions.
+        /// Stops combat and disables every collider. The body is removed in the same frame.
         /// </summary>
         protected virtual void HandleDeath()
         {
@@ -164,14 +164,23 @@ namespace TER.EnemyAI.Base
             if (stunCoroutine != null) StopCoroutine(stunCoroutine);
 
             // Disable navigation completely
-            if (agent.isOnNavMesh) agent.isStopped = true;
-            agent.enabled = false;
+            if (agent != null)
+            {
+                if (agent.isOnNavMesh) agent.isStopped = true;
+                agent.enabled = false;
+            }
 
-            // Disable main collider to prevent the player from getting stuck on the corpse
-            var col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
+            Collider[] colliders = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null)
+                    colliders[i].enabled = false;
+            }
 
-            // TODO: Trigger Ragdoll or Death Animation (e.g., Animator.SetTrigger("Die"))
+            // EnemyDeathReporter đăng kill rồi Despawn/Destroy. Không có reporter thì tự xóa.
+            if (GetComponent<TER.Combat.EnemyDeathReporter>() == null)
+                Destroy(gameObject);
+
             Debug.Log($"[EnemyBase] {enemyName} has DIED.");
         }
 
