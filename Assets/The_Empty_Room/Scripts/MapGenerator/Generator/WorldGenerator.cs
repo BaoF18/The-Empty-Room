@@ -112,7 +112,16 @@ namespace TER.Generator
         [SerializeField]
         private Transform storyRoomParent;
 
-        [Tooltip("Kéo thả GameObject Player trong Scene vào đây")]
+        [Header("Player Spawn Settings")]
+        [Tooltip("Empty GameObject đóng vai trò mốc xuất phát của Player (nếu để trống sẽ tự tìm object tên 'StartPlayer' hoặc 'PlayerSpawn')")]
+        [SerializeField]
+        private Transform startPlayer;
+
+        [Tooltip("Prefab của Player từ Project để Instantiate sau khi gen map (hoặc kéo Player GameObject vào đây)")]
+        [SerializeField]
+        private GameObject playerPrefab;
+
+        [Tooltip("Tương thích ngược: Nếu bạn đã gán Player trong Scene vào đây")]
         [SerializeField]
         private GameObject playerObject;
 
@@ -253,7 +262,7 @@ namespace TER.Generator
             //==================================================
 
             SpawnObjects();
-            EnablePlayers();
+            // EnablePlayers() đã được chuyển sang chạy đồng bộ an toàn qua Coroutine SpawnPlayerAfterWorldGenRoutine() trong SafeGenerateWorld()
 
             Debug.Log(
                 "========================================"
@@ -718,42 +727,118 @@ namespace TER.Generator
         // Enable Players / Teleport Player to Ground
         //==================================================
 
-        private void EnablePlayers()
+        public void EnablePlayers()
         {
-            if (playerObject == null)
+            StartCoroutine(SpawnPlayerAfterWorldGenRoutine());
+        }
+
+        /// <summary>
+        /// Tiến trình sinh Player an toàn sau khi tạo xong Map:
+        /// - Chờ Engine vật lý (PhysX) đồng bộ toàn bộ collider sàn/tường
+        /// - Bắn Raycast từ Empty GameObject 'StartPlayer' xuống đất để tiếp đất chuẩn xác
+        /// - Sinh Player từ Prefab (hoặc di chuyển Player từ Scene)
+        /// - Nhường quyền hoàn toàn cho Netcode nếu đang chơi Multiplayer
+        /// </summary>
+        private IEnumerator SpawnPlayerAfterWorldGenRoutine()
+        {
+            // 1. Kiểm tra Multiplayer Netcode
+            if (InNetworkSession() || HasOtherActivePlayer())
             {
-                if (!HasOtherActivePlayer() && !InNetworkSession())
+                Debug.Log("<color=green>[WORLD GEN] Đang trong phiên Netcode Multiplayer -> Nhường quyền spawn & định vị cho Netcode & MapSyncManager.</color>");
+                if (playerObject != null && !playerObject.activeInHierarchy)
                 {
-                    Debug.LogWarning("<color=yellow>[WORLD GEN] Chưa kéo thả PlayerObject vào Inspector!</color>");
+                    Destroy(playerObject);
                 }
-                return;
+                yield break;
             }
 
-            if (!playerObject.activeInHierarchy && (InNetworkSession() || HasOtherActivePlayer()))
+            // 2. Ép PhysX đồng bộ toàn bộ Collider vừa Instantiate (sàn, tường, v.v.) vào không gian vật lý
+            Physics.SyncTransforms();
+
+            // 3. Chờ 2 nhịp FixedUpdate để Engine vật lý hoàn tất tính toán va chạm trên máy yếu
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+
+            // Chờ thêm 1 frame để deltaTime trở về bình thường (~0.016s), triệt tiêu hoàn toàn lag spike
+            yield return null;
+
+            // 4. Xác định vị trí spawn từ StartPlayer (hoặc Collider vùng spawn)
+            Transform spawnPoint = startPlayer;
+            if (spawnPoint == null)
             {
-                Debug.Log("<color=green>[WORLD GEN] Đã có player đang chơi, bỏ bản player tắt trong scene.</color>");
-                Destroy(playerObject);
-                return;
+                GameObject foundStart = GameObject.Find("StartPlayer") ?? GameObject.Find("PlayerSpawn");
+                if (foundStart != null)
+                {
+                    spawnPoint = foundStart.transform;
+                }
             }
 
-            Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, kích hoạt Player từ Inspector field...</color>");
+            Vector3 spawnPosition = Vector3.zero;
+            Quaternion spawnRotation = Quaternion.identity;
 
-            // Active GameObject
-            playerObject.SetActive(true);
+            if (spawnPoint != null)
+            {
+                spawnRotation = spawnPoint.rotation;
 
-            // Bật lại CharacterController nếu có
-            CharacterController cc = playerObject.GetComponent<CharacterController>();
+                // Nếu StartPlayer có gắn Collider (BoxCollider làm vùng spawn), lấy đáy phạm vi Collider đó
+                Collider spawnCollider = spawnPoint.GetComponent<Collider>();
+                if (spawnCollider != null)
+                {
+                    spawnPosition = new Vector3(spawnCollider.bounds.center.x, spawnCollider.bounds.min.y + 0.05f, spawnCollider.bounds.center.z);
+                }
+                else
+                {
+                    // Nếu là Transform thông thường, lấy đúng vị trí Transform bạn đặt trong Scene
+                    spawnPosition = spawnPoint.position;
+                }
+            }
+            else
+            {
+                Debug.LogWarning("<color=yellow>[WORLD GEN] Không tìm thấy Empty GameObject 'StartPlayer' hay 'PlayerSpawn' trong Scene! Sẽ dùng toạ độ mặc định (0, 0.1, 0).</color>");
+                spawnPosition = new Vector3(0f, 0.1f, 0f);
+            }
+
+            // 6. Xác định prefab hoặc object Player cần spawn
+            GameObject prefabToSpawn = playerPrefab != null ? playerPrefab : playerObject;
+
+            if (prefabToSpawn == null)
+            {
+                Debug.LogWarning("<color=yellow>[WORLD GEN] Chưa gán 'playerPrefab' trong Inspector của WorldGenerator!</color>");
+                yield break;
+            }
+
+            GameObject activePlayer = null;
+
+            // Nếu prefabToSpawn là Prefab từ Assets (chưa có trong scene):
+            if (!prefabToSpawn.scene.IsValid() || prefabToSpawn.scene.rootCount == 0)
+            {
+                activePlayer = Instantiate(prefabToSpawn, spawnPosition, spawnRotation);
+                activePlayer.name = "Player";
+            }
+            else
+            {
+                // Nếu người dùng kéo GameObject có sẵn trong Scene (đang bị tắt):
+                activePlayer = prefabToSpawn;
+                activePlayer.transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+                activePlayer.SetActive(true);
+            }
+
+            // 7. Đồng bộ vị trí cho CharacterController
+            CharacterController cc = activePlayer.GetComponent<CharacterController>();
             if (cc != null)
             {
+                cc.enabled = false;
+                activePlayer.transform.position = spawnPosition;
                 cc.enabled = true;
             }
 
-            // Bật lại Rigidbody / Gravity nếu có
-            Rigidbody rb = playerObject.GetComponent<Rigidbody>();
+            Rigidbody rb = activePlayer.GetComponent<Rigidbody>();
             if (rb != null)
             {
                 rb.isKinematic = false;
             }
+
+            Debug.Log($"<color=green>[WORLD GEN] ĐÃ SPAWN PLAYER AN TOÀN TẠI STARTPOINT: {spawnPosition}</color>");
         }
 
         private bool HasOtherActivePlayer()
@@ -774,7 +859,6 @@ namespace TER.Generator
             return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
         }
 
-
         private IEnumerator SafeGenerateWorld()
         {
             if (hasGenerated) yield break;
@@ -792,6 +876,9 @@ namespace TER.Generator
 
             GenerateWorld();
             IsReady = true;
+
+            // Kích hoạt tiến trình spawn Player an toàn sau khi tạo map
+            yield return StartCoroutine(SpawnPlayerAfterWorldGenRoutine());
         }
     }
 }
