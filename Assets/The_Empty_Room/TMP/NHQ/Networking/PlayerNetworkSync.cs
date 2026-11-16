@@ -380,7 +380,7 @@ namespace TER.Player.Networking
                 && ItemThrowController.WeaponHasEffect(weapon)
                 && TryGetLivingReportedEnemy(enemyNetworkObjectId, out HealthComponent health))
             {
-                ItemThrowController.ApplyWeaponHit(health, weapon, gameObject);
+                throwCtrl.ApplyThrownHit(throwId, health, weapon);
             }
 
             ThrownItemHitClientRpc(throwId, itemId, hitPoint);
