@@ -4548,46 +4548,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 4593950726447886030, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_Name
-      value: CameraDamageShaker
-      objectReference: {fileID: 0}
-    - target: {fileID: 4753600261911009529, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: maxHealth
-      value: 10000
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.size
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_Mode
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_Target
-      value: 
-      objectReference: {fileID: 745388545}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_CallState
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
-      value: PlayDamageShake
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_TargetAssemblyTypeName
-      value: TER.PlayerSystems.CameraShakeController, Assembly-CSharp
-      objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: OnTakeDamage.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_ObjectArgumentAssemblyTypeName
-      value: UnityEngine.Object, UnityEngine
-      objectReference: {fileID: 0}
     - target: {fileID: 6996131738350352255, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: blindnessVolume
       value: 
@@ -4604,23 +4564,11 @@ PrefabInstance:
       propertyPath: m_Name
       value: PlayerSpawn
       objectReference: {fileID: 0}
-    m_RemovedComponents:
-    - {fileID: 2647368216172262655, guid: d39a53abf775d79428a41493199bb920, type: 3}
+    m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d39a53abf775d79428a41493199bb920, type: 3}
---- !u!114 &745388545 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4923647084762639413, guid: d39a53abf775d79428a41493199bb920, type: 3}
-  m_PrefabInstance: {fileID: 745388544}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 50cf9deea716c104b9c17fb27958206a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.PlayerSystems.CameraShakeController
 --- !u!1 &754060008
 GameObject:
   m_ObjectHideFlags: 0
@@ -8858,15 +8806,15 @@ PrefabInstance:
       objectReference: {fileID: 322203107}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 3
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 3
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 3
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3544716584027851202, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_LocalPosition.x
@@ -12294,6 +12242,63 @@ Transform:
   - {fileID: 1347680763}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &7454165893364488887
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 6786117268693369244, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_Name
+      value: Baton
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 25.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.112
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 18.31
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439408893860986763, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -12316,3 +12321,4 @@ SceneRoots:
   - {fileID: 21666226}
   - {fileID: 1863861932}
   - {fileID: 1871704434}
+  - {fileID: 7454165893364488887}
