@@ -10685,6 +10685,7 @@ MonoBehaviour:
   stoppingDistance: 1
   lightCheckInterval: 0.2
   forceHuntingMode: 0
+  stopAutoTrackDistance: 15
   vanishRadius: 3
   reachRadius: 6
   lightLayer:
@@ -10718,6 +10719,9 @@ MonoBehaviour:
   vanishClip: {fileID: 8300000, guid: 29ea7c6285b645f40ad24e252ceed231, type: 3}
   minAmbientInterval: 10
   maxAmbientInterval: 18
+  chaseAudioSource: {fileID: 4126061499469454202}
+  chaseMusicClip: {fileID: 8300000, guid: b5db87301ed87a64997f24bcd687f89e, type: 3}
+  spotScreamClip: {fileID: 8300000, guid: 6821b3c584557814599f48da52b01424, type: 3}
   fleeSpeed: 12
   fleeDuration: 3.5
   reachParticles: {fileID: 2333999641179750303}
@@ -10928,6 +10932,9 @@ MonoBehaviour:
   OnDie:
     m_PersistentCalls:
       m_Calls: []
+  isNetworkControlled: 0
+  isServerAuthority: 1
+  interceptDeathWithDowned: 0
 --- !u!136 &6550843557683613359
 CapsuleCollider:
   m_ObjectHideFlags: 0

@@ -4548,6 +4548,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6239110673064003362, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0.00024414062
+      objectReference: {fileID: 0}
     - target: {fileID: 6996131738350352255, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: blindnessVolume
       value: 
@@ -8806,15 +8810,15 @@ PrefabInstance:
       objectReference: {fileID: 322203107}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3544716584027851202, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_LocalPosition.x

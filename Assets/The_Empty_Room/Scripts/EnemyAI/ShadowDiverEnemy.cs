@@ -18,6 +18,11 @@ namespace TER.EnemyAI
 
         [Header("Debug")]
         public bool forceHuntingMode = false;
+        [Header("Hunting & LoS Settings")]
+        public float stopAutoTrackDistance = 15f; // Khoảng cách bắt đầu dùng mắt tìm
+        private bool isTrackingLKP = false; // LKP = Last Known Position (Vị trí lần cuối)
+        private Vector3 lastKnownPosition;
+
 
         [Header("Shadow Diver Settings")]
         public float vanishRadius = 2.5f;
@@ -48,6 +53,14 @@ namespace TER.EnemyAI
         public float minAmbientInterval = 3f;
         public float maxAmbientInterval = 8f;
         private static float globalAmbientNextTime = 0f;
+        [Header("Chase Audio Settings")]
+        [Tooltip("Dedicated audio source for looping chase music. Prevents overriding SFX.")]
+        public AudioSource chaseAudioSource;
+        public AudioClip chaseMusicClip;
+        public AudioClip spotScreamClip;
+
+        // Encapsulates the active chase state to prevent redundant audio triggers
+        private bool isActivelyChasing = false;
 
         // --- NEW FLEE SETTINGS ---
         [Header("Flee Behavior")]
@@ -131,12 +144,15 @@ namespace TER.EnemyAI
 
         private void DecideBehavior()
         {
+            EndChaseState();
             isHuntingMode = forceHuntingMode || (Random.value > 0.7f);
             isReaching = false;
             isJumpscaring = false;
             isFleeing = false;
+            isTrackingLKP = false; // Reset lại trạng thái tìm kiếm
             ChangeState(isHuntingMode ? EnemyState.Chasing : EnemyState.Idle);
         }
+
 
         protected override void HandleStateMachine()
         {
@@ -274,13 +290,54 @@ namespace TER.EnemyAI
             if (isReaching || !agent.isOnNavMesh) return;
 
             agent.isStopped = false;
-            agent.SetDestination(playerTransform.position);
 
-            if (distance <= reachRadius && HasLineOfSight())
+            bool canSeePlayer = HasLineOfSight();
+            bool inSensoryRange = distance <= stopAutoTrackDistance; // Giới hạn cảm nhận 15m
+
+            // 1. NẾU NHÌN THẤY VÀ TRONG PHẠM VI 15M (Đang săn mồi trực tiếp)
+            if (inSensoryRange && canSeePlayer)
             {
+                agent.SetDestination(playerTransform.position);
+                lastKnownPosition = playerTransform.position; // Liên tục cập nhật LKP
+                isTrackingLKP = false; // Không cần dò LKP nữa vì đang nhìn thấy
+
+                TriggerChaseState(); // Đảm bảo nhạc luôn bật
+            }
+            // 2. NẾU KHUẤT TẦM NHÌN (SAU TƯỜNG) HOẶC CHẠY RA KHỎI 15M (Mất dấu)
+            else
+            {
+                if (!isTrackingLKP)
+                {
+                    // Vừa mới mất dấu: Chốt lại vị trí cuối cùng và đi tới đó để kiểm tra
+                    isTrackingLKP = true;
+                    lastKnownPosition = playerTransform.position;
+                    agent.SetDestination(lastKnownPosition);
+                }
+                else
+                {
+                    // Đang trên đường đi kiểm tra vị trí LKP
+                    if (agent.remainingDistance <= 1.5f)
+                    {
+                        // Tới nơi mà không thấy ai -> Cắt đuôi thành công
+                        isTrackingLKP = false;
+                        isHuntingMode = false;
+
+                        EndChaseState(); // Tắt nhạc rượt
+
+                        ChangeState(EnemyState.Idle); // Trở về tuần tra
+                        return;
+                    }
+                }
+            }
+
+            // 3. JUMPSCARE (Chỉ nhảy ra khi đủ gần và nhìn thấy)
+            if (distance <= reachRadius && canSeePlayer)
+            {
+                EndChaseState();
                 StartCoroutine(ShadowReachRoutine());
             }
         }
+
 
         private IEnumerator ShadowReachRoutine()
         {
@@ -351,6 +408,50 @@ namespace TER.EnemyAI
             VanishAndRelocate();
         }
         /// <summary>
+        /// Encapsulates the logic for initiating the active chase state, including audio cues.
+        /// Prevents redundant audio triggers if the enemy is already chasing.
+        /// </summary>
+        private void TriggerChaseState()
+        {
+            if (isActivelyChasing) return;
+
+            isActivelyChasing = true;
+
+            // Play the initial spotting scream/roar (OneShot so it overlaps nicely with music)
+            if (audioSource != null && spotScreamClip != null)
+            {
+                audioSource.PlayOneShot(spotScreamClip, 1f);
+            }
+
+            // Start the looping chase music
+            if (chaseAudioSource != null && chaseMusicClip != null)
+            {
+                chaseAudioSource.clip = chaseMusicClip;
+                chaseAudioSource.loop = true;
+                chaseAudioSource.Play();
+            }
+
+            Debug.Log("[ShadowDiverEnemy] Chase State TRIGGERED. Playing scream and chase music.");
+        }
+
+        /// <summary>
+        /// Cleans up the chase state, halting chase music and resetting tracking flags.
+        /// </summary>
+        private void EndChaseState()
+        {
+            if (!isActivelyChasing) return;
+
+            isActivelyChasing = false;
+
+            if (chaseAudioSource != null && chaseAudioSource.isPlaying)
+            {
+                chaseAudioSource.Stop();
+            }
+
+            Debug.Log("[ShadowDiverEnemy] Chase State ENDED. Stopping chase music.");
+        }
+
+        /// <summary>
         /// Overloaded method to reset the agent state, including restoring player movement.
         /// and cancelling any ongoing cinematic glitch effects if get killed.
         /// </summary>
@@ -364,6 +465,7 @@ namespace TER.EnemyAI
                 Debug.Log("[ShadowDiverEnemy] Killed mid-jumpscare! Attack canceled.");
             }
         }
+
 
         private float GetFlatDistance(Vector3 pos1, Vector3 pos2)
         {
@@ -455,6 +557,12 @@ namespace TER.EnemyAI
                 if (playerMovement != null) playerMovement.enabled = true;
             }
 
+            // QUAN TRỌNG: Phục hồi lại tốc độ và khoảng cách dừng sau khi bị Stun ngắt ngang
+            if (agent != null && agent.isOnNavMesh)
+            {
+                agent.speed = defaultSpeed;
+                agent.stoppingDistance = 0f; // Trả về mặc định để có thể tiếp tục rượt đuổi
+            }
         }
 
         private void VanishAndRelocate()
@@ -564,15 +672,26 @@ namespace TER.EnemyAI
         /// </summary>
         public override void ApplyStun(float duration)
         {
-            // StopAllCoroutines
+            // 1. Interrupt any ongoing cinematic jumpscare routines
             if (isReaching || isJumpscaring)
             {
                 CancelCinematicAttack();
-                Debug.Log("[ShadowDiver] Jumpscare interrupted by STUN!");
+                Debug.Log("[ShadowDiverEnemy] Jumpscare interrupted by STUN!");
             }
 
-            // Then call the base method to handle the stun logic
+            // 2. Halt the active chase state and its associated audio
+            if (isActivelyChasing)
+            {
+                EndChaseState();
+                Debug.Log("[ShadowDiverEnemy] Chase state aborted due to STUN.");
+            }
+
+            // 3. Force stop all local coroutines (failsafe against ongoing reaching delays)
+            StopAllCoroutines();
+
+            // 4. Execute base stun logic (stops agent, plays stun animation, etc.)
             base.ApplyStun(duration);
         }
+
     }
 }
