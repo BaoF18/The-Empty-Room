@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 900433674379bb249bc892e2f46845f9, type: 3}
+  m_Name: Stuns_Weapon
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.WeaponItemDefinition
+  Id: St1029302
+  DisplayName: Smoke
+  Kind: 5
+  ConsumedOnUse: 0
+  Story: {fileID: 0}
+  Icon: {fileID: 0}
+  PickupSubtitle: {fileID: 11400000, guid: 583764d028232c641830a82008e5eed8, type: 2}
+  DropItemSound: {fileID: 0}
+  damageAmount: 25
+  stunDuration: 10
+  impactSound: {fileID: 8300000, guid: 0efe5695070643d4398bb25a91d66952, type: 3}

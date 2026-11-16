@@ -559,5 +559,20 @@ namespace TER.EnemyAI
             // Command the agent to move to the best evaluated escape route
             agent.SetDestination(bestFleePoint);
         }
+        /// <summary>
+        /// Override methods of EnemyBase to handle stun behavior specific to ShadowDiverEnemy.
+        /// </summary>
+        public override void ApplyStun(float duration)
+        {
+            // StopAllCoroutines
+            if (isReaching || isJumpscaring)
+            {
+                CancelCinematicAttack();
+                Debug.Log("[ShadowDiver] Jumpscare interrupted by STUN!");
+            }
+
+            // Then call the base method to handle the stun logic
+            base.ApplyStun(duration);
+        }
     }
 }

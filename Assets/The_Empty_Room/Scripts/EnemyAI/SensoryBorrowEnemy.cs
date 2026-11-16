@@ -294,5 +294,27 @@ namespace TER.EnemyAI
 
             Debug.Log("[SensoryBorrowEnemy] Died. All activations muted.");
         }
+        /// <summary>
+        /// Override the method of the base class for specific behavior of SensoryBorrowEnemy when stunned. It ensures that if the enemy is in the middle of a cinematic attack (like reaching or jumpscaring), it will cancel that attack and return control to the player, while still applying the basic stun logic from EnemyBase
+        /// </summary>
+        public override void ApplyStun(float duration)
+        {
+            StopAllCoroutines();
+
+            if (buildUpSource != null) buildUpSource.Stop();
+            if (screamSource != null) screamSource.Stop();
+            if (musicSource != null) musicSource.Stop();
+
+            base.ApplyStun(duration);
+
+            currentAnger = 0f;
+            if (isSuperChasing)
+            {
+                isSuperChasing = false;
+                OnSuperChaseTriggered?.Invoke(false);
+            }
+
+            Debug.Log("[SensoryBorrow] Stunned! Anger reset, audio muted, and penalties cleared.");
+        }
     }
 }
