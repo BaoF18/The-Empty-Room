@@ -180,22 +180,28 @@ namespace TER.TDKHOA.Items
                 || health.GetComponentInParent<EnemyDeathReporter>() != null;
         }
 
-        public static void ApplyWeaponHit(HealthComponent health, WeaponItemDefinition weapon, GameObject source)
+        public bool ApplyThrownHit(int throwId, HealthComponent health, WeaponItemDefinition weapon)
         {
-            if (health == null || health.IsDead || !WeaponHasEffect(weapon))
+            if (!thrownCopies.TryGetValue(throwId, out GameObject projectile) || projectile == null)
+                return false;
+
+            ApplyWeaponHit(projectile, health, weapon);
+            return true;
+        }
+
+        static void ApplyWeaponHit(GameObject projectile, HealthComponent health, WeaponItemDefinition weapon)
+        {
+            if (projectile == null || health == null || health.IsDead || !WeaponHasEffect(weapon))
                 return;
 
-            if (weapon.damageAmount > 0f)
-                health.TakeDamage(weapon.damageAmount, source);
-
-            if (weapon.stunDuration <= 0f)
+            DamageDealer dealer = projectile.GetComponent<DamageDealer>();
+            if (dealer == null)
+                dealer = projectile.GetComponentInChildren<DamageDealer>(true);
+            if (dealer == null)
                 return;
 
-            EnemyBase enemy = health.GetComponent<EnemyBase>();
-            if (enemy == null)
-                enemy = health.GetComponentInParent<EnemyBase>();
-            if (enemy != null)
-                enemy.ApplyStun(weapon.stunDuration);
+            dealer.weaponData = weapon;
+            dealer.DealDamageTo(health.gameObject);
         }
 
         public bool ReportEnemyHit(int throwId, HealthComponent health, WeaponItemDefinition weapon, Vector3 point)
@@ -211,12 +217,13 @@ namespace TER.TDKHOA.Items
                     return false;
 
                 PlayImpact(weapon, point);
-                DestroyThrown(throwId);
+                // Host dùng cùng một bản với server, nên phải báo trong khi món còn tồn tại.
                 netSync.NotifyThrownItemHit(throwId, weapon.Id, enemyNet.NetworkObjectId, point);
+                DestroyThrown(throwId);
                 return true;
             }
 
-            ApplyWeaponHit(health, weapon, gameObject);
+            ApplyThrownHit(throwId, health, weapon);
             PlayImpact(weapon, point);
             DestroyThrown(throwId);
             return true;
@@ -291,6 +298,8 @@ namespace TER.TDKHOA.Items
             if (thrown == null)
                 return null;
 
+            AttachDisabledDealer(thrown);
+
             Rigidbody body = thrown.GetComponentInChildren<Rigidbody>(true);
             if (body == null)
             {
@@ -325,6 +334,22 @@ namespace TER.TDKHOA.Items
             }
 
             return thrown;
+        }
+
+        static void AttachDisabledDealer(GameObject thrown)
+        {
+            DamageDealer[] dealers = thrown.GetComponentsInChildren<DamageDealer>(true);
+            for (int i = 0; i < dealers.Length; i++)
+            {
+                if (dealers[i] != null)
+                    dealers[i].enabled = false;
+            }
+
+            DamageDealer dealer = thrown.GetComponent<DamageDealer>();
+            if (dealer == null)
+                dealer = thrown.AddComponent<DamageDealer>();
+            dealer.enabled = false;
+            dealer.weaponData = null;
         }
 
         public void DestroyThrown(int throwId)
