@@ -76,6 +76,7 @@ namespace TER.EnemyAI
         private void InitializeNavigation()
         {
             navMeshSurface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
+            navMeshSurface.layerMask = LayerMask.GetMask("Ground", "Wall", "Default", "Wardrobes");
             navMeshSurface.BuildNavMesh();
         }
 
