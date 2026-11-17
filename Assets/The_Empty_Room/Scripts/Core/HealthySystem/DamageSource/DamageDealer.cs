@@ -53,6 +53,9 @@ public class DamageDealer : MonoBehaviour
 
         // 2. Apply Health Reduction (Supports both Player and Enemies via IDamageable)
         IDamageable damageableTarget = target.GetComponent<IDamageable>();
+        if (damageableTarget == null)
+            damageableTarget = target.GetComponentInParent<IDamageable>();
+
         if (damageableTarget != null && finalDamage > 0f)
         {
             damageableTarget.TakeDamage(finalDamage, this.gameObject);
@@ -63,6 +66,9 @@ public class DamageDealer : MonoBehaviour
         if (finalStun > 0f)
         {
             EnemyBase enemy = target.GetComponent<EnemyBase>();
+            if (enemy == null)
+                enemy = target.GetComponentInParent<EnemyBase>();
+
             if (enemy != null)
             {
                 enemy.ApplyStun(finalStun);

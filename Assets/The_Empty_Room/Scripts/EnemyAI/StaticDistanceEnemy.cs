@@ -59,6 +59,7 @@ namespace TER.EnemyAI
 
         // [FIX] Flag to lock state transitions while an attack is actively executing
         private bool isCurrentlyAttacking = false;
+        private bool attackImpactTriggered = false;
 
         protected override void Awake()
         {
@@ -335,6 +336,7 @@ namespace TER.EnemyAI
         private void PerformAttack()
         {
             lastAttackTime = Time.time;
+            attackImpactTriggered = false;
 
             // [FIX] Halt movement entirely and lock state changes while attacking
             agent.isStopped = true;
@@ -345,6 +347,9 @@ namespace TER.EnemyAI
                 animator.SetTrigger("Attack");
                 Debug.Log($"[StaticDistanceEnemy] Triggered Attack Animation");
             }
+
+            // Failsafe: Nếu clip animation chưa gắn Animation Event thì tự động gây damage tại thời điểm vung tay (0.5s)
+            Invoke(nameof(TriggerAttackImpact), 0.5f);
 
             // [FIX] Failsafe: Unlock the attack state after a reasonable duration
             // This prevents soft-locks if the Animator fails to exit the attack state.
@@ -358,6 +363,9 @@ namespace TER.EnemyAI
         /// </summary>
         public void TriggerAttackImpact()
         {
+            if (attackImpactTriggered) return;
+            attackImpactTriggered = true;
+
             if (currentState == EnemyState.Stun || currentState == EnemyState.Dead ||
                 (healthComponent != null && healthComponent.IsDead)) return;
 
@@ -386,6 +394,7 @@ namespace TER.EnemyAI
         private void UnlockAttackState()
         {
             isCurrentlyAttacking = false;
+            attackImpactTriggered = false;
             // The agent will naturally resume chasing in the next HandleStateMachine loop
         }
 
