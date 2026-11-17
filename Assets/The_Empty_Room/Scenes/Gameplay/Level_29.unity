@@ -509,10 +509,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 304970001680122974, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: drainPerSecond
-      value: 0.001
-      objectReference: {fileID: 0}
     - target: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_LocalPosition.x
       value: 36.56
@@ -553,14 +549,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 4119916442070340334, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: missionManager
-      value: 
-      objectReference: {fileID: 502245095}
-    - target: {fileID: 4119916442070340334, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: objectiveManager
-      value: 
-      objectReference: {fileID: 502245094}
     - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -803,6 +791,7 @@ GameObject:
   m_Component:
   - component: {fileID: 322203106}
   - component: {fileID: 322203107}
+  - component: {fileID: 322203108}
   m_Layer: 0
   m_Name: WorldBuilder
   m_TagString: Untagged
@@ -866,6 +855,21 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 733d23dc131505f4ab1149fb223b7a4d, type: 2}
   storyRoomParent: {fileID: 0}
   playerObject: {fileID: 570233057}
+--- !u!114 &322203108
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322203105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dd98b13be4927d419cbc50a750b5e45, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.PlayerMapPlacement
+  fallClearance: 10
+  useFixedReturnPoint: 0
+  fixedReturnPoint: {x: 0, y: 0, z: 0}
 --- !u!1 &432432459
 GameObject:
   m_ObjectHideFlags: 0
@@ -1426,7 +1430,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1021595185
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1949,6 +1953,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1401181916869450256, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1401181916869450256, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3004502993
+      objectReference: {fileID: 0}
+    - target: {fileID: 1401181916869450256, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1401181916869450256, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 1667966875
+      objectReference: {fileID: 0}
     - target: {fileID: 1597244570394170819, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0.515

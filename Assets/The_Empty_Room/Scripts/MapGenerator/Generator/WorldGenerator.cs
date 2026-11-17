@@ -253,7 +253,7 @@ namespace TER.Generator
             //==================================================
 
             SpawnObjects();
-            EnablePlayers();
+            // EnablePlayers();
 
             Debug.Log(
                 "========================================"
@@ -738,21 +738,30 @@ namespace TER.Generator
 
             Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, kích hoạt Player từ Inspector field...</color>");
 
-            // Active GameObject
             playerObject.SetActive(true);
 
-            // Bật lại CharacterController nếu có
+            PlayerMapPlacement placement = GetComponent<PlayerMapPlacement>();
+            if (placement == null)
+                placement = gameObject.AddComponent<PlayerMapPlacement>();
+
+            placement.Begin(
+                playerObject,
+                world,
+                cellSize,
+                floorHeight,
+                floorBuilder != null ? floorBuilder.transform : transform
+            );
+
             CharacterController cc = playerObject.GetComponent<CharacterController>();
             if (cc != null)
-            {
                 cc.enabled = true;
-            }
 
-            // Bật lại Rigidbody / Gravity nếu có
             Rigidbody rb = playerObject.GetComponent<Rigidbody>();
             if (rb != null)
             {
                 rb.isKinematic = false;
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
             }
         }
 
@@ -792,6 +801,7 @@ namespace TER.Generator
 
             GenerateWorld();
             IsReady = true;
+             EnablePlayers();
         }
     }
 }
