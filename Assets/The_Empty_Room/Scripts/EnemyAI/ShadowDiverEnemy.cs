@@ -19,6 +19,12 @@ namespace TER.EnemyAI
         [Header("Debug")]
         public bool forceHuntingMode = false;
 
+        [Header("Hunting & LoS Settings")]
+        [Tooltip("The maximum distance at which the enemy can sense the player's presence.")]
+        public float stopAutoTrackDistance = 15f;
+        private bool isTrackingLKP = false; // LKP = Last Known Position
+        private Vector3 lastKnownPosition;
+
         [Header("Shadow Diver Settings")]
         public float vanishRadius = 2.5f;
         public float reachRadius = 6f;
@@ -49,6 +55,19 @@ namespace TER.EnemyAI
         public float maxAmbientInterval = 8f;
         private static float globalAmbientNextTime = 0f;
 
+        [Header("Chase Audio Settings")]
+        [Tooltip("Dedicated audio source for looping chase music.")]
+        public AudioSource chaseAudioSource;
+
+        [Tooltip("Dedicated audio source for looping the spotting scream/roar.")]
+        public AudioSource screamAudioSource;
+
+        public AudioClip chaseMusicClip;
+        public AudioClip spotScreamClip;
+
+        // Encapsulates the active chase state to prevent redundant audio triggers
+        private bool isActivelyChasing = false;
+
         // --- NEW FLEE SETTINGS ---
         [Header("Flee Behavior")]
         [Tooltip("The movement speed applied when the entity runs away from the flashlight.")]
@@ -62,7 +81,6 @@ namespace TER.EnemyAI
         // -------------------------
 
         [Header("Integration Hooks")]
-
         public ParticleSystem reachParticles;
 
         private bool isHuntingMode = false;
@@ -83,18 +101,20 @@ namespace TER.EnemyAI
         private MaterialPropertyBlock propBlock;
         private Dictionary<Renderer, Color> originalEmissions = new Dictionary<Renderer, Color>();
         private DamageDealer damageDealer;
+
         protected override void Awake()
         {
             base.Awake();
-
-            // Cache the DamageDealer from the child component (Because the collider of the parent is being used to toggle lights as its extreme large)
+            // Cache the DamageDealer from the child component.
             damageDealer = GetComponentInChildren<DamageDealer>();
         }
+
         private void OnEnable()
         {
             base.OnEnable();
             activeDivers.Add(this);
             propBlock = new MaterialPropertyBlock();
+
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
 
             if (ambientSource == null)
@@ -104,6 +124,12 @@ namespace TER.EnemyAI
                 ambientSource.rolloffMode = AudioRolloffMode.Linear;
                 ambientSource.minDistance = 3f;
                 ambientSource.maxDistance = 25f;
+            }
+
+            // Ensure the scream audio source is configured for looping if attached
+            if (screamAudioSource != null)
+            {
+                screamAudioSource.loop = true;
             }
 
             if (globalAmbientNextTime == 0f)
@@ -131,10 +157,14 @@ namespace TER.EnemyAI
 
         private void DecideBehavior()
         {
+            EndChaseState(); // Ensure all chase audio is stopped upon state transition
+
             isHuntingMode = forceHuntingMode || (Random.value > 0.7f);
             isReaching = false;
             isJumpscaring = false;
             isFleeing = false;
+            isTrackingLKP = false; // Reset the tracking state
+
             ChangeState(isHuntingMode ? EnemyState.Chasing : EnemyState.Idle);
         }
 
@@ -274,13 +304,68 @@ namespace TER.EnemyAI
             if (isReaching || !agent.isOnNavMesh) return;
 
             agent.isStopped = false;
-            agent.SetDestination(playerTransform.position);
 
-            if (distance <= reachRadius && HasLineOfSight())
+            bool canSeePlayer = HasLineOfSight();
+            bool inSensoryRange = distance <= stopAutoTrackDistance;
+
+            // Phase 1: Beyond sensory range (Auto-tracking silently)
+            if (!inSensoryRange && !isTrackingLKP)
             {
+                agent.SetDestination(playerTransform.position);
+
+                // Halt chase audio if the player escapes beyond sensory range mid-chase
+                if (isActivelyChasing)
+                {
+                    EndChaseState();
+                }
+            }
+            // Phase 2: Within sensory range (Line-of-sight tracking)
+            else
+            {
+                if (canSeePlayer && inSensoryRange)
+                {
+                    // Player spotted: update destination and trigger chase audio
+                    agent.SetDestination(playerTransform.position);
+                    lastKnownPosition = playerTransform.position;
+                    isTrackingLKP = false;
+
+                    TriggerChaseState();
+                }
+                else
+                {
+                    if (!isTrackingLKP)
+                    {
+                        // Player obscured: lock onto Last Known Position (LKP)
+                        isTrackingLKP = true;
+                        lastKnownPosition = playerTransform.position;
+                        agent.SetDestination(lastKnownPosition);
+                    }
+                    else
+                    {
+                        // Inspecting the LKP
+                        if (agent.remainingDistance <= 1.5f)
+                        {
+                            // LKP reached without spotting the player: Evade successful
+                            isTrackingLKP = false;
+                            isHuntingMode = false;
+
+                            EndChaseState();
+
+                            ChangeState(EnemyState.Idle);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Trigger Cinematic Jumpscare
+            if (distance <= reachRadius && canSeePlayer)
+            {
+                EndChaseState(); // Yield audio control to the jumpscare routine
                 StartCoroutine(ShadowReachRoutine());
             }
         }
+
 
         private IEnumerator ShadowReachRoutine()
         {
@@ -350,20 +435,71 @@ namespace TER.EnemyAI
             ResetAgentState(originalSpeed, originalStoppingDist, playerMovement);
             VanishAndRelocate();
         }
+
         /// <summary>
-        /// Overloaded method to reset the agent state, including restoring player movement.
-        /// and cancelling any ongoing cinematic glitch effects if get killed.
+        /// Encapsulates the logic for initiating the active chase state, including continuous audio cues.
+        /// Prevents redundant audio triggers if the enemy is already in a chase state.
+        /// </summary>
+        private void TriggerChaseState()
+        {
+            if (isActivelyChasing) return;
+
+            isActivelyChasing = true;
+
+            // Start the looping spot scream
+            if (screamAudioSource != null && spotScreamClip != null)
+            {
+                screamAudioSource.clip = spotScreamClip;
+                screamAudioSource.Play();
+            }
+
+            // Start the looping chase music
+            if (chaseAudioSource != null && chaseMusicClip != null)
+            {
+                chaseAudioSource.clip = chaseMusicClip;
+                chaseAudioSource.Play();
+            }
+
+            Debug.Log("[ShadowDiverEnemy] Chase State TRIGGERED. Playing looping scream and chase music.");
+        }
+
+        /// <summary>
+        /// Cleans up the chase state, halting all continuous chase audio and resetting tracking flags.
+        /// </summary>
+        private void EndChaseState()
+        {
+            if (!isActivelyChasing) return;
+
+            isActivelyChasing = false;
+
+            if (chaseAudioSource != null && chaseAudioSource.isPlaying)
+            {
+                chaseAudioSource.Stop();
+            }
+
+            if (screamAudioSource != null && screamAudioSource.isPlaying)
+            {
+                screamAudioSource.Stop();
+            }
+
+            Debug.Log("[ShadowDiverEnemy] Chase State ENDED. Halting all chase audio.");
+        }
+
+        /// <summary>
+        /// Overloaded method to reset the agent state, including restoring player movement
+        /// and cancelling any ongoing cinematic glitch effects upon premature death.
         /// </summary>
         protected override void HandleDeath()
         {
-            base.HandleDeath(); // Chạy quy trình chết chuẩn của EnemyBase
+            base.HandleDeath();
 
             if (isReaching || isJumpscaring)
             {
-                CancelCinematicAttack(); // Hủy Coroutine và nhả Camera về cho người chơi
+                CancelCinematicAttack();
                 Debug.Log("[ShadowDiverEnemy] Killed mid-jumpscare! Attack canceled.");
             }
         }
+
 
         private float GetFlatDistance(Vector3 pos1, Vector3 pos2)
         {
@@ -381,11 +517,17 @@ namespace TER.EnemyAI
 
         private bool HasLineOfSight()
         {
-            Vector3 origin = transform.position + Vector3.up;
-            Vector3 target = playerTransform.position + Vector3.up;
+            // Elevate the raycast origin to approximate eye level, preventing lower obstacles from triggering a false negative.
+            Vector3 origin = transform.position + (Vector3.up * 1.6f);
+            Vector3 target = playerTransform.position + (Vector3.up * 1.6f);
 
             if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleLayer, QueryTriggerInteraction.Ignore))
+            {
+                Debug.DrawLine(origin, hit.point, Color.red);
                 return false;
+            }
+
+            Debug.DrawLine(origin, target, Color.green);
             return true;
         }
 
@@ -455,6 +597,12 @@ namespace TER.EnemyAI
                 if (playerMovement != null) playerMovement.enabled = true;
             }
 
+            // IMPORTANT: Restore nominal agent state and pathfinding behavior after a stun interruption.
+            if (agent != null && agent.isOnNavMesh)
+            {
+                agent.speed = defaultSpeed;
+                agent.stoppingDistance = 0f;
+            }
         }
 
         private void VanishAndRelocate()
@@ -559,19 +707,30 @@ namespace TER.EnemyAI
             // Command the agent to move to the best evaluated escape route
             agent.SetDestination(bestFleePoint);
         }
+
         /// <summary>
         /// Override methods of EnemyBase to handle stun behavior specific to ShadowDiverEnemy.
         /// </summary>
         public override void ApplyStun(float duration)
         {
-            // StopAllCoroutines
+            // 1. Interrupt any ongoing cinematic jumpscare routines
             if (isReaching || isJumpscaring)
             {
                 CancelCinematicAttack();
-                Debug.Log("[ShadowDiver] Jumpscare interrupted by STUN!");
+                Debug.Log("[ShadowDiverEnemy] Jumpscare interrupted by STUN!");
             }
 
-            // Then call the base method to handle the stun logic
+            // 2. Halt the active chase state and its associated continuous audio
+            if (isActivelyChasing)
+            {
+                EndChaseState();
+                Debug.Log("[ShadowDiverEnemy] Chase state aborted due to STUN.");
+            }
+
+            // 3. Force stop all local coroutines (failsafe against ongoing reaching delays)
+            StopAllCoroutines();
+
+            // 4. Execute base stun logic (stops agent, plays stun animation, etc.)
             base.ApplyStun(duration);
         }
     }

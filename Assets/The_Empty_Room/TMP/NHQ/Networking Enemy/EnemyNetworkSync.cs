@@ -83,6 +83,7 @@ namespace TER.EnemyAI.Networking
         private static FieldInfo f_shadowHunting;
         private static FieldInfo f_shadowReaching;
         private static FieldInfo f_shadowJumpscaring;
+        private static FieldInfo f_shadowActivelyChasing;
 
         private static MethodInfo m_sensoryCheckStare;
         private static MethodInfo m_sensoryTriggerSuperChase;
@@ -121,6 +122,7 @@ namespace TER.EnemyAI.Networking
             f_shadowHunting = typeof(ShadowDiverEnemy).GetField("isHuntingMode", flags);
             f_shadowReaching = typeof(ShadowDiverEnemy).GetField("isReaching", flags);
             f_shadowJumpscaring = typeof(ShadowDiverEnemy).GetField("isJumpscaring", flags);
+            f_shadowActivelyChasing = typeof(ShadowDiverEnemy).GetField("isActivelyChasing", flags);
             m_shadowCancelAttack = typeof(ShadowDiverEnemy).GetMethod("CancelCinematicAttack", flags);
             m_shadowVanishRelocate = typeof(ShadowDiverEnemy).GetMethod("VanishAndRelocate", flags);
         }
@@ -204,7 +206,14 @@ namespace TER.EnemyAI.Networking
                 netEnemyHealth.OnValueChanged -= HandleClientEnemyHealthChanged;
                 netState.OnValueChanged -= OnNetStateChanged;
                 if (sensoryEnemy != null) SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
-                if (shadowEnemy != null) ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+                if (shadowEnemy != null)
+                {
+                    ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
+                        shadowEnemy.screamAudioSource.Stop();
+                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
+                        shadowEnemy.chaseAudioSource.Stop();
+                }
             }
         }
 
@@ -401,6 +410,7 @@ namespace TER.EnemyAI.Networking
                 if (f_shadowHunting != null && (bool)f_shadowHunting.GetValue(shadowEnemy)) flags |= (1 << 1);
                 if (f_shadowReaching != null && (bool)f_shadowReaching.GetValue(shadowEnemy)) flags |= (1 << 2);
                 if (f_shadowJumpscaring != null && (bool)f_shadowJumpscaring.GetValue(shadowEnemy)) flags |= (1 << 3);
+                if (f_shadowActivelyChasing != null && (bool)f_shadowActivelyChasing.GetValue(shadowEnemy)) flags |= (1 << 4);
             }
 
             EnemySyncState newState = new EnemySyncState
@@ -473,6 +483,10 @@ namespace TER.EnemyAI.Networking
                 if (current.StateByte != previous.StateByte)
                 {
                     staticEnemy.ChangeState(newState);
+                    if (newState == EnemyState.Attacking && animator != null)
+                    {
+                        animator.SetTrigger("Attack");
+                    }
                 }
             }
 
@@ -505,6 +519,35 @@ namespace TER.EnemyAI.Networking
                 {
                     if (f_sensorySuperChasing != null) f_sensorySuperChasing.SetValue(sensoryEnemy, true);
                     m_sensoryTriggerSuperChase?.Invoke(sensoryEnemy, null);
+                }
+            }
+
+            // 3. Đồng bộ Tiếng thét và Nhạc rượt đuổi mới cho ShadowDiverEnemy (AAA Chase Audio)
+            if (shadowEnemy != null)
+            {
+                bool isChasing = (current.SpecialFlags & (1 << 4)) != 0;
+                bool wasChasing = (previous.SpecialFlags & (1 << 4)) != 0;
+
+                if (isChasing && !wasChasing)
+                {
+                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.spotScreamClip != null)
+                    {
+                        shadowEnemy.screamAudioSource.clip = shadowEnemy.spotScreamClip;
+                        shadowEnemy.screamAudioSource.Play();
+                    }
+                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseMusicClip != null)
+                    {
+                        shadowEnemy.chaseAudioSource.clip = shadowEnemy.chaseMusicClip;
+                        shadowEnemy.chaseAudioSource.loop = true;
+                        shadowEnemy.chaseAudioSource.Play();
+                    }
+                }
+                else if (!isChasing && wasChasing)
+                {
+                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
+                        shadowEnemy.screamAudioSource.Stop();
+                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
+                        shadowEnemy.chaseAudioSource.Stop();
                 }
             }
         }

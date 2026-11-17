@@ -27,8 +27,9 @@ namespace TER.Combat
             BindInput();
         }
 
-        void OnDestroy()
+        public override void OnDestroy()
         {
+            base.OnDestroy();
             if (IsNetworkSession())
                 return;
 

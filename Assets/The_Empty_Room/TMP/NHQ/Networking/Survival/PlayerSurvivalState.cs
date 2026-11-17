@@ -137,13 +137,29 @@ namespace TER.Player.Survival
             if (!IsSpawned)
                 return false;
 
-            if (IsServer && Status.Value == SurvivalStatus.Alive)
+            if (Status.Value == SurvivalStatus.Alive)
             {
-                TransitionToDownedOnServer();
+                if (IsServer)
+                {
+                    TransitionToDownedOnServer();
+                }
+                else if (IsOwner)
+                {
+                    RequestDownedServerRpc();
+                }
             }
 
             // Luôn trả về true để HealthComponent không tự Die() trước khi hết 40s
             return true;
+        }
+
+        [ServerRpc]
+        private void RequestDownedServerRpc()
+        {
+            if (Status.Value == SurvivalStatus.Alive)
+            {
+                TransitionToDownedOnServer();
+            }
         }
 
         private void TransitionToDownedOnServer()

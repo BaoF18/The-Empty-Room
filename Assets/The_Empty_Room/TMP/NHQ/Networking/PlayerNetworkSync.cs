@@ -70,6 +70,10 @@ namespace TER.Player.Networking
         private readonly NetworkVariable<EquipmentSyncData> netEquipment = new NetworkVariable<EquipmentSyncData>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        // Biến mạng đồng bộ Máu người chơi chuẩn AAA (Server Authority, phát về toàn bộ Client)
+        private readonly NetworkVariable<float> netPlayerHealth = new NetworkVariable<float>(
+            100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         [Header("Cấu hình Tối ưu Mạng")]
         [SerializeField] private float syncInterval = 0.05f; 
         [SerializeField] private float remoteLerpSpeed = 15f;
@@ -82,6 +86,7 @@ namespace TER.Player.Networking
         private HeldItemController heldItemController;
         private FlashlightController flashlightController;
         private RadarSystem radarSystem;
+        private HealthComponent playerHealth;
 
         private float syncTimer;
         private readonly int speedHash = Animator.StringToHash("Speed");
@@ -100,12 +105,41 @@ namespace TER.Player.Networking
             heldItemController = GetComponent<HeldItemController>();
             flashlightController = GetComponent<FlashlightController>();
             radarSystem = GetComponent<RadarSystem>();
+            playerHealth = GetComponent<HealthComponent>();
         }
 
         public override void OnNetworkSpawn()
         {
+            if (playerHealth == null) playerHealth = GetComponent<HealthComponent>();
+
+            if (IsServer)
+            {
+                if (playerHealth != null)
+                {
+                    playerHealth.isNetworkControlled = true;
+                    playerHealth.isServerAuthority = true;
+                    netPlayerHealth.Value = playerHealth.CurrentHealth;
+                    playerHealth.OnServerHealthModified += HandleServerPlayerHealthModified;
+                }
+            }
+            else
+            {
+                if (playerHealth != null)
+                {
+                    playerHealth.isNetworkControlled = true;
+                    playerHealth.isServerAuthority = false;
+                    playerHealth.ApplyNetworkHealth(netPlayerHealth.Value);
+                    netPlayerHealth.OnValueChanged += HandleClientPlayerHealthChanged;
+                }
+            }
+
             if (IsOwner)
             {
+                if (playerHealth != null)
+                {
+                    playerHealth.OnLocalHealRequested += HandleLocalHealRequested;
+                }
+
                 if (inputReader != null)
                 {
                     inputReader.OnJumpPressed += OnLocalJump;
@@ -120,9 +154,25 @@ namespace TER.Player.Networking
 
         public override void OnNetworkDespawn()
         {
-            if (IsOwner && inputReader != null)
+            if (IsServer)
             {
-                inputReader.OnJumpPressed -= OnLocalJump;
+                if (playerHealth != null)
+                    playerHealth.OnServerHealthModified -= HandleServerPlayerHealthModified;
+            }
+            else
+            {
+                if (playerHealth != null)
+                    playerHealth.OnServerHealthModified -= HandleServerPlayerHealthModified;
+                netPlayerHealth.OnValueChanged -= HandleClientPlayerHealthChanged;
+            }
+
+            if (IsOwner)
+            {
+                if (playerHealth != null)
+                    playerHealth.OnLocalHealRequested -= HandleLocalHealRequested;
+
+                if (inputReader != null)
+                    inputReader.OnJumpPressed -= OnLocalJump;
             }
             else
             {
@@ -205,11 +255,21 @@ namespace TER.Player.Networking
         private void InterpolateRemotePlayer()
         {
             MovementSyncData state = netMovement.Value;
+            if (state.Position == Vector3.zero && state.Yaw == 0f && state.PitchCompressed == 0) return;
 
-            // Nội suy Vị trí & Góc xoay thân
-            transform.position = Vector3.Lerp(transform.position, state.Position, Time.deltaTime * remoteLerpSpeed);
-            float smoothedYaw = Mathf.LerpAngle(transform.eulerAngles.y, state.Yaw, Time.deltaTime * remoteLerpSpeed);
-            transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
+            // Nếu người chơi dịch chuyển tức thời (Warp, Respawn, Thang máy > 4m) -> Snap ngay lập tức
+            if (Vector3.Distance(transform.position, state.Position) > 4f)
+            {
+                transform.position = state.Position;
+                transform.rotation = Quaternion.Euler(0f, state.Yaw, 0f);
+            }
+            else
+            {
+                // Nội suy Vị trí & Góc xoay thân
+                transform.position = Vector3.Lerp(transform.position, state.Position, Time.deltaTime * remoteLerpSpeed);
+                float smoothedYaw = Mathf.LerpAngle(transform.eulerAngles.y, state.Yaw, Time.deltaTime * remoteLerpSpeed);
+                transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
+            }
 
             // Nội suy Góc ngước Camera (Giúp Cánh tay IK và Đèn pin chiếu đúng hướng nhìn)
             if (playerCam != null)
@@ -292,6 +352,36 @@ namespace TER.Player.Networking
             while (angle > 180f) angle -= 360f;
             while (angle < -180f) angle += 360f;
             return angle;
+        }
+
+        // ====================================================
+        // ĐỒNG BỘ MÁU & HỒI MÁU (AAA HEALTH SYNCHRONIZATION)
+        // ====================================================
+        private void HandleServerPlayerHealthModified(float currentHp)
+        {
+            if (IsServer && IsSpawned)
+                netPlayerHealth.Value = currentHp;
+        }
+
+        private void HandleClientPlayerHealthChanged(float previous, float current)
+        {
+            if (!IsServer && playerHealth != null)
+                playerHealth.ApplyNetworkHealth(current);
+        }
+
+        private void HandleLocalHealRequested(float amount)
+        {
+            if (IsSpawned && IsOwner)
+                RequestPlayerHealServerRpc(amount);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestPlayerHealServerRpc(float amount)
+        {
+            if (playerHealth != null && !playerHealth.IsDead && amount > 0f)
+            {
+                playerHealth.Heal(amount);
+            }
         }
 
         // ====================================================
