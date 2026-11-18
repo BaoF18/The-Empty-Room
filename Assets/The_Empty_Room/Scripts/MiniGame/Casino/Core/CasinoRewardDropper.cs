@@ -98,13 +98,20 @@ namespace TER.MiniGame.Casino
                 // Thêm lực vật lý nếu item có Rigidbody
                 if (spawned.TryGetComponent<Rigidbody>(out var rb))
                 {
-                    Vector3 force = popForce + new Vector3(
-                        Random.Range(-forceVariance, forceVariance),
-                        Random.Range(0f, forceVariance),
-                        Random.Range(-forceVariance, forceVariance)
-                    );
+                    float fx = rng != null ? (float)(rng.NextDouble() * 2.0 - 1.0) * forceVariance : Random.Range(-forceVariance, forceVariance);
+                    float fy = rng != null ? (float)rng.NextDouble() * forceVariance : Random.Range(0f, forceVariance);
+                    float fz = rng != null ? (float)(rng.NextDouble() * 2.0 - 1.0) * forceVariance : Random.Range(-forceVariance, forceVariance);
+                    Vector3 force = popForce + new Vector3(fx, fy, fz);
                     rb.AddForce(force, ForceMode.Impulse);
-                    rb.AddTorque(Random.insideUnitSphere * 2f, ForceMode.Impulse);
+
+                    Vector3 torqueDir = rng != null
+                        ? new Vector3(
+                            (float)(rng.NextDouble() * 2.0 - 1.0),
+                            (float)(rng.NextDouble() * 2.0 - 1.0),
+                            (float)(rng.NextDouble() * 2.0 - 1.0)
+                        ).normalized
+                        : Random.insideUnitSphere;
+                    rb.AddTorque(torqueDir * 2f, ForceMode.Impulse);
                 }
 
                 if (i < amount - 1 && delayBetweenItems > 0f)

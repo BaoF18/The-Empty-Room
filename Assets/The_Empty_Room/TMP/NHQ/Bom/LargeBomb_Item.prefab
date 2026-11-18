@@ -259,7 +259,7 @@ GameObject:
   - component: {fileID: 8796710140124693361}
   - component: {fileID: 8364033055106104184}
   m_Layer: 0
-  m_Name: Grenade_Item
+  m_Name: LargeBomb_Item
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -495,7 +495,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 205903524
+  GlobalObjectIdHash: 480711059
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -523,10 +523,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ThrowableBomb
   ShowTopMostFoldoutHeaderGroup: 1
-  countdownTime: 3
+  countdownTime: 5
   damageRadius: 5
-  explosionDamage: 100
-  explosionForce: 500
+  explosionDamage: 95
+  explosionForce: 400
   damageableLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -552,7 +552,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
-  item: {fileID: 11400000, guid: 40ec5907bdfff3b45aeb646f056d0ede, type: 2}
+  item: {fileID: 11400000, guid: 4c7c8d63e017ded4390c6e8108759866, type: 2}
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}

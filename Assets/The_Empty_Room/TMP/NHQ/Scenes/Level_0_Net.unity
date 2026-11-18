@@ -2131,6 +2131,8 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 11400000, guid: cd6169d0fcb69344bb1c511307fb24d5, type: 2}
   storyRoomParent: {fileID: 0}
+  startPlayer: {fileID: 0}
+  playerPrefab: {fileID: 0}
   playerObject: {fileID: 0}
 --- !u!114 &322203108
 MonoBehaviour:
@@ -2207,6 +2209,10 @@ MonoBehaviour:
   - itemPrefab: {fileID: 3629393517929530804, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
     minCount: 5
     maxCount: 10
+    spawnChance: 100
+  - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+    minCount: 20
+    maxCount: 35
     spawnChance: 100
 --- !u!114 &322203211
 MonoBehaviour:
@@ -7465,6 +7471,155 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1197627692}
   m_CullTransparentMesh: 1
+--- !u!1001 &1212767084
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 37493475360511482, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_Name
+      value: CanvasCasino
+      objectReference: {fileID: 0}
+    - target: {fileID: 37493475360511482, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2251140133389357148, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: rewardDropper
+      value: 
+      objectReference: {fileID: 1311144669}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: availableSymbols.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: 'availableSymbols.Array.data[1]'
+      value: 
+      objectReference: {fileID: 11400000, guid: a8e750d26a94660498b70908d49b4c68, type: 2}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: 'availableSymbols.Array.data[2]'
+      value: 
+      objectReference: {fileID: 11400000, guid: e5ac9fcafe814e84fa6e34113823f76e, type: 2}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: 'availableSymbols.Array.data[3]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 2ceaf306c1f776d4e938697ca3d5d80c, type: 2}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: 'availableSymbols.Array.data[4]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 18fe67c0d19f96e4f9558af450b63bc7, type: 2}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: 'availableSymbols.Array.data[5]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 7ea09a34240cfa94aab7c445722e152e, type: 2}
+    - target: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+      propertyPath: 'availableSymbols.Array.data[6]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 7ea09a34240cfa94aab7c445722e152e, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+--- !u!1 &1212767085 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 37493475360511482, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+  m_PrefabInstance: {fileID: 1212767084}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1212767086 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4497167195912373771, guid: 2c102eeb03e181e4290c3576229d83cd, type: 3}
+  m_PrefabInstance: {fileID: 1212767084}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1212767085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 432dc03df19b9d14595ea46b04a5fe8b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CasinoGame
 --- !u!1 &1244591288
 GameObject:
   m_ObjectHideFlags: 0
@@ -7576,6 +7731,82 @@ RectTransform:
   m_AnchoredPosition: {x: -4.9999695, y: 0}
   m_SizeDelta: {x: -20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1001 &1311144668
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 40350059104694695, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: casinoGame
+      value: 
+      objectReference: {fileID: 1212767086}
+    - target: {fileID: 40350059104694695, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: casinoCanvasRoot
+      value: 
+      objectReference: {fileID: 1212767085}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: -180
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -90
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5386908389826483904, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_Name
+      value: SlotMachine
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 81be6898be8db7949968b8b192385567, type: 3}
+--- !u!114 &1311144669 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6531149561401150422, guid: 81be6898be8db7949968b8b192385567, type: 3}
+  m_PrefabInstance: {fileID: 1311144668}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f715a55dccda7842949023b896039a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CasinoRewardDropper
 --- !u!1 &1318688743
 GameObject:
   m_ObjectHideFlags: 0
@@ -13010,3 +13241,5 @@ SceneRoots:
   - {fileID: 1039745652}
   - {fileID: 100321423}
   - {fileID: 351249284}
+  - {fileID: 1311144668}
+  - {fileID: 1212767084}

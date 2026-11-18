@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TER.Flags;
 using TER.Items;
 using TER.Player.Core;
@@ -136,6 +136,30 @@ namespace TER.Interaction
                 // 2. NẾU CHƠI SINGLE-PLAYER HOẶC TƯƠNG TÁC KHÁC (Cửa, Puzzle, Story) -> Chạy lệnh gốc
                 current.Interact(context);
                 return;
+            }
+
+            // 3. NẾU ĐANG CẦM BOM TRONG TAY (HOẶC CÓ BOM TRONG TÚI) VÀ BẤM E -> KÍCH HOẠT NÉM BOM!
+            var hotbarComponent = GetComponent<TER.TDKHOA.Items.Inventory>();
+            if (hotbarComponent != null)
+            {
+                if (hotbarComponent.SelectedItem is BombItemDefinition)
+                {
+                    hotbarComponent.UseSelectedItem();
+                    return;
+                }
+                else if (hotbarComponent.SelectedItem == null)
+                {
+                    // Nếu đang trống tay mà trong túi có bom, tự động chọn bom và kích hoạt ném
+                    for (int i = 0; i < hotbarComponent.Items.Count; i++)
+                    {
+                        if (hotbarComponent.Items[i] is BombItemDefinition)
+                        {
+                            hotbarComponent.SelectSlot(i);
+                            hotbarComponent.UseSelectedItem();
+                            return;
+                        }
+                    }
+                }
             }
 
             TryInspectSelectedStoryItem();
