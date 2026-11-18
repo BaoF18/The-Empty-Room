@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using ItemPickup = TER.Items.ItemPickup;
 
@@ -55,6 +55,7 @@ namespace TER.TDKHOA.Items
         public Transform GripTarget => gripTarget;
         public Transform ArmTarget => armTarget;
         public bool IsHolding => heldObject != null;
+        public GameObject HeldObject => heldObject;
         public string HeldItemId => isActiveAndEnabled && heldObject != null &&
             heldObject.activeInHierarchy && !IsPickingUp && !IsDropping &&
             inventory != null && inventory.SelectedItem != null &&

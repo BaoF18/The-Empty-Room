@@ -13,7 +13,13 @@ namespace TER.Items
 
         public override bool Use(GameObject user)
         {
+            if (user == null) return false;
+
             var consumer = user.GetComponent<PlayerItemConsumer>();
+            if (consumer == null)
+            {
+                consumer = user.AddComponent<PlayerItemConsumer>();
+            }
 
             if (consumer != null)
             {

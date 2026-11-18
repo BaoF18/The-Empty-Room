@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TER.Player.Core;
 using Unity.Netcode;
 using UnityEngine;
@@ -153,7 +153,29 @@ namespace TER.Player.Visibility
                 cc.enabled = isInLobby || isLocal;
             }
 
-            // 4. XỬ LÝ CON TRỎ CHUỘT
+            // 4. XỬ LÝ CANVAS TÚI ĐỒ & GIAO DIỆN CỦA LOCAL / REMOTE PLAYER
+            // Chỉ bật Canvas túi đồ trên Local Player khi vào trận (không ở trong sảnh Lobby).
+            Canvas[] childCanvases = GetComponentsInChildren<Canvas>(true);
+            foreach (var c in childCanvases)
+            {
+                if (c != null && c.name.Contains("InventoryCanvas"))
+                {
+                    c.gameObject.SetActive(canControl);
+                }
+            }
+
+            // Nếu trong scene có InventoryCanvas mồ côi (chưa được gán hoặc bị sót lại từ scene gốc):
+            // Luôn ẩn đi để tránh hiển thị đè 6 ô trống vô dụng lên màn hình!
+            var sceneCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var sc in sceneCanvases)
+            {
+                if (sc != null && sc.name.Contains("InventoryCanvas") && sc.transform.parent == null)
+                {
+                    sc.gameObject.SetActive(false);
+                }
+            }
+
+            // 5. XỬ LÝ CON TRỎ CHUỘT
             if (isLocal)
             {
                 if (isInLobby || PlayerInteractionLock.IsBusy)

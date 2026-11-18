@@ -524,9 +524,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ThrowableBomb
   ShowTopMostFoldoutHeaderGroup: 1
   countdownTime: 3
-  damageRadius: 3
-  explosionDamage: 60
-  explosionForce: 200
+  damageRadius: 15
+  explosionDamage: 100
+  explosionForce: 400
   damageableLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -540,6 +540,7 @@ MonoBehaviour:
   explosionClip: {fileID: 8300000, guid: a1c2045d62df4fe4c890b084e303463d, type: 3}
   startBeepInterval: 0.5
   minBeepInterval: 0.07
+  isArmed: 0
 --- !u!114 &8796710140124693361
 MonoBehaviour:
   m_ObjectHideFlags: 0

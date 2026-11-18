@@ -42,6 +42,9 @@ namespace TER.Items
         [Tooltip("Khi vừa spawn ra trên sàn (hoặc rớt từ máy Casino), bom ở trạng thái an toàn (false) để người chơi nhặt lên. Chỉ khi ném hoặc bấm E kích hoạt mới chuyển sang true")]
         [SerializeField] private bool isArmed = false;
         public bool IsArmed => isArmed;
+        public AudioClip BeepClip => beepClip;
+        public AudioClip ExplosionClip => explosionClip;
+        public GameObject ExplosionVFXPrefab => explosionVfxPrefab;
 
         private Rigidbody rb;
         private AudioSource audioSource;

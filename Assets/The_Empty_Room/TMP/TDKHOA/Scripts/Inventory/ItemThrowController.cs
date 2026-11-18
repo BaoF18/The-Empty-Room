@@ -267,6 +267,10 @@ namespace TER.TDKHOA.Items
 
             GetThrowPose(out Vector3 origin, out Quaternion rotation, out Vector3 velocity, charge);
 
+            var bombHandler = GetComponent<TER.Items.PlayerBombHandler>();
+            if (bombHandler != null)
+                bombHandler.OnBombThrown();
+
             int throwId = ++nextThrowId;
             GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, true);
             if (thrown == null)
@@ -331,6 +335,24 @@ namespace TER.TDKHOA.Items
                 pickup.enabled = true;
                 if (heldItems != null)
                     heldItems.RegisterTemplate(pickup);
+            }
+
+            var throwableBomb = thrown.GetComponent<TER.Items.ThrowableBomb>();
+            if (throwableBomb == null)
+                throwableBomb = thrown.GetComponentInChildren<TER.Items.ThrowableBomb>(true);
+
+            if (throwableBomb != null)
+            {
+                throwableBomb.SetThrower(gameObject);
+                if (item is TER.Items.BombItemDefinition bombDef)
+                {
+                    throwableBomb.ConfigureStats(bombDef.explosionDamage, bombDef.explosionRadius);
+                }
+                throwableBomb.ArmBomb();
+                if (pickup != null)
+                {
+                    pickup.enabled = false;
+                }
             }
 
             return thrown;
