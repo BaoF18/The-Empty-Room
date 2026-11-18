@@ -459,6 +459,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3720791158789767416}
+  - component: {fileID: 5598059358999958518}
   m_Layer: 0
   m_Name: SofaGrey
   m_TagString: Untagged
@@ -493,6 +494,35 @@ Transform:
   - {fileID: 4487767671587807189}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &5598059358999958518
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4349036689051863181}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0.009479046, y: 0.42567682, z: -0.14954397}
+  m_Size: 2.073666
+  m_FadeMode: 2
+  m_AnimateCrossFading: 1
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.059538484
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 6010445289684031483}
+    - renderer: {fileID: 5053761676005466241}
+    - renderer: {fileID: 3255649202536778986}
+    - renderer: {fileID: 269560132343410227}
+    - renderer: {fileID: 5479559105892183051}
+    - renderer: {fileID: 8459027061481875597}
+    - renderer: {fileID: 733384607941420052}
+    - renderer: {fileID: 4560924273591573634}
+    - renderer: {fileID: 3784333841766248714}
+    - renderer: {fileID: 4990313514266009754}
+    - renderer: {fileID: 6563927995220130725}
+  m_Enabled: 1
 --- !u!1 &5153253916782686225
 GameObject:
   m_ObjectHideFlags: 0
