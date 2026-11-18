@@ -1,0 +1,363 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using TER.Items;
+using TER.TDKHOA.Pangea;
+using TER.TDKHOA.NPC;
+
+namespace TER.TDKHOA.PangeaTrade
+{
+    /// <summary>
+    /// Component quản lý Minigame Đố Vui AI (Gemini + Offline Fallback) và trao thưởng.
+    /// Gắn trên GameObject NPC Pangea.
+    /// </summary>
+    public class PangeaQuizHandler : MonoBehaviour
+    {
+        [Header("References (Kéo thả từ Inspector)")]
+        [SerializeField] private PangeaTraderController controller;
+        [SerializeField] private NPCDialogueUI dialogueUI;
+        [SerializeField] private TradingDesk tradingDesk;
+        [SerializeField] private ItemDefinition secretKnifeReward;
+
+        [Header("Quiz Timer Settings")]
+        [Tooltip("Thời gian tối đa để trả lời mỗi câu đố (giây)")]
+        [SerializeField] private float questionTimeLimit = 15f;
+
+        [Header("Dialogue Feedback Lines")]
+        [TextArea(2, 4)]
+        [SerializeField] private string quizRulesLine = "Luật chơi rất đơn giản: Trả lời đúng 2 trên 3 câu hỏi của ta thì ngươi được quyền chọn 1 món đồ. Còn nếu sai... ta sẽ lấy mạng ngươi để đổi lại!";
+
+        [TextArea(2, 4)]
+        [SerializeField] private string correctFeedbackLine = "Khá lắm! Ngươi trả lời chính xác.";
+
+        [TextArea(2, 4)]
+        [SerializeField] private string wrongFeedbackLine = "Sai rồi! Hãy cẩn thận cái đầu của ngươi...";
+
+        [TextArea(2, 4)]
+        [SerializeField] private string winRewardLine = "Ngươi làm ta bất ngờ đấy! Giữ đúng lời hứa, hãy chọn một món ngươi muốn:";
+
+        // Trạng thái Quiz
+        public static bool hasCompletedTradeQuiz = false;
+        public static int quizDefeatAttempts = 0;
+
+        public bool IsQuizPlaying { get; private set; } = false;
+
+        private List<TradeQuizItem> activeQuizQuestions = new List<TradeQuizItem>();
+        private int currentQuestionIndex = 0;
+        private int correctAnswersCount = 0;
+        private int wrongAnswersCount = 0;
+        private Coroutine timerCoroutine;
+        private float remainingTimer;
+
+        private Transform playerTransform;
+        private TER.TDKHOA.Items.Inventory playerInventory;
+        private Action<bool> onQuizCompletedCallback;
+
+        /// <summary>
+        /// Bắt đầu Minigame Đố Vui
+        /// </summary>
+        public void StartQuizMode(Transform player, TER.TDKHOA.Items.Inventory inventory, Action<bool> onComplete)
+        {
+            playerTransform = player;
+            playerInventory = inventory;
+            onQuizCompletedCallback = onComplete;
+
+            StopQuestionTimer();
+
+            IsQuizPlaying = true;
+            correctAnswersCount = 0;
+            wrongAnswersCount = 0;
+            currentQuestionIndex = 0;
+
+            if (dialogueUI != null)
+                dialogueUI.AllowExit = false; // Khóa không cho thoát giữa chừng
+
+            string intro = !string.IsNullOrEmpty(quizRulesLine) ? quizRulesLine : "Luật chơi rất đơn giản: Trả lời đúng 2 trên 3 câu hỏi của ta thì ngươi được quyền chọn 1 món đồ. Còn nếu sai... ta sẽ lấy mạng ngươi để đổi lại!";
+            
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine(intro, () =>
+                {
+                    FetchQuizPackageAndStart();
+                });
+            }
+        }
+
+        private void FetchQuizPackageAndStart()
+        {
+            if (dialogueUI == null) return;
+
+            dialogueUI.ShowOptions(new string[] { "Tôi đã sẵn sàng, ra câu đố đi!" }, (choice) =>
+            {
+                dialogueUI.SetLine("Đang tập trung suy nghĩ câu đố...", null);
+
+                // Ủy thác cho PangeaAIManager gọi Gemini AI
+                if (PangeaAIManager.Instance != null)
+                {
+                    PangeaAIManager.Instance.GenerateTradeQuiz((questions) =>
+                    {
+                        activeQuizQuestions = questions;
+                        AskCurrentQuestion();
+                    });
+                }
+                else
+                {
+                    // Fallback Offline
+                    activeQuizQuestions = PangeaOfflineQuizBank.GetRandomQuestions(3);
+                    AskCurrentQuestion();
+                }
+            }, "");
+        }
+
+        private void AskCurrentQuestion()
+        {
+            StopQuestionTimer();
+
+            if (activeQuizQuestions == null || activeQuizQuestions.Count == 0)
+            {
+                Debug.LogWarning("[PANGEA QUIZ] activeQuizQuestions rỗng -> Tự động nạp Offline fallback!");
+                activeQuizQuestions = PangeaOfflineQuizBank.GetRandomQuestions(3);
+            }
+
+            if (currentQuestionIndex >= activeQuizQuestions.Count)
+            {
+                EvaluateQuizOutcome();
+                return;
+            }
+
+            var q = activeQuizQuestions[currentQuestionIndex];
+            string baseQuestionText = $"[Câu {currentQuestionIndex + 1}/3]: {q.question}\n(Tỷ số: Đúng {correctAnswersCount} | Sai {wrongAnswersCount})";
+
+            if (dialogueUI == null) return;
+
+            // Hiển thị chữ chạy câu hỏi. Sau khi text hiện hết mới bắt đầu đếm giờ và hiện nút chọn
+            dialogueUI.SetLine(baseQuestionText, () =>
+            {
+                StartQuestionTimer(baseQuestionText);
+
+                dialogueUI.ShowOptions(q.options, (selectedOptionIndex) =>
+                {
+                    StopQuestionTimer();
+
+                    bool isCorrect = (selectedOptionIndex == q.correctIndex);
+                    if (isCorrect)
+                    {
+                        correctAnswersCount++;
+                        string fb = !string.IsNullOrEmpty(correctFeedbackLine) ? correctFeedbackLine : "Khá lắm! Ngươi trả lời chính xác.";
+                        dialogueUI.SetLine(fb, () =>
+                        {
+                            currentQuestionIndex++;
+                            CheckNextOrEndQuiz();
+                        });
+                    }
+                    else
+                    {
+                        wrongAnswersCount++;
+                        string fb = !string.IsNullOrEmpty(wrongFeedbackLine) ? wrongFeedbackLine : "Sai rồi! Hãy cẩn thận cái đầu của ngươi...";
+                        dialogueUI.SetLine(fb, () =>
+                        {
+                            currentQuestionIndex++;
+                            CheckNextOrEndQuiz();
+                        });
+                    }
+                }, "");
+            });
+        }
+
+        private void StartQuestionTimer(string baseText)
+        {
+            StopQuestionTimer();
+            if (questionTimeLimit > 0f && gameObject.activeInHierarchy)
+            {
+                timerCoroutine = StartCoroutine(QuestionTimerRoutine(baseText));
+            }
+        }
+
+        public void StopQuestionTimer()
+        {
+            if (timerCoroutine != null)
+            {
+                StopCoroutine(timerCoroutine);
+                timerCoroutine = null;
+            }
+        }
+
+        private IEnumerator QuestionTimerRoutine(string baseText)
+        {
+            remainingTimer = questionTimeLimit;
+            while (remainingTimer > 0f)
+            {
+                if (dialogueUI != null)
+                {
+                    dialogueUI.UpdateDialogueText($"{baseText}\n\n⏱️ <color=#FF4444><b>[Thời gian còn lại: {Mathf.CeilToInt(remainingTimer)}s]</b></color>");
+                }
+                yield return new WaitForSeconds(1f);
+                remainingTimer -= 1f;
+            }
+
+            OnQuestionTimeOut();
+        }
+
+        private void OnQuestionTimeOut()
+        {
+            StopQuestionTimer();
+            wrongAnswersCount++;
+
+            Debug.Log("[PANGEA QUIZ] Hết thời gian trả lời câu đố -> Tính là 1 câu sai!");
+
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine("Hết giờ rồi! Ngươi đã quá chậm chạp... (Tính là 1 câu sai)", () =>
+                {
+                    currentQuestionIndex++;
+                    CheckNextOrEndQuiz();
+                });
+            }
+        }
+
+        private void CheckNextOrEndQuiz()
+        {
+            // Đúng 2 câu -> Thắng sớm
+            if (correctAnswersCount >= 2)
+            {
+                EvaluateQuizOutcome();
+                return;
+            }
+
+            // Sai 2 câu -> Thua sớm
+            if (wrongAnswersCount >= 2)
+            {
+                EvaluateQuizOutcome();
+                return;
+            }
+
+            AskCurrentQuestion();
+        }
+
+        private void EvaluateQuizOutcome()
+        {
+            StopQuestionTimer();
+            IsQuizPlaying = false;
+
+            if (correctAnswersCount >= 2)
+            {
+                HandleQuizVictory();
+            }
+            else
+            {
+                HandleQuizDefeat();
+            }
+        }
+
+        private void HandleQuizVictory()
+        {
+            string baseWin = !string.IsNullOrEmpty(winRewardLine) ? winRewardLine : "Ngươi làm ta bất ngờ đấy! Giữ đúng lời hứa, hãy chọn một phần thưởng:";
+            string winText = $"{baseWin} (Đúng {correctAnswersCount}/3 câu)";
+
+            List<string> rewardOptions = new List<string>
+            {
+                "Chọn 1 trong 3 vật phẩm trên bàn",
+                "[ĐẶC BIỆT] Tôi muốn con dao trên tay cậu!"
+            };
+
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine(winText, () =>
+                {
+                    dialogueUI.ShowOptions(rewardOptions, (choiceIndex) =>
+                    {
+                        if (choiceIndex == 0)
+                        {
+                            ClaimDeskItemReward();
+                        }
+                        else if (choiceIndex == 1)
+                        {
+                            ClaimKnifeReward();
+                        }
+                    }, "");
+                });
+            }
+        }
+
+        private void ClaimKnifeReward()
+        {
+            hasCompletedTradeQuiz = true;
+
+            ItemDefinition chosen = secretKnifeReward;
+            if (chosen != null && playerInventory != null)
+            {
+                playerInventory.Add(chosen);
+                Debug.Log($"[PANGEA QUIZ] Đã trao thưởng con dao: {chosen.DisplayName} cho Player.");
+            }
+
+            string line = $"Cầm lấy {chosen?.DisplayName ?? "con dao"} này đi. Cuộc giao dịch hoàn tất!";
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine(line, () =>
+                {
+                    dialogueUI.ShowOptions(new string[] { "Cảm ơn! (Rời đi)" }, (c) =>
+                    {
+                        CloseDialogueAndEndQuiz(true);
+                    }, "");
+                });
+            }
+        }
+
+        private void ClaimDeskItemReward()
+        {
+            hasCompletedTradeQuiz = true;
+
+            string line = "Được thôi! Các lồng kính chắn trên bàn đã được mở ra. Hãy ra bàn và chọn đúng 1 món ngươi muốn!";
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine(line, () =>
+                {
+                    dialogueUI.ShowOptions(new string[] { "Tôi sẽ ra bàn lấy (Rời đi)" }, (c) =>
+                    {
+                        CloseDialogueAndEndQuiz(true);
+
+                        if (tradingDesk != null)
+                        {
+                            tradingDesk.UnlockDeskForReward(() =>
+                            {
+                                Debug.Log("[PANGEA QUIZ] Người chơi đã nhặt xong 1 món -> Đã khóa các món còn lại.");
+                            });
+                        }
+                    }, "");
+                });
+            }
+        }
+
+        private void HandleQuizDefeat()
+        {
+            quizDefeatAttempts++;
+
+            string loseText = "Ngươi đã sai quá nhiều... Ta cảnh cáo ngươi bằng một nhát dao! Hãy cẩn thận!";
+            string optionText = "Khoan đã... Á Á Á!";
+
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine(loseText, () =>
+                {
+                    dialogueUI.ShowOptions(new string[] { optionText }, (c) =>
+                    {
+                        CloseDialogueAndEndQuiz(false);
+                    }, "");
+                });
+            }
+        }
+
+        private void CloseDialogueAndEndQuiz(bool isWin)
+        {
+            if (dialogueUI != null)
+            {
+                dialogueUI.AllowExit = true;
+                dialogueUI.Close();
+            }
+
+            onQuizCompletedCallback?.Invoke(isWin);
+        }
+    }
+}
+

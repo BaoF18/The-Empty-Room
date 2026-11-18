@@ -83,6 +83,14 @@ namespace TER.Doors
 
         private void Awake()
         {
+            int doorLayer = LayerMask.NameToLayer("Door");
+            if (doorLayer != -1)
+            {
+                gameObject.layer = doorLayer;
+                if (blockingCollider != null)
+                    blockingCollider.gameObject.layer = doorLayer;
+            }
+
             if (blockingCollider == null)
                 blockingCollider = GetComponent<Collider>();
 

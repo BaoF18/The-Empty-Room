@@ -1,24 +1,141 @@
+using System;
 using UnityEngine;
+using TER.Interaction;
+using TER.Story;
 
 namespace TER.TDKHOA.PangeaTrade
 {
     /// <summary>
-    /// Gắn vào một BoxCollider (Trigger) đặt trước cửa Thang Máy bị hỏng.
-    /// Khi người chơi bước tới chạm vào trigger:
-    /// - Đánh dấu cờ Thang máy đã hỏng (isElevatorBrokenFound = true)
-    /// - Phát âm thanh lỗi kẹt thang máy (ErrorElevator.mp3)
-    /// - Mở khóa lựa chọn [2. Nhờ sửa thang máy] khi quay lại gặp Pangea!
+    /// Gắn vào khu vực Thang Máy bị hỏng (Lv4ElevatorBroken).
+    /// Hỗ trợ cả 2 mốc tương tác chính:
+    /// - Mốc 2: Bấm [E] (hoặc bước vào trigger) -> Phát hiện thang máy hỏng (bật cờ, âm thanh lỗi, chống spam).
+    /// - Mốc 5: Bấm [E] khi đủ 3 linh kiện và Pangea đứng gần (<=3m) -> Bắt đầu sửa chữa và thoát hiểm.
     /// </summary>
     [RequireComponent(typeof(Collider))]
-    public class ElevatorBrokenTrigger : MonoBehaviour
+    public class ElevatorBrokenTrigger : MonoBehaviour, IInteractable
     {
-        [Header("Audio")]
+        [Header("Audio (Mốc 2: Báo hỏng)")]
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip errorElevatorClip;
 
-        [Header("Settings")]
+        [Header("Settings (Mốc 2: Báo hỏng)")]
         [SerializeField] private bool triggerOnlyOnce = true;
-        private bool hasTriggered = false;
+        [Tooltip("Mặc định FALSE: Người chơi phải bấm [E] mới kích hoạt, không tự động kích hoạt khi bước vào trigger")]
+        [SerializeField] private bool triggerOnEnter = false;
+        private bool hasTriggeredBroken = false;
+        private bool isCheckingBroken = false;
+
+        [Header("Subtitle Settings (Khởi đầu phát hiện hỏng)")]
+        [Tooltip("Sequence phụ đề ScriptableObject (hỗ trợ voice, gõ chữ)")]
+        [SerializeField] private SubtitleSequenceDefinition brokenSubtitleSequence;
+        [Tooltip("Nội dung phụ đề thay thế nếu không gán ScriptableObject Sequence")]
+        [TextArea(2, 4)]
+        [SerializeField] private string fallbackSubtitleText = "Thang máy đã bị chập điện hỏng hoàn toàn... Mình phải tìm ai đó quanh đây giúp đỡ!";
+        [Tooltip("Thời gian hiển thị phụ đề fallback (giây)")]
+        [SerializeField] private float fallbackSubtitleDuration = 3.5f;
+
+        [Header("Mốc 5: Sửa Thang Máy & Thoát Hiểm (Kéo thả Inspector)")]
+        [Tooltip("Script chuyên trách quy trình sửa thang máy của Pangea")]
+        [SerializeField] private PangeaElevatorRepairer pangeaRepairer;
+        [Tooltip("Điểm đứng của Pangea trước bảng điện thang máy")]
+        [SerializeField] private Transform pangeaRepairPoint;
+        [Tooltip("Pangea Companion Handler (nếu để trống sẽ tự tìm Pangea trong scene)")]
+        [SerializeField] private PangeaCompanionHandler companionHandler;
+        [Tooltip("Đèn xanh bật sáng khi sửa xong")]
+        [SerializeField] private GameObject greenLight;
+        [Tooltip("Script ElevatorTransition trên ElevatorOpen (nếu có sẽ bị khóa khi hỏng)")]
+        [SerializeField] private ElevatorTransition elevatorTransition;
+
+        [Header("Door Controls (Mở sẵn lúc đầu, bấm E để đóng & thoát sau khi sửa)")]
+        [SerializeField] private Transform leftDoor;
+        [SerializeField] private Transform rightDoor;
+        [SerializeField] private float doorOpenDistance = 0.6f;
+        [SerializeField] private float doorCloseSpeed = 1.0f;
+        [SerializeField] private float delayAfterClose = 0.5f;
+        [Tooltip("Animator mở/đóng cửa thang máy (nếu dùng animator)")]
+        [SerializeField] private Animator elevatorDoorAnimator;
+        [SerializeField] private AudioClip elevatorFixedClip;
+
+        [Header("Escape Settings (Thoát Hiểm Kết Màn)")]
+        [SerializeField] private string targetSceneName = "TestUI";
+        [SerializeField] private AudioClip doorCloseClip;
+        [SerializeField] private AudioClip elevatorMovingClip;
+        [SerializeField] private float movingSoundDuration = 3.0f;
+
+        [Header("Lighting Effects (Chớp tắt khi hỏng, tắt khi sửa, bật lại khi xong)")]
+        [Tooltip("Đèn cabin thang máy (Point Light)")]
+        [SerializeField] private Light elevatorPointLight;
+        [SerializeField] private float flickerMinDelay = 0.05f;
+        [SerializeField] private float flickerMaxDelay = 0.35f;
+
+        public static bool isElevatorRepaired = false;
+        public static bool isFirstCheckCompleted = false;
+        private bool isRepairing = false;
+        private bool isEscaping = false;
+        private Coroutine flickerCoroutine;
+        private Vector3 openLeftPos;
+        private Vector3 openRightPos;
+        private Vector3 closedLeftPos;
+        private Vector3 closedRightPos;
+
+        public string Prompt
+        {
+            get
+            {
+                if (isEscaping)
+                    return string.Empty;
+
+                if (isElevatorRepaired)
+                    return "[E] Đóng cửa thang máy & Thoát hiểm";
+
+                if (isRepairing)
+                    return "Pangea đang sửa bảng điện...";
+
+                if (isCheckingBroken)
+                    return "Đang kiểm tra thang máy...";
+
+                // Nếu chưa kiểm tra Lần 1 (thang máy đang đóng, chờ ElevatorTransition kiểm tra tiếng động lạ)
+                if (!isFirstCheckCompleted)
+                    return string.Empty;
+
+                // Kiểm tra Mốc 5: Đã gom đủ 3 linh kiện
+                if (PangeaCompanionHandler.IsRepairQuestAccepted)
+                {
+                    var pangea = GetCompanionHandler();
+                    if (pangea != null && pangea.IsCompanionFollowActive)
+                    {
+                        float dist = Vector3.Distance(transform.position, pangea.transform.position);
+                        if (dist <= 4.0f)
+                        {
+                            return "[E] Bắt đầu sửa thang máy";
+                        }
+                        else
+                        {
+                            return "Đang chờ Pangea đi tới...";
+                        }
+                    }
+                }
+
+                // Nếu đã kiểm tra hỏng xong nhưng chưa nhận quest của Pangea
+                if (hasTriggeredBroken)
+                {
+                    return "Thang máy bị hỏng (Hãy tìm sự giúp đỡ)";
+                }
+
+                // Mốc 2: Bấm E lần đầu
+                return "[E] Kiểm tra thang máy";
+            }
+        }
+
+        public bool CanInteract(InteractionContext context)
+        {
+            // Nếu chưa qua Lần 1 (thang máy còn đang đóng), nhường quyền tương tác cho ElevatorTransition
+            if (!isFirstCheckCompleted) return false;
+
+            if (isRepairing || isEscaping || isCheckingBroken) return false;
+            if (hasTriggeredBroken && !PangeaCompanionHandler.IsRepairQuestAccepted && !isElevatorRepaired) return false;
+            return true;
+        }
 
         private void Awake()
         {
@@ -28,26 +145,346 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (audioSource == null)
                 audioSource = GetComponent<AudioSource>();
+
+            if (pangeaRepairer == null)
+                pangeaRepairer = GetComponent<PangeaElevatorRepairer>();
+
+            // Nếu Green Light bị kéo trùng với Elevator Point Light, không tắt GameObject để đèn còn chớp nháy được
+            if (greenLight != null)
+            {
+                if (elevatorPointLight == null || greenLight != elevatorPointLight.gameObject)
+                {
+                    greenLight.SetActive(false);
+                }
+            }
+
+            // Tự động tìm ElevatorTransition nếu chưa gán
+            if (elevatorTransition == null)
+                elevatorTransition = GetComponentInParent<ElevatorTransition>();
+
+            // Giữ elevatorTransition HOẠT ĐỘNG để thực hiện Lần 1: Kiểm tra tiếng động lạ trong thang máy khi đang đóng
+            if (elevatorTransition != null)
+                elevatorTransition.enabled = true;
+
+            // Reset cờ tĩnh khi load scene
+            isElevatorRepaired = false;
+            isFirstCheckCompleted = false;
+
+            // Thiết lập vị trí cửa thang máy (giữ nguyên vị trí ban đầu của prefab, không tự động mở)
+            if (leftDoor != null && rightDoor != null)
+            {
+                // Tọa độ gốc trong prefab (-0.4 và +0.4) chính là vị trí ĐÓNG cửa ban đầu
+                closedLeftPos = leftDoor.localPosition;
+                closedRightPos = rightDoor.localPosition;
+
+                // Vị trí MỞ cửa: trượt sang 2 bên (-X cho bên trái, +X cho bên phải)
+                openLeftPos = new Vector3(closedLeftPos.x - doorOpenDistance, closedLeftPos.y, closedLeftPos.z);
+                openRightPos = new Vector3(closedRightPos.x + doorOpenDistance, closedRightPos.y, closedRightPos.z);
+            }
+        }
+
+        private void Update()
+        {
+            // Kiểm tra an toàn: Nếu cửa thang máy đã mở (leftDoor di chuyển lùi ra phía ngoài <= -0.6m) mà chưa bật cờ
+            if (!isFirstCheckCompleted && leftDoor != null && leftDoor.localPosition.x < -0.6f)
+            {
+                NotifyFirstCheckCompleted();
+            }
+        }
+
+        /// <summary>
+        /// Gọi khi Lần 1 (kiểm tra tiếng động lạ và mở cửa thang máy) hoàn tất.
+        /// Chuyển giao quyền điều khiển cho ElevatorBrokenTrigger để chuẩn bị cho Lần 2.
+        /// </summary>
+        public static void NotifyFirstCheckCompleted()
+        {
+            isFirstCheckCompleted = true;
+            var trigger = FindFirstObjectByType<ElevatorBrokenTrigger>();
+            if (trigger != null)
+            {
+                trigger.OnFirstCheckDone();
+            }
+        }
+
+        public void OnFirstCheckDone()
+        {
+            isFirstCheckCompleted = true;
+            if (elevatorTransition != null)
+            {
+                elevatorTransition.enabled = false;
+            }
+            Debug.Log("<color=cyan>[ELEVATOR]</color> Lần 1 hoàn thành (thang máy đã mở). Chuyển sang Lần 2: Tương tác kiểm tra thang máy hỏng để hiện Subtitle!");
+        }
+
+        private void Start()
+        {
+            if (elevatorPointLight == null)
+            {
+                elevatorPointLight = GetComponentInChildren<Light>();
+            }
+
+            // Bắt đầu chớp nháy đèn khi thang máy đang bị hỏng
+            if (!isElevatorRepaired && elevatorPointLight != null)
+            {
+                flickerCoroutine = StartCoroutine(FlickerLightRoutine());
+            }
+        }
+
+        public void Interact(InteractionContext context)
+        {
+            // Xử lý Sau khi sửa xong: Bấm [E] lần nữa bên trong thang máy để đóng cửa & thoát hiểm!
+            if (isElevatorRepaired && !isEscaping)
+            {
+                StartCoroutine(EscapeSequenceRoutine());
+                return;
+            }
+
+            // Xử lý Mốc 5: Bắt đầu sửa thang máy
+            if (PangeaCompanionHandler.isRepairQuestAccepted && !isElevatorRepaired && !isRepairing)
+            {
+                var pangea = GetCompanionHandler();
+                if (pangea != null)
+                {
+                    float dist = Vector3.Distance(transform.position, pangea.transform.position);
+                    if (dist <= 5.0f)
+                    {
+                        if (pangeaRepairer != null)
+                        {
+                            pangeaRepairer.StartRepairProcess(pangea);
+                        }
+                        else
+                        {
+                            StartRepairSequence(pangea);
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // Xử lý Mốc 2: Bấm E phát hiện thang máy hỏng (chạy Subtitle, hết subtitle mới mở pop up Nhiệm vụ 2)
+            if (!hasTriggeredBroken && !isCheckingBroken)
+            {
+                StartCoroutine(InspectBrokenRoutine(context != null ? context.Player : null));
+            }
         }
 
         private void OnTriggerEnter(Collider other)
         {
-            if (hasTriggered && triggerOnlyOnce) return;
+            if (!triggerOnEnter) return;
+            if (hasTriggeredBroken && triggerOnlyOnce) return;
+            if (isCheckingBroken) return;
 
             // Kiểm tra xem có phải Player bước vào không
             if (other.CompareTag("Player") || other.GetComponentInParent<TER.Player.Core.PlayerMovementController>() != null || other.name.Contains("Player"))
             {
-                hasTriggered = true;
-                PangeaTraderController.isElevatorBrokenFound = true;
+                StartCoroutine(InspectBrokenRoutine(other.gameObject));
+            }
+        }
 
-                Debug.Log("[ELEVATOR] Người chơi đã phát hiện thang máy bị hỏng! Cờ isElevatorBrokenFound = TRUE.");
+        private System.Collections.IEnumerator InspectBrokenRoutine(GameObject player = null)
+        {
+            isCheckingBroken = true;
 
-                if (audioSource != null && errorElevatorClip != null)
+            // 1. Âm thanh lỗi chập điện thang máy
+            if (audioSource != null && errorElevatorClip != null)
+            {
+                audioSource.PlayOneShot(errorElevatorClip);
+            }
+
+            // 2. Chớp nháy đèn cabin thang máy
+            if (elevatorPointLight != null && flickerCoroutine == null)
+            {
+                flickerCoroutine = StartCoroutine(FlickerLightRoutine());
+            }
+
+            // 3. Hiển thị Subtitle
+            StorySubtitleUI subtitleUi = null;
+            if (player != null)
+            {
+                subtitleUi = StoryFeedback.EnsureUi(player);
+            }
+            if (subtitleUi == null)
+            {
+                subtitleUi = FindFirstObjectByType<StorySubtitleUI>();
+            }
+
+            if (brokenSubtitleSequence != null && subtitleUi != null)
+            {
+                subtitleUi.Play(brokenSubtitleSequence);
+                yield return null; // Chờ 1 frame để StorySubtitleUI bắt đầu chạy PlayRoutine
+                while (subtitleUi != null && subtitleUi.IsSequencePlaying)
                 {
-                    audioSource.PlayOneShot(errorElevatorClip);
+                    yield return null;
                 }
             }
+            else if (!string.IsNullOrWhiteSpace(fallbackSubtitleText))
+            {
+                if (subtitleUi != null)
+                {
+                    subtitleUi.ShowNotice(fallbackSubtitleText);
+                }
+                else
+                {
+                    Debug.Log($"<color=cyan>[SUBTITLE]</color> {fallbackSubtitleText}");
+                }
+                yield return new WaitForSeconds(fallbackSubtitleDuration);
+            }
+
+            // 4. KHI SUBTITLE ĐÃ HẾT -> MỚI HOÀN THÀNH M1 VÀ POP UP NHIỆM VỤ THỨ 2!
+            isCheckingBroken = false;
+            hasTriggeredBroken = true;
+            PangeaTraderController.isElevatorBrokenFound = true;
+            PangeaCompanionHandler.isElevatorBrokenFound = true;
+
+            Debug.Log("<color=yellow>[ELEVATOR]</color> Subtitle kết thúc -> Phát hiện thang máy hỏng! (Mốc 2). Kích hoạt pop up Nhiệm vụ 2.");
+
+            // Phát tín hiệu Signal / Flag cho GameFlagStore và MissionManager
+            TER.Flags.GameFlagStore.FindActiveStore()?.Set("elevator_broken_found");
+            FindFirstObjectByType<MissionManager>()?.ReceiveSignal("elevator_broken_found");
+        }
+
+        public void CutPowerForRepair()
+        {
+            isRepairing = true;
+            if (flickerCoroutine != null)
+            {
+                StopCoroutine(flickerCoroutine);
+                flickerCoroutine = null;
+            }
+            if (elevatorPointLight != null)
+            {
+                elevatorPointLight.enabled = false;
+            }
+        }
+
+        private void StartRepairSequence(PangeaCompanionHandler pangea)
+        {
+            CutPowerForRepair();
+
+            Transform standPoint = pangeaRepairPoint != null ? pangeaRepairPoint : transform;
+
+            pangea.StartElevatorRepair(standPoint, () =>
+            {
+                OnElevatorRepairCompleted();
+            });
+        }
+
+        public void OnElevatorRepairCompleted()
+        {
+            isRepairing = false;
+            isElevatorRepaired = true;
+
+            // 2. BẬT LẠI ĐÈN SÁNG BÌNH THƯỜNG khi đã sửa xong
+            if (flickerCoroutine != null)
+            {
+                StopCoroutine(flickerCoroutine);
+                flickerCoroutine = null;
+            }
+            if (elevatorPointLight != null)
+            {
+                elevatorPointLight.enabled = true;
+            }
+
+            if (greenLight != null)
+                greenLight.SetActive(true);
+
+            // Cửa mở ra khi đã sửa xong để người chơi bước vào
+            if (leftDoor != null && rightDoor != null)
+            {
+                leftDoor.localPosition = openLeftPos;
+                rightDoor.localPosition = openRightPos;
+            }
+
+            // Phát tín hiệu Signal hoàn thành sửa thang máy cho GameFlagStore và MissionManager (Mốc 5)
+            TER.Flags.GameFlagStore.FindActiveStore()?.Set("elevator_repaired");
+            FindFirstObjectByType<MissionManager>()?.ReceiveSignal("elevator_repaired");
+
+            if (audioSource != null && elevatorFixedClip != null)
+                audioSource.PlayOneShot(elevatorFixedClip);
+
+            Debug.Log("<color=#33FF33>[ELEVATOR]</color> Thang máy đã được sửa hoàn tất! Đèn sáng trở lại, cửa đang mở sẵn, hãy bước vào bên trong và nhấn [E] để đóng cửa thoát hiểm (Mốc 5)!");
+        }
+
+        private System.Collections.IEnumerator FlickerLightRoutine()
+        {
+            while (!isElevatorRepaired && !isRepairing)
+            {
+                if (elevatorPointLight != null)
+                {
+                    elevatorPointLight.enabled = !elevatorPointLight.enabled;
+                }
+                float delay = UnityEngine.Random.Range(flickerMinDelay, flickerMaxDelay);
+                yield return new WaitForSeconds(delay);
+            }
+        }
+
+        private System.Collections.IEnumerator EscapeSequenceRoutine()
+        {
+            isEscaping = true;
+            Debug.Log("<color=yellow>[ELEVATOR]</color> Bắt đầu quy trình thoát hiểm! Đang đóng cửa thang máy...");
+
+            // 1. Âm thanh đóng cửa
+            if (audioSource != null && doorCloseClip != null)
+            {
+                audioSource.PlayOneShot(doorCloseClip);
+            }
+
+            if (elevatorDoorAnimator != null)
+            {
+                elevatorDoorAnimator.SetTrigger("Close");
+            }
+
+            // 2. Trượt đóng 2 cánh cửa kín lại
+            if (leftDoor != null && rightDoor != null)
+            {
+                while (Vector3.Distance(leftDoor.localPosition, closedLeftPos) > 0.001f ||
+                       Vector3.Distance(rightDoor.localPosition, closedRightPos) > 0.001f)
+                {
+                    leftDoor.localPosition = Vector3.MoveTowards(leftDoor.localPosition, closedLeftPos, doorCloseSpeed * Time.deltaTime);
+                    rightDoor.localPosition = Vector3.MoveTowards(rightDoor.localPosition, closedRightPos, doorCloseSpeed * Time.deltaTime);
+                    yield return null;
+                }
+
+                leftDoor.localPosition = closedLeftPos;
+                rightDoor.localPosition = closedRightPos;
+            }
+
+            yield return new WaitForSeconds(delayAfterClose);
+
+            // 3. Âm thanh thang máy di chuyển
+            if (audioSource != null && elevatorMovingClip != null)
+            {
+                audioSource.clip = elevatorMovingClip;
+                audioSource.loop = true;
+                audioSource.Play();
+                yield return new WaitForSeconds(movingSoundDuration);
+            }
+
+            // 4. Tự động lưu game
+            var saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
+            if (saveSystem != null)
+            {
+                saveSystem.UIButton_SaveGame();
+                TER.TDKHOA.SaveSystem.LocalSaveSystem.IsLoadingFromSave = true;
+                TER.TDKHOA.SaveSystem.LocalSaveSystem.LoadInventoryOnly = true;
+            }
+
+            // 5. Chuyển scene mục tiêu
+            if (!string.IsNullOrEmpty(targetSceneName) && GameSceneManager.Instance != null)
+            {
+                GameSceneManager.Instance.LoadScene(targetSceneName);
+            }
+            else
+            {
+                Debug.Log("<color=green>[ELEVATOR] THOÁT HIỂM THÀNH CÔNG! ĐÃ HOÀN THÀNH MÀN CHƠI!</color>");
+            }
+        }
+
+        private PangeaCompanionHandler GetCompanionHandler()
+        {
+            if (companionHandler != null) return companionHandler;
+            companionHandler = FindFirstObjectByType<PangeaCompanionHandler>();
+            return companionHandler;
         }
     }
 }
-
