@@ -13,6 +13,14 @@ public sealed class TargetWaypoint : MonoBehaviour
     [Tooltip("Waypoint sẽ ẩn sau khi Mission Manager nhận signal này. Để trống nếu không cần tự ẩn.")]
     [SerializeField] private string hideOnSignalId;
 
+    [Header("Auto Hide Settings")]
+    [Tooltip("ID của item trong Inventory. Nếu người chơi đã nhặt item này thì Waypoint tự ẩn.")]
+    [SerializeField] private string hideIfItemInInventory;
+    [Tooltip("ID của Objective. Nếu Objective này đã Completed thì Waypoint tự ẩn.")]
+    [SerializeField] private string hideIfObjectiveCompleted;
+    [Tooltip("ID của item trong Inventory. Nếu người chơi CHƯA có item này thì Waypoint sẽ ẩn.")]
+    [SerializeField] private string requireItemInInventory;
+
     [Header("Target and player")]
     [SerializeField] private Transform target;
     [SerializeField] private Vector3 targetOffset = new Vector3(0f, 0.5f, 0f);
@@ -26,6 +34,15 @@ public sealed class TargetWaypoint : MonoBehaviour
     [SerializeField] private float screenEdgePadding = 12f;
 
     private float nextReferenceResolveTime;
+    private static readonly System.Collections.Generic.HashSet<RectTransform> claimedMarkers =
+        new System.Collections.Generic.HashSet<RectTransform>();
+    private bool isMarkerClone;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        claimedMarkers.Clear();
+    }
 
     /// <summary>
     /// Sets or replaces the world transform tracked by this waypoint.
@@ -38,8 +55,37 @@ public sealed class TargetWaypoint : MonoBehaviour
 
     private void Awake()
     {
+        EnsureUniqueMarker();
         ResolveReferences();
         SetMarkerVisible(false);
+    }
+
+    private void EnsureUniqueMarker()
+    {
+        if (marker == null) return;
+
+        if (claimedMarkers.Contains(marker))
+        {
+            GameObject cloneObj = Instantiate(marker.gameObject, marker.parent);
+            cloneObj.name = $"{gameObject.name}_Marker";
+            marker = cloneObj.GetComponent<RectTransform>();
+            distanceText = cloneObj.GetComponentInChildren<TMP_Text>();
+            isMarkerClone = true;
+        }
+
+        claimedMarkers.Add(marker);
+    }
+
+    private void OnDestroy()
+    {
+        if (marker != null)
+        {
+            claimedMarkers.Remove(marker);
+            if (isMarkerClone && marker.gameObject != null)
+            {
+                Destroy(marker.gameObject);
+            }
+        }
     }
 
     private void LateUpdate()
@@ -51,7 +97,8 @@ public sealed class TargetWaypoint : MonoBehaviour
         }
 
         bool shouldShow = HasRequiredMissionState() &&
-            target != null && player != null && playerCamera != null && marker != null;
+            target != null && target.gameObject.activeInHierarchy &&
+            player != null && playerCamera != null && marker != null;
         SetMarkerVisible(shouldShow);
         if (!shouldShow)
             return;
@@ -118,6 +165,38 @@ public sealed class TargetWaypoint : MonoBehaviour
         {
             if (missionManager.HasReceivedSignal(hideOnSignalId))
                 return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(hideIfObjectiveCompleted) && progress.Objectives != null)
+        {
+            foreach (var obj in progress.Objectives)
+            {
+                if (obj != null && obj.ObjectiveId == hideIfObjectiveCompleted && obj.State == ObjectiveState.Completed)
+                    return false;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(hideIfItemInInventory))
+        {
+            var inv = player != null ? player.GetComponent<TER.Items.Inventory>() : null;
+            if (inv == null) inv = FindFirstObjectByType<TER.Items.Inventory>();
+            if (inv != null && inv.HasId(hideIfItemInInventory))
+                return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(requireItemInInventory))
+        {
+            var inv = player != null ? player.GetComponent<TER.Items.Inventory>() : null;
+            if (inv == null) inv = FindFirstObjectByType<TER.Items.Inventory>();
+            if (inv == null) return false;
+
+            string[] reqs = requireItemInInventory.Split(',');
+            foreach (var req in reqs)
+            {
+                string trimmed = req.Trim();
+                if (!string.IsNullOrEmpty(trimmed) && !inv.HasId(trimmed))
+                    return false;
+            }
         }
 
         return true;

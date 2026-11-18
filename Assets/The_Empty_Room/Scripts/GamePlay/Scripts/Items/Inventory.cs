@@ -10,6 +10,7 @@ namespace TER.Items
 
         public IReadOnlyList<ItemDefinition> Items => items;
         public event Action<ItemDefinition> OnItemAdded;
+        public static event Action<Inventory, ItemDefinition> OnItemAddedGlobal;
 
         public void Add(ItemDefinition item)
         {
@@ -19,6 +20,7 @@ namespace TER.Items
             items.Add(item);
             Debug.Log($"Inventory + {item.DisplayName}");
             OnItemAdded?.Invoke(item);
+            OnItemAddedGlobal?.Invoke(this, item);
         }
 
         public bool Has(ItemDefinition item)

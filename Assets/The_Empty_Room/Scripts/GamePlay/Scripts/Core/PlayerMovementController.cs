@@ -32,6 +32,8 @@ namespace TER.Player.Core
         private Coroutine speedBoostRoutine;
         private bool isDowned;
         private float stunTimer;
+        private Vector3 lastSafePosition;
+        private bool hasLastSafePosition;
 
         // Quản lý Collider khi cúi
         private float standingHeight;
@@ -41,6 +43,8 @@ namespace TER.Player.Core
 
         public float CurrentAnimatorSpeed { get; private set; }
         public bool IsGrounded => isGrounded;
+        public bool HasLastSafePosition => hasLastSafePosition;
+        public Vector3 LastSafePosition => lastSafePosition;
         public bool IsCrouching => isDowned || inputReader.IsCrouching || isUnderObstacle;
         public bool IsDowned => isDowned;
         public bool IsStunned => stunTimer > 0f;
@@ -92,6 +96,20 @@ namespace TER.Player.Core
             {
                 velocity.y = -2f;
             }
+
+            if (isGrounded)
+                RememberSafePosition(transform.position);
+        }
+
+        public void RememberSafePosition(Vector3 worldPosition)
+        {
+            lastSafePosition = worldPosition;
+            hasLastSafePosition = true;
+        }
+
+        public void ClearFallVelocity()
+        {
+            velocity.y = 0f;
         }
 
   
