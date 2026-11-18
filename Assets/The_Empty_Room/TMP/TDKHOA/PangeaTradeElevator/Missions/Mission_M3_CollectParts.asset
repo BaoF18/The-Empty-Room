@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: Mission_M3_CollectParts
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: m3_collect_parts
+  activation: 1
+  requiredSignals:
+  - m2_completed
+  matchMode: 0
+  persistProgressAcrossSceneLoads: 1
+  title: "Thu th\u1EADp 3 linh ki\u1EC7n thang m\xE1y"
+  description: "Pangea c\u1EA7n 3 n\xFAt \u0111i\u1EC1u khi\u1EC3n \u0111\u1EC3 thay
+    th\u1EBF cho thang m\xE1y. H\xE3y l\u1EE5c so\xE1t c\xE1c ph\xF2ng tr\u1EA1m
+    v\xE0 h\u1ED1 s\u1EE5t trong m\xEA cung."
+  category: 0
+  sortOrder: 0
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 1
+  objectives:
+  - {fileID: 11400000, guid: c07014053e627054cb7ab593259f1489, type: 2}
+  - {fileID: 11400000, guid: 2c5d2c4578e1c414195d11bcc600ed75, type: 2}
+  - {fileID: 11400000, guid: 1a24ef76a1fb44a4fa7c5dec2b39799e, type: 2}
+  completionSignalId: m3_completed

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
 using Unity.Services.Multiplayer;
@@ -58,8 +58,17 @@ namespace TER.UI
         // BỘ NHỚ ĐỆM TÌM PHÒNG
         private List<ISessionInfo> cachedSessions = new List<ISessionInfo>();
 
-        private void Start()
+        private async void Start()
         {
+            // Tự động đăng nhập / khởi tạo Unity Services nếu chưa làm (hỗ trợ bấm Play trực tiếp từ scene Multiplayer)
+            if (Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Uninitialized)
+            {
+                if (Services.UnityServicesManager.Instance != null)
+                {
+                    await Services.UnityServicesManager.Instance.InitializeAndSignInAsync("EditorTester");
+                }
+            }
+
             // Nút chuyển Panel
             openCreatePanel_Btn.onClick.AddListener(() => SwitchPanel(createRoomPanel));
             backToLobby_Btn.onClick.AddListener(() => SwitchPanel(lobbyPanel));

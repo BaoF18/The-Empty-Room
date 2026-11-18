@@ -59,7 +59,7 @@ public sealed class InventoryObjectiveChecker : MonoBehaviour
 
                 ObjectiveDefinition definition = GetInventoryObjectiveDefinition(
                     mission.MissionId, objective.ObjectiveId);
-                if (definition == null || definition.RequiredItemId != item.Id)
+                if (definition == null || !DoesItemSatisfyRequirement(definition.RequiredItemId, item))
                     continue;
 
                 objectiveManager.TryCompleteInventoryObjective(
@@ -79,7 +79,7 @@ public sealed class InventoryObjectiveChecker : MonoBehaviour
 
         ObjectiveDefinition definition = GetInventoryObjectiveDefinition(
             mission.MissionId, objective.ObjectiveId);
-        if (definition != null && inventory.HasId(definition.RequiredItemId))
+        if (definition != null && DoesInventorySatisfyRequirement(definition.RequiredItemId))
         {
             objectiveManager.TryCompleteInventoryObjective(
                 mission.MissionId, objective.ObjectiveId);
@@ -105,11 +105,59 @@ public sealed class InventoryObjectiveChecker : MonoBehaviour
                 if (definition == null)
                     continue;
 
-                if (inventory.HasId(definition.RequiredItemId))
+                if (DoesInventorySatisfyRequirement(definition.RequiredItemId))
                     objectiveManager.TryCompleteInventoryObjective(
                         mission.MissionId, objective.ObjectiveId);
             }
         }
+    }
+
+    private bool DoesItemSatisfyRequirement(string requiredItemId, ItemDefinition item)
+    {
+        if (string.IsNullOrWhiteSpace(requiredItemId) || item == null) return false;
+        if (string.Equals(requiredItemId, item.Id, System.StringComparison.OrdinalIgnoreCase)) return true;
+
+        return CheckPartAliasMatch(requiredItemId, item.Id, item.name, item.DisplayName);
+    }
+
+    private bool DoesInventorySatisfyRequirement(string requiredItemId)
+    {
+        if (inventory == null || string.IsNullOrWhiteSpace(requiredItemId)) return false;
+        if (inventory.HasId(requiredItemId)) return true;
+
+        if (inventory.Items != null)
+        {
+            for (int i = 0; i < inventory.Items.Count; i++)
+            {
+                var it = inventory.Items[i];
+                if (it != null && CheckPartAliasMatch(requiredItemId, it.Id, it.name, it.DisplayName))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CheckPartAliasMatch(string req, string id, string name, string display)
+    {
+        int reqPart = GetPartNumber(req);
+        if (reqPart <= 0) return false;
+
+        if (GetPartNumber(id) == reqPart) return true;
+        if (GetPartNumber(name) == reqPart) return true;
+        if (GetPartNumber(display) == reqPart) return true;
+
+        return false;
+    }
+
+    private static int GetPartNumber(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return -1;
+        string lower = text.ToLowerInvariant();
+        if (lower.Contains("key_1") || lower.Contains("part_1") || lower.Contains("part1") || lower.Contains("button_1") || lower.Contains("button1")) return 1;
+        if (lower.Contains("key_2") || lower.Contains("part_2") || lower.Contains("part2") || lower.Contains("button_2") || lower.Contains("button2")) return 2;
+        if (lower.Contains("key_3") || lower.Contains("part_3") || lower.Contains("part3") || lower.Contains("button_3") || lower.Contains("button3")) return 3;
+        return -1;
     }
 
     private ObjectiveDefinition GetInventoryObjectiveDefinition(

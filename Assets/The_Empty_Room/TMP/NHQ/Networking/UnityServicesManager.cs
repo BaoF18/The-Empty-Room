@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
@@ -9,20 +9,37 @@ namespace TER.Services
 {
     public class UnityServicesManager : MonoBehaviour
     {
-        public static UnityServicesManager Instance { get; private set; }
+        private static UnityServicesManager _instance;
+        public static UnityServicesManager Instance
+        {
+            get
+            {
+                if (_instance == null)
+                {
+                    _instance = FindFirstObjectByType<UnityServicesManager>();
+                    if (_instance == null)
+                    {
+                        GameObject go = new GameObject("UnityServicesManager_Auto");
+                        _instance = go.AddComponent<UnityServicesManager>();
+                    }
+                }
+                return _instance;
+            }
+            private set => _instance = value;
+        }
 
         // CỜ CHỐNG KẸT: Đảm bảo không bao giờ gọi đăng nhập 2 lần cùng lúc
         private bool isAuthenticating = false;
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
+            if (_instance != null && _instance != this)
             {
                 Destroy(gameObject);
                 return;
             }
 
-            Instance = this;
+            _instance = this;
             DontDestroyOnLoad(gameObject);
         }
 

@@ -37,6 +37,14 @@ public class DamageDealer : MonoBehaviour
     /// </summary>
     private void ProcessHit(GameObject target)
     {
+        EnemyBase owner = GetComponentInParent<EnemyBase>();
+        if (owner != null)
+        {
+            HealthComponent ownerHealth = owner.GetComponent<HealthComponent>();
+            if (ownerHealth != null && ownerHealth.IsDead)
+                return;
+        }
+
         // 1. Determine active stats (Fallback to default damage if no weapon data is assigned)
         float finalDamage = weaponData != null ? weaponData.damageAmount : damageAmount;
         float finalStun = weaponData != null ? weaponData.stunDuration : 0f;
@@ -45,6 +53,9 @@ public class DamageDealer : MonoBehaviour
 
         // 2. Apply Health Reduction (Supports both Player and Enemies via IDamageable)
         IDamageable damageableTarget = target.GetComponent<IDamageable>();
+        if (damageableTarget == null)
+            damageableTarget = target.GetComponentInParent<IDamageable>();
+
         if (damageableTarget != null && finalDamage > 0f)
         {
             damageableTarget.TakeDamage(finalDamage, this.gameObject);
@@ -55,6 +66,9 @@ public class DamageDealer : MonoBehaviour
         if (finalStun > 0f)
         {
             EnemyBase enemy = target.GetComponent<EnemyBase>();
+            if (enemy == null)
+                enemy = target.GetComponentInParent<EnemyBase>();
+
             if (enemy != null)
             {
                 enemy.ApplyStun(finalStun);

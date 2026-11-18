@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4da29be070a81fd478308e1bdf415b47, type: 3}
+  m_Name: SubtitleSequence_ElevatorBroken
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleSequenceDefinition
+  lines:
+  - text: "Thang m\xE1y \u0111\xE3 b\u1ECB ch\u1EADp \u0111i\u1EC7n h\u1ECFng ho\xE0n to\xE0n... B\u1EA3ng \u0111i\u1EC1u khi\u1EC3n m\u1EA5t \u0111i\u1EC7n."
+    voice: {fileID: 0}
+    charsPerSecond: 36
+    holdAfter: 0.8
+  - text: "M\xECnh ph\u1EA3i t\xECm ai \u0111\xF3 quanh \u0111\xE2y xem c\xF3 th\u1EC3 gi\xFAp s\u1EEDa ch\u1EEFa \u0111\u01B0\u1EE3c kh\xF4ng..."
+    voice: {fileID: 0}
+    charsPerSecond: 36
+    holdAfter: 0.8
+  defaultCharsPerSecond: 36
+  playOnce: 1
+  waitForVoice: 0

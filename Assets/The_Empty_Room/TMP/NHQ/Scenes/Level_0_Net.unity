@@ -897,7 +897,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 100, y: 20, z: 100}
+  m_Size: {x: 8.5, y: 5, z: 8.5}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!4 &100321423
 Transform:
@@ -908,7 +908,7 @@ Transform:
   m_GameObject: {fileID: 100321420}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0, y: -0, z: -0}
+  m_LocalPosition: {x: 5, y: 2.5, z: 5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3315,13 +3315,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Environment.BaseItemSpawner
   ShowTopMostFoldoutHeaderGroup: 1
-  flashlightPrefab: {fileID: 7426898583531918575, guid: ff990ff96d1c98349bedfad71822b073, type: 3}
-  radarPrefab: {fileID: 0}
+  flashlightPrefab: {fileID: 7551657568008012498, guid: a4bdaa8372a88c740af7a3501b9e9492, type: 3}
+  radarPrefab: {fileID: 8409632670448123912, guid: 7a6e6b208480e29459bad3dac0e2193d, type: 3}
   potionPrefab: {fileID: 4036416988799677388, guid: 861d61aff2bf0a64c9f9f518410e6017, type: 3}
   medkitPrefab: {fileID: 835980768550771034, guid: b059b0099b75edd46b4a4119e325bc19, type: 3}
   flashlightCount: 4
   radarCount: 4
-  potionCount: 4
+  potionCount: 12
   medkitCount: 4
   spawnCenter: {fileID: 351249284}
   scatterRadius: 3
@@ -9534,6 +9534,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: worldGenerator
+      value: 
+      objectReference: {fileID: 322203107}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -9563,17 +9571,17 @@ MonoBehaviour:
   cellSize: 5
   floorHeight: 5
   minDistanceFromPlayers: 12
+  useGddDifficultyCount: 1
   enemiesToSpawn:
   - enemyName: Static Distant Guy
-    enemyPrefab: {fileID: 6675329951467434226, guid: 92e6e9332625ab44b91ee9245598005c, type: 3}
+    enemyPrefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
     spawnCount: 3
   - enemyName: Sensory Guy
-    enemyPrefab: {fileID: 2783604117114385829, guid: 4c3de556ff180b54f870de941debe156, type: 3}
+    enemyPrefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
     spawnCount: 3
   - enemyName: Shadow Diver Guy
-    enemyPrefab: {fileID: 940531387050853915, guid: 4d5d112ec2c372c4fbfe390d4536414f, type: 3}
+    enemyPrefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
     spawnCount: 3
-  useGddDifficultyCount: 1
 --- !u!1 &1698378407
 GameObject:
   m_ObjectHideFlags: 0

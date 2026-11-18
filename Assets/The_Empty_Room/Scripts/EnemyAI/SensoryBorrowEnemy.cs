@@ -224,6 +224,9 @@ namespace TER.EnemyAI
 
         private void PerformAttack()
         {
+            if (currentState == EnemyState.Dead || (healthComponent != null && healthComponent.IsDead))
+                return;
+
             lastAttackTime = Time.time;
 
             if (NetworkManager.Singleton != null &&
@@ -265,7 +268,8 @@ namespace TER.EnemyAI
         /// </summary>
         private void OnTriggerStay(Collider other)
         {
-            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun ||
+                (healthComponent != null && healthComponent.IsDead)) return;
 
             // Enforce damage tick rate (cooldown)
             if (Time.time >= nextAoEDamageTime)
