@@ -16,6 +16,10 @@ namespace TER.EnemyAI
         [Header("Dual Detection Settings")]
         public float maxToleranceTime = 5.0f;
         public float centerScreenTolerance = 0.2f;
+
+        [Tooltip("The maximum distance at which the enemy can detect the player staring at it.")]
+        public float maxStareDistance = 20f;
+
         public LayerMask obstacleMask;
 
         [Header("Wander Settings (Idle)")]
@@ -49,6 +53,7 @@ namespace TER.EnemyAI
         private bool isSuperChasing = false;
         private Camera mainCam;
         private float stareGraceTimer = 0f;
+
         [Header("AoE Damage Settings")]
         [Tooltip("Time interval (in seconds) between each damage tick.")]
         public float aoeDamageTickRate = 1.0f;
@@ -162,27 +167,40 @@ namespace TER.EnemyAI
             }
         }
 
+        /// <summary>
+        /// Determines if the player is looking directly at the enemy within a specified distance limit.
+        /// </summary>
+        /// <returns>True if the enemy is near the center of the viewport and not obscured by environment.</returns>
         private bool CheckDirectStare()
         {
-            if (mainCam == null) return false;
+            if (mainCam == null || playerTransform == null) return false;
 
+            Vector3 startPos = mainCam.transform.position;
             Vector3 targetPos = transform.position + Vector3.up * 1.5f;
+            float dist = Vector3.Distance(startPos, targetPos);
+
+            // Immediately abort if the player is beyond the maximum staring detection range
+            if (dist > maxStareDistance) return false;
+
             Vector3 vp = mainCam.WorldToViewportPoint(targetPos);
 
+            // Verify if the enemy is in front of the camera and within the center tolerance zone
             if (vp.z > 0 && Mathf.Abs(vp.x - 0.5f) < centerScreenTolerance && Mathf.Abs(vp.y - 0.5f) < centerScreenTolerance)
             {
-                Vector3 startPos = mainCam.transform.position;
                 Vector3 dir = (targetPos - startPos).normalized;
-                float dist = Vector3.Distance(startPos, targetPos);
 
                 if (Physics.Raycast(startPos, dir, out RaycastHit hit, dist, obstacleMask))
                 {
-                    // Ignore self or main camera collisions
+                    // Ignore collisions with the enemy itself or its children
                     if (hit.collider.transform.IsChildOf(this.transform) || hit.collider.gameObject == this.gameObject) return true;
+                    // Ignore collisions originating from the player/camera hierarchy
                     if (hit.collider.transform.root == mainCam.transform.root) return true;
 
-                    return false; // View blocked by environment
+                    // The line of sight is obstructed by the environment
+                    return false;
                 }
+
+                // Clear path to the enemy
                 return true;
             }
             return false;
@@ -240,6 +258,7 @@ namespace TER.EnemyAI
                 musicSource.Play();
             }
         }
+
         /// <summary>
         /// Handles continuous Area of Effect (AoE) damage using the standard OOP DamageDealer pipeline.
         /// Requires a SphereCollider with 'Is Trigger' enabled on the enemy.
@@ -264,24 +283,25 @@ namespace TER.EnemyAI
                 }
             }
         }
+
         /// <summary>
-        /// Override the method base to turn off the sounds and doing damage
-        /// Ensure that the scream and music sources are stopped when the enemy is disabled or destroyed.
+        /// Overrides the base death handler to halt audio emissions and reset sensory variables.
+        /// Ensures that the scream and music sources are stopped when the enemy is neutralized.
         /// </summary>
         protected override void HandleDeath()
         {
             base.HandleDeath();
 
-            // Stop any couroutines running in the background
             StopAllCoroutines();
 
             if (buildUpSource != null) buildUpSource.Stop();
             if (screamSource != null) screamSource.Stop();
             if (musicSource != null) musicSource.Stop();
 
-            // Release the camera sensory
+            // Release the camera sensory lock
             isObservedByDevice = false;
             currentAnger = 0f;
+
             if (isSuperChasing)
             {
                 isSuperChasing = false;
@@ -290,8 +310,10 @@ namespace TER.EnemyAI
 
             Debug.Log("[SensoryBorrowEnemy] Died. All activations muted.");
         }
+
         /// <summary>
-        /// Override the method of the base class for specific behavior of SensoryBorrowEnemy when stunned. It ensures that if the enemy is in the middle of a cinematic attack (like reaching or jumpscaring), it will cancel that attack and return control to the player, while still applying the basic stun logic from EnemyBase
+        /// Overrides the base stun handler to safely abort sensory buildups and reset pursuit mechanics.
+        /// Reverts the enemy to a pacified state while processing the standard stun duration.
         /// </summary>
         public override void ApplyStun(float duration)
         {
@@ -304,13 +326,14 @@ namespace TER.EnemyAI
             base.ApplyStun(duration);
 
             currentAnger = 0f;
+
             if (isSuperChasing)
             {
                 isSuperChasing = false;
                 OnSuperChaseTriggered?.Invoke(false);
             }
 
-            Debug.Log("[SensoryBorrow] Stunned! Anger reset, audio muted, and penalties cleared.");
+            Debug.Log("[SensoryBorrowEnemy] Stunned! Anger reset, audio muted, and penalties cleared.");
         }
     }
 }
