@@ -1421,7 +1421,10 @@ GameObject:
   - component: {fileID: 7892360732159938185}
   - component: {fileID: 1156376650545607923}
   - component: {fileID: 8905541312921081119}
-  - component: {fileID: 4225251919793608644}
+  - component: {fileID: 3910746887030165670}
+  - component: {fileID: 7630597725270732373}
+  - component: {fileID: 1804519247515003489}
+  - component: {fileID: 1707707985747944016}
   m_Layer: 0
   m_Name: character
   m_TagString: Untagged
@@ -1475,7 +1478,7 @@ NavMeshAgent:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 919132149155446097}
-  m_Enabled: 1
+  m_Enabled: 0
   m_AgentTypeID: 0
   m_Radius: 0.3
   m_Speed: 2.5
@@ -1562,7 +1565,7 @@ MonoBehaviour:
   - Talking1
   - Talking2
   - Talking3
---- !u!114 &4225251919793608644
+--- !u!114 &3910746887030165670
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1574,6 +1577,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 792704584344bb24dbe7e9d0efcd61ae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaTraderController
+  quizHandler: {fileID: 7630597725270732373}
+  combatHandler: {fileID: 1804519247515003489}
+  companionHandler: {fileID: 1707707985747944016}
   dialogueUI: {fileID: 269725081999541476}
   movement: {fileID: 1156376650545607923}
   stateAnimation: {fileID: 8905541312921081119}
@@ -1581,19 +1587,37 @@ MonoBehaviour:
   agent: {fileID: 4654525226682255058}
   speakerName: Pangea
   faceTarget: {fileID: 6515712193588681746}
-  normalConversation: {fileID: 11400000, guid: 2dbc42297b5941b0917f6173263ef3c3, type: 2}
-  elevatorBrokenConversation: {fileID: 11400000, guid: 25a28d4a88554d7a9624e7afeb6ac59c, type: 2}
-  greetingNode: {fileID: 11400000, guid: 635bca9fc0d043c6a865c25c2fd14151, type: 2}
-  elevatorBrokenGreetingNode: {fileID: 11400000, guid: 83aac9d032cc4f3f890dff1ce85f5d37, type: 2}
-  elevatorPartItemIds:
-  - Elevator_Part_1
-  - Elevator_Part_2
-  - Elevator_Part_3
+  normalConversation: {fileID: 0}
+  elevatorBrokenConversation: {fileID: 0}
+  greetingNode: {fileID: 0}
+  elevatorBrokenGreetingNode: {fileID: 0}
+  tradingDesk: {fileID: 3631059706465385025, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
   greetingNormal: "Ng\u01B0\u01A1i mu\u1ED1n \u0111\u1ED5i ch\xE1c sao? H\xE3y c\u1EA9n
     th\u1EADn v\u1EDBi nh\u1EEFng g\xEC ng\u01B0\u01A1i mong \u01B0\u1EDBc..."
   greetingElevatorBroken: "Thang m\xE1y \u0111\xE3 b\u1ECB h\u1ECFng r\u1ED3i sao?
     Ng\u01B0\u01A1i c\u1EA7n s\u1EF1 gi\xFAp \u0111\u1EE1 c\u1EE7a ta, hay v\u1EABn
     mu\u1ED1n th\u1EED v\u1EADn may \u0111\u1ED5i ch\xE1c?"
+  elevatorQuestLine: "Thang m\xE1y \u0111\xF3 c\u1EA7n 3 linh ki\u1EC7n \u0111i\u1EC1u
+    khi\u1EC3n ph\u1EE5. H\xE3y \u0111i t\xECm v\xE0 gom \u0111\u1EE7 3 m\xF3n v\u1EC1
+    \u0111\xE2y, ta s\u1EBD \u0111i c\xF9ng ng\u01B0\u01A1i \u0111\u1EC3 s\u1EEDa
+    n\xF3!"
+--- !u!114 &7630597725270732373
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149155446097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 938c41874c5602447ba3aa601d72629a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaQuizHandler
+  controller: {fileID: 3910746887030165670}
+  dialogueUI: {fileID: 269725081999541476}
+  tradingDesk: {fileID: 3631059706465385025, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
+  secretKnifeReward: {fileID: 11400000, guid: d1caad3b8ee796746a9fbf1112f96530, type: 2}
+  questionTimeLimit: 15
   quizRulesLine: "Lu\u1EADt ch\u01A1i r\u1EA5t \u0111\u01A1n gi\u1EA3n: Tr\u1EA3
     l\u1EDDi \u0111\xFAng 2 tr\xEAn 3 c\xE2u h\u1ECFi c\u1EE7a ta th\xEC ng\u01B0\u01A1i
     \u0111\u01B0\u1EE3c quy\u1EC1n ch\u1ECDn 1 m\xF3n \u0111\u1ED3. C\xF2n n\u1EBFu
@@ -1606,20 +1630,53 @@ MonoBehaviour:
   winRewardLine: "Ng\u01B0\u01A1i l\xE0m ta b\u1EA5t ng\u1EDD \u0111\u1EA5y! Gi\u1EEF
     \u0111\xFAng l\u1EDDi h\u1EE9a, h\xE3y ch\u1ECDn m\u1ED9t m\xF3n ng\u01B0\u01A1i
     mu\u1ED1n:"
-  losePunishLine: "Ng\u01B0\u01A1i \u0111\xE3 sai qu\xE1 nhi\u1EC1u... Ta \u0111\xE3
-    c\u1EA3nh b\xE1o l\xE0 l\u1EA5y m\u1EA1ng \u0111\u1ED5i m\xE0!"
-  elevatorQuestLine: "Thang m\xE1y \u0111\xF3 c\u1EA7n 3 linh ki\u1EC7n \u0111i\u1EC1u
-    khi\u1EC3n ph\u1EE5. \u0110i n\xE0o, ta s\u1EBD \u0111i c\xF9ng b\u1EA3o v\u1EC7
-    ng\u01B0\u01A1i v\xE0 ch\u1EC9 ch\u1ED7 t\xECm!"
-  tradingDesk: {fileID: 0}
-  knifeInHand: {fileID: 4859334822414767060}
-  secretKnifeReward: {fileID: 11400000, guid: d1caad3b8ee796746a9fbf1112f96530, type: 2}
-  questionTimeLimit: 15
+--- !u!114 &1804519247515003489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149155446097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1ac701751b4a9041a2b32e519452f78, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaCombatHandler
+  controller: {fileID: 3910746887030165670}
+  agent: {fileID: 4654525226682255058}
+  movement: {fileID: 1156376650545607923}
+  stateAnimation: {fileID: 8905541312921081119}
+  animator: {fileID: 5164482002676814500}
+  knifeInHand: {fileID: 683557073577124086}
   walkSpeed: 2
   chaseSpeed: 5
   attackRange: 1.8
   attackDamage: 35
+--- !u!114 &1707707985747944016
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149155446097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d626715e2f18ed444af59dff03bd2a64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaCompanionHandler
+  controller: {fileID: 3910746887030165670}
+  agent: {fileID: 4654525226682255058}
+  movement: {fileID: 1156376650545607923}
+  animator: {fileID: 5164482002676814500}
+  elevatorPartItemIds:
+  - key_1
+  - key_2
+  - key_3
+  walkSpeed: 2
   followDistance: 2.5
+  stuckDistanceThreshold: 7
+  maxStuckDuration: 12
+  repairDuration: 12
 --- !u!1 &1082271958561512970
 GameObject:
   m_ObjectHideFlags: 0
@@ -1916,7 +1973,7 @@ Transform:
   - {fileID: 1189529853000058984}
   - {fileID: -104578136787704052}
   - {fileID: 8447082967072642302}
-  - {fileID: 5198284177543760238}
+  - {fileID: 159784491239701068}
   m_Father: {fileID: 2563496969622287784}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2898355158428612036
@@ -2617,6 +2674,77 @@ Transform:
   - {fileID: -2389525917609993686}
   m_Father: {fileID: 6502182839619065283}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &2988262649741235445
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1852576806548013000}
+    m_Modifications:
+    - target: {fileID: 2306980476795089923, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_Name
+      value: Knife02_3mat
+      objectReference: {fileID: 0}
+    - target: {fileID: 2306980476795089923, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.048
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.094
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.026
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+--- !u!4 &159784491239701068 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3120952940002651833, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+  m_PrefabInstance: {fileID: 2988262649741235445}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &683557073577124086 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2306980476795089923, guid: 4648e70f547a46a4a998d75877141fd9, type: 3}
+  m_PrefabInstance: {fileID: 2988262649741235445}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &9056895336566114477
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2773,75 +2901,4 @@ MonoBehaviour:
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6860955957696447910, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
   m_PrefabInstance: {fileID: 9056895336566114477}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &9087996526388708700
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1852576806548013000}
-    m_Modifications:
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.026481118
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.10328179
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0.027808106
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: -0.0071639908
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.99802977
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0.062254325
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.0031034066
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 185.701
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: -2.356018
-      objectReference: {fileID: 0}
-    - target: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 3.5950012
-      objectReference: {fileID: 0}
-    - target: {fileID: 4427284684276618888, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_Name
-      value: Knife02_1mat
-      objectReference: {fileID: 0}
-    - target: {fileID: 4427284684276618888, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
---- !u!1 &4859334822414767060 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 4427284684276618888, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-  m_PrefabInstance: {fileID: 9087996526388708700}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &5198284177543760238 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 3907733981824912434, guid: 8c327b38250af8840b3c4140996c1524, type: 3}
-  m_PrefabInstance: {fileID: 9087996526388708700}
   m_PrefabAsset: {fileID: 0}

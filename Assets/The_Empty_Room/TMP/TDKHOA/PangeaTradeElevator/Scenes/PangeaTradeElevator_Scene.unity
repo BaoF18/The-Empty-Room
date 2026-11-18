@@ -890,10 +890,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7448523499432098823, guid: eeb30453b6a15a54995e32d914f1b422, type: 3}
-      propertyPath: npcStandPoint
-      value: 
-      objectReference: {fileID: 2054618292}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1075,6 +1071,9 @@ MonoBehaviour:
   OnDie:
     m_PersistentCalls:
       m_Calls: []
+  isNetworkControlled: 0
+  isServerAuthority: 1
+  interceptDeathWithDowned: 0
 --- !u!1001 &1012270603
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1431,78 +1430,6 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
---- !u!114 &1412777073 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7448523499432098823, guid: eeb30453b6a15a54995e32d914f1b422, type: 3}
-  m_PrefabInstance: {fileID: 689339278}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d8cfec7a7aef36746aaeb4ce3cc7c687, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.TradingDesk
---- !u!1001 &1586038245
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 1365910769091803169, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_Name
-      value: NPC_Pangea_Trade
-      objectReference: {fileID: 0}
-    - target: {fileID: 4225251919793608644, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: tradingDesk
-      value: 
-      objectReference: {fileID: 1412777073}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -3.601
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 8.847
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 180
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
 --- !u!1001 &1661176982
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1651,6 +1578,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthBarUI
   healthFillImage: {fileID: 1975254757}
+  rootCanvasGroup: {fileID: 0}
+  enableStealthVisibility: 0
+  maxVisibilityDistance: 5
+  lookThreshold: 0.85
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 0
 --- !u!114 &1975254757
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1738,11 +1672,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &2054618292 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-  m_PrefabInstance: {fileID: 1586038245}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2135339515
 GameObject:
   m_ObjectHideFlags: 0
@@ -1833,7 +1762,6 @@ SceneRoots:
   - {fileID: 1122337666}
   - {fileID: 785315447}
   - {fileID: 2135339518}
-  - {fileID: 1586038245}
   - {fileID: 689339278}
   - {fileID: 113027334}
   - {fileID: 1661176982}

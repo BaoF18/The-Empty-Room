@@ -163,7 +163,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0.00018310547, y: -90}
+  m_AnchoredPosition: {x: 0.00024414062, y: -90}
   m_SizeDelta: {x: 450, y: 40}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &3126683447327785810
@@ -334,13 +334,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2280493051288221788}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.03305896, y: -0.20984866, z: -0.15660714, w: 0.9645439}
-  m_LocalPosition: {x: -0.37900138, y: 0.5520024, z: 0.4250018}
+  m_LocalRotation: {x: -0.2935322, y: -0.94531286, z: -0.13353193, w: 0.048904814}
+  m_LocalPosition: {x: -0.06, y: 0.3, z: 0.11}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2680792321172700797}
-  m_LocalEulerAnglesHint: {x: -7.441, y: -23.441, z: -16.899}
+  m_LocalEulerAnglesHint: {x: -16.33, y: -179.16, z: 34.38}
 --- !u!1 &3621418315125962421
 GameObject:
   m_ObjectHideFlags: 0
@@ -1839,6 +1839,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Core.PlayerMovementController
   data: {fileID: 11400000, guid: bf3987323aabb514981371301cee300b, type: 2}
+  crouchHeightRatio: 0.5
+  crouchTransitionSpeed: 12
+  headObstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!114 &5899101142704102848
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2339,6 +2344,8 @@ MonoBehaviour:
     pickupPrefab: {fileID: 4036416988799677388, guid: 861d61aff2bf0a64c9f9f518410e6017, type: 3}
   - item: {fileID: 11400000, guid: 26514c85b430c704882de42bfa5410d7, type: 2}
     pickupPrefab: {fileID: 6786117268693369244, guid: 15bd67558bbe20b4382e2fc0b4d8ed25, type: 3}
+  - item: {fileID: 11400000, guid: d80c717e93ef8014f93f2a74977415ea, type: 2}
+    pickupPrefab: {fileID: 415606095600835299, guid: 565ee60d2c612714f816988db0d1279a, type: 3}
   releaseNormalizedTime: 0.5
 --- !u!114 &304970001680122974
 MonoBehaviour:

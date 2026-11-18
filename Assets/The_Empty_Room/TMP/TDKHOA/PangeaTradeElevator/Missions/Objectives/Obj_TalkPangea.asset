@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: Obj_TalkPangea
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: obj_talk_pangea
+  title: "G\u1EB7p Pangea t\u1EA1i ph\xF2ng Trade nh\u1EDD gi\xFAp \u0111\u1EE1"
+  description: 
+  isOptional: 0
+  conditionType: 0
+  requiredItemId: 
+  completionSignals:
+  - elevator_quest_accepted
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0
