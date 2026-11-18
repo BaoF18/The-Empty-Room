@@ -1437,7 +1437,7 @@ GameObject:
   - component: {fileID: 2537996038358391392}
   - component: {fileID: 7041827814648598777}
   - component: {fileID: 8146119093875611134}
-  - component: {fileID: 2705953857053580197}
+  - component: {fileID: 3070189640255574205}
   m_Layer: 0
   m_Name: WoodDoor.001
   m_TagString: Untagged
@@ -1541,7 +1541,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016782882, y: 0.004276184, z: 0.030627768}
   m_Center: {x: -0.008365107, y: 0.00027221884, z: -9.475483e-10}
---- !u!114 &2705953857053580197
+--- !u!114 &3070189640255574205
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1550,21 +1550,50 @@ MonoBehaviour:
   m_GameObject: {fileID: 983612938268189014}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f1073a30bd82054d854d103f26e75ac, type: 3}
+  m_Script: {fileID: 11500000, guid: 4237fdfeee30f364fbc8c8c8b64c8e44, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Doors.DoorInteractable
-  requiredKey: {fileID: 0}
-  requiredFlag: 
-  openedFlag: 
-  lockedPrompt: 
-  failMessage: 
-  requiredFlagAfterClose: 
-  lockedPromptAfterClose: 
-  failMessageAfterClose: 
-  locked: 0
-  blockingCollider: {fileID: 8146119093875611134}
-  openAngle: 90
-  openDuration: 0.8
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemInteractableMover
+  movingParts:
+  - partTransform: {fileID: 8701413507025420026}
+    motionType: 0
+    openOffset: {x: 0, y: 0, z: 90}
+    initialLocalPos: {x: 0, y: 0, z: 0}
+    initialLocalRot: {x: 0, y: 0, z: 0, w: 0}
+    targetLocalPos: {x: 0, y: 0, z: 0}
+    targetLocalRot: {x: 0, y: 0, z: 0, w: 0}
+  duration: 0.8
+  easeProfile: 0
+  customCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  canToggle: 1
+  startOpened: 0
+  openPrompt: "Nh\u1EA5n E \u2014 M\u1EDF C\u1EEDa"
+  closePrompt: "Nh\u1EA5n E \u2014 \u0110\xF3ng C\u1EEDa"
+  openSound: {fileID: 0}
+  closeSound: {fileID: 0}
+  audioSource: {fileID: 0}
 --- !u!1 &988280751292797663
 GameObject:
   m_ObjectHideFlags: 0
@@ -7502,7 +7531,6 @@ GameObject:
   - component: {fileID: 3991721689007720111}
   - component: {fileID: 6470343726776049231}
   - component: {fileID: 6188604753230254144}
-  - component: {fileID: 4140720351923693913}
   - component: {fileID: 8212201265634803665}
   m_Layer: 0
   m_Name: WoodDoor
@@ -7586,30 +7614,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &4140720351923693913
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3223455517252630488}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f1073a30bd82054d854d103f26e75ac, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Doors.DoorInteractable
-  requiredKey: {fileID: 0}
-  requiredFlag: 
-  openedFlag: 
-  lockedPrompt: 
-  failMessage: 
-  requiredFlagAfterClose: 
-  lockedPromptAfterClose: 
-  failMessageAfterClose: 
-  locked: 0
-  blockingCollider: {fileID: 8212201265634803665}
-  openAngle: 90
-  openDuration: 0.8
 --- !u!65 &8212201265634803665
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -14746,8 +14750,8 @@ GameObject:
   - component: {fileID: 9016887297784788907}
   - component: {fileID: 687334052498247523}
   - component: {fileID: 5539886083080440701}
-  - component: {fileID: 3767832713938283490}
   - component: {fileID: 5997988810026070780}
+  - component: {fileID: 3016663325210472745}
   m_Layer: 0
   m_Name: WoodDoor.002
   m_TagString: Untagged
@@ -14830,30 +14834,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &3767832713938283490
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7245884880425875763}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f1073a30bd82054d854d103f26e75ac, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Doors.DoorInteractable
-  requiredKey: {fileID: 0}
-  requiredFlag: 
-  openedFlag: 
-  lockedPrompt: 
-  failMessage: 
-  requiredFlagAfterClose: 
-  lockedPromptAfterClose: 
-  failMessageAfterClose: 
-  locked: 0
-  blockingCollider: {fileID: 5997988810026070780}
-  openAngle: 90
-  openDuration: 0.8
 --- !u!65 &5997988810026070780
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -14875,6 +14855,59 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016782882, y: 0.0042761825, z: 0.030627768}
   m_Center: {x: -0.008365107, y: 0.00027221933, z: -9.313226e-10}
+--- !u!114 &3016663325210472745
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7245884880425875763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4237fdfeee30f364fbc8c8c8b64c8e44, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemInteractableMover
+  movingParts:
+  - partTransform: {fileID: 9016887297784788907}
+    motionType: 0
+    openOffset: {x: 0, y: 0, z: 90}
+    initialLocalPos: {x: 0, y: 0, z: 0}
+    initialLocalRot: {x: 0, y: 0, z: 0, w: 0}
+    targetLocalPos: {x: 0, y: 0, z: 0}
+    targetLocalRot: {x: 0, y: 0, z: 0, w: 0}
+  duration: 0.8
+  easeProfile: 0
+  customCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  canToggle: 1
+  startOpened: 0
+  openPrompt: "Nh\u1EA5n E \u2014 M\u1EDF C\u1EEDa"
+  closePrompt: "Nh\u1EA5n E \u2014 \u0110\xF3ng C\u1EEDa"
+  openSound: {fileID: 0}
+  closeSound: {fileID: 0}
+  audioSource: {fileID: 0}
 --- !u!1 &7258111081011163635
 GameObject:
   m_ObjectHideFlags: 0
