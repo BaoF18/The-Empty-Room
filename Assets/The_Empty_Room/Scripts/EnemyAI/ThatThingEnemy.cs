@@ -19,20 +19,28 @@ namespace TER.EnemyAI
             Jumpscaring
         }
 
-        [Header("Phase 3: Materials & Rendering")]
-        [Tooltip("The initial Material before the player stares at it.")]
-        public Material dormantMaterial;
+        [Header("Phase 3: 2D to 3D Transition")]
+        [Tooltip("The GameObject containing the 2D Quad/Sprite (will be disabled after transformation).")]
+        public GameObject old2DModel;
 
-        [Tooltip("The aggressive Material used during the chase.")]
-        public Material chaseMaterial;
+        [Tooltip("The GameObject containing the new 3D rigged model (will be enabled after transformation).")]
+        public GameObject new3DModel;
 
-        [Tooltip("The Renderer component to swap materials on.")]
-        public Renderer entityRenderer;
+        [Tooltip("The Animator component on the new 3D model.")]
+        public Animator animator;
 
-        [Header("Phase 3: Dormant Jitter Effect")]
-        [Tooltip("How intensely the monster shakes while waiting to be looked at.")]
-        public float dormantJitterAmount = 0.05f;
-        private Vector3 originalRendererLocalPos;
+        [Tooltip("A Light component placed at the 2D model's eyes to simulate the blinding transformation glow.")]
+        public Light blindingEyeLight;
+        [Tooltip("Max intensity the light will reach before the crack.")]
+        public float maxBlindingIntensity = 100f;
+
+        [Header("Phase 3: Animation State Names")]
+        public string runAnimState = "Running";
+        public string jumpAttackAnimState = "JumpAttack";
+        public string dieAnimState = "Die";
+
+        [Tooltip("The specific bone on the 3D model (e.g., Head or Chest) that the camera will track during the JumpAttack.")]
+        public Transform modelTrackingBone;
 
         [Header("Phase 3: Audio Clips")]
         public AudioClip spawnClip;
@@ -44,7 +52,6 @@ namespace TER.EnemyAI
         public AudioClip killDisappearClip;
         public AudioClip deathClip;
 
-        [Tooltip("Array of sound effects played randomly when knocking away objects.")]
         public AudioClip[] knockbackClips;
 
         [Header("Phase 3: Audio Sources")]
@@ -53,48 +60,24 @@ namespace TER.EnemyAI
         public AudioSource screamLoopSource;
 
         [Header("Phase 3: Chase & Speed Override")]
-        [Tooltip("Overrides EnemyBase moveSpeed so NavMeshAgent is not locked at 3.5.")]
         public float chaseMoveSpeed = 10f;
-
-        [Tooltip("Overrides EnemyBase acceleration for instant sprinting.")]
         public float chaseAcceleration = 25f;
 
         [Header("Phase 3: Cinematic Settings")]
         public float zoomFOV = 30f;
         public float zoomSpeed = 2f;
-
-        [Tooltip("How long (seconds) the camera stays locked at max zoom BEFORE the crack.")]
         public float preCrackHoldTime = 1.5f;
-
-        [Tooltip("How long (seconds) the camera stays locked at max zoom AFTER the crack.")]
-        public float postCrackHoldTime = 2.5f;
-
-        public float killDistance = 1.5f;
-
-        [Tooltip("Fallback height for the monster's face if Renderer bounds fail.")]
-        public float monsterFaceHeight = 1.6f;
+        public float killDistance = 2.0f;
 
         [Header("OOP Integrations")]
-        [Tooltip("Drag the DamageDealer component here if it's not found automatically.")]
         public DamageDealer damageDealer;
-
-        [Tooltip("Drag the GameObject containing your custom CameraShaker script here.")]
         public MonoBehaviour cameraShaker;
-
-        [Tooltip("The exact name of the method to call inside your CameraShaker script (e.g., 'StartShake').")]
         public string shakeMethodName = "StartShake";
 
-        [Header("Phase 3: Object Knockback (Tag: Things)")]
-        [Tooltip("Tag of the physics objects to fling away during the chase.")]
+        [Header("Phase 3: Object Knockback")]
         public string knockbackTag = "Things";
-
-        [Tooltip("Radius around the entity to detect and fling objects.")]
         public float knockbackRadius = 3.5f;
-
-        [Tooltip("Explosion/impulse force applied to flung objects.")]
         public float knockbackForce = 22f;
-
-        [Tooltip("Upward lift added to the fling force.")]
         public float knockbackUpwardModifier = 2.5f;
 
         [Header("Map Interaction")]
@@ -126,9 +109,16 @@ namespace TER.EnemyAI
             if (damageDealer == null) damageDealer = GetComponentInChildren<DamageDealer>(true);
             if (damageDealer == null) damageDealer = GetComponentInParent<DamageDealer>();
 
-            if (entityRenderer != null) originalRendererLocalPos = entityRenderer.transform.localPosition;
-
             propBlock = new MaterialPropertyBlock();
+
+            // Ensure correct starting state for models
+            if (old2DModel != null) old2DModel.SetActive(false);
+            if (new3DModel != null) new3DModel.SetActive(false);
+            if (blindingEyeLight != null)
+            {
+                blindingEyeLight.intensity = 0f;
+                blindingEyeLight.gameObject.SetActive(false);
+            }
         }
 
         protected override void Start()
@@ -154,6 +144,7 @@ namespace TER.EnemyAI
                     break;
             }
         }
+
         public void InitiateFinalPhase()
         {
             if (playerTransform == null) LocatePlayer();
@@ -176,13 +167,15 @@ namespace TER.EnemyAI
                 lookDir.y = 0;
                 if (lookDir != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookDir);
 
-                SetMaterial(dormantMaterial);
-                ToggleVisibility(true);
+                // Enable 2D Model first
+                if (old2DModel != null) old2DModel.SetActive(true);
+                if (new3DModel != null) new3DModel.SetActive(false);
+
                 PlayOneShotSFX(spawnClip);
 
                 dormantGraceTimer = 1.0f;
                 TransitionToPhase(ThatThingPhase.DormantStare);
-                Debug.Log("[ThatThing] Final Phase Initiated. Dormant Stare active.");
+                Debug.Log("[ThatThing] Final Phase Initiated. 2D Dormant Stare active.");
             }
         }
 
@@ -193,13 +186,6 @@ namespace TER.EnemyAI
             Vector3 lookDir = playerTransform.position - transform.position;
             lookDir.y = 0;
             if (lookDir != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookDir);
-
-            if (entityRenderer != null)
-            {
-                Vector3 randomOffset = UnityEngine.Random.insideUnitSphere * dormantJitterAmount;
-                randomOffset.z = 0f;
-                entityRenderer.transform.localPosition = originalRendererLocalPos + randomOffset;
-            }
 
             if (dormantGraceTimer > 0f)
             {
@@ -218,16 +204,37 @@ namespace TER.EnemyAI
         {
             Debug.Log("[ThatThing] Transformation Sequence Started.");
 
-            if (entityRenderer != null) entityRenderer.transform.localPosition = originalRendererLocalPos;
+            // 1. Zoom Camera In
+            Coroutine zoomRoutine = StartCoroutine(ZoomCamera(zoomFOV, zoomSpeed));
 
-            yield return StartCoroutine(ZoomCamera(zoomFOV, zoomSpeed));
-            yield return StartCoroutine(HoldCameraFOV(zoomFOV, preCrackHoldTime));
+            // 2. Start Blinding Eye Light Effect on the 2D model
+            if (blindingEyeLight != null)
+            {
+                blindingEyeLight.gameObject.SetActive(true);
+                float t = 0f;
+                while (t < preCrackHoldTime)
+                {
+                    t += Time.deltaTime;
+                    blindingEyeLight.intensity = Mathf.Lerp(0f, maxBlindingIntensity, t / preCrackHoldTime);
+                    yield return null;
+                }
+                blindingEyeLight.intensity = maxBlindingIntensity;
+            }
+            else
+            {
+                yield return new WaitForSeconds(preCrackHoldTime);
+            }
 
+            // 3. Play Crack Sound & Swap Models (2D -> 3D)
             PlayOneShotSFX(transformationCrackClip);
-            SetMaterial(chaseMaterial);
 
-            yield return StartCoroutine(HoldCameraFOV(zoomFOV, postCrackHoldTime));
+            if (old2DModel != null) old2DModel.SetActive(false);
+            if (blindingEyeLight != null) blindingEyeLight.gameObject.SetActive(false);
 
+            if (new3DModel != null) new3DModel.SetActive(true);
+            if (animator != null) animator.Play(runAnimState);
+
+            // 4. Play voice and start looping chase audio
             PlayOneShotSFX(runVoiceClip);
             if (chaseMusicSource != null && chaseMusicClip != null)
             {
@@ -245,8 +252,11 @@ namespace TER.EnemyAI
 
             CacheMapLights();
 
-            yield return StartCoroutine(ZoomCamera(originalFOV, zoomSpeed * 1.5f));
+            // 5. Restore FOV (no holding)
+            if (zoomRoutine != null) StopCoroutine(zoomRoutine);
+            yield return StartCoroutine(ZoomCamera(originalFOV, zoomSpeed * 2f));
 
+            // 6. Release the 3D entity to begin active chase
             if (agent != null)
             {
                 agent.enabled = true;
@@ -278,7 +288,7 @@ namespace TER.EnemyAI
 
         private IEnumerator KillJumpscareSequence()
         {
-            Debug.Log("[ThatThing] Player caught! Initiating Cinematic Kill.");
+            Debug.Log("[ThatThing] Player caught! Initiating 3D JumpAttack Kill.");
 
             if (agent != null)
             {
@@ -286,6 +296,7 @@ namespace TER.EnemyAI
                 agent.enabled = false;
             }
 
+            // 1. Freeze player
             Vector3 lockedPlayerPos = playerTransform.position;
             Quaternion lockedPlayerRot = playerTransform.rotation;
             Quaternion originalCamLocalRot = mainCam != null ? mainCam.transform.localRotation : Quaternion.identity;
@@ -294,12 +305,13 @@ namespace TER.EnemyAI
 
             List<Component> disabledComponents = FreezePlayerCompletely();
 
+            // 2. Position monster in front and look at player
             Vector3 flatForward = mainCam != null ? mainCam.transform.forward : playerTransform.forward;
             flatForward.y = 0f;
             if (flatForward == Vector3.zero) flatForward = playerTransform.forward;
             flatForward.Normalize();
 
-            Vector3 inFrontPos = lockedPlayerPos + flatForward * 1.2f;
+            Vector3 inFrontPos = lockedPlayerPos + flatForward * (killDistance * 0.8f);
             if (NavMesh.SamplePosition(inFrontPos, out NavMeshHit hit, 5f, NavMesh.AllAreas))
             {
                 transform.position = new Vector3(inFrontPos.x, hit.position.y, inFrontPos.z);
@@ -313,34 +325,15 @@ namespace TER.EnemyAI
             lookAtPlayer.y = 0;
             if (lookAtPlayer != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookAtPlayer);
 
-            // --- AUTO-TARGET & ANTI-CEILING CLIPPING ---
-            Vector3 monsterFacePos;
-            float actualFaceHeight;
-
-            if (entityRenderer != null)
+            // 3. Play JumpAttack Animation
+            if (animator != null)
             {
-                // Tự động tìm đỉnh đầu dựa vào kích thước thật của ảnh (dù Scale bao nhiêu)
-                float faceWorldY = entityRenderer.bounds.max.y - (entityRenderer.bounds.size.y * 0.1f);
-                actualFaceHeight = faceWorldY - transform.position.y;
-                monsterFacePos = new Vector3(transform.position.x, faceWorldY, transform.position.z);
-            }
-            else
-            {
-                // Fallback nếu không gắn Renderer
-                actualFaceHeight = monsterFaceHeight * transform.lossyScale.y;
-                monsterFacePos = transform.position + (Vector3.up * actualFaceHeight);
+                animator.Play(jumpAttackAnimState);
             }
 
-            // Bắn tia dò trần nhà (quét tất cả các layer, bỏ qua trigger)
-            if (Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.up, out RaycastHit ceilingHit, actualFaceHeight, ~0, QueryTriggerInteraction.Ignore))
-            {
-                // Nếu đụng trần, dời điểm nhìn camera xuống dưới mép trần 0.25m
-                monsterFacePos.y = ceilingHit.point.y - 0.25f;
-            }
-            // -------------------------------------------
-
-            Coroutine lookAtCoroutine = StartCoroutine(ForceCameraLookAtAndPinPlayer(monsterFacePos, lockedPlayerPos, zoomSpeed * 3f));
-            Coroutine zoomHoldCoroutine = StartCoroutine(ZoomAndHoldKillFOV(zoomFOV, zoomSpeed * 2.5f));
+            // 4. Track the monster's specific bone (e.g., Head) during the animation leap
+            Transform targetTrackingBone = modelTrackingBone != null ? modelTrackingBone : new3DModel.transform;
+            Coroutine trackingCoroutine = StartCoroutine(TrackBoneWithCamera(targetTrackingBone, lockedPlayerPos, zoomSpeed * 4f));
 
             if (TER.PlayerSystems.CameraShakeController.Instance != null)
             {
@@ -348,8 +341,21 @@ namespace TER.EnemyAI
             }
 
             PlayOneShotSFX(killVoiceClip);
-            float killDuration = killVoiceClip != null ? killVoiceClip.length : 1.5f;
-            yield return new WaitForSeconds(killDuration);
+
+            // Wait for the exact duration of the JumpAttack animation clip
+            float animDuration = 1.5f;
+            if (animator != null)
+            {
+                AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
+                if (stateInfo.IsName(jumpAttackAnimState) || animator.GetNextAnimatorStateInfo(0).IsName(jumpAttackAnimState))
+                {
+                    // Fallback to 1.5 if length is somehow 0, otherwise use clip length
+                    float length = animator.GetCurrentAnimatorClipInfo(0).Length > 0 ? animator.GetCurrentAnimatorClipInfo(0)[0].clip.length : 1.5f;
+                    animDuration = length;
+                }
+            }
+
+            yield return new WaitForSeconds(animDuration);
 
             PlayOneShotSFX(killDisappearClip);
 
@@ -363,8 +369,7 @@ namespace TER.EnemyAI
                 playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
             }
 
-            if (lookAtCoroutine != null) StopCoroutine(lookAtCoroutine);
-            if (zoomHoldCoroutine != null) StopCoroutine(zoomHoldCoroutine);
+            if (trackingCoroutine != null) StopCoroutine(trackingCoroutine);
 
             if (TER.PlayerSystems.CameraShakeController.Instance != null)
             {
@@ -384,7 +389,8 @@ namespace TER.EnemyAI
 
             RestorePlayerComponents(disabledComponents);
 
-            ToggleVisibility(false);
+            // Cleanup
+            if (new3DModel != null) new3DModel.SetActive(false);
             StopChaseAudio();
             RestoreMapLights();
         }
@@ -448,15 +454,8 @@ namespace TER.EnemyAI
             foreach (Component c in disabledList)
             {
                 if (c == null) continue;
-
-                if (c is Behaviour b)
-                {
-                    b.enabled = true;
-                }
-                else if (c is Collider col)
-                {
-                    col.enabled = true;
-                }
+                if (c is Behaviour b) b.enabled = true;
+                else if (c is Collider col) col.enabled = true;
             }
         }
 
@@ -531,47 +530,25 @@ namespace TER.EnemyAI
             }
         }
 
-        private IEnumerator HoldCameraFOV(float targetFOV, float duration)
-        {
-            if (mainCam == null) yield break;
-
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                mainCam.fieldOfView = targetFOV;
-                yield return null;
-            }
-        }
-
-        private IEnumerator ZoomAndHoldKillFOV(float targetFOV, float speed)
-        {
-            yield return StartCoroutine(ZoomCamera(targetFOV, speed));
-            while (true)
-            {
-                if (mainCam != null) mainCam.fieldOfView = targetFOV;
-                yield return null;
-            }
-        }
-
-        private IEnumerator ForceCameraLookAtAndPinPlayer(Vector3 targetPos, Vector3 pinnedPlayerPos, float speed)
+        /// <summary>
+        /// Continuously updates the camera rotation to look at the moving animation bone during JumpAttack,
+        /// while keeping the player pinned. Zeroes out Z-roll to prevent tilted camera issues.
+        /// </summary>
+        private IEnumerator TrackBoneWithCamera(Transform targetBone, Vector3 pinnedPlayerPos, float trackingSpeed)
         {
             if (mainCam == null || playerTransform == null) yield break;
-
-            Quaternion startCamRot = mainCam.transform.rotation;
-            float t = 0f;
 
             while (true)
             {
                 playerTransform.position = pinnedPlayerPos;
 
-                t += Time.deltaTime * speed;
-
-                Vector3 directionToFace = (targetPos - mainCam.transform.position).normalized;
+                Vector3 directionToFace = (targetBone.position - mainCam.transform.position).normalized;
                 if (directionToFace != Vector3.zero)
                 {
                     Quaternion targetRot = Quaternion.LookRotation(directionToFace, Vector3.up);
-                    Quaternion slerped = Quaternion.Slerp(startCamRot, targetRot, Mathf.Min(t, 1f));
+
+                    // Slerp for smooth tracking, allowing it to follow the jump arc
+                    Quaternion slerped = Quaternion.Slerp(mainCam.transform.rotation, targetRot, Time.deltaTime * trackingSpeed);
 
                     Vector3 euler = slerped.eulerAngles;
                     mainCam.transform.rotation = Quaternion.Euler(euler.x, euler.y, 0f);
@@ -585,7 +562,8 @@ namespace TER.EnemyAI
         {
             if (mainCam == null) return false;
 
-            Collider col = GetComponentInChildren<Collider>();
+            // Target the active model (2D Quad during stare phase)
+            Collider col = old2DModel != null ? old2DModel.GetComponentInChildren<Collider>() : GetComponentInChildren<Collider>();
             Vector3 targetPos = col != null ? col.bounds.center : transform.position + Vector3.up * 1.0f;
 
             Vector3 dirToEntity = (targetPos - mainCam.transform.position).normalized;
@@ -594,15 +572,12 @@ namespace TER.EnemyAI
             if (dotProduct > 0.90f)
             {
                 float dist = Vector3.Distance(mainCam.transform.position, targetPos);
-
                 if (Physics.Raycast(mainCam.transform.position, dirToEntity, out RaycastHit hit, dist, obstacleMask, QueryTriggerInteraction.Ignore))
                 {
                     if (hit.collider.transform.root == this.transform.root) return true;
                     if (hit.collider.transform.root == mainCam.transform.root) return true;
-
                     return false;
                 }
-
                 return true;
             }
             return false;
@@ -625,14 +600,6 @@ namespace TER.EnemyAI
             mainCam.fieldOfView = targetFOV;
         }
 
-        private void SetMaterial(Material newMat)
-        {
-            if (entityRenderer != null && newMat != null)
-            {
-                entityRenderer.sharedMaterial = newMat;
-            }
-        }
-
         private void PlayOneShotSFX(AudioClip clip)
         {
             if (clip != null && mainAudioSource != null)
@@ -645,18 +612,6 @@ namespace TER.EnemyAI
         {
             if (chaseMusicSource != null) chaseMusicSource.Stop();
             if (screamLoopSource != null) screamLoopSource.Stop();
-        }
-
-        private void ToggleVisibility(bool isVisible)
-        {
-            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
-            {
-                if (isVisible && !r.gameObject.activeSelf)
-                {
-                    r.gameObject.SetActive(true);
-                }
-                r.enabled = isVisible;
-            }
         }
 
         private void TransitionToPhase(ThatThingPhase newPhase)
@@ -749,10 +704,15 @@ namespace TER.EnemyAI
 
             Debug.Log("[ThatThing] Defeated! Executing Death Logic.");
 
+            if (animator != null) animator.Play(dieAnimState);
+
             PlayOneShotSFX(deathClip);
             StopChaseAudio();
             RestoreMapLights();
-            ToggleVisibility(false);
+
+            // Keep the 3D body visible so the death animation can play out
+            if (old2DModel != null) old2DModel.SetActive(false);
+            if (new3DModel != null) new3DModel.SetActive(true);
 
             StartCoroutine(ZoomCamera(originalFOV, zoomSpeed));
 

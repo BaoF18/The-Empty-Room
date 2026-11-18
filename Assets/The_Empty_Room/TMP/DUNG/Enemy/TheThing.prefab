@@ -21,7 +21,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &7514743783229024069
 Transform:
   m_ObjectHideFlags: 0
@@ -258,7 +258,7 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
-  phaseManager: {fileID: 0}
+  phaseManager: {fileID: 1335173368795650534, guid: bde3443d1602b4d4b9ca84440ed53168, type: 3}
   scaleRange: {x: 1, y: 4}
   ceilingSpawnChance: 0.3
   stalkBehindChance: 0.5
