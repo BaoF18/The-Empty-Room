@@ -37,11 +37,11 @@ namespace TER.TDKHOA.PangeaTrade
         [Tooltip("Thời gian Pangea thao tác kỹ thuật sửa bảng điện (giây)")]
         [SerializeField] private float repairDuration = 12.0f;
 
-        // Trạng thái nhiệm vụ
-        public static bool isElevatorBrokenFound = false; // Mốc 1: false, Mốc 2: true
-        public static bool isRepairQuestAccepted = false; // Mốc 3: true
-        public static bool IsRepairQuestAccepted => isRepairQuestAccepted || (TER.Flags.GameFlagStore.FindActiveStore()?.Has("elevator_quest_accepted") ?? false);
-        public static bool IsElevatorBrokenFound => isElevatorBrokenFound || (TER.Flags.GameFlagStore.FindActiveStore()?.Has("elevator_broken_discovered") ?? false) || (TER.Flags.GameFlagStore.FindActiveStore()?.Has("elevator_broken_found") ?? false);
+        // Tiến trình nhiệm vụ nằm trong GameFlagStore của người chơi.
+        public static bool IsRepairQuestAccepted =>
+            TER.Flags.GameFlagStore.FindActiveStore()?.Has("elevator_quest_accepted") ?? false;
+        public static bool IsElevatorBrokenFound =>
+            TER.Flags.GameFlagStore.FindActiveStore()?.Has("elevator_broken_found") ?? false;
 
         public bool IsCompanionFollowActive { get; private set; } = false;
         public bool IsRepairingElevator { get; private set; } = false;
@@ -164,7 +164,6 @@ namespace TER.TDKHOA.PangeaTrade
         /// </summary>
         public void AcceptRepairQuest()
         {
-            isRepairQuestAccepted = true;
             TER.Flags.GameFlagStore.FindActiveStore()?.Set("elevator_quest_accepted");
             FindFirstObjectByType<MissionManager>()?.ReceiveSignal("elevator_quest_accepted");
             Debug.Log("[PANGEA COMPANION] Đã nhận nhiệm vụ sửa thang máy (Mốc 3). Pangea đứng chờ tại quầy.");

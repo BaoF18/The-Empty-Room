@@ -240,7 +240,7 @@ namespace TER.TDKHOA.PangeaTrade
             }
 
             // Xử lý Mốc 5: Bắt đầu sửa thang máy
-            if (PangeaCompanionHandler.isRepairQuestAccepted && !isElevatorRepaired && !isRepairing)
+            if (PangeaCompanionHandler.IsRepairQuestAccepted && !isElevatorRepaired && !isRepairing)
             {
                 var pangea = GetCompanionHandler();
                 if (pangea != null)
@@ -284,6 +284,7 @@ namespace TER.TDKHOA.PangeaTrade
         private System.Collections.IEnumerator InspectBrokenRoutine(GameObject player = null)
         {
             isCheckingBroken = true;
+            TER.Flags.GameFlagStore.FindActiveStore()?.Set("elevator_broken_found");
 
             // 1. Âm thanh lỗi chập điện thang máy
             if (audioSource != null && errorElevatorClip != null)
@@ -333,13 +334,9 @@ namespace TER.TDKHOA.PangeaTrade
             // 4. KHI SUBTITLE ĐÃ HẾT -> MỚI HOÀN THÀNH M1 VÀ POP UP NHIỆM VỤ THỨ 2!
             isCheckingBroken = false;
             hasTriggeredBroken = true;
-            PangeaTraderController.isElevatorBrokenFound = true;
-            PangeaCompanionHandler.isElevatorBrokenFound = true;
 
             Debug.Log("<color=yellow>[ELEVATOR]</color> Subtitle kết thúc -> Phát hiện thang máy hỏng! (Mốc 2). Kích hoạt pop up Nhiệm vụ 2.");
 
-            // Phát tín hiệu Signal / Flag cho GameFlagStore và MissionManager
-            TER.Flags.GameFlagStore.FindActiveStore()?.Set("elevator_broken_found");
             FindFirstObjectByType<MissionManager>()?.ReceiveSignal("elevator_broken_found");
         }
 

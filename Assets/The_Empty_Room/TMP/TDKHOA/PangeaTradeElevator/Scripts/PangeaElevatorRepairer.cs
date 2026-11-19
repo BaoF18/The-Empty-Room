@@ -64,7 +64,7 @@ namespace TER.TDKHOA.PangeaTrade
             var pangea = other.GetComponent<PangeaCompanionHandler>();
             if (pangea == null) pangea = other.GetComponentInParent<PangeaCompanionHandler>();
 
-            if (pangea != null && PangeaCompanionHandler.isRepairQuestAccepted)
+            if (pangea != null && PangeaCompanionHandler.IsRepairQuestAccepted)
             {
                 StartRepairProcess(pangea);
             }
