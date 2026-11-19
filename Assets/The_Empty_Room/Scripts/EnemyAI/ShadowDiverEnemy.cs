@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using TER.EnemyAI.Base;
+using TER.EnemyAI.Networking;
 using TER.Player.Core;
 using TER.Flashlight;
 using UnityEngine;
@@ -607,10 +608,14 @@ namespace TER.EnemyAI
 
         private void VanishAndRelocate()
         {
-            Vector3 randomPoint = playerTransform.position + Random.insideUnitSphere * 40f;
+            Vector3 originPos = playerTransform != null ? playerTransform.position : transform.position;
+            Vector3 randomPoint = originPos + Random.insideUnitSphere * 40f;
             if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, 40f, NavMesh.AllAreas))
             {
-                agent.Warp(hit.position);
+                if (agent != null && agent.isOnNavMesh)
+                {
+                    agent.Warp(hit.position);
+                }
                 DecideBehavior();
             }
         }
@@ -630,6 +635,14 @@ namespace TER.EnemyAI
                 if (isHitByLight)
                 {
                     Debug.Log("Shadow Diver exposed to flashlight! Initiating flee protocol.");
+
+                    // Nếu có script đồng bộ mạng EnemyNetworkSync đang chạy (Multiplayer), ưu tiên trigger qua mạng
+                    var netSync = GetComponent<EnemyNetworkSync>();
+                    if (netSync != null && netSync.IsSpawned)
+                    {
+                        netSync.TriggerFlashlightOnDiver();
+                        return;
+                    }
 
                     if (vanishClip != null)
                     {
@@ -669,10 +682,11 @@ namespace TER.EnemyAI
         /// </summary>
         private void AssignFleeDestination()
         {
-            if (playerTransform == null || !agent.isOnNavMesh) return;
+            if (agent == null || !agent.isOnNavMesh) return;
 
-            // Determine the base direction strictly away from the player
-            Vector3 baseFleeDirection = (transform.position - playerTransform.position).normalized;
+            Vector3 refPos = playerTransform != null ? playerTransform.position : (transform.position - transform.forward * 5f);
+            Vector3 baseFleeDirection = (transform.position - refPos).normalized;
+            if (baseFleeDirection.sqrMagnitude < 0.01f) baseFleeDirection = -transform.forward;
 
             Vector3 bestFleePoint = transform.position;
             float maxDistanceFromPlayer = -1f;
@@ -695,7 +709,7 @@ namespace TER.EnemyAI
                 // If blocked by a wall, use the point right before the wall. Otherwise, use the full target.
                 Vector3 validPoint = isBlocked ? hit.position : testTargetPos;
 
-                float distToPlayer = Vector3.Distance(validPoint, playerTransform.position);
+                float distToPlayer = Vector3.Distance(validPoint, refPos);
 
                 // Select the evaluated point that keeps the entity furthest from the player
                 if (distToPlayer > maxDistanceFromPlayer)

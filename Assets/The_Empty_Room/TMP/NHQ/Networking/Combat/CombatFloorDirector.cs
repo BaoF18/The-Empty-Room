@@ -1,7 +1,9 @@
-﻿using System;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using TER.EnemyAI.Networking;
+using TER.MiniGame.Casino;
 using TER.Player.Core;
 using TER.Player.Survival;
 using TER.Player.Visibility;
@@ -64,7 +66,7 @@ namespace TER.Combat
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
-        public static event Action<bool, int, ulong> OnCasinoSpinApproved;
+        public static event Action<bool, int, ulong, string, string, string, int> OnCasinoSpinApproved;
         public static event Action<string, Vector3, int, int> OnCasinoRewardDroppedSynced;
 
         [SerializeField] private float timeLimit = 180f;
@@ -229,28 +231,168 @@ namespace TER.Combat
             }
         }
 
+        [Header("Casino Symbols Pool")]
+        [SerializeField] private List<CasinoSymbolDefinition> casinoSymbols = new List<CasinoSymbolDefinition>();
+
+        private void EnsureCasinoSymbols()
+        {
+            if (casinoSymbols != null)
+                casinoSymbols.RemoveAll(s => s == null);
+
+            if (casinoSymbols == null || casinoSymbols.Count == 0)
+            {
+                if (casinoSymbols == null) casinoSymbols = new List<CasinoSymbolDefinition>();
+                CasinoSymbolDefinition[] loaded = Resources.FindObjectsOfTypeAll<CasinoSymbolDefinition>();
+                foreach (var sym in loaded)
+                {
+                    if (sym != null && !casinoSymbols.Contains(sym))
+                        casinoSymbols.Add(sym);
+                }
+            }
+        }
+
+        private CasinoSymbolDefinition ServerPickRandomSymbol()
+        {
+            EnsureCasinoSymbols();
+            if (casinoSymbols == null || casinoSymbols.Count == 0)
+                return null;
+
+            int totalWeight = 0;
+            foreach (var s in casinoSymbols)
+            {
+                if (s != null)
+                    totalWeight += Mathf.Max(1, s.weight);
+            }
+
+            if (totalWeight <= 0) return casinoSymbols[0];
+
+            int roll = UnityEngine.Random.Range(0, totalWeight);
+            int running = 0;
+            foreach (var s in casinoSymbols)
+            {
+                if (s == null) continue;
+                running += Mathf.Max(1, s.weight);
+                if (roll < running)
+                    return s;
+            }
+
+            return casinoSymbols[UnityEngine.Random.Range(0, casinoSymbols.Count)];
+        }
+
         [ServerRpc(RequireOwnership = false)]
         public void RequestCasinoSpinServerRpc(int cost, ulong requesterClientId)
         {
             if (teamCoins.Value < cost)
             {
-                ConfirmCasinoSpinClientRpc(false, teamCoins.Value, requesterClientId);
+                ConfirmCasinoSpinClientRpc(false, teamCoins.Value, requesterClientId, default, default, default, 0);
                 return;
             }
 
+            // 1. Trừ chi phí quay
             teamCoins.Value -= cost;
+
+            // 2. Server quyết định kết quả 3 biểu tượng (Server Authority - Chống gian lận)
+            CasinoSymbolDefinition s1 = ServerPickRandomSymbol();
+            CasinoSymbolDefinition s2 = ServerPickRandomSymbol();
+            CasinoSymbolDefinition s3 = ServerPickRandomSymbol();
+
+            FixedString64Bytes s1Id = s1 != null ? s1.symbolId : "coin";
+            FixedString64Bytes s2Id = s2 != null ? s2.symbolId : "coin";
+            FixedString64Bytes s3Id = s3 != null ? s3.symbolId : "coin";
+
+            int dropSeed = UnityEngine.Random.Range(1, int.MaxValue);
+
+            // 3. Tính toán và trao thưởng hoàn toàn do Server quản lý
+            if (s1 != null && s2 != null && s3 != null)
+            {
+                // Trúng cả 3 biểu tượng
+                if (s1.symbolId == s2.symbolId && s2.symbolId == s3.symbolId)
+                {
+                    if (s1.rewardType == CasinoRewardType.Coin)
+                    {
+                        teamCoins.Value += 12;
+                    }
+                    else if (s1.item3DPrefab != null)
+                    {
+                        StartCoroutine(ServerDropCasinoItemRoutine(s1, 5, dropSeed, 2.4f));
+                    }
+                }
+                // Trúng 2 biểu tượng
+                else
+                {
+                    CasinoSymbolDefinition matched = null;
+                    if (s1.symbolId == s2.symbolId || s1.symbolId == s3.symbolId)
+                        matched = s1;
+                    else if (s2.symbolId == s3.symbolId)
+                        matched = s2;
+
+                    if (matched != null)
+                    {
+                        if (matched.rewardType == CasinoRewardType.Coin)
+                        {
+                            teamCoins.Value += 5;
+                        }
+                        else if (matched.item3DPrefab != null)
+                        {
+                            StartCoroutine(ServerDropCasinoItemRoutine(matched, 3, dropSeed, 2.4f));
+                        }
+                    }
+                    else
+                    {
+                        // Không trúng biểu tượng nào -> Nhận an ủi 2 coin
+                        teamCoins.Value += 2;
+                    }
+                }
+            }
+            else
+            {
+                teamCoins.Value += 2;
+            }
+
             if (SessionManager.Instance != null)
                 SessionManager.RunTeamCoins = teamCoins.Value;
 
-            ConfirmCasinoSpinClientRpc(true, teamCoins.Value, requesterClientId);
+            ConfirmCasinoSpinClientRpc(true, teamCoins.Value, requesterClientId, s1Id, s2Id, s3Id, dropSeed);
+        }
+
+        private IEnumerator ServerDropCasinoItemRoutine(CasinoSymbolDefinition symbol, int amount, int seed, float delay)
+        {
+            if (delay > 0f)
+                yield return new WaitForSeconds(delay);
+
+            if (symbol == null || symbol.item3DPrefab == null)
+                yield break;
+
+            CasinoRewardDropper dropper = FindFirstObjectByType<CasinoRewardDropper>();
+            if (dropper == null)
+            {
+                Debug.LogWarning("[CombatFloorDirector] Không tìm thấy CasinoRewardDropper trong scene!");
+                yield break;
+            }
+
+            bool hasNetObj = symbol.item3DPrefab.GetComponent<NetworkObject>() != null;
+            if (hasNetObj)
+            {
+                // Prefab có NetworkObject (3 loại Bom, Medkit, Healing Potion...): Server instantiate và Spawn(true)
+                // Netcode sẽ tự động đồng bộ vật phẩm xuống toàn bộ Client, tránh tuyệt đối clone vật thể
+                dropper.DropRewardNetworked(symbol.item3DPrefab, amount, seed);
+            }
+            else
+            {
+                // Fallback nếu có prefab phụ chưa gắn NetworkObject:
+                // Server tự drop một bản sao deterministically
+                dropper.DropRewardItemsDeterministic(symbol.item3DPrefab, amount, seed);
+                // Broadcast ClientRpc để tất cả Client cùng tạo theo seed
+                BroadcastNonNetObjectRewardClientRpc(symbol.symbolId, dropper.transform.position, amount, seed);
+            }
         }
 
         [ClientRpc]
-        private void ConfirmCasinoSpinClientRpc(bool approved, int newBalance, ulong targetClientId)
+        private void ConfirmCasinoSpinClientRpc(bool approved, int newBalance, ulong targetClientId, FixedString64Bytes s1, FixedString64Bytes s2, FixedString64Bytes s3, int dropSeed)
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == targetClientId)
             {
-                OnCasinoSpinApproved?.Invoke(approved, newBalance, targetClientId);
+                OnCasinoSpinApproved?.Invoke(approved, newBalance, targetClientId, s1.ToString(), s2.ToString(), s3.ToString(), dropSeed);
             }
         }
 
@@ -263,15 +405,8 @@ namespace TER.Combat
                 SessionManager.RunTeamCoins = teamCoins.Value;
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        public void RequestSpawnCasinoRewardServerRpc(FixedString64Bytes symbolId, Vector3 dropperPos, int amount)
-        {
-            int seed = UnityEngine.Random.Range(1, int.MaxValue);
-            SpawnCasinoRewardClientRpc(symbolId, dropperPos, amount, seed);
-        }
-
         [ClientRpc]
-        private void SpawnCasinoRewardClientRpc(FixedString64Bytes symbolId, Vector3 dropperPos, int amount, int seed)
+        private void BroadcastNonNetObjectRewardClientRpc(FixedString64Bytes symbolId, Vector3 dropperPos, int amount, int seed)
         {
             OnCasinoRewardDroppedSynced?.Invoke(symbolId.ToString(), dropperPos, amount, seed);
         }

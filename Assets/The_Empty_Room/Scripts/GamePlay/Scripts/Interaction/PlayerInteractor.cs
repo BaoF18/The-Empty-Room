@@ -129,7 +129,9 @@ namespace TER.Interaction
                     if (hotbar != null && hotbar.IsFull)
                         return;
 
-                    netSync.RequestPickupItem(pickupTarget.Item.Id, pickupTarget.transform.position);
+                    Unity.Netcode.NetworkObject no = pickupTarget.GetComponent<Unity.Netcode.NetworkObject>();
+                    ulong netId = (no != null && no.IsSpawned) ? no.NetworkObjectId : 0;
+                    netSync.RequestPickupItem(netId, pickupTarget.Item.Id, pickupTarget.transform.position);
                     return;
                 }
 

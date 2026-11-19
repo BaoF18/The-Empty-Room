@@ -365,7 +365,7 @@ namespace TER.MiniGame.Casino
             confirmTimeoutCoroutine = null;
         }
 
-        private void HandleNetworkSpinApproved(bool approved, int newBalance, ulong targetClientId)
+        private void HandleNetworkSpinApproved(bool approved, int newBalance, ulong targetClientId, string s1, string s2, string s3, int dropSeed)
         {
             if (confirmTimeoutCoroutine != null)
             {
@@ -386,10 +386,18 @@ namespace TER.MiniGame.Casino
             }
 
             PlaySound(leverPullClip);
-            StartCoroutine(ExecuteSpinRoutine());
+
+            CasinoSymbolDefinition sym1 = availableSymbols.Find(s => s != null && s.symbolId == s1);
+            CasinoSymbolDefinition sym2 = availableSymbols.Find(s => s != null && s.symbolId == s2);
+            CasinoSymbolDefinition sym3 = availableSymbols.Find(s => s != null && s.symbolId == s3);
+            if (sym1 == null && availableSymbols.Count > 0) sym1 = availableSymbols[0];
+            if (sym2 == null && availableSymbols.Count > 0) sym2 = availableSymbols[0];
+            if (sym3 == null && availableSymbols.Count > 0) sym3 = availableSymbols[0];
+
+            StartCoroutine(ExecuteSpinRoutine(new CasinoSymbolDefinition[] { sym1, sym2, sym3 }));
         }
 
-        private IEnumerator ExecuteSpinRoutine()
+        private IEnumerator ExecuteSpinRoutine(CasinoSymbolDefinition[] serverResults = null)
         {
             isSpinning = true;
             if (leverHandle != null)
@@ -402,11 +410,20 @@ namespace TER.MiniGame.Casino
                 loopAudioSource.Play();
             }
 
-            // Chọn ngẫu nhiên kết quả cho 3 cuộn dựa trên danh sách symbols
+            // Chọn kết quả cho 3 cuộn: Ưu tiên kết quả do Server quyết định (Multiplayer), fallback ngẫu nhiên (Singleplayer)
             CasinoSymbolDefinition[] finalResults = new CasinoSymbolDefinition[3];
-            for (int i = 0; i < 3; i++)
+            if (serverResults != null && serverResults.Length == 3)
             {
-                finalResults[i] = PickRandomSymbol();
+                finalResults[0] = serverResults[0];
+                finalResults[1] = serverResults[1];
+                finalResults[2] = serverResults[2];
+            }
+            else
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    finalResults[i] = PickRandomSymbol();
+                }
             }
 
             // Quay lần lượt từng cuộn với thời gian dừng so le (1.2s, 1.8s, 2.4s)
@@ -524,10 +541,7 @@ namespace TER.MiniGame.Casino
 
             if (IsNetworkMode)
             {
-                CombatFloorDirector.Instance.RequestSpawnCasinoRewardServerRpc(
-                    symbol.symbolId,
-                    rewardDropper.transform.position,
-                    amount);
+                // Ở chế độ Multiplayer, Server đã tự động xử lý thả vật phẩm và đồng bộ cho tất cả người chơi
                 return;
             }
 
@@ -536,11 +550,12 @@ namespace TER.MiniGame.Casino
 
         private void HandleNetworkRewardSynced(string symbolId, Vector3 dropPos, int count, int seed)
         {
+            if (Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsServer) return;
             if (rewardDropper == null) return;
             CasinoSymbolDefinition symbol = availableSymbols.Find(s => s != null && s.symbolId == symbolId);
             if (symbol != null && symbol.item3DPrefab != null)
             {
-                rewardDropper.DropRewardItems(symbol.item3DPrefab, count);
+                rewardDropper.DropRewardItemsDeterministic(symbol.item3DPrefab, count, seed);
             }
         }
 
@@ -557,7 +572,8 @@ namespace TER.MiniGame.Casino
         {
             if (IsNetworkMode)
             {
-                CombatFloorDirector.Instance.AddCasinoTeamCoinsServerRpc(amount);
+                // Ở chế độ Multiplayer, Server đã tự động cộng coin vào teamCoins
+                RefreshCoinsFromDirector();
                 return;
             }
 

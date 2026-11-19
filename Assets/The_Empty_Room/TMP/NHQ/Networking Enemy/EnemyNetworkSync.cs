@@ -89,6 +89,7 @@ namespace TER.EnemyAI.Networking
         private static MethodInfo m_sensoryTriggerSuperChase;
         private static MethodInfo m_shadowCancelAttack;
         private static MethodInfo m_shadowVanishRelocate;
+        private static MethodInfo m_shadowInitiateFlee;
 
         private void Awake()
         {
@@ -125,6 +126,7 @@ namespace TER.EnemyAI.Networking
             f_shadowActivelyChasing = typeof(ShadowDiverEnemy).GetField("isActivelyChasing", flags);
             m_shadowCancelAttack = typeof(ShadowDiverEnemy).GetMethod("CancelCinematicAttack", flags);
             m_shadowVanishRelocate = typeof(ShadowDiverEnemy).GetMethod("VanishAndRelocate", flags);
+            m_shadowInitiateFlee = typeof(ShadowDiverEnemy).GetMethod("InitiateFleeSequence", flags);
         }
 
         private void Start()
@@ -241,8 +243,10 @@ namespace TER.EnemyAI.Networking
             else
             {
                 InterpolateRemoteEnemy();
-                UpdateClientInteractions();
             }
+
+            // Chạy kiểm tra tương tác người chơi tại máy cục bộ (cả Host lẫn Client)
+            UpdateLocalPlayerInteractions();
         }
 
         // =========================================================================
@@ -552,28 +556,32 @@ namespace TER.EnemyAI.Networking
             }
         }
 
-        private void UpdateClientInteractions()
+        private void UpdateLocalPlayerInteractions()
         {
             clientCheckTimer += Time.deltaTime;
             if (clientCheckTimer < 0.15f) return;
             clientCheckTimer = 0f;
 
-            // A. NẾU LÀ SENSORY BORROW ENEMY: Kiểm tra xem máy Client có đang nhìn vào quái hoặc dùng phím T không
+            ulong localId = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                ? NetworkManager.Singleton.LocalClientId
+                : 0;
+
+            // A. NẾU LÀ SENSORY BORROW ENEMY: Kiểm tra xem người chơi tại máy này có đang nhìn vào quái hoặc dùng phím T không
             if (sensoryEnemy != null && m_sensoryCheckStare != null)
             {
                 bool staringLocally = (bool)m_sensoryCheckStare.Invoke(sensoryEnemy, null) || sensoryEnemy.isObservedByDevice;
                 if (staringLocally != clientWasStaring)
                 {
                     clientWasStaring = staringLocally;
-                    ReportPlayerStareServerRpc(staringLocally, NetworkManager.Singleton.LocalClientId);
+                    ReportPlayerStare(staringLocally, localId);
                 }
                 else if (staringLocally)
                 {
-                    ReportPlayerStareServerRpc(true, NetworkManager.Singleton.LocalClientId);
+                    ReportPlayerStare(true, localId);
                 }
             }
 
-            // B. NẾU LÀ SHADOW DIVER ENEMY: Kiểm tra xem người chơi ở máy Client có đang rọi Đèn pin cứu đồng đội không!
+            // B. NẾU LÀ SHADOW DIVER ENEMY: Kiểm tra xem người chơi ở máy này có đang rọi Đèn pin vào quái không!
             if (shadowEnemy != null && FlashlightController.Local != null && FlashlightController.Local.IsOn)
             {
                 Vector3 targetPoint = transform.position + Vector3.up * 1.5f;
@@ -581,24 +589,35 @@ namespace TER.EnemyAI.Networking
 
                 if (FlashlightController.Local.IsIlluminating(targetPoint, transform, obstacleMask))
                 {
-                    ShineFlashlightOnDiverServerRpc();
+                    TriggerFlashlightOnDiver();
                 }
             }
         }
 
         // =========================================================================
-        // 3. CÁC HÀM RPC PHỐI HỢP ĐỒNG ĐỘI (CO-OP AAA MECHANICS)
+        // 3. CÁC HÀM XỬ LÝ & RPC PHỐI HỢP ĐỒNG ĐỘI (CO-OP AAA MECHANICS)
         // =========================================================================
 
-        [Rpc(SendTo.Server)]
-        private void ReportPlayerStareServerRpc(bool isStaring, ulong starrerClientId)
+        private void ReportPlayerStare(bool isStaring, ulong starrerClientId)
+        {
+            if (IsServer)
+            {
+                ExecutePlayerStareOnServer(isStaring, starrerClientId);
+            }
+            else
+            {
+                ReportPlayerStareServerRpc(isStaring, starrerClientId);
+            }
+        }
+
+        private void ExecutePlayerStareOnServer(bool isStaring, ulong starrerClientId)
         {
             if (sensoryEnemy == null || f_sensoryAnger == null) return;
 
             if (isStaring)
             {
                 // Đổi mục tiêu sang người chơi đang dám nhìn chằm chằm vào quái
-                if (NetworkManager.Singleton.ConnectedClients.TryGetValue(starrerClientId, out var client) && client.PlayerObject != null)
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClients.TryGetValue(starrerClientId, out var client) && client.PlayerObject != null)
                 {
                     f_playerTransform?.SetValue(baseEnemy, client.PlayerObject.transform);
                 }
@@ -616,7 +635,24 @@ namespace TER.EnemyAI.Networking
         }
 
         [Rpc(SendTo.Server)]
-        private void ShineFlashlightOnDiverServerRpc()
+        private void ReportPlayerStareServerRpc(bool isStaring, ulong starrerClientId)
+        {
+            ExecutePlayerStareOnServer(isStaring, starrerClientId);
+        }
+
+        public void TriggerFlashlightOnDiver()
+        {
+            if (IsServer)
+            {
+                ExecuteFlashlightOnDiverOnServer();
+            }
+            else
+            {
+                ShineFlashlightOnDiverServerRpc();
+            }
+        }
+
+        public void ExecuteFlashlightOnDiverOnServer()
         {
             if (shadowEnemy == null) return;
 
@@ -631,6 +667,12 @@ namespace TER.EnemyAI.Networking
             lockedVictimClientId = ulong.MaxValue;
 
             BroadcastDiverVanishedClientRpc(wasAttackingSomeone, rescuedVictimId, transform.position);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void ShineFlashlightOnDiverServerRpc()
+        {
+            ExecuteFlashlightOnDiverOnServer();
         }
 
         [Rpc(SendTo.ClientsAndHost)]

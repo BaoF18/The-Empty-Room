@@ -130,7 +130,7 @@ namespace TER.MiniGame.Casino
             UpdateUI(newValue);
         }
 
-        private void HandleNetworkSpinApproved(bool approved, int newBalance, ulong targetClientId)
+        private void HandleNetworkSpinApproved(bool approved, int newBalance, ulong targetClientId, string s1, string s2, string s3, int dropSeed)
         {
             UpdateUI(newBalance);
         }

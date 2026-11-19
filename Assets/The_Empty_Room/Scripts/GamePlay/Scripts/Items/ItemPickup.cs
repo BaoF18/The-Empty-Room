@@ -1,6 +1,7 @@
 using TER.Interaction;
 using TER.Radar;
 using TER.Story;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TER.Items
@@ -69,7 +70,24 @@ namespace TER.Items
             }
 
             if (destroyOnPickup)
-                Destroy(gameObject);
+            {
+                NetworkObject no = GetComponent<NetworkObject>();
+                if (no != null && no.IsSpawned)
+                {
+                    if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                    {
+                        no.Despawn(true);
+                    }
+                    else
+                    {
+                        gameObject.SetActive(false);
+                    }
+                }
+                else
+                {
+                    Destroy(gameObject);
+                }
+            }
         }
 
         private void PlayPickupSubtitle(InteractionContext context)

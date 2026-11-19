@@ -115,6 +115,20 @@ namespace TER.Items
             ApplyThrowPhysics(forwardDirection);
         }
 
+        [ClientRpc]
+        public void SyncDropPhysicsClientRpc(Vector3 startPos, Vector3 impulse, Vector3 torque)
+        {
+            if (IsServer) return;
+            transform.position = startPos;
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.isKinematic = false;
+                rb.AddForce(impulse, ForceMode.Impulse);
+                rb.AddTorque(torque, ForceMode.Impulse);
+            }
+        }
+
         private void ApplyThrowPhysics(Vector3 forwardDirection)
         {
             if (rb == null) rb = GetComponent<Rigidbody>();

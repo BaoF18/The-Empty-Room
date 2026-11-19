@@ -156,8 +156,8 @@ MonoBehaviour:
   medkitPrefab: {fileID: 835980768550771034, guid: b059b0099b75edd46b4a4119e325bc19, type: 3}
   flashlightCount: 4
   radarCount: 4
-  potionCount: 12
-  medkitCount: 4
+  potionCount: 2
+  medkitCount: 2
   spawnCenter: {fileID: 139487637}
   scatterRadius: 3
 --- !u!114 &139487636
@@ -196,7 +196,7 @@ Transform:
   m_GameObject: {fileID: 139487634}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5, y: 0.2, z: 5}
+  m_LocalPosition: {x: 5, y: 0, z: 5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -616,8 +616,6 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 11400000, guid: 042a179be7e7b5646b1f95a09774b285, type: 2}
   storyRoomParent: {fileID: 0}
-  startPlayer: {fileID: 0}
-  playerPrefab: {fileID: 0}
   playerObject: {fileID: 0}
 --- !u!114 &322203108
 MonoBehaviour:
@@ -700,8 +698,8 @@ MonoBehaviour:
     maxCount: 5
     spawnChance: 100
   - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
-    minCount: 20
-    maxCount: 35
+    minCount: 40
+    maxCount: 50
     spawnChance: 100
 --- !u!114 &322203211
 MonoBehaviour:
@@ -1306,6 +1304,7 @@ MonoBehaviour:
         byte0509: 0
   timeLimit: 180
   useGddDifficultyConfig: 1
+  casinoSymbols: []
 --- !u!114 &322203212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1944,31 +1943,31 @@ PrefabInstance:
       objectReference: {fileID: 1212767085}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 1.15
+      value: 0.8453496
       objectReference: {fileID: 0}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 6.5
+      value: 0.87780106
       objectReference: {fileID: 0}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.7071068
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
-      propertyPath: m_LocalRotation.y
       value: 0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
-      propertyPath: m_LocalRotation.z
+      propertyPath: m_LocalRotation.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 4722574030335216762, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x

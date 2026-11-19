@@ -11,7 +11,38 @@ namespace TER.Flashlight
     {
         public const string DefaultItemId = "flashlight";
 
-        public static FlashlightController Local { get; private set; }
+        private static FlashlightController _local;
+        public static FlashlightController Local
+        {
+            get
+            {
+                if (_local != null && !_local.isRemote && _local.gameObject.activeInHierarchy)
+                    return _local;
+
+                var all = FindObjectsByType<FlashlightController>(FindObjectsSortMode.None);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].IsLocalOwner() && all[i].gameObject.activeInHierarchy)
+                    {
+                        _local = all[i];
+                        return _local;
+                    }
+                }
+                return _local;
+            }
+            private set => _local = value;
+        }
+
+        public bool IsLocalOwner()
+        {
+            if (isRemote) return false;
+            var netObj = GetComponent<Unity.Netcode.NetworkObject>();
+            if (netObj != null && Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsListening)
+            {
+                return netObj.IsOwner;
+            }
+            return true;
+        }
 
         [Header("Beam")]
         [SerializeField] private Light spotLight;
@@ -101,14 +132,14 @@ namespace TER.Flashlight
 
         private void OnEnable()
         {
-            if (!isRemote) Local = this;
+            if (IsLocalOwner()) _local = this;
             if (inputReader != null) inputReader.OnFlashlightTogglePressed += Toggle;
         }
 
         private void OnDisable()
         {
-            if (Local == this)
-                Local = null;
+            if (_local == this)
+                _local = null;
 
             if (inputReader != null)
                 inputReader.OnFlashlightTogglePressed -= Toggle;
@@ -285,7 +316,15 @@ namespace TER.Flashlight
         public void SetRemoteMode(bool remote)
         {
             isRemote = remote;
-            if (isRemote && hudRoot != null) hudRoot.SetActive(false);
+            if (isRemote)
+            {
+                if (_local == this) _local = null;
+                if (hudRoot != null) hudRoot.SetActive(false);
+            }
+            else
+            {
+                _local = this;
+            }
         }
 
         public void SetRemoteFlashlight(bool on)
