@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using TER.TDKHOA.NPC;
+using TER.Player.Core;
 
 namespace TER.TDKHOA.Level29_Urania
 {
@@ -71,6 +72,10 @@ namespace TER.TDKHOA.Level29_Urania
         private float currentWaitDuration = 3f;
         private float moveStartTime = 0f;
         private bool isWaiting = false;
+        private bool isPatrolling = false;
+        private bool wasInteracting = false;
+
+        public bool IsPatrolling => isPatrolling;
 
         // Quản lý animation tại điểm dừng
         private string currentPlayingState = "";
@@ -83,6 +88,8 @@ namespace TER.TDKHOA.Level29_Urania
             if (stateAnimation == null) stateAnimation = GetComponent<NPCStateAnimation>() ?? GetComponentInChildren<NPCStateAnimation>();
             if (animator == null) animator = GetComponent<Animator>() ?? GetComponentInChildren<Animator>();
             agent = GetComponent<NavMeshAgent>() ?? GetComponentInParent<NavMeshAgent>();
+            isPatrolling = false;
+            wasInteracting = false;
         }
 
         private void Start()
@@ -91,10 +98,55 @@ namespace TER.TDKHOA.Level29_Urania
             {
                 StartPatrol();
             }
+            else
+            {
+                isPatrolling = false;
+                PlayIdle();
+            }
         }
 
         private void Update()
         {
+            // Kiểm tra trạng thái tương tác với Player (đang mở hội thoại)
+            bool isInteracting = IsInteractingWithPlayer();
+
+            if (isInteracting)
+            {
+                if (!wasInteracting)
+                {
+                    wasInteracting = true;
+
+                    // Người chơi vừa bắt đầu tương tác -> Đứng yên tuyệt đối
+                    if (agent != null && agent.isOnNavMesh)
+                    {
+                        agent.isStopped = true;
+                        agent.ResetPath();
+                        agent.velocity = Vector3.zero;
+                    }
+                    if (movement != null)
+                    {
+                        movement.StopMoving();
+                    }
+                    PlayIdle();
+                }
+
+                // Trong lúc đang tương tác: Đứng yên, không xử lý tuần tra hay xoay về đồ vật
+                return;
+            }
+            else if (wasInteracting)
+            {
+                wasInteracting = false;
+
+                // Người chơi vừa kết thúc hội thoại -> Tiếp tục đi tuần như thường!
+                if (isPatrolling)
+                {
+                    ResumePatrol();
+                    return;
+                }
+            }
+
+            // Nếu chưa được kích hoạt đi tuần (chờ nói chuyện với Player) -> Giữ nguyên Idle, không tự ý đi
+            if (!isPatrolling) return;
             if (!HasAnyValidTarget()) return;
 
             if (!isWaiting)
@@ -221,6 +273,10 @@ namespace TER.TDKHOA.Level29_Urania
 
         private void PlayIdle()
         {
+            currentPlayingState = "";
+            hasCustomAnimation = false;
+            hasReturnedToIdle = true;
+
             if (stateAnimation != null)
             {
                 stateAnimation.ReturnToIdle();
@@ -242,10 +298,14 @@ namespace TER.TDKHOA.Level29_Urania
 
         private bool HasArrived()
         {
+            if (!isPatrolling) return false;
+            if (currentTarget == null) return false;
+            if (IsInteractingWithPlayer()) return false;
+
             if (agent == null || !agent.isOnNavMesh) return true;
 
             // Kiểm tra cự ly tới đồ vật theo interactDistance
-            if (currentTarget != null && interactDistance > 0.05f)
+            if (interactDistance > 0.05f)
             {
                 Vector3 diff = transform.position - currentTarget.position;
                 diff.y = 0f;
@@ -253,6 +313,12 @@ namespace TER.TDKHOA.Level29_Urania
                 {
                     return true;
                 }
+            }
+
+            // Nếu agent đang bị dừng và không có đường đi (bị gián đoạn bởi hội thoại hoặc chưa di chuyển), không tính là đã đến đích
+            if (agent.isStopped && !agent.hasPath)
+            {
+                return false;
             }
 
             // NavMeshAgent đã đến điểm đích hoặc không còn đường đi
@@ -378,6 +444,8 @@ namespace TER.TDKHOA.Level29_Urania
 
         public void StartPatrol()
         {
+            if (!HasAnyValidTarget()) return;
+            isPatrolling = true;
             enabled = true;
             isWaiting = false;
             GoToNextTarget();
@@ -385,6 +453,7 @@ namespace TER.TDKHOA.Level29_Urania
 
         public void StopPatrol()
         {
+            isPatrolling = false;
             enabled = false;
             isWaiting = false;
             if (movement != null)
@@ -396,6 +465,42 @@ namespace TER.TDKHOA.Level29_Urania
                 agent.isStopped = true;
                 agent.ResetPath();
             }
+            PlayIdle();
+        }
+
+        /// <summary>
+        /// Tiếp tục hành trình đi tuần sau khi hội thoại kết thúc.
+        /// </summary>
+        public void ResumePatrol()
+        {
+            if (!HasAnyValidTarget()) return;
+            isPatrolling = true;
+            enabled = true;
+            isWaiting = false;
+            hasCustomAnimation = false;
+            hasReturnedToIdle = false;
+            GoToNextTarget();
+        }
+
+        private bool IsInteractingWithPlayer()
+        {
+            // 1. Khi NPCInteraction đang tương tác, movement bị vô hiệu hóa
+            if (movement != null && !movement.enabled) return true;
+
+            // 2. Khi Player bị khóa tương tác (mở UI hội thoại) và đứng cạnh Urania
+            if (PlayerInteractionLock.IsBusy && IsPlayerNearby(4f)) return true;
+
+            return false;
+        }
+
+        private bool IsPlayerNearby(float distance)
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player != null)
+            {
+                return Vector3.Distance(transform.position, player.transform.position) <= distance;
+            }
+            return false;
         }
 
         private void OnDrawGizmosSelected()

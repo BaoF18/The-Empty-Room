@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 331f349051d243d494434495f258c33c, type: 3}
+  m_Name: Conversation_Urania_TheChoice
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCConversationDefinition
+  conversationId: urania_the_choice
+  missionId: urania_mission_07_escape_room
+  openingNode: {fileID: 11400000, guid: 64bbb17dd6744efc97d3b70611a55445, type: 2}
+  revisitNode: {fileID: 11400000, guid: 64bbb17dd6744efc97d3b70611a55445, type: 2}
+  missionEventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
+  triggers:
+  - triggerId: trigger_choice_leave_direct
+    option: {fileID: 11400000, guid: d6f7068a320643a0869e354dfcf953ef, type: 2}
+    signalId: signal.urania.choice_continue
+  - triggerId: trigger_choice_leave_after_why
+    option: {fileID: 11400000, guid: 4fd1c02f865b4f819cd89884f56abf0a, type: 2}
+    signalId: signal.urania.choice_continue
+  - triggerId: trigger_choice_stay_direct
+    option: {fileID: 11400000, guid: d3182cac2ac245119bf10f3572ec8750, type: 2}
+    signalId: signal.urania.choice_stay
+  - triggerId: trigger_choice_stay_after_why
+    option: {fileID: 11400000, guid: 651543964c974b188c8e7d0ed0900c92, type: 2}
+    signalId: signal.urania.choice_stay
+  useCompletionSignal: 0
+  completionSignalId: 

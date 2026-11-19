@@ -34,7 +34,7 @@ namespace TER.TDKHOA.Pangea
             // 1. Tự động tìm PangeaChatUI nếu chưa gán trong Inspector
             if (chatUI == null)
             {
-                chatUI = FindObjectOfType<PangeaChatUI>(true);
+                chatUI = FindFirstObjectByType<PangeaChatUI>(FindObjectsInactive.Include);
             }
 
             // 2. DỌN DẸP SCRIPT NPC CŨ (Urania):
@@ -87,7 +87,7 @@ namespace TER.TDKHOA.Pangea
         {
             if (chatUI == null)
             {
-                chatUI = FindObjectOfType<PangeaChatUI>(true);
+                chatUI = FindFirstObjectByType<PangeaChatUI>(FindObjectsInactive.Include);
             }
             return canInteract && !isInteracting && chatUI != null;
         }
@@ -112,7 +112,7 @@ namespace TER.TDKHOA.Pangea
             }
             if (cachedInputReader == null)
             {
-                cachedInputReader = FindObjectOfType<PlayerInputReader>();
+                cachedInputReader = FindFirstObjectByType<PlayerInputReader>();
             }
 
             // Khóa toàn bộ phím gameplay (Space, C, WASD, 1-6...), mở chuột để thao tác UI

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: Objective_01_TalkToUrania
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: urania_obj_01_talk
+  title: "N\xF3i chuy\u1EC7n v\u1EDBi ng\u01B0\u1EDDi trong ph\xF2ng"
+  description: "N\xF3i chuy\u1EC7n v\u1EDBi ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF b\xED
+    \u1EA9n \u0111\u1EC3 t\xECm hi\u1EC3u b\u1ED1i c\u1EA3nh v\xE0 \u0111i\u1EC1u
+    g\xEC \u0111ang x\u1EA3y ra trong c\u0103n ph\xF2ng."
+  isOptional: 0
+  conditionType: 0
+  requiredItemId: 
+  completionSignals:
+  - signal.urania.talked
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0
