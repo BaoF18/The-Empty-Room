@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 900433674379bb249bc892e2f46845f9, type: 3}
+  m_Name: Book
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.WeaponItemDefinition
+  Id: Book
+  DisplayName: Book
+  Kind: 5
+  ConsumedOnUse: 1
+  Story: {fileID: 0}
+  Icon: {fileID: 0}
+  PickupSubtitle: {fileID: 0}
+  DropItemSound: {fileID: 0}
+  damageAmount: 35
+  stunDuration: 3
+  impactSound: {fileID: 0}

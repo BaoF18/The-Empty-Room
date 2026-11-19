@@ -57,13 +57,8 @@ namespace TER.TDKHOA.PangeaTrade
         [Tooltip("Điểm nhìn vào mặt/đầu của Pangea (TargetPoint) khi camera khóa hội thoại")]
         [SerializeField] private Transform faceTarget;
 
-        [Header("Conversation Definitions (Tùy chọn)")]
-        [SerializeField] private NPCConversationDefinition normalConversation;
-        [SerializeField] private NPCConversationDefinition elevatorBrokenConversation;
-        [SerializeField] private NPCDialogueNode greetingNode;
-        [SerializeField] private NPCDialogueNode elevatorBrokenGreetingNode;
-
         [Header("Trading Desk & Position")]
+        [Tooltip("Bàn giao dịch. Nếu để trống, script sẽ tự động tìm và snap tới TradingDesk khi WorldGenerator sinh phòng.")]
         [SerializeField] private TradingDesk tradingDesk;
 
         [Header("Dialogue Script Lines")]
@@ -154,16 +149,8 @@ namespace TER.TDKHOA.PangeaTrade
             PangeaQuizHandler.hasCompletedTradeQuiz = false;
             PangeaQuizHandler.quizDefeatAttempts = 0;
 
-            if (tradingDesk != null && tradingDesk.HasStandPoint)
-            {
-                initialDeskPosition = tradingDesk.StandPosition;
-                initialDeskRotation = tradingDesk.StandRotation;
-            }
-            else
-            {
-                initialDeskPosition = transform.position;
-                initialDeskRotation = transform.rotation;
-            }
+            initialDeskPosition = transform.position;
+            initialDeskRotation = transform.rotation;
 
             if (agent == null)
                 agent = GetComponent<NavMeshAgent>();
@@ -172,6 +159,18 @@ namespace TER.TDKHOA.PangeaTrade
             if (agent != null)
             {
                 agent.enabled = false;
+            }
+
+            // Đăng ký nhận sự kiện khi TradingDesk được sinh ra tại Runtime bởi WorldGenerator
+            TradingDesk.OnTradingDeskSpawned += HandleTradingDeskSpawned;
+
+            if (TradingDesk.Instance != null)
+            {
+                HandleTradingDeskSpawned(TradingDesk.Instance);
+            }
+            else if (tradingDesk != null)
+            {
+                HandleTradingDeskSpawned(tradingDesk);
             }
         }
 
@@ -182,14 +181,62 @@ namespace TER.TDKHOA.PangeaTrade
                 dialogueUI.ExitRequested += HandleDialogueClosed;
                 dialogueUI.Closed += HandleDialogueClosed;
             }
+
+            // Fallback: nếu WorldGenerator chưa kịp gọi event thì coroutine sẽ quét tìm bàn
+            if (tradingDesk == null)
+            {
+                StartCoroutine(WaitForTradingDeskRoutine());
+            }
         }
 
         private void OnDestroy()
         {
+            TradingDesk.OnTradingDeskSpawned -= HandleTradingDeskSpawned;
+
             if (dialogueUI != null)
             {
                 dialogueUI.ExitRequested -= HandleDialogueClosed;
                 dialogueUI.Closed -= HandleDialogueClosed;
+            }
+        }
+
+        private void HandleTradingDeskSpawned(TradingDesk desk)
+        {
+            if (desk == null) return;
+            tradingDesk = desk;
+
+            Vector3 targetPos = desk.StandPosition;
+            Quaternion targetRot = desk.StandRotation;
+
+            // Snap an toàn lên sàn NavMesh nếu đã có
+            if (UnityEngine.AI.NavMesh.SamplePosition(targetPos, out UnityEngine.AI.NavMeshHit hit, 2.5f, UnityEngine.AI.NavMesh.AllAreas))
+            {
+                targetPos = hit.position;
+            }
+
+            initialDeskPosition = targetPos;
+            initialDeskRotation = targetRot;
+
+            // Nếu Pangea đang ở quầy giao dịch thì teleport tới đúng vị trí bên trái bàn mới sinh
+            if (currentState == TraderState.IdleAtDesk)
+            {
+                transform.position = initialDeskPosition;
+                transform.rotation = initialDeskRotation;
+                Debug.Log($"<color=cyan>[PANGEA]</color> Đã tự động kết nối và định vị Pangea đứng BÊN TRÁI chiếc bàn TradingDesk tại {initialDeskPosition}");
+            }
+        }
+
+        private IEnumerator WaitForTradingDeskRoutine()
+        {
+            while (tradingDesk == null)
+            {
+                TradingDesk foundDesk = FindFirstObjectByType<TradingDesk>();
+                if (foundDesk != null)
+                {
+                    HandleTradingDeskSpawned(foundDesk);
+                    yield break;
+                }
+                yield return null;
             }
         }
 

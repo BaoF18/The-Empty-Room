@@ -4154,96 +4154,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 577666908290579407, guid: 861d61aff2bf0a64c9f9f518410e6017, type: 3}
   m_PrefabInstance: {fileID: 1510070069011085045}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &2169065270292591601
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 6701717799473514472}
-    m_Modifications:
-    - target: {fileID: 1365910769091803169, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_Name
-      value: NPC_Pangea_Trade
-      objectReference: {fileID: 0}
-    - target: {fileID: 3910746887030165670, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: greetingNode
-      value: 
-      objectReference: {fileID: 11400000, guid: 635bca9fc0d043c6a865c25c2fd14151, type: 2}
-    - target: {fileID: 3910746887030165670, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: normalConversation
-      value: 
-      objectReference: {fileID: 11400000, guid: 2dbc42297b5941b0917f6173263ef3c3, type: 2}
-    - target: {fileID: 3910746887030165670, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: elevatorBrokenConversation
-      value: 
-      objectReference: {fileID: 11400000, guid: 25a28d4a88554d7a9624e7afeb6ac59c, type: 2}
-    - target: {fileID: 3910746887030165670, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: elevatorBrokenGreetingNode
-      value: 
-      objectReference: {fileID: 11400000, guid: 83aac9d032cc4f3f890dff1ce85f5d37, type: 2}
-    - target: {fileID: 4225251919793608644, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: tradingDesk
-      value: 
-      objectReference: {fileID: 7448523499432098823}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.79999983
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.79999983
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -6.787541
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -3.9251516
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 180
-      objectReference: {fileID: 0}
-    - target: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
---- !u!4 &7328149198664244292 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8910584625586188213, guid: 5edddf4fa98a2fa4c9fc6865667c5162, type: 3}
-  m_PrefabInstance: {fileID: 2169065270292591601}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &4083137176444968204
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4367,10 +4277,6 @@ PrefabInstance:
       value: 180
       objectReference: {fileID: 0}
     - target: {fileID: 3631059706465385025, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
-      propertyPath: npcStandPoint
-      value: 
-      objectReference: {fileID: 7328149198664244292}
-    - target: {fileID: 3631059706465385025, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
       propertyPath: tradeItems.Array.data[0].slotName
       value: "H\u1ED9p Y T\u1EBF"
       objectReference: {fileID: 0}
@@ -4427,17 +4333,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2254943341179562056, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
   m_PrefabInstance: {fileID: 6141332334119929414}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7448523499432098823 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 3631059706465385025, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
-  m_PrefabInstance: {fileID: 6141332334119929414}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d8cfec7a7aef36746aaeb4ce3cc7c687, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.TradingDesk
 --- !u!4 &9042703220425128398 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2901522756894900104, guid: 374e76b64e451944bb43ef7c583623f0, type: 3}
@@ -4789,9 +4684,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5364154658186407438}
-    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7328149198664244292}
     - targetCorrespondingSourceObject: {fileID: 542841089148766874, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2749884319194533499}

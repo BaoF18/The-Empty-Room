@@ -59,8 +59,10 @@ namespace TER.TDKHOA.PangeaTrade
     public class TradingDesk : MonoBehaviour
     {
         [Header("NPC Stand / Seat Point")]
-        [Tooltip("Điểm Pangea đứng tiếp khách sau quầy bàn.")]
+        [Tooltip("Điểm Pangea đứng tiếp khách (nếu để trống, script sẽ tự động tính vị trí đứng BÊN TRÁI chiếc bàn).")]
         [SerializeField] private Transform npcStandPoint;
+        [Tooltip("Khoảng cách lệch sang bên trái bàn khi không gán StandPoint (mét)")]
+        [SerializeField] private float leftOffset = 1.8f;
 
         [Header("Danh Sách 3 Vật Phẩm Trên Mặt Bàn")]
         [Tooltip("Chỉ cần kéo 3 mô hình trên bàn vào. Nếu mô hình có ItemPickup, script sẽ tự động nhận phần thưởng!")]
@@ -70,21 +72,33 @@ namespace TER.TDKHOA.PangeaTrade
         [Tooltip("3 ống trụ chắn bảo vệ 3 vật phẩm trên bàn. Nếu để trống, script sẽ tự tìm các GameObject có tên Glass_Barrier dưới TradingDesk.")]
         [SerializeField] private GameObject[] glassBarriers;
 
-        public bool HasStandPoint => npcStandPoint != null;
-        public Vector3 StandPosition => npcStandPoint != null ? npcStandPoint.position : transform.position;
+        public bool HasStandPoint => true;
+        public Vector3 StandPosition => npcStandPoint != null ? npcStandPoint.position : transform.position - (transform.right * leftOffset);
         public Quaternion StandRotation => npcStandPoint != null ? npcStandPoint.rotation : transform.rotation;
+
+        public static TradingDesk Instance { get; private set; }
+        public static event Action<TradingDesk> OnTradingDeskSpawned;
 
         public bool IsRewardUnlocked { get; private set; } = false;
         private Action onRewardClaimedCallback;
 
         private void Awake()
         {
+            Instance = this;
+            OnTradingDeskSpawned?.Invoke(this);
+
             InitializeBarriers();
             InitializeSlots();
 
             // Mặc định lúc đầu, các cylinder luôn bật và toàn bộ Collider/ItemPickup của 3 món bị TẮT hoàn toàn
             SetAllBarriersActive(true);
             SetItemCollidersAndPickupsEnabled(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
         }
 
         private void Start()
