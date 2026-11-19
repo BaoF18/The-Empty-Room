@@ -195,8 +195,12 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 8853633147457820154}
     - target: {fileID: 3439753504655739502, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: maxRespawns
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3439753504655739502, guid: a74e6d9660a84984880808855395f038, type: 3}
       propertyPath: respawnDelay
-      value: 5
+      value: 240
       objectReference: {fileID: 0}
     - target: {fileID: 7268938964291807915, guid: a74e6d9660a84984880808855395f038, type: 3}
       propertyPath: m_ApplyRootMotion
