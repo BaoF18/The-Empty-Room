@@ -15,12 +15,16 @@ public class DamageDealer : MonoBehaviour
     [Header("Events")]
     [Tooltip("Triggered when this object successfully deals damage or applies stun to a valid target.")]
     public UnityEvent onDamageDealt;
+    [Header("Trigger Settings")]
+    [Tooltip("Tắt đi nếu script trên quái đã tự gọi DealDamageTo() bằng code (VD: StaticDistance, SensoryBorrow).")]
+    public bool damageOnTriggerEnter = true;
 
     /// <summary>
     /// Triggered upon physical collision (ideal for traps, projectiles, or environmental hazards).
     /// </summary>
     private void OnTriggerEnter(Collider other)
     {
+        if (!damageOnTriggerEnter) return;
         ProcessHit(other.gameObject);
     }
 
@@ -42,6 +46,10 @@ public class DamageDealer : MonoBehaviour
         {
             HealthComponent ownerHealth = owner.GetComponent<HealthComponent>();
             if (ownerHealth != null && ownerHealth.IsDead)
+                return;
+
+            // Chặn friendly fire: quái không tự gây sát thương hoặc làm choáng quái khác
+            if (target.GetComponentInParent<EnemyBase>() != null)
                 return;
         }
 
