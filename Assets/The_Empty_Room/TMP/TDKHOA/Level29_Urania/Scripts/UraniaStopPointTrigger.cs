@@ -20,11 +20,12 @@ namespace TER.TDKHOA.Level29_Urania
     /// 2. NẾU CHỌN "Ở LẠI" (signal.urania.choice_stay):
     ///    - Urania quay trở lại trạng thái tuần tra (ResumePatrol).
     ///    - Hội thoại chuyển về lại Conversation 2 (Patrol Idle).
-    ///    - Thu hồi chìa khóa trong túi đồ của người chơi và respawn/bật lại chìa khóa trong két sắt.
-    ///    - Cho phép trigger kích hoạt lại (để lần sau người chơi nhặt chìa khóa ra cửa, Urania lại ra chặn).
+    ///    - Người chơi GIỮ NGUYÊN chìa khóa trong túi đồ (không bị tiêu hao hay thu hồi).
+    ///    - Cho phép trigger kích hoạt lại khi người chơi ra cửa lần nữa.
     /// 
     /// 3. NẾU CHỌN "TIẾP TỤC" (signal.urania.choice_continue):
     ///    - Urania đứng yên tại chỗ.
+    ///    - Vô hiệu hóa vĩnh viễn tương tác với Urania (DisableInteractionPermanently).
     ///    - Cửa thoát hiểm (UraniaDoor) cho phép người chơi dùng chìa khóa để mở bung ra.
     /// </summary>
     public class UraniaStopPointTrigger : MonoBehaviour
@@ -54,14 +55,14 @@ namespace TER.TDKHOA.Level29_Urania
         [Tooltip("Signal khi chọn Ở lại từ Conversation 3")]
         [SerializeField] private string staySignal = "signal.urania.choice_stay";
 
-        [Tooltip("Vật phẩm chìa khóa cần thu hồi khỏi túi đồ người chơi khi chọn Ở lại.")]
+        [Tooltip("Bắt buộc người chơi phải có chìa khóa mới kích hoạt chặn cửa.")]
+        [SerializeField] private bool requireKey = true;
+
+        [Tooltip("Vật phẩm chìa khóa (ItemDefinition).")]
         [SerializeField] private ItemDefinition keyItem;
 
         [Tooltip("ID của chìa khóa trong túi đồ")]
         [SerializeField] private string keyItemId = "ElavatorKey";
-
-        [Tooltip("GameObject chìa khóa trong két sắt (sẽ được kích hoạt SetActive(true) lại khi chọn Ở lại)")]
-        [SerializeField] private GameObject safeKeyObject;
 
         [Header("5. Xử lý Lựa chọn Tiếp Tục (Choice: Continue)")]
         [Tooltip("Signal khi chọn Tiếp tục từ Conversation 3")]
@@ -141,34 +142,41 @@ namespace TER.TDKHOA.Level29_Urania
             if (!isPlayer)
                 return;
 
-            // Kiểm tra điều kiện: Đã có chìa khóa HOẶC đã có cờ safe_opened HOẶC thỏa mãn requiredSignal
+            // Kiểm tra chìa khóa trong túi đồ người chơi
             bool hasKey = CheckPlayerHasKey();
-            bool hasSignal = false;
 
-            if (!string.IsNullOrEmpty(requiredSignal))
+            if (requireKey && !hasKey)
             {
-                var flags = TER.Flags.GameFlagStore.FindActiveStore();
-                if (flags != null && flags.Has(requiredSignal))
+                return;
+            }
+
+            if (!requireKey && !hasKey)
+            {
+                bool hasSignal = false;
+                if (!string.IsNullOrEmpty(requiredSignal))
                 {
-                    hasSignal = true;
-                }
-                else
-                {
-                    var manager = FindFirstObjectByType<MissionManager>();
-                    if (manager != null && manager.HasReceivedSignal(requiredSignal))
+                    var flags = TER.Flags.GameFlagStore.FindActiveStore();
+                    if (flags != null && flags.Has(requiredSignal))
                     {
                         hasSignal = true;
                     }
+                    else
+                    {
+                        var manager = FindFirstObjectByType<MissionManager>();
+                        if (manager != null && manager.HasReceivedSignal(requiredSignal))
+                        {
+                            hasSignal = true;
+                        }
+                    }
                 }
-            }
-            else
-            {
-                hasSignal = true;
-            }
+                else
+                {
+                    hasSignal = true;
+                }
 
-            // Nếu người chơi chưa có chìa khóa VÀ cũng chưa có signal mở két -> Chưa kích hoạt
-            if (!hasKey && !hasSignal)
-                return;
+                if (!hasSignal)
+                    return;
+            }
 
             TeleportUraniaToStopPoint();
         }
@@ -281,14 +289,14 @@ namespace TER.TDKHOA.Level29_Urania
         /// Xử lý khi người chơi chọn "Ở LẠI":
         /// - Urania tiếp tục đi tuần.
         /// - Hội thoại quay về Conversation 2.
-        /// - Thu hồi chìa khóa từ túi đồ và bật lại chìa khóa ở két sắt.
-        /// - Reset trigger để lần sau có thể chặn cửa tiếp.
+        /// - Người chơi GIỮ NGUYÊN chìa khóa trong túi đồ (không tiêu hao).
+        /// - Cho phép trigger kích hoạt lại khi người chơi ra cửa lần nữa.
         /// </summary>
         public void HandleChoiceStay()
         {
             AutoFindReferences();
 
-            Debug.Log("<color=yellow><b>[UraniaStopPointTrigger]</b> Người chơi đã chọn 'Ở LẠI'! Bắt đầu khôi phục trạng thái tuần tra và cất chìa khóa...</color>");
+            Debug.Log("<color=yellow><b>[UraniaStopPointTrigger]</b> Người chơi đã chọn 'Ở LẠI'! Urania tiếp tục tuần tra. Giữ nguyên chìa khóa trong túi đồ...</color>");
 
             // 1. Urania tiếp tục đi tuần (ResumePatrol)
             if (uraniaPatrol != null)
@@ -318,43 +326,33 @@ namespace TER.TDKHOA.Level29_Urania
                 }
             }
 
-            // 3. Thu hồi chìa khóa khỏi túi đồ người chơi
-            RemoveKeyFromPlayer();
-
-            // 4. Respawn / Kích hoạt lại chìa khóa trong két sắt
-            if (safeKeyObject != null)
-            {
-                safeKeyObject.SetActive(true);
-            }
-
-            // 5. Reset cờ flag để đảm bảo lần sau cầm chìa khóa mới kích hoạt lại
+            // 3. Reset cờ flag
             var flags = TER.Flags.GameFlagStore.FindActiveStore();
             flags?.Clear(staySignal);
-            flags?.Clear("key_obtained");
-            flags?.Clear("has_door_key");
-            flags?.Clear("signal.urania.safe_opened");
 
-            // 6. Cho phép trigger kích hoạt lại khi người chơi nhặt chìa khóa ra cửa lần nữa
+            // 4. Cho phép trigger kích hoạt lại khi người chơi ra cửa lần nữa
             hasTriggered = false;
 
-            // 7. Hiển thị thông báo cốt truyện
-            StoryFeedback.Notify(null, "Bạn đã chọn ở lại cùng Urania. Chiếc chìa khóa đã được trả về lại vị trí cũ trong két sắt.");
+            // 5. Hiển thị thông báo cốt truyện
+            StoryFeedback.Notify(null, "Bạn đã chọn ở lại cùng Urania. Cô ấy tiếp tục đi lại trong căn phòng.");
         }
 
         /// <summary>
         /// Xử lý khi người chơi chọn "TIẾP TỤC":
         /// - Urania đứng yên tại chỗ.
+        /// - Khóa không cho tương tác với Urania lần nữa.
         /// - Cho phép người chơi dùng chìa khóa mở cửa thoát hiểm.
         /// </summary>
         public void HandleChoiceContinue()
         {
             AutoFindReferences();
 
-            Debug.Log("<color=green><b>[UraniaStopPointTrigger]</b> Người chơi đã chọn 'TIẾP TỤC'! Urania đứng yên tại chỗ. Cửa thoát hiểm đã có thể mở...</color>");
+            Debug.Log("<color=green><b>[UraniaStopPointTrigger]</b> Người chơi đã chọn 'TIẾP TỤC'! Urania đứng yên tại chỗ. Khóa vĩnh viễn tương tác với Urania...</color>");
 
             if (uraniaInteraction != null)
             {
                 uraniaInteraction.ClearOverrideConversation();
+                uraniaInteraction.DisableInteractionPermanently();
             }
 
             StoryFeedback.Notify(null, "Cánh cửa thoát hiểm đã có thể mở bằng chìa khóa...");
@@ -367,14 +365,14 @@ namespace TER.TDKHOA.Level29_Urania
             {
                 if (keyItem != null && inv.Has(keyItem)) return true;
                 if (!string.IsNullOrEmpty(keyItemId) && inv.HasId(keyItemId)) return true;
-                if (inv.HasId("ElavatorKey")) return true;
+                if (inv.HasId("ElavatorKey") || inv.HasId("Key_Door_IronSafe")) return true;
 
                 if (inv.Items != null)
                 {
                     foreach (var item in inv.Items)
                     {
                         if (item == null) continue;
-                        if (item.Id == "ElavatorKey" || (!string.IsNullOrEmpty(keyItemId) && item.Id == keyItemId))
+                        if (item.Id == "ElavatorKey" || item.Id == "Key_Door_IronSafe" || (!string.IsNullOrEmpty(keyItemId) && item.Id == keyItemId))
                             return true;
                         if (item.name.IndexOf("key", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                             item.DisplayName.IndexOf("chìa khóa", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -389,7 +387,7 @@ namespace TER.TDKHOA.Level29_Urania
                 foreach (var item in tdkhoaInv.Items)
                 {
                     if (item == null) continue;
-                    if (item.Id == "ElavatorKey" || (!string.IsNullOrEmpty(keyItemId) && item.Id == keyItemId))
+                    if (item.Id == "ElavatorKey" || item.Id == "Key_Door_IronSafe" || (!string.IsNullOrEmpty(keyItemId) && item.Id == keyItemId))
                         return true;
                     if (item.name.IndexOf("key", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                         item.DisplayName.IndexOf("chìa khóa", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -398,48 +396,6 @@ namespace TER.TDKHOA.Level29_Urania
             }
 
             return false;
-        }
-
-        private void RemoveKeyFromPlayer()
-        {
-            // Thu hồi từ TER.Items.Inventory tiêu chuẩn
-            var inv = FindFirstObjectByType<TER.Items.Inventory>();
-            if (inv != null)
-            {
-                if (keyItem != null && inv.Has(keyItem))
-                {
-                    inv.Remove(keyItem);
-                }
-
-                if (inv.Items != null)
-                {
-                    for (int i = inv.Items.Count - 1; i >= 0; i--)
-                    {
-                        var it = inv.Items[i];
-                        if (it == null) continue;
-                        if (it.Id == "ElavatorKey" || (!string.IsNullOrEmpty(keyItemId) && (it.Id == keyItemId || it.name.Equals(keyItemId, System.StringComparison.OrdinalIgnoreCase))) || it.name.IndexOf("key", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            inv.Remove(it);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // Thu hồi từ TER.TDKHOA.Items.Inventory (Toolbar)
-            var tdkhoaInv = FindFirstObjectByType<TER.TDKHOA.Items.Inventory>();
-            if (tdkhoaInv != null && tdkhoaInv.Items != null)
-            {
-                for (int i = 0; i < tdkhoaInv.Items.Count; i++)
-                {
-                    var it = tdkhoaInv.Items[i];
-                    if (it != null && (it.Id == "ElavatorKey" || (!string.IsNullOrEmpty(keyItemId) && (it.Id == keyItemId || it.name.Equals(keyItemId, System.StringComparison.OrdinalIgnoreCase))) || it.name.IndexOf("key", System.StringComparison.OrdinalIgnoreCase) >= 0))
-                    {
-                        tdkhoaInv.Remove(it);
-                        break;
-                    }
-                }
-            }
         }
 
         private void AutoFindReferences()
@@ -471,12 +427,6 @@ namespace TER.TDKHOA.Level29_Urania
             {
                 GameObject sp = GameObject.Find("Urania_StopPoint") ?? GameObject.Find("StopPoint") ?? GameObject.Find("Stop_Point");
                 if (sp != null) stopPoint = sp.transform;
-            }
-
-            if (safeKeyObject == null)
-            {
-                GameObject key = GameObject.Find("ElavatorKey") ?? GameObject.Find("Key_Door_IronSafe") ?? GameObject.Find("SafeKey");
-                if (key != null) safeKeyObject = key;
             }
 
             if (missionEventChannel == null)

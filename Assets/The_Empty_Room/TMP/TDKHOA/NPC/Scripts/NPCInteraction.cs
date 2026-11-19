@@ -56,6 +56,9 @@ namespace TER.TDKHOA.NPC
 
         */
 
+        [Header("Interaction State")]
+        [SerializeField] private bool canInteract = true;
+
         [Header("State Events")]
         [SerializeField] private UnityEvent onHappy = new UnityEvent();
         [SerializeField] private UnityEvent onSad = new UnityEvent();
@@ -63,6 +66,13 @@ namespace TER.TDKHOA.NPC
         [SerializeField]
         private UnityEvent onConversationEnded =
             new UnityEvent();
+
+        public UnityEvent OnConversationEnded => onConversationEnded;
+        public bool CanInteractFlag
+        {
+            get => canInteract && isActiveAndEnabled;
+            set => canInteract = value;
+        }
 
         private Transform player;
         private Camera conversationCamera;
@@ -91,13 +101,17 @@ namespace TER.TDKHOA.NPC
                 missionManager = FindFirstObjectByType<MissionManager>();
         }
 
-        public string Prompt => $"Nhấn E — Nói chuyện với {speakerName}";
+        public string Prompt => canInteract && isActiveAndEnabled
+            ? $"Nhấn E — Nói chuyện với {speakerName}"
+            : string.Empty;
 
         public bool CanInteract(InteractionContext context)
         {
+            if (!canInteract || !isActiveAndEnabled)
+                return false;
+
             NPCDialogueNode nodeToOpen = GetNodeForNextInteraction();
-            return isActiveAndEnabled &&
-                !interacting &&
+            return !interacting &&
                 // Dang bi enemy keo thi khong mo hoi thoai (mo se tat NPCMovement va vo tinh giai cuu NPC).
                 (movement == null || (!movement.IsBeingDragged && !movement.IsRecovering)) &&
                 nodeToOpen != null && nodeToOpen.IsConfigured &&
@@ -108,6 +122,24 @@ namespace TER.TDKHOA.NPC
                 dialogueUI.isActiveAndEnabled &&
                 dialogueUI.IsConfigured &&
                 !dialogueUI.IsOpen;
+        }
+
+        /// <summary>
+        /// Khóa vĩnh viễn không cho người chơi tương tác với NPC này nữa
+        /// </summary>
+        public void DisableInteractionPermanently()
+        {
+            canInteract = false;
+            enabled = false;
+
+            var colliders = GetComponentsInChildren<Collider>();
+            foreach (var col in colliders)
+            {
+                if (col.isTrigger)
+                {
+                    col.enabled = false;
+                }
+            }
         }
 
         public void Interact(InteractionContext context)

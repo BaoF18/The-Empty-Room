@@ -23,8 +23,11 @@ namespace TER.TDKHOA.Level29_Urania
         [SerializeField] private bool autoFindDoor = true;
 
         [Header("2. Tùy chỉnh hiệu ứng đóng")]
-        [Tooltip("Thời gian cửa đóng sập (giây). 0.2 ~ 0.3s cho cảm giác bị sập cửa mạnh.")]
-        [SerializeField] private float closeDuration = 0.25f;
+        [Tooltip("Thời gian chờ trước khi cửa bắt đầu đóng (giây). Giúp nhân vật bước qua hẳn khung cửa.")]
+        [SerializeField] private float delayBeforeClose = 0.2f;
+
+        [Tooltip("Thời gian cửa xoay đóng lại (giây). 0.6 ~ 0.8s cho chuyển động đóng mượt mà và dứt khoát.")]
+        [SerializeField] private float closeDuration = 0.7f;
 
         [Tooltip("Âm thanh sập cửa (tùy chọn).")]
         [SerializeField] private AudioClip slamSound;
@@ -45,6 +48,11 @@ namespace TER.TDKHOA.Level29_Urania
         }
 
         private void Awake()
+        {
+            FindDoorReferences();
+        }
+
+        private void FindDoorReferences()
         {
             if (autoFindDoor)
             {
@@ -75,24 +83,34 @@ namespace TER.TDKHOA.Level29_Urania
                 return;
 
             hasClosed = true;
+            StartCoroutine(CloseDoorSequence());
+        }
 
-            // 1. Nếu là UraniaDoor -> Đóng sập và khóa vĩnh viễn
+        private IEnumerator CloseDoorSequence()
+        {
+            if (delayBeforeClose > 0f)
+            {
+                yield return new WaitForSeconds(delayBeforeClose);
+            }
+
+            FindDoorReferences();
+
+            // 1. Nếu là UraniaDoor -> Đóng mượt mà và khóa vĩnh viễn
             if (uraniaDoor != null)
             {
                 uraniaDoor.LockPermanently(closeDuration);
-                Debug.Log("<color=red><b>[DoorPermanentCloseTrigger]</b> UraniaDoor đã đóng sập và khóa vĩnh viễn!</color>");
+                Debug.Log("<color=red><b>[DoorPermanentCloseTrigger]</b> UraniaDoor đã đóng và khóa vĩnh viễn!</color>");
             }
             // 2. Nếu là DoorInteractable chuẩn -> Đóng lại và vô hiệu hóa tương tác vĩnh viễn
             else if (standardDoor != null)
             {
                 standardDoor.AutoCloseAndLock();
-                // Tắt script tương tác hoặc chuyển layer để không hiện prompt tương tác nữa
                 standardDoor.enabled = false;
-                Debug.Log("<color=red><b>[DoorPermanentCloseTrigger]</b> StandardDoor đã đóng sập và khóa vĩnh viễn!</color>");
+                Debug.Log("<color=red><b>[DoorPermanentCloseTrigger]</b> StandardDoor đã đóng và khóa vĩnh viễn!</color>");
             }
             else
             {
-                Debug.LogWarning("[DoorPermanentCloseTrigger] Chưa gán tham chiếu Door nào để đóng!");
+                Debug.LogWarning("[DoorPermanentCloseTrigger] Chưa tìm thấy cửa nào để đóng! Hãy kéo cửa vào ô Urania Door trên Inspector.", this);
             }
 
             // 3. Phát âm thanh sập cửa nếu có
@@ -109,4 +127,3 @@ namespace TER.TDKHOA.Level29_Urania
         }
     }
 }
-
