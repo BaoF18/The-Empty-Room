@@ -98,6 +98,8 @@ namespace TER.TDKHOA.NPC
             NPCDialogueNode nodeToOpen = GetNodeForNextInteraction();
             return isActiveAndEnabled &&
                 !interacting &&
+                // Dang bi enemy keo thi khong mo hoi thoai (mo se tat NPCMovement va vo tinh giai cuu NPC).
+                (movement == null || (!movement.IsBeingDragged && !movement.IsRecovering)) &&
                 nodeToOpen != null && nodeToOpen.IsConfigured &&
                 !PlayerInteractionLock.IsBusy &&
                 context != null &&

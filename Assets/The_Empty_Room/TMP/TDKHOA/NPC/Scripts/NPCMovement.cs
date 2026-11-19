@@ -3,10 +3,12 @@ using UnityEngine.AI;
 using TER.Player.Input;
 using TER.TDKHOA.Items;
 using TER.Player.Core;
+using TER.EnemyAI;
+using TER.EnemyAI.Base;
 
 [DisallowMultipleComponent]
 [RequireComponent(typeof(NavMeshAgent))]
-public class NPCMovement : MonoBehaviour
+public class NPCMovement : MonoBehaviour, IDraggable
 {
     [Header("Animation")]
     [SerializeField] private Animator animator;
@@ -38,6 +40,33 @@ public class NPCMovement : MonoBehaviour
     private float nextFollowRepath;
     public bool IsTestingMovement { get; private set; }
 
+    [Header("Dragging")]
+    [Tooltip("Cho phep enemy tum va keo NPC nay.")]
+    [SerializeField] private bool canBeDragged;
+    [Tooltip("Ghi lai cho NPC dung luc duoc bat. Abductor hay quay lai day. Diem khong di theo NPC.")]
+    [SerializeField] private bool registerHomeAsInterest = true;
+    [Tooltip("Empty con cua xuong co chan trai. Tay trai enemy nam vao day.")]
+    [SerializeField] private Transform leftGrip;
+    [Tooltip("Empty con cua xuong co chan phai. Tay phai enemy nam vao day.")]
+    [SerializeField] private Transform rightGrip;
+    [Tooltip("Neu clip Get Up khong goi GetUpFinished, NPC tu mo khoa sau khoang nay.")]
+    [SerializeField, Min(0.5f)] private float getUpTimeout = 4f;
+    private const float DragTurnSpeed = 8f;
+    private Transform abductor;
+    private AbductorInterestPoint homeInterest;
+    private bool beingDragged;
+    private bool recovering;
+    private float recoverTimer;
+    private static readonly int IsDraggedId = Animator.StringToHash("IsDragged");
+    private static readonly int GetUpId = Animator.StringToHash("GetUp");
+
+    public Transform Transform => transform;
+    public bool IsBeingDragged => beingDragged;
+    public bool IsRecovering => recovering;
+    public Transform LeftGrip => leftGrip;
+    public Transform RightGrip => rightGrip;
+    public bool CanBeDragged => canBeDragged && isActiveAndEnabled && !beingDragged && !recovering && CanNavigate;
+
     private NavMeshAgent agent;
     private bool hasMoveRequest;
     private bool stoppingAnimation;
@@ -61,13 +90,50 @@ public class NPCMovement : MonoBehaviour
 
         // Agent di chuyen; animation khong tu day model.
         if (animator != null)
+        {
             animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            if (animator.gameObject != gameObject && animator.GetComponent<NPCDragAnimationRelay>() == null)
+                animator.gameObject.AddComponent<NPCDragAnimationRelay>();
+        }
         else
             Debug.LogWarning($"{name}: Chua gan Animator.", this);
     }
 
+    private void OnEnable()
+    {
+        DraggableRegistry.Register(this);
+        RegisterHomeInterest();
+    }
+
+    private void RegisterHomeInterest()
+    {
+        if (!registerHomeAsInterest || homeInterest != null)
+            return;
+
+        var marker = new GameObject(name + " Home Interest");
+        marker.transform.position = transform.position;
+        homeInterest = marker.AddComponent<AbductorInterestPoint>();
+    }
+
     private void Update()
     {
+        if (beingDragged)
+        {
+            // Enemy bien mat ma chua kip tha thi tu tha; dang bi keo thi bo qua moi lenh di chuyen.
+            if (abductor == null)
+                EndDrag();
+            return;
+        }
+
+        if (recovering)
+        {
+            recoverTimer += Time.deltaTime;
+            if (recoverTimer >= getUpTimeout)
+                GetUpFinished();
+            return;
+        }
+
         UpdateCubeCommands();
         float speed = CanNavigate ? agent.velocity.magnitude : 0f;
 
@@ -349,9 +415,131 @@ public class NPCMovement : MonoBehaviour
             animator.CrossFadeInFixedTime(IdleId, transitionDuration, 0);
     }
 
+    public bool BeginDrag(Transform newAbductor)
+    {
+        if (newAbductor == null || !CanBeDragged)
+            return false;
+
+        StopMoving();
+        beingDragged = true;
+        recovering = false;
+        abductor = newAbductor;
+        // Tat agent de no khong ne tranh va giang vi tri voi enemy.
+        agent.enabled = false;
+        SetDragPose(true);
+        return true;
+    }
+
+    public void DragTo(Vector3 worldPosition)
+    {
+        if (!beingDragged)
+            return;
+
+        transform.position = worldPosition;
+        if (abductor == null)
+            return;
+
+        // Quay mat ve phia ke dang keo.
+        Vector3 toAbductor = abductor.position - worldPosition;
+        toAbductor.y = 0f;
+        if (toAbductor.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.Slerp(transform.rotation,
+                Quaternion.LookRotation(toAbductor), DragTurnSpeed * Time.deltaTime);
+    }
+
+    public void EndDrag()
+    {
+        if (!beingDragged)
+            return;
+
+        beingDragged = false;
+        abductor = null;
+        SnapToNavMesh();
+        SetDragPose(false);
+        if (HasAnimator)
+            animator.SetFloat(SpeedId, 0f);
+
+        // Giu agent tat cho den GetUpFinished, ke ca khi clip Get Up chua duoc gan.
+        recovering = true;
+        recoverTimer = 0f;
+        if (!TriggerGetUp())
+            GetUpFinished();
+    }
+
+    /// <summary>Animation Event o cuoi clip Get Up. An toan khi goi them lan nua.</summary>
+    public void GetUpFinished()
+    {
+        if (!recovering)
+            return;
+
+        recovering = false;
+        if (agent != null && !agent.enabled)
+            agent.enabled = true;
+        SnapToNavMesh();
+        // Dung yen tai cho tha, khong noi lai lenh follow cu.
+        StopMoving();
+    }
+
+    private void SnapToNavMesh()
+    {
+        if (agent == null)
+            return;
+
+        var filter = new NavMeshQueryFilter
+        {
+            agentTypeID = agent.agentTypeID,
+            areaMask = agent.areaMask
+        };
+        if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 2f, filter))
+            transform.position = hit.position;
+    }
+
+    private void SetDragPose(bool dragged)
+    {
+        if (!HasAnimator || !HasParameter(IsDraggedId))
+            return;
+        animator.SetBool(IsDraggedId, dragged);
+    }
+
+    private bool TriggerGetUp()
+    {
+        if (!HasAnimator || !HasParameter(GetUpId))
+            return false;
+        animator.SetTrigger(GetUpId);
+        return true;
+    }
+
+    private bool HasParameter(int parameterHash)
+    {
+        AnimatorControllerParameter[] parameters = animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].nameHash == parameterHash)
+                return true;
+        }
+        return false;
+    }
+
     private void OnDisable()
     {
+        DraggableRegistry.Unregister(this);
+        if (beingDragged)
+        {
+            beingDragged = false;
+            abductor = null;
+            SetDragPose(false);
+        }
+        if (recovering)
+            GetUpFinished();
+        else if (agent != null && !agent.enabled)
+            agent.enabled = true;
         StopMoving();
+    }
+
+    private void OnDestroy()
+    {
+        if (homeInterest != null)
+            Destroy(homeInterest.gameObject);
     }
 
     [ContextMenu("Test Move To Destination")]
