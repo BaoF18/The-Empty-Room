@@ -23,6 +23,7 @@ namespace TER.TDKHOA.NPC
         [SerializeField] private MissionManager missionManager;
         [SerializeField] private List<NPCConversationDefinition> conversations =
             new List<NPCConversationDefinition>();
+        [SerializeField] private NPCConversationDefinition overrideConversation;
         private NPCDialogueNode currentNode;
         private NPCConversationDefinition activeConversation;
         private readonly HashSet<string> completedConversationIds = new HashSet<string>();
@@ -80,6 +81,14 @@ namespace TER.TDKHOA.NPC
                 movement = GetComponent<NPCMovement>();
             if (stateAnimation == null)
                 stateAnimation = GetComponentInChildren<NPCStateAnimation>();
+            if (missionManager == null)
+                missionManager = FindFirstObjectByType<MissionManager>();
+        }
+
+        private void Start()
+        {
+            if (missionManager == null)
+                missionManager = FindFirstObjectByType<MissionManager>();
         }
 
         public string Prompt => $"Nhấn E — Nói chuyện với {speakerName}";
@@ -335,7 +344,13 @@ namespace TER.TDKHOA.NPC
 
             RaisePendingTriggerSignals(conversationToFinish);
             if (wasDialogueOpened)
+            {
                 RaiseCompletionSignal(conversationToFinish);
+                if (conversationToFinish != null && conversationToFinish.UseCompletionSignal)
+                {
+                    MarkConversationCompleted(conversationToFinish);
+                }
+            }
             onConversationEnded.Invoke();
             activeConversation = null;
 
@@ -360,8 +375,29 @@ namespace TER.TDKHOA.NPC
                 : conversation.OpeningNode;
         }
 
+        public IReadOnlyList<NPCConversationDefinition> Conversations => conversations;
+
+        public NPCConversationDefinition OverrideConversation
+        {
+            get => overrideConversation;
+            set => overrideConversation = value;
+        }
+
+        public void SetOverrideConversation(NPCConversationDefinition conversation)
+        {
+            overrideConversation = conversation;
+        }
+
+        public void ClearOverrideConversation()
+        {
+            overrideConversation = null;
+        }
+
         private NPCConversationDefinition GetConversationForNextInteraction()
         {
+            if (overrideConversation != null)
+                return overrideConversation;
+
             if (conversations == null || conversations.Count == 0)
                 return null;
 
@@ -414,6 +450,9 @@ namespace TER.TDKHOA.NPC
         private bool IsMissionCompleted(
             NPCConversationDefinition conversation)
         {
+            if (missionManager == null)
+                missionManager = FindFirstObjectByType<MissionManager>();
+
             MissionProgress progress = missionManager != null
                 ? missionManager.GetProgress(conversation.MissionId)
                 : null;
