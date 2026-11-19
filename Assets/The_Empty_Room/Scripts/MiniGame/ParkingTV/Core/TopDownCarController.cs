@@ -87,6 +87,31 @@ namespace TER.MiniGame.ParkingTV.Core
             }
 
             SetupAudio();
+            AutoDiscoverObstacles();
+        }
+
+        private void Start()
+        {
+            AutoDiscoverObstacles();
+        }
+
+        /// <summary>
+        /// Tự động tìm và đăng ký các chướng ngại vật trong khu vực chơi nếu người dùng chưa kịp kéo thủ công
+        /// </summary>
+        public void AutoDiscoverObstacles()
+        {
+            Transform searchRoot = playAreaRect != null ? playAreaRect.transform : transform.parent;
+            if (searchRoot != null)
+            {
+                var found = searchRoot.GetComponentsInChildren<ParkingObstacle>(true);
+                foreach (var obs in found)
+                {
+                    if (obs != null && obs.Rect != null && !obstacleList.Contains(obs.Rect))
+                    {
+                        obstacleList.Add(obs.Rect);
+                    }
+                }
+            }
         }
 
         private void SetupAudio()
@@ -208,30 +233,81 @@ namespace TER.MiniGame.ParkingTV.Core
         }
 
         /// <summary>
-        /// Kiểm tra va chạm với các cọc tiêu / rào chắn
+        /// Kiểm tra va chạm với các cọc tiêu / rào chắn bằng toạ độ màn hình (World/Screen Space)
+        /// Hỗ trợ cả cọc tiêu tròn (Circle) lẫn rào chắn chữ nhật dài (Box AABB)
         /// </summary>
         private void CheckObstacleCollisions()
         {
             if (collisionCooldown > 0f) return;
 
-            Vector2 carPos = carRect.anchoredPosition;
-            float carRadius = Mathf.Min(carRect.rect.width, carRect.rect.height) * 0.45f;
+            Vector3 carWorldPos = carRect.position;
+            float carW = carRect.rect.width * carRect.lossyScale.x * 0.85f;
+            float carH = carRect.rect.height * carRect.lossyScale.y * 0.85f;
+            float carRadius = Mathf.Min(carW, carH) * 0.5f;
 
             for (int i = 0; i < obstacleList.Count; i++)
             {
                 RectTransform obs = obstacleList[i];
                 if (obs == null || !obs.gameObject.activeInHierarchy) continue;
 
-                Vector2 obsPos = obs.anchoredPosition;
-                // Tính khoảng cách bounding box / sphere
-                float obsRadius = Mathf.Min(obs.rect.width, obs.rect.height) * 0.42f;
-                float minDist = carRadius + obsRadius;
+                Vector3 obsWorldPos = obs.position;
+                float obsW = obs.rect.width * obs.lossyScale.x;
+                float obsH = obs.rect.height * obs.lossyScale.y;
 
-                float dist = Vector2.Distance(carPos, obsPos);
-                if (dist < minDist)
+                // Kiểm tra xem obstacle có gắn ParkingObstacle không
+                ParkingObstacle pObs = obs.GetComponent<ParkingObstacle>();
+                bool isBox = false;
+                float hitboxScale = 0.9f;
+
+                if (pObs != null)
                 {
-                    // Xảy ra va chạm cọc tiêu!
-                    TriggerBounce(obsPos);
+                    isBox = pObs.Shape == ObstacleShape.Box;
+                    hitboxScale = pObs.HitboxScale;
+                }
+                else
+                {
+                    // Tự động nhận diện nếu chiều dài gấp 1.5 lần chiều rộng thì coi là hàng rào (Box)
+                    isBox = (obsW > obsH * 1.5f) || (obsH > obsW * 1.5f);
+                }
+
+                obsW *= hitboxScale;
+                obsH *= hitboxScale;
+
+                bool collided = false;
+
+                if (isBox)
+                {
+                    // 1. Va chạm hình chữ nhật (Box AABB) dành cho hàng rào dài
+                    float halfObsW = obsW * 0.5f;
+                    float halfObsH = obsH * 0.5f;
+
+                    // Tìm điểm gần nhất trên hình chữ nhật tới tâm xe
+                    float closestX = Mathf.Clamp(carWorldPos.x, obsWorldPos.x - halfObsW, obsWorldPos.x + halfObsW);
+                    float closestY = Mathf.Clamp(carWorldPos.y, obsWorldPos.y - halfObsH, obsWorldPos.y + halfObsH);
+
+                    float distSq = (carWorldPos.x - closestX) * (carWorldPos.x - closestX) +
+                                   (carWorldPos.y - closestY) * (carWorldPos.y - closestY);
+
+                    if (distSq <= (carRadius * carRadius))
+                    {
+                        collided = true;
+                    }
+                }
+                else
+                {
+                    // 2. Va chạm hình tròn (Circle) dành cho cọc tiêu tròn
+                    float obsRadius = Mathf.Min(obsW, obsH) * 0.5f;
+                    float dist = Vector2.Distance(new Vector2(carWorldPos.x, carWorldPos.y), new Vector2(obsWorldPos.x, obsWorldPos.y));
+
+                    if (dist <= (carRadius + obsRadius))
+                    {
+                        collided = true;
+                    }
+                }
+
+                if (collided)
+                {
+                    TriggerBounce(obs);
                     break;
                 }
             }
@@ -240,15 +316,16 @@ namespace TER.MiniGame.ParkingTV.Core
         /// <summary>
         /// Nảy lùi lại, bóp còi bíp bíp và rung màn hình
         /// </summary>
-        private void TriggerBounce(Vector2 obstaclePos)
+        private void TriggerBounce(RectTransform obstacle)
         {
-            collisionCooldown = 0.25f;
+            collisionCooldown = 0.22f;
 
             // Đẩy xe giật lùi ngược hướng chướng ngại vật
-            Vector2 pushDir = (carRect.anchoredPosition - obstaclePos).normalized;
-            if (pushDir == Vector2.zero) pushDir = -carRect.up;
+            Vector3 pushDirWorld = (carRect.position - obstacle.position).normalized;
+            if (pushDirWorld == Vector3.zero) pushDirWorld = -carRect.up;
 
-            carRect.anchoredPosition += pushDir * 18f;
+            Vector2 localPush = carRect.parent != null ? (Vector2)carRect.parent.InverseTransformDirection(pushDirWorld) : (Vector2)pushDirWorld;
+            carRect.anchoredPosition += localPush.normalized * 22f;
             currentSpeed = -currentSpeed * bounceFactor;
 
             // Phát còi xe "Bíp bíp!"
@@ -356,6 +433,44 @@ namespace TER.MiniGame.ParkingTV.Core
                 obstacleList.Add(obstacle);
             }
         }
+
+#if UNITY_EDITOR
+        private void OnDrawGizmosSelected()
+        {
+            if (carRect == null) carRect = GetComponent<RectTransform>();
+            if (carRect == null) return;
+
+            // Vẽ vòng tròn va chạm xe (màu xanh lá)
+            Gizmos.color = Color.green;
+            Vector3 carPos = carRect.position;
+            float carRadius = Mathf.Min(carRect.rect.width * carRect.lossyScale.x, carRect.rect.height * carRect.lossyScale.y) * 0.42f;
+            Gizmos.DrawWireSphere(carPos, carRadius);
+
+            // Vẽ vùng va chạm của tất cả các chướng ngại vật (màu đỏ)
+            Gizmos.color = Color.red;
+            for (int i = 0; i < obstacleList.Count; i++)
+            {
+                RectTransform obs = obstacleList[i];
+                if (obs == null) continue;
+
+                Vector3 obsPos = obs.position;
+                float obsW = obs.rect.width * obs.lossyScale.x * 0.9f;
+                float obsH = obs.rect.height * obs.lossyScale.y * 0.9f;
+
+                ParkingObstacle pObs = obs.GetComponent<ParkingObstacle>();
+                bool isBox = (pObs != null && pObs.Shape == ObstacleShape.Box) || (obsW > obsH * 1.5f) || (obsH > obsW * 1.5f);
+
+                if (isBox)
+                {
+                    Gizmos.DrawWireCube(obsPos, new Vector3(obsW, obsH, 1f));
+                }
+                else
+                {
+                    Gizmos.DrawWireSphere(obsPos, Mathf.Min(obsW, obsH) * 0.5f);
+                }
+            }
+        }
+#endif
     }
 }
 

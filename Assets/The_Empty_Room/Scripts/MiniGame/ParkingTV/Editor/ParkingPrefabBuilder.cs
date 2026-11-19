@@ -93,12 +93,16 @@ namespace TER.MiniGame.ParkingTV.Editor
             GameObject cone1 = CreateProp("Cone_Obstacle_1", shakeContainer.transform, coneSprite, new Vector2(-110, 60), new Vector2(55, 55));
             GameObject cone2 = CreateProp("Cone_Obstacle_2", shakeContainer.transform, coneSprite, new Vector2(70, -70), new Vector2(55, 55));
             GameObject cone3 = CreateProp("Cone_Obstacle_3", shakeContainer.transform, coneSprite, new Vector2(130, 70), new Vector2(55, 55));
+            cone1.AddComponent<ParkingObstacle>().SetShape(ObstacleShape.Circle);
+            cone2.AddComponent<ParkingObstacle>().SetShape(ObstacleShape.Circle);
+            cone3.AddComponent<ParkingObstacle>().SetShape(ObstacleShape.Circle);
             obstacles.Add(cone1.GetComponent<RectTransform>());
             obstacles.Add(cone2.GetComponent<RectTransform>());
             obstacles.Add(cone3.GetComponent<RectTransform>());
 
             // Rào chắn Barrier
             GameObject barrier = CreateProp("Barrier_Obstacle", shakeContainer.transform, barrierSprite, new Vector2(-40, -180), new Vector2(180, 45));
+            barrier.AddComponent<ParkingObstacle>().SetShape(ObstacleShape.Box);
             obstacles.Add(barrier.GetComponent<RectTransform>());
 
             // Ô Đỗ Xe (Parking Slot)
