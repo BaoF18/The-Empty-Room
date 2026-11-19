@@ -13,7 +13,8 @@ namespace TER.EnemyAI
     /// </summary>
     public class AbductorEnemy : EnemyBase
     {
-        private enum Phase { Hunt, Approach, Investigate, Drag, Relocate }
+        private enum Phase { Hunt, Approach, Attack, Investigate, Drag, Relocate }
+        private enum RouteStep { ToFirst, Roam, ToLast }
 
         private const float RepathInterval = 0.2f;
         private const float PickRetryInterval = 0.5f;
@@ -22,6 +23,7 @@ namespace TER.EnemyAI
         private const float LeashBlockedLimit = 0.5f;
         private const float StalledLimit = 1f;
         private const int RandomPointAttempts = 8;
+        private const int InterestPathChecks = 6;
         private static readonly float[] DragAngles = { 0f, 30f, -30f, 60f, -60f, 90f, -90f };
 
         [Header("Detection")]
@@ -60,11 +62,29 @@ namespace TER.EnemyAI
 
         [Header("Patrol & Relocate")]
         [Min(0.1f)] public float patrolSpeed = 1.5f;
-        [Tooltip("Optional patrol route. If empty, random NavMesh points within Patrol Radius are used.")]
+        [Tooltip("While roaming between the First and Last points, chance to walk to a Normal interest point. The rest of the time the destination is a random NavMesh point.")]
+        [Range(0f, 1f)] public float interestBias = 0.7f;
+        [Tooltip("Normal or random stops after reaching First before the enemy heads to a Last point. Zero goes straight from First to Last.")]
+        [Min(0)] public int roamStopsBeforeLast = 2;
+        [Tooltip("Optional extra points on this enemy. Scene AbductorInterestPoint objects are found automatically.")]
         public Transform[] waypoints;
         [Min(1f)] public float patrolRadius = 15f;
         [Tooltip("After releasing a victim, move at least this far away before hunting again.")]
         [Min(0f)] public float minRelocateDistance = 10f;
+
+        [Header("Animation")]
+        [Tooltip("Humanoid Animator. If empty, the first Animator on this object or a child is used.")]
+        public Animator animator;
+        [Tooltip("Playback speed of the in-place Walk state. The Animator multiplies the clip by WalkSpeedMultiplier.")]
+        [Min(0.1f)] public float walkPlaybackSpeed = 1f;
+        [Tooltip("Playback speed of the in-place Backwalk state. The Animator multiplies the clip by BackwalkSpeedMultiplier.")]
+        [Min(0.1f)] public float backwalkPlaybackSpeed = 1f;
+        [Tooltip("How fast the enemy turns to face the victim while dragging.")]
+        [Min(0f)] public float dragFaceTurnSpeed = 8f;
+        [Tooltip("If GrabImpact or AttackFinished never arrives, the jump attack ends after this many seconds.")]
+        [Min(0.5f)] public float attackTimeout = 3f;
+        [Tooltip("Seconds for the hands to blend onto and off the victim's grip points.")]
+        [Min(0f)] public float ikBlendDuration = 0.2f;
 
         [Header("Audio")]
         [Tooltip("3D AudioSource. If empty, one on this GameObject is used.")]
@@ -100,8 +120,27 @@ namespace TER.EnemyAI
         private float healthAtGrab;
         private float leashBlockedTime;
 
-        private int waypointIndex = -1;
         private float footstepTravel;
+        private readonly List<InterestCandidate> interestScratch = new List<InterestCandidate>();
+        private RouteStep routeStep = RouteStep.ToFirst;
+        private AbductorInterestPoint.Role committedRole = AbductorInterestPoint.Role.Normal;
+        private bool hasCommittedRole;
+        private bool awaitingArrival;
+        private int roamStops;
+        private bool attackConnected;
+        private bool savedUpdateRotation = true;
+        private AbductorHandIK handIK;
+
+        private static readonly int SpeedId = Animator.StringToHash("Speed");
+        private static readonly int AttackId = Animator.StringToHash("Attack");
+        private static readonly int DragId = Animator.StringToHash("Drag");
+        private static readonly int WalkSpeedId = Animator.StringToHash("WalkSpeedMultiplier");
+        private static readonly int BackwalkSpeedId = Animator.StringToHash("BackwalkSpeedMultiplier");
+        private bool hasSpeedParam;
+        private bool hasAttackParam;
+        private bool hasDragParam;
+        private bool hasWalkSpeedParam;
+        private bool hasBackwalkSpeedParam;
 
         private NavMeshPath navPath;
         private NavMeshQueryFilter navFilter;
@@ -123,6 +162,16 @@ namespace TER.EnemyAI
             renderers = GetComponentsInChildren<Renderer>(true);
             canvases = GetComponentsInChildren<Canvas>(true);
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
+            if (animator == null) animator = GetComponentInChildren<Animator>();
+            savedUpdateRotation = agent.updateRotation;
+            if (animator != null)
+            {
+                handIK = animator.GetComponent<AbductorHandIK>();
+                if (handIK == null)
+                    handIK = animator.gameObject.AddComponent<AbductorHandIK>();
+                handIK.BlendDuration = ikBlendDuration;
+                CacheAnimatorParameters();
+            }
 
             if (obstacleMask.value == 0)
                 Debug.LogWarning($"[AbductorEnemy] {name}: Obstacle Mask is empty, so it can see through walls.", this);
@@ -178,12 +227,14 @@ namespace TER.EnemyAI
             {
                 case Phase.Hunt: TickHunt(); break;
                 case Phase.Approach: TickApproach(); break;
+                case Phase.Attack: TickAttack(); break;
                 case Phase.Investigate: TickInvestigate(); break;
                 case Phase.Drag: TickDrag(); break;
                 case Phase.Relocate: TickRelocate(); break;
             }
 
             UpdateFootsteps();
+            UpdateLocomotion();
         }
 
         private void SetPhase(Phase newPhase)
@@ -201,6 +252,7 @@ namespace TER.EnemyAI
             switch (p)
             {
                 case Phase.Approach: return moveSpeed;
+                case Phase.Attack: return moveSpeed;
                 case Phase.Drag: return dragSpeed;
                 default: return patrolSpeed;
             }
@@ -211,6 +263,7 @@ namespace TER.EnemyAI
             switch (p)
             {
                 case Phase.Approach: return EnemyState.Chasing;
+                case Phase.Attack: return EnemyState.Attacking;
                 case Phase.Investigate: return EnemyState.Searching;
                 case Phase.Drag: return EnemyState.Attacking;
                 default: return EnemyState.Patrol;
@@ -226,6 +279,10 @@ namespace TER.EnemyAI
             target = null;
             SetPhase(Phase.Hunt);
             ClearPath();
+            if (agent.isOnNavMesh) agent.isStopped = false;
+            // Leaving a route early does not count as arriving at its point.
+            awaitingArrival = false;
+            hasCommittedRole = false;
             nextPickTime = 0f;
         }
 
@@ -240,6 +297,7 @@ namespace TER.EnemyAI
             // Keep walking so the view cone sweeps the map instead of staring at one spot.
             if (!HasArrived() || Time.time < nextPickTime) return;
 
+            NoteArrival();
             nextPickTime = Time.time + PickRetryInterval;
             if (TryPickPatrolPoint(out Vector3 point))
                 agent.SetDestination(point);
@@ -247,18 +305,17 @@ namespace TER.EnemyAI
 
         private bool TryPickPatrolPoint(out Vector3 point)
         {
-            if (waypoints != null)
-            {
-                for (int i = 0; i < waypoints.Length; i++)
-                {
-                    waypointIndex = (waypointIndex + 1) % waypoints.Length;
-                    Transform waypoint = waypoints[waypointIndex];
-                    if (waypoint != null && TryReachable(waypoint.position, out point))
-                        return true;
-                }
-            }
+            if (routeStep == RouteStep.ToFirst && TryPickInterestPoint(AbductorInterestPoint.Role.First, 0f, out point))
+                return CommitRoute(AbductorInterestPoint.Role.First);
+            if (routeStep == RouteStep.ToLast && TryPickInterestPoint(AbductorInterestPoint.Role.Last, 0f, out point))
+                return CommitRoute(AbductorInterestPoint.Role.Last);
+            if (routeStep == RouteStep.Roam && Random.value < interestBias &&
+                TryPickInterestPoint(AbductorInterestPoint.Role.Normal, 0f, out point))
+                return CommitRoute(AbductorInterestPoint.Role.Normal);
 
-            return TryRandomReachablePoint(transform.position, patrolRadius * 0.3f, patrolRadius, out point);
+            if (!TryRandomReachablePoint(transform.position, patrolRadius * 0.3f, patrolRadius, out point))
+                return false;
+            return CommitRoute(AbductorInterestPoint.Role.Normal, false);
         }
 
         #endregion
@@ -386,7 +443,7 @@ namespace TER.EnemyAI
 
             if (Vector3.Distance(transform.position, lastKnownPosition) <= grabRange)
             {
-                if (!TryGrab()) EnterHunt();
+                BeginAttack();
                 return;
             }
 
@@ -428,6 +485,85 @@ namespace TER.EnemyAI
 
         #endregion
 
+        #region Jump attack
+
+        private void BeginAttack()
+        {
+            attackConnected = false;
+            SetPhase(Phase.Attack);
+            if (agent.isOnNavMesh) agent.isStopped = true;
+            SetVisible(true);
+            SetDragFlag(false);
+            if (IsAlive(target))
+                FaceFlat(target.Transform.position, 0f);
+
+            if (animator != null && hasAttackParam)
+                animator.SetTrigger(AttackId);
+            else
+            {
+                if (animator != null)
+                    Debug.LogWarning($"[AbductorEnemy] {name}: Animator is missing the Attack trigger, so the grab skips Jump Attack.", this);
+                GrabImpact();
+            }
+        }
+
+        private void TickAttack()
+        {
+            if (IsAlive(target))
+                FaceFlat(target.Transform.position, dragFaceTurnSpeed);
+
+            if (phaseTime >= attackTimeout)
+                AttackFinished();
+        }
+
+        /// <summary>Animation Event on the frame the hands reach the victim. A miss waits for AttackFinished.</summary>
+        public void GrabImpact()
+        {
+            if (phase != Phase.Attack || attackConnected) return;
+            if (!CanConnectGrab()) return;
+
+            attackConnected = true;
+            if (!TryGrab())
+                attackConnected = false;
+        }
+
+        /// <summary>
+        /// Animation Event at the end of Jump Attack. Ignored after a successful grab, because that
+        /// transitions into Backwalk before this event can fire.
+        /// </summary>
+        public void AttackFinished()
+        {
+            if (phase != Phase.Attack) return;
+            ResumeApproach();
+        }
+
+        private bool CanConnectGrab()
+        {
+            if (!IsAlive(target) || !target.CanBeDragged) return false;
+            if (Vector3.Distance(transform.position, target.Transform.position) > grabRange) return false;
+            return HasLineOfSight(target);
+        }
+
+        private void ResumeApproach()
+        {
+            if (agent.isOnNavMesh) agent.isStopped = false;
+            SetVisible(false);
+            if (!IsAlive(target) || !target.CanBeDragged)
+            {
+                EnterHunt();
+                return;
+            }
+
+            lastKnownPosition = target.Transform.position;
+            chasingLastKnown = false;
+            loseSightTimer = 0f;
+            stalledTime = 0f;
+            nextRepathTime = 0f;
+            SetPhase(Phase.Approach);
+        }
+
+        #endregion
+
         #region Drag
 
         private bool TryGrab()
@@ -451,9 +587,19 @@ namespace TER.EnemyAI
             lastDragPosition = transform.position;
 
             SetPhase(Phase.Drag);
+            agent.updateRotation = false;
+            if (agent.isOnNavMesh) agent.isStopped = false;
             agent.SetDestination(dragDestination);
             SetVisible(true);
+            SetDragFlag(true);
             SetDragLoop(true);
+            if (handIK != null)
+            {
+                handIK.BlendDuration = ikBlendDuration;
+                handIK.Grab(victim.LeftGrip, victim.RightGrip);
+                if (victim.LeftGrip == null || victim.RightGrip == null)
+                    Debug.LogWarning($"[AbductorEnemy] {name}: {victim.Transform.name} is missing a grip point, so the hands will not lock on.", this);
+            }
             return true;
         }
 
@@ -509,6 +655,7 @@ namespace TER.EnemyAI
             lastDragPosition = position;
 
             PullVictim(position);
+            FaceFlat(victim.Transform.position, dragFaceTurnSpeed);
 
             // Twice the expected time means the enemy is stuck; let go instead of holding the victim forever.
             float expectedTime = dragDistance / Mathf.Max(dragSpeed, 0.1f);
@@ -561,6 +708,9 @@ namespace TER.EnemyAI
             }
 
             victim = null;
+            SetDragFlag(false);
+            if (handIK != null) handIK.Release();
+            agent.updateRotation = savedUpdateRotation;
             SetDragLoop(false);
             SetVisible(false);
         }
@@ -590,31 +740,144 @@ namespace TER.EnemyAI
         {
             // No scanning here: it really leaves before hunting again.
             // With no reachable point there is no path, so this falls straight through to Hunt.
-            if (HasArrived())
-                EnterHunt();
+            if (!HasArrived()) return;
+
+            NoteArrival();
+            EnterHunt();
         }
 
         private bool TryPickRelocatePoint(out Vector3 point)
         {
-            if (waypoints != null && waypoints.Length > 0)
+            if (routeStep == RouteStep.ToFirst &&
+                TryPickInterestPoint(AbductorInterestPoint.Role.First, minRelocateDistance, out point))
+                return CommitRoute(AbductorInterestPoint.Role.First);
+            if (routeStep == RouteStep.ToLast &&
+                TryPickInterestPoint(AbductorInterestPoint.Role.Last, minRelocateDistance, out point))
+                return CommitRoute(AbductorInterestPoint.Role.Last);
+            if (routeStep == RouteStep.Roam && Random.value < interestBias &&
+                TryPickInterestPoint(AbductorInterestPoint.Role.Normal, minRelocateDistance, out point))
+                return CommitRoute(AbductorInterestPoint.Role.Normal);
+
+            float maxDistance = Mathf.Max(minRelocateDistance * 2f, patrolRadius);
+            if (!TryRandomReachablePoint(transform.position, minRelocateDistance, maxDistance, out point))
+                return false;
+            return CommitRoute(AbductorInterestPoint.Role.Normal, false);
+        }
+
+        private bool CommitRoute(AbductorInterestPoint.Role role, bool countsAsInterest = true)
+        {
+            committedRole = role;
+            hasCommittedRole = countsAsInterest;
+            awaitingArrival = true;
+            return true;
+        }
+
+        private void NoteArrival()
+        {
+            if (!awaitingArrival) return;
+
+            awaitingArrival = false;
+            bool arrivedAtFirst = hasCommittedRole && committedRole == AbductorInterestPoint.Role.First;
+            bool arrivedAtLast = hasCommittedRole && committedRole == AbductorInterestPoint.Role.Last;
+            hasCommittedRole = false;
+
+            if (arrivedAtFirst)
             {
-                int start = Random.Range(0, waypoints.Length);
+                roamStops = 0;
+                routeStep = roamStopsBeforeLast <= 0 ? RouteStep.ToLast : RouteStep.Roam;
+                return;
+            }
+
+            if (arrivedAtLast)
+            {
+                roamStops = 0;
+                routeStep = RouteStep.ToFirst;
+                return;
+            }
+
+            // Random stops count too, so the circuit still reaches Last.
+            // A random fallback while still seeking First or Last does not.
+            if (routeStep != RouteStep.Roam) return;
+
+            roamStops++;
+            if (roamStops >= roamStopsBeforeLast)
+                routeStep = RouteStep.ToLast;
+        }
+
+        /// <summary>
+        /// Picks a reachable scene interest point, biased toward the nearer ones.
+        /// Manual waypoints on this enemy are included in the same draw.
+        /// </summary>
+        private bool TryPickInterestPoint(AbductorInterestPoint.Role role, float minDistance, out Vector3 point)
+        {
+            point = default;
+            interestScratch.Clear();
+            Vector3 origin = transform.position;
+
+            IReadOnlyList<AbductorInterestPoint> interests = AbductorInterestPoint.All;
+            for (int i = 0; i < interests.Count; i++)
+            {
+                AbductorInterestPoint interest = interests[i];
+                if (interest == null || interest.InterestRole != role) continue;
+                ConsiderInterest(origin, interest.Position, minDistance);
+            }
+
+            // Manual waypoints have no role, so they only join the middle of the circuit.
+            if (role == AbductorInterestPoint.Role.Normal && waypoints != null)
+            {
                 for (int i = 0; i < waypoints.Length; i++)
                 {
-                    int index = (start + i) % waypoints.Length;
-                    Transform waypoint = waypoints[index];
-                    if (waypoint == null) continue;
-                    if (FlatDistance(waypoint.position, transform.position) < minRelocateDistance) continue;
-                    if (!TryReachable(waypoint.position, out point)) continue;
-
-                    // Patrol carries on from here.
-                    waypointIndex = index;
-                    return true;
+                    if (waypoints[i] != null)
+                        ConsiderInterest(origin, waypoints[i].position, minDistance);
                 }
             }
 
-            float maxDistance = Mathf.Max(minRelocateDistance * 2f, patrolRadius);
-            return TryRandomReachablePoint(transform.position, minRelocateDistance, maxDistance, out point);
+            if (interestScratch.Count == 0) return false;
+
+            interestScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+
+            float weightTotal = 0f;
+            int kept = 0;
+            for (int i = 0; i < interestScratch.Count && kept < InterestPathChecks; i++)
+            {
+                if (!TryReachable(interestScratch[i].Position, out Vector3 navPoint)) continue;
+
+                InterestCandidate candidate = interestScratch[i];
+                candidate.Position = navPoint;
+                candidate.Weight = 1f / (1f + candidate.Distance);
+                interestScratch[i] = candidate;
+                interestScratch[kept] = candidate;
+                weightTotal += candidate.Weight;
+                kept++;
+            }
+
+            if (kept == 0 || weightTotal <= 0f) return false;
+
+            float roll = Random.value * weightTotal;
+            for (int i = 0; i < kept; i++)
+            {
+                roll -= interestScratch[i].Weight;
+                if (roll > 0f) continue;
+                point = interestScratch[i].Position;
+                return true;
+            }
+
+            point = interestScratch[kept - 1].Position;
+            return true;
+        }
+
+        private void ConsiderInterest(Vector3 origin, Vector3 candidate, float minDistance)
+        {
+            float distance = FlatDistance(origin, candidate);
+            if (distance < minDistance) return;
+            interestScratch.Add(new InterestCandidate { Position = candidate, Distance = distance });
+        }
+
+        private struct InterestCandidate
+        {
+            public Vector3 Position;
+            public float Distance;
+            public float Weight;
         }
 
         #endregion
@@ -624,6 +887,9 @@ namespace TER.EnemyAI
         public override void ApplyStun(float duration)
         {
             if (currentState == EnemyState.Dead || healthComponent.IsDead) return;
+
+            // Jump Attack plays out. A stun landed during it is discarded.
+            if (phase == Phase.Attack) return;
 
             // The base class freezes the state machine while stunned, so the victim must be freed here.
             if (phase == Phase.Drag)
@@ -698,6 +964,53 @@ namespace TER.EnemyAI
         private static float FlatDistance(Vector3 a, Vector3 b)
         {
             return Flat(a - b).magnitude;
+        }
+
+        private void FaceFlat(Vector3 worldPosition, float degreesPerSecond)
+        {
+            Vector3 direction = Flat(worldPosition - transform.position);
+            if (direction.sqrMagnitude < 0.0001f) return;
+
+            Quaternion look = Quaternion.LookRotation(direction.normalized, Vector3.up);
+            if (degreesPerSecond <= 0f)
+                transform.rotation = look;
+            else
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, look, degreesPerSecond * Time.deltaTime);
+        }
+
+        private void UpdateLocomotion()
+        {
+            if (animator == null) return;
+
+            if (hasSpeedParam)
+            {
+                float speed = phase == Phase.Attack || phase == Phase.Drag ? 0f : agent.velocity.magnitude;
+                animator.SetFloat(SpeedId, speed);
+            }
+            if (hasWalkSpeedParam)
+                animator.SetFloat(WalkSpeedId, walkPlaybackSpeed);
+            if (hasBackwalkSpeedParam)
+                animator.SetFloat(BackwalkSpeedId, backwalkPlaybackSpeed);
+        }
+
+        private void SetDragFlag(bool dragging)
+        {
+            if (animator != null && hasDragParam)
+                animator.SetBool(DragId, dragging);
+        }
+
+        private void CacheAnimatorParameters()
+        {
+            AnimatorControllerParameter[] parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int hash = parameters[i].nameHash;
+                if (hash == SpeedId) hasSpeedParam = true;
+                else if (hash == AttackId) hasAttackParam = true;
+                else if (hash == DragId) hasDragParam = true;
+                else if (hash == WalkSpeedId) hasWalkSpeedParam = true;
+                else if (hash == BackwalkSpeedId) hasBackwalkSpeedParam = true;
+            }
         }
 
         #endregion
