@@ -3,6 +3,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using TER.Player.Core;
+using TER.Player.Input;
+using TER.Player.Audio;
+using TER.Player.Animation;
 using TER.MiniGame.ParkingTV.Audio;
 using TER.MiniGame.ParkingTV.UI;
 
@@ -56,12 +59,21 @@ namespace TER.MiniGame.ParkingTV.Core
         [Tooltip("Nhạc nền Arcade (để trống sẽ tự động phát chiptune giả lập)")]
         [SerializeField] private AudioClip arcadeBgmClip;
 
+        [Tooltip("Âm lượng nhạc nền Minigame")]
+        [Range(0f, 1f)]
+        [SerializeField] private float bgmVolume = 0.5f;
+
         [Tooltip("Âm thanh chuông khi đỗ xe thành công")]
         [SerializeField] private AudioClip successChimeClip;
 
         // Trạng thái runtime
         private GameObject activePlayer;
         private CharacterController playerCC;
+        private PlayerMovementController playerMove;
+        private PlayerAnimationController playerAnim;
+        private PlayerInputReader playerInput;
+        private PlayerAudioController playerAudio;
+        private Animator playerAnimator;
         private bool isGameOpen = false;
 
         // Bộ đếm phím Cheat
@@ -127,6 +139,17 @@ namespace TER.MiniGame.ParkingTV.Core
             sfxAudioSource.playOnAwake = false;
             sfxAudioSource.loop = false;
             sfxAudioSource.spatialBlend = 0f;
+
+            // Nếu người chơi kéo bài hát vào AudioSource của Canvas mà quên kéo vào ô Arcade Bgm Clip
+            if (arcadeBgmClip == null && bgmAudioSource.clip != null)
+            {
+                arcadeBgmClip = bgmAudioSource.clip;
+            }
+
+            if (successChimeClip == null && sfxAudioSource.clip != null)
+            {
+                successChimeClip = sfxAudioSource.clip;
+            }
 
             arcadeBgmClip = ParkingAudioSynthesizer.GetArcadeBGM(arcadeBgmClip);
             successChimeClip = ParkingAudioSynthesizer.GetSuccessChime(successChimeClip);
@@ -230,7 +253,7 @@ namespace TER.MiniGame.ParkingTV.Core
             {
                 bgmAudioSource.clip = arcadeBgmClip;
                 bgmAudioSource.loop = true;
-                bgmAudioSource.volume = 0.25f;
+                bgmAudioSource.volume = bgmVolume;
                 bgmAudioSource.Play();
             }
 
@@ -298,7 +321,7 @@ namespace TER.MiniGame.ParkingTV.Core
             {
                 bgmAudioSource.clip = arcadeBgmClip;
                 bgmAudioSource.loop = true;
-                bgmAudioSource.volume = 0.25f;
+                bgmAudioSource.volume = bgmVolume;
                 bgmAudioSource.Play();
             }
         }
@@ -369,25 +392,87 @@ namespace TER.MiniGame.ParkingTV.Core
             OnGameClosed?.Invoke();
         }
 
+        private void OnDisable()
+        {
+            if (isGameOpen)
+            {
+                CloseGame();
+            }
+        }
+
         private void LockPlayer(bool lockState)
         {
-            // Khóa hệ thống PlayerMovementController / CameraController
+            // 1. Khóa hệ thống tương tác & camera
             PlayerInteractionLock.SetBusy(lockState);
 
-            // Bật/tắt CharacterController nếu có
+            // 2. Tự động tìm Player nếu chưa có
+            if (activePlayer == null)
+            {
+                activePlayer = GameObject.FindWithTag("Player");
+            }
+
             if (activePlayer != null)
             {
-                if (playerCC == null)
+                if (playerCC == null) playerCC = activePlayer.GetComponent<CharacterController>();
+                if (playerMove == null) playerMove = activePlayer.GetComponent<PlayerMovementController>();
+                if (playerAnim == null) playerAnim = activePlayer.GetComponent<PlayerAnimationController>();
+                if (playerInput == null) playerInput = activePlayer.GetComponentInChildren<PlayerInputReader>();
+                if (playerAudio == null) playerAudio = activePlayer.GetComponentInChildren<PlayerAudioController>();
+                if (playerAnimator == null) playerAnimator = activePlayer.GetComponentInChildren<Animator>();
+
+                if (lockState)
                 {
-                    playerCC = activePlayer.GetComponent<CharacterController>();
+                    // Tắt CharacterController để chống trôi/rơi nhân vật
+                    if (playerCC != null) playerCC.enabled = false;
+
+                    // Tắt PlayerMovementController & triệt tiêu vận tốc rơi
+                    if (playerMove != null)
+                    {
+                        playerMove.ClearFallVelocity();
+                        playerMove.enabled = false;
+                    }
+
+                    // Tắt PlayerAnimationController để không ghi đè giá trị Speed mỗi frame
+                    if (playerAnim != null) playerAnim.enabled = false;
+
+                    // Tắt PlayerInputReader để các phím W A S D khi lái xe không kích hoạt di chuyển/ngồi của nhân vật
+                    if (playerInput != null) playerInput.enabled = false;
+
+                    // Tắt PlayerAudioController
+                    if (playerAudio != null) playerAudio.enabled = false;
+
+                    // Dừng toàn bộ âm thanh chân/bước đi đang phát dở
+                    AudioSource[] activeAudios = activePlayer.GetComponentsInChildren<AudioSource>();
+                    for (int i = 0; i < activeAudios.Length; i++)
+                    {
+                        if (activeAudios[i] != null && activeAudios[i].isPlaying)
+                        {
+                            activeAudios[i].Stop();
+                        }
+                    }
+
+                    // Đưa Animator về trạng thái đứng im (Idle / Locomotion) ngay lập tức
+                    if (playerAnimator != null)
+                    {
+                        playerAnimator.SetFloat("Speed", 0f);
+                        playerAnimator.SetBool("IsCrouching", false);
+                        playerAnimator.SetBool("IsMovingBackward", false);
+                        playerAnimator.Play("Locomotion", 0, 0f);
+                        playerAnimator.Update(0f);
+                    }
                 }
-                if (playerCC != null)
+                else
                 {
-                    playerCC.enabled = !lockState;
+                    // Bật lại bình thường khi thoát minigame
+                    if (playerCC != null) playerCC.enabled = true;
+                    if (playerMove != null) playerMove.enabled = true;
+                    if (playerAnim != null) playerAnim.enabled = true;
+                    if (playerInput != null) playerInput.enabled = true;
+                    if (playerAudio != null) playerAudio.enabled = true;
                 }
             }
 
-            // Quản lý con trỏ chuột
+            // 3. Quản lý con trỏ chuột
             if (lockState)
             {
                 Cursor.lockState = CursorLockMode.None;
