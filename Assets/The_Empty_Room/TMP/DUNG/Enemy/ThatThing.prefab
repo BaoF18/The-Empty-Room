@@ -334,7 +334,11 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
-  old2DModel: {fileID: 5015038554956553458, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
+  spawnPoint: {fileID: 0}
+  respawnDelay: 120
+  maxRespawns: 2
+  deathAnimDespawnDelay: 2.5
+  old2DModel: {fileID: 0}
   new3DModel: {fileID: 4128544123543513707}
   animator: {fileID: 7268938964291807915}
   blindingEyeLight: {fileID: 7056169774396560788}
@@ -364,7 +368,9 @@ MonoBehaviour:
   zoomFOV: 30
   zoomSpeed: 2
   preCrackHoldTime: 1.5
-  killDistance: 4
+  killDistance: 1.1
+  jumpscarePlacementDistance: 1.4
+  attackCooldown: 1.5
   damageDealer: {fileID: -31562478671696304}
   cameraShaker: {fileID: 0}
   shakeMethodName: StartShake
@@ -414,7 +420,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
-  damageAmount: 999999
+  damageAmount: 100
   weaponData: {fileID: 0}
   onDamageDealt:
     m_PersistentCalls:
