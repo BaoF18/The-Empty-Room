@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using TER.EnemyAI.Base;
@@ -12,48 +11,52 @@ namespace TER.EnemyAI
     {
         private enum WatcherPhase
         {
-            Hidden,             // Waiting to spawn in the map
-            DistantStare,       // PHASE 1: Spawned far away, waiting for player to approach
-            StalkingBehind,     // PHASE 1: Teleported behind the player, waiting for them to turn around
-            Jumpscaring,        // Actively scaring the player before vanishing
-            Cooldown,           // Disappeared, waiting for the next cycle
-
-            // --- PHASE 2 STATES ---
-            Phase2_Approaching, // Spawns silently, teleports closer step-by-step, turns off lights
-            Phase2_VanishWait,  // Reaches player, vanishes, restores lights, waits 10 seconds
-            Phase2_FinalScare   // Teleports huge in front of the player's face
+            WaitingToSpawn,
+            Staring,
+            VanishBeforeKill,
+            JumpscareKilling,
+            Transitioned
         }
+
         [Header("Phase Management")]
-        [Tooltip("Reference to the parent manager orchestrating the phase transitions.")]
+        [Tooltip("Reference to the parent manager orchestrating the transition to Phase 2 (ThatThing).")]
         public ObungaPhaseManager phaseManager;
-        [Header("Phase 1: Watcher Specifics")]
-        public Vector2 scaleRange = new Vector2(1f, 4f);
-        public float ceilingSpawnChance = 0.3f;
-        public float stalkBehindChance = 0.5f;
-        public float stalkDistance = 1.2f;
+
+        [Tooltip("Total duration of Phase 1 in seconds before switching to ThatThing chase (90s = 1.5 minutes).")]
+        public float phase1Duration = 90f;
+
+        [Tooltip("Initial delay before TheThing first appears.")]
+        public float initialSpawnDelay = 5f;
+
+        [Header("Phase 1: Spawn & Relocate Settings")]
+        public Vector2 scaleRange = new Vector2(1.2f, 2.5f);
+
+        [Tooltip("Distance in front of the player when spawning/relocating.")]
+        public Vector2 frontSpawnDistanceRange = new Vector2(8f, 12f);
+
+        [Tooltip("Distance to the left/right of the player if a Wall blocks the front.")]
+        public Vector2 sideSpawnDistanceRange = new Vector2(5f, 8f);
+
+        [Tooltip("If the player gets closer than this, TheThing vanishes then jumpscares and kills them.")]
+        public float approachTriggerDistance = 3.5f;
+
+        [Tooltip("If the player walks farther than this, TheThing teleports in front/beside them again.")]
+        public float relocateAwayDistance = 16f;
+
+        [Header("Phase 1: Vanish & Kill Jumpscare")]
+        [Tooltip("Random seconds to stay vanished after the player approaches, before the lethal jumpscare.")]
+        public Vector2 vanishBeforeKillDelayRange = new Vector2(2f, 4f);
+
         public float jumpscareDuration = 0.8f;
 
-        [Header("Phase 2: Shadow Stalker Settings")]
-        [Tooltip("Time in seconds before Phase 2 logic is allowed to trigger.")]
-        public float phase2UnlockTime = 90f;
-
-        [Tooltip("Time in seconds between each teleport step towards the player.")]
-        public float phase2StepInterval = 1.0f;
-
-        [Tooltip("Distance in meters the entity teleports forward per step.")]
-        public float phase2StepDistance = 2.5f;
-
-        [Tooltip("Radius around the entity where lights are temporarily disabled.")]
-        public float lightDisableRadius = 6.0f;
+        [Tooltip("DamageDealer used to kill the player on jumpscare.")]
+        public DamageDealer damageDealer;
 
         [Header("Audio Settings")]
         public AudioClip combinedAudioClip;
 
-        [Tooltip("Audio clip used exclusively for the Phase 1 turnaround jumpscare.")]
+        [Tooltip("Audio clip played during the lethal jumpscare.")]
         public AudioClip jumpscareClip;
-
-        [Tooltip("Audio clip used exclusively for the Phase 2 massive in-face jumpscare.")]
-        public AudioClip phase2JumpscareClip;
 
         public Vector2 distantStareAudio = new Vector2(0f, 5f);
         public Vector2 laughAudio = new Vector2(10.5f, 11.5f);
@@ -62,492 +65,328 @@ namespace TER.EnemyAI
         public AudioSource audioSource;
         public LayerMask obstacleMask;
 
-        [Tooltip("Layer mask specifically for ceiling lights to properly disable their emissive materials.")]
-        public LayerMask lightLayer;
+        [Tooltip("Layer mask for walls to decide whether to spawn in front or beside the player.")]
+        public LayerMask wallLayer;
 
-        private WatcherPhase currentPhase = WatcherPhase.Hidden;
+        private WatcherPhase currentPhase = WatcherPhase.WaitingToSpawn;
         private Camera mainCam;
-        private float initialDistanceToPlayer;
-        private bool isFirstEncounter = true;
 
-        // --- PHASE 1 TIMERS & TRACKING ---
-        private float cooldownTimer = 0f;
-        private float stalkingTimeout = 0f;
-        private bool hasPlayedDistantAudio = false;
-        private bool isSpawnedOnCeiling = false;
-        private Vector3 lastPlayerPosition;
-        private Coroutine activeAudioCoroutine;
-
-        // --- PHASE 2 TIMERS & TRACKING ---
         private float totalSurvivalTime = 0f;
-        private float phase2StepTimer = 0f;
-        private float phase2VanishTimer = 0f;
-
-        // --- EMISSION & LIGHT TRACKING (Mirrored from ShadowDiver) ---
-        private MaterialPropertyBlock propBlock;
-        private Dictionary<Renderer, Color> originalEmissions = new Dictionary<Renderer, Color>();
-        private List<Collider> currentlyDisabledLightColliders = new List<Collider>();
+        private float spawnTimer = 0f;
+        private bool hasPlayedStareAudio = false;
+        private Coroutine activeAudioCoroutine;
 
         protected override void Awake()
         {
             base.Awake();
             mainCam = Camera.main;
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
-            audioSource.clip = combinedAudioClip;
-            audioSource.playOnAwake = false;
+            if (audioSource != null)
+            {
+                audioSource.clip = combinedAudioClip;
+                audioSource.playOnAwake = false;
+            }
 
-            propBlock = new MaterialPropertyBlock();
+            if (damageDealer == null) damageDealer = GetComponentInChildren<DamageDealer>(true);
+            if (damageDealer == null) damageDealer = GetComponentInParent<DamageDealer>();
 
-            // Disable conflicting look-at scripts if they exist on the prefab
+            // Default wallLayer to "Wall" if left unassigned in Inspector
+            if (wallLayer == 0)
+            {
+                int wallLayerIndex = LayerMask.NameToLayer("Wall");
+                if (wallLayerIndex != -1) wallLayer = 1 << wallLayerIndex;
+            }
+
             MonoBehaviour facePlayerScript = GetComponent("FacePlayer") as MonoBehaviour;
             if (facePlayerScript != null)
             {
                 facePlayerScript.enabled = false;
-                Debug.Log("[TheWatcher] Disabled conflicting 'FacePlayer' script to manage rotation natively.");
             }
         }
 
         protected override void OnEnable()
         {
             base.OnEnable();
-            TransitionToPhase(WatcherPhase.Cooldown);
-            cooldownTimer = 10f;
+            VanishEntity();
             totalSurvivalTime = 0f;
+            spawnTimer = initialSpawnDelay;
+            TransitionToPhase(WatcherPhase.WaitingToSpawn);
         }
 
         protected override void HandleStateMachine()
         {
             if (playerTransform == null) return;
+            if (currentPhase == WatcherPhase.Transitioned) return;
 
-            // Accumulate survival time to unlock Phase 2
-            totalSurvivalTime += Time.deltaTime;
+            // Count Phase 1 timer while not mid-kill
+            if (currentPhase != WatcherPhase.VanishBeforeKill && currentPhase != WatcherPhase.JumpscareKilling)
+            {
+                totalSurvivalTime += Time.deltaTime;
+                if (totalSurvivalTime >= phase1Duration)
+                {
+                    TriggerTransitionToPhase2();
+                    return;
+                }
+            }
 
             switch (currentPhase)
             {
-                case WatcherPhase.Cooldown:
-                    ProcessCooldown();
+                case WatcherPhase.WaitingToSpawn:
+                    spawnTimer -= Time.deltaTime;
+                    if (spawnTimer <= 0f)
+                    {
+                        if (!TrySpawnNearPlayer())
+                        {
+                            spawnTimer = 0.5f; // Retry shortly if no valid NavMesh spot found
+                        }
+                    }
                     break;
-                case WatcherPhase.DistantStare:
-                    ProcessDistantStare();
-                    break;
-                case WatcherPhase.StalkingBehind:
-                    ProcessStalkingBehind();
-                    break;
-                case WatcherPhase.Jumpscaring:
-                    break; // Ignore logic while Coroutine is running
 
-                // --- PHASE 2 ---
-                case WatcherPhase.Phase2_Approaching:
-                    ProcessPhase2Approaching();
+                case WatcherPhase.Staring:
+                    ProcessStaring();
                     break;
-                case WatcherPhase.Phase2_VanishWait:
-                    ProcessPhase2VanishWait();
+
+                case WatcherPhase.VanishBeforeKill:
+                case WatcherPhase.JumpscareKilling:
                     break;
             }
         }
 
-        private void LateUpdate()
+        private void ProcessStaring()
         {
-            // Delta Translation is ONLY used during Phase 1 StalkingBehind
-            if (currentPhase == WatcherPhase.StalkingBehind && playerTransform != null)
-            {
-                Vector3 playerPosDelta = playerTransform.position - lastPlayerPosition;
-                transform.position += playerPosDelta;
-                lastPlayerPosition = playerTransform.position;
-
-                Vector3 lookDir = playerTransform.position - transform.position;
-                lookDir.y = 0;
-                if (lookDir != Vector3.zero)
-                {
-                    transform.rotation = Quaternion.LookRotation(lookDir);
-                }
-            }
-        }
-
-        #region Phase 1 Logic
-
-        private void ProcessCooldown()
-        {
-            cooldownTimer -= Time.deltaTime;
-            if (cooldownTimer <= 0f)
-            {
-                // Decide which phase to execute based on survival time
-                if (totalSurvivalTime >= phase2UnlockTime)
-                {
-                    AttemptSpawnPhase2();
-                }
-                else
-                {
-                    AttemptSpawnDistant();
-                }
-            }
-        }
-
-        private void ProcessDistantStare()
-        {
-            float currentDistance = Vector3.Distance(transform.position, playerTransform.position);
-
+            // Always face the player
             Vector3 lookDir = playerTransform.position - transform.position;
-            lookDir.y = 0;
+            lookDir.y = 0f;
             if (lookDir != Vector3.zero)
             {
-                Vector3 upDirection = isSpawnedOnCeiling ? Vector3.down : Vector3.up;
-                transform.rotation = Quaternion.Lerp(transform.rotation, Quaternion.LookRotation(lookDir, upDirection), Time.deltaTime * 5f);
+                transform.rotation = Quaternion.Lerp(transform.rotation, Quaternion.LookRotation(lookDir), Time.deltaTime * 8f);
             }
 
-            if (!hasPlayedDistantAudio && CheckDirectStare())
+            // Play the exact same cut audio clip when spotted
+            if (!hasPlayedStareAudio && CheckDirectStare())
             {
-                hasPlayedDistantAudio = true;
+                hasPlayedStareAudio = true;
                 PlayAudioSprite(distantStareAudio.x, distantStareAudio.y);
             }
 
-            if (currentDistance <= initialDistanceToPlayer * 0.5f)
+            float horizontalDist = GetHorizontalDistance(transform.position, playerTransform.position);
+
+            // 1. Player walked close -> vanish for a few seconds, then jumpscare & kill
+            if (horizontalDist <= approachTriggerDistance)
             {
-                PlayAudioSprite(laughAudio.x, laughAudio.y);
+                TransitionToPhase(WatcherPhase.VanishBeforeKill);
+                StartCoroutine(VanishAndKillRoutine());
+                return;
+            }
 
-                bool shouldStalk = isFirstEncounter || (UnityEngine.Random.value <= stalkBehindChance);
-
-                if (shouldStalk)
-                {
-                    TeleportBehindPlayer();
-                    TransitionToPhase(WatcherPhase.StalkingBehind);
-                }
-                else
+            // 2. Player walked away -> relocate in front (or beside if blocked by a Wall)
+            if (horizontalDist >= relocateAwayDistance)
+            {
+                Debug.Log("[TheWatcher] Player moved away. Relocating near player...");
+                if (!TrySpawnNearPlayer())
                 {
                     VanishEntity();
-                    cooldownTimer = UnityEngine.Random.Range(15f, 30f);
-                    TransitionToPhase(WatcherPhase.Cooldown);
+                    spawnTimer = 0.5f;
+                    TransitionToPhase(WatcherPhase.WaitingToSpawn);
                 }
             }
         }
 
-        private void ProcessStalkingBehind()
+        private bool TrySpawnNearPlayer()
         {
-            if (CheckPlayerLookBack())
+            if (mainCam == null) mainCam = Camera.main;
+
+            Vector3 flatForward = mainCam != null ? mainCam.transform.forward : playerTransform.forward;
+            flatForward.y = 0f;
+            if (flatForward.sqrMagnitude < 0.001f) flatForward = playerTransform.forward;
+            flatForward.Normalize();
+
+            Vector3 flatRight = Vector3.Cross(Vector3.up, flatForward).normalized;
+            Vector3 playerEye = playerTransform.position + Vector3.up * 1.5f;
+
+            Vector3 chosenPos;
+            bool foundSpot = false;
+
+            // 1. Check if a Wall blocks the front of the player
+            float desiredFrontDist = UnityEngine.Random.Range(frontSpawnDistanceRange.x, frontSpawnDistanceRange.y);
+            bool wallInFront = Physics.Raycast(playerEye, flatForward, desiredFrontDist, wallLayer, QueryTriggerInteraction.Ignore);
+
+            if (!wallInFront)
             {
-                TransitionToPhase(WatcherPhase.Jumpscaring);
-                StartCoroutine(JumpscareRoutine());
-                return;
-            }
-
-            stalkingTimeout -= Time.deltaTime;
-            if (stalkingTimeout <= 0f)
-            {
-                Debug.Log("[TheWatcher] Player ignored the entity. Vanishing gracefully.");
-                VanishEntity();
-                cooldownTimer = UnityEngine.Random.Range(15f, 30f);
-                TransitionToPhase(WatcherPhase.Cooldown);
-            }
-        }
-
-        #endregion
-
-        #region Phase 2 Logic (Shadow Stalker)
-
-        private void AttemptSpawnPhase2()
-        {
-            // Spawn far away silently in the player's general direction
-            Vector3 randomDirection = playerTransform.forward + UnityEngine.Random.insideUnitSphere * 0.3f;
-            Vector3 targetPos = playerTransform.position + randomDirection.normalized * UnityEngine.Random.Range(20f, 30f);
-
-            if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
-            {
-                Vector3 rayOrigin = hit.position + Vector3.up * 1.5f;
-                Vector3 playerEye = playerTransform.position + Vector3.up * 1.5f;
-
-                if (!Physics.Linecast(rayOrigin, playerEye, obstacleMask, QueryTriggerInteraction.Ignore))
-                {
-                    agent.enabled = false;
-
-                    // Reset orientation and scale for standard ground approach
-                    transform.localScale = Vector3.one * 1.5f;
-                    transform.position = hit.position;
-                    transform.up = Vector3.up;
-                    isSpawnedOnCeiling = false;
-
-                    ToggleVisibility(true);
-
-                    // Initial area light disable
-                    DisableNearbyLightsAndEmissions(transform.position);
-
-                    phase2StepTimer = phase2StepInterval;
-                    TransitionToPhase(WatcherPhase.Phase2_Approaching);
-
-                    Debug.Log("[TheWatcher] Phase 2 Triggered. Approaching silently...");
-                }
-            }
-        }
-
-        private void ProcessPhase2Approaching()
-        {
-            // Always stare directly at the player
-            Vector3 lookDir = playerTransform.position - transform.position;
-            lookDir.y = 0;
-            if (lookDir != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookDir);
-
-            // Check if it reached the player
-            float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
-            if (distanceToPlayer <= 1.5f)
-            {
-                Debug.Log("[TheWatcher] Phase 2: Reached the player. Vanishing to prepare final scare.");
-                VanishEntity();
-                RestoreAllEmissionsAndLights();
-
-                phase2VanishTimer = 10f; // Exact 10 seconds wait as requested
-                TransitionToPhase(WatcherPhase.Phase2_VanishWait);
-                return;
-            }
-
-            // Step-by-step teleportation approach
-            phase2StepTimer -= Time.deltaTime;
-            if (phase2StepTimer <= 0f)
-            {
-                Vector3 moveDir = (playerTransform.position - transform.position).normalized;
-                Vector3 nextPos = transform.position + (moveDir * phase2StepDistance);
-
-                // Snap to NavMesh to avoid clipping through walls
-                if (NavMesh.SamplePosition(nextPos, out NavMeshHit hit, 3f, NavMesh.AllAreas))
-                {
-                    transform.position = hit.position;
-                    DisableNearbyLightsAndEmissions(transform.position);
-                }
-
-                phase2StepTimer = phase2StepInterval; // Reset timer for the next step
-            }
-        }
-
-        private void ProcessPhase2VanishWait()
-        {
-            phase2VanishTimer -= Time.deltaTime;
-            if (phase2VanishTimer <= 0f)
-            {
-                TransitionToPhase(WatcherPhase.Jumpscaring);
-                StartCoroutine(Phase2FinalScareRoutine());
-            }
-        }
-
-        private IEnumerator Phase2FinalScareRoutine()
-        {
-            Debug.Log("[TheWatcher] Phase 2: FINAL JUMPSCARE!");
-
-            // Teleport HUGE right into the player's face
-            Vector3 inFacePos = mainCam.transform.position + mainCam.transform.forward * 1.5f;
-
-            if (NavMesh.SamplePosition(inFacePos, out NavMeshHit hit, 5f, NavMesh.AllAreas))
-            {
-                transform.position = hit.position;
+                // Slight angle variation in front (-20 to +20 degrees)
+                Vector3 frontDir = Quaternion.Euler(0f, UnityEngine.Random.Range(-20f, 20f), 0f) * flatForward;
+                Vector3 targetFrontPos = playerTransform.position + frontDir * desiredFrontDist;
+                foundSpot = TryValidateNavMeshSpot(targetFrontPos, playerEye, out chosenPos);
             }
             else
             {
-                inFacePos.y = playerTransform.position.y;
-                transform.position = inFacePos;
+                chosenPos = Vector3.zero;
             }
 
-            // Force massive scale
-            transform.localScale = Vector3.one * 5.0f;
+            // 2. If a Wall is in front (or front NavMesh failed), spawn beside the player (Left or Right)
+            if (!foundSpot)
+            {
+                float sideSign = UnityEngine.Random.value > 0.5f ? 1f : -1f;
+                Vector3[] sideDirs = new Vector3[]
+                {
+                    (flatRight * sideSign + flatForward * 0.25f).normalized,
+                    (-flatRight * sideSign + flatForward * 0.25f).normalized
+                };
 
-            // Stare directly back at the camera
-            Vector3 lookDir = mainCam.transform.position - transform.position;
-            lookDir.y = 0;
+                foreach (Vector3 dir in sideDirs)
+                {
+                    float desiredSideDist = UnityEngine.Random.Range(sideSpawnDistanceRange.x, sideSpawnDistanceRange.y);
+
+                    // Clamp distance if a wall is closer on the side
+                    if (Physics.Raycast(playerEye, dir, out RaycastHit sideWallHit, desiredSideDist, wallLayer, QueryTriggerInteraction.Ignore))
+                    {
+                        desiredSideDist = Mathf.Max(approachTriggerDistance + 1.0f, sideWallHit.distance - 1.0f);
+                    }
+
+                    Vector3 targetSidePos = playerTransform.position + dir * desiredSideDist;
+                    if (TryValidateNavMeshSpot(targetSidePos, playerEye, out chosenPos))
+                    {
+                        foundSpot = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!foundSpot) return false;
+
+            if (agent != null) agent.enabled = false;
+            transform.position = chosenPos;
+            transform.up = Vector3.up;
+
+            float randomScale = UnityEngine.Random.Range(scaleRange.x, scaleRange.y);
+            transform.localScale = Vector3.one * randomScale;
+
+            Vector3 lookDir = playerTransform.position - transform.position;
+            lookDir.y = 0f;
+            if (lookDir != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookDir);
+
+            hasPlayedStareAudio = false;
+            ToggleVisibility(true);
+            TransitionToPhase(WatcherPhase.Staring);
+            return true;
+        }
+
+        private bool TryValidateNavMeshSpot(Vector3 candidatePos, Vector3 playerEye, out Vector3 validPos)
+        {
+            validPos = Vector3.zero;
+            if (!NavMesh.SamplePosition(candidatePos, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+                return false;
+
+            // Avoid spawning already inside the instant-approach trigger radius
+            float dist = GetHorizontalDistance(hit.position, playerTransform.position);
+            if (dist <= approachTriggerDistance + 0.5f)
+                return false;
+
+            // Make sure there is no wall/obstacle directly between the spot and player
+            Vector3 spotEye = hit.position + Vector3.up * 1.5f;
+            if (Physics.Linecast(spotEye, playerEye, wallLayer, QueryTriggerInteraction.Ignore))
+                return false;
+
+            validPos = hit.position;
+            return true;
+        }
+
+        private IEnumerator VanishAndKillRoutine()
+        {
+            Debug.Log("[TheWatcher] Player approached too close! Vanishing before lethal jumpscare.");
+
+            PlayAudioSprite(laughAudio.x, laughAudio.y);
+            VanishEntity();
+
+            float delay = UnityEngine.Random.Range(vanishBeforeKillDelayRange.x, vanishBeforeKillDelayRange.y);
+            yield return new WaitForSeconds(delay);
+
+            TransitionToPhase(WatcherPhase.JumpscareKilling);
+
+            if (mainCam == null) mainCam = Camera.main;
+            Vector3 inFacePos = mainCam != null
+                ? mainCam.transform.position + mainCam.transform.forward * 1.2f
+                : playerTransform.position + playerTransform.forward * 1.2f;
+
+            inFacePos.y = playerTransform.position.y;
+            transform.position = inFacePos;
+            transform.localScale = Vector3.one * 4.0f;
+
+            Vector3 lookDir = (mainCam != null ? mainCam.transform.position : playerTransform.position) - transform.position;
+            lookDir.y = 0f;
             if (lookDir != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookDir);
 
             ToggleVisibility(true);
+            PlayJumpscareAudio(jumpscareClip);
 
-            PlayJumpscareAudio(phase2JumpscareClip);
+            if (TER.PlayerSystems.CameraShakeController.Instance != null)
+            {
+                TER.PlayerSystems.CameraShakeController.Instance.PlayDamageShake();
+            }
 
-            yield return new WaitForSeconds(jumpscareDuration + 0.5f);
+            yield return new WaitForSeconds(jumpscareDuration);
 
-            // --- CHANGED LOGIC HERE ---
+            // Kill the player
+            if (damageDealer != null)
+            {
+                damageDealer.DealDamageTo(playerTransform.gameObject);
+            }
+            else
+            {
+                playerTransform.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+                playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+            }
+
+            VanishEntity();
+            TransitionToPhase(WatcherPhase.Transitioned);
+        }
+
+        private void TriggerTransitionToPhase2()
+        {
+            Debug.Log("[TheWatcher] 90 seconds survived! Ending Phase 1 and starting Phase 2 (ThatThing Chase).");
+            TransitionToPhase(WatcherPhase.Transitioned);
+
+            if (activeAudioCoroutine != null) StopCoroutine(activeAudioCoroutine);
+            if (audioSource != null) audioSource.Stop();
             VanishEntity();
 
             if (phaseManager != null)
             {
-                // Delegate the transition logic to the parent manager
                 phaseManager.TransitionToFinalPhase();
             }
             else
             {
-                Debug.LogWarning("[TheWatcher] Phase Manager not assigned. Resetting to Cooldown as a fallback.");
-                totalSurvivalTime = 0f;
-                cooldownTimer = UnityEngine.Random.Range(20f, 40f);
-                TransitionToPhase(WatcherPhase.Cooldown);
+                Debug.LogWarning("[TheWatcher] Phase Manager not assigned! Cannot transition to ThatThing.");
             }
         }
 
-        // --- NEW EMISSION LOGIC FOR PHASE 2 ---
+        #region Utilities & Audio
 
-        /// <summary>
-        /// Scans for objects in the lightLayer within a specific radius and completely darkens them
-        /// (both Light components and Material Emission).
-        /// </summary>
-        private void DisableNearbyLightsAndEmissions(Vector3 center)
+        private float GetHorizontalDistance(Vector3 a, Vector3 b)
         {
-            Collider[] hitColliders = Physics.OverlapSphere(center, lightDisableRadius, lightLayer);
-
-            foreach (Collider c in hitColliders)
-            {
-                if (!currentlyDisabledLightColliders.Contains(c))
-                {
-                    ToggleLight(c, false);
-                    currentlyDisabledLightColliders.Add(c);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Restores all Light components and Emissive Materials that were disabled during Phase 2.
-        /// </summary>
-        private void RestoreAllEmissionsAndLights()
-        {
-            foreach (Collider c in currentlyDisabledLightColliders)
-            {
-                if (c != null)
-                {
-                    ToggleLight(c, true);
-                }
-            }
-            currentlyDisabledLightColliders.Clear();
-        }
-
-        /// <summary>
-        /// Mirrored from ShadowDiverEnemy to manipulate MaterialPropertyBlocks efficiently.
-        /// </summary>
-        private void ToggleLight(Collider c, bool turnOn)
-        {
-            Light[] lights = c.GetComponentsInChildren<Light>();
-            foreach (Light l in lights) l.enabled = turnOn;
-
-            Renderer[] renderers = c.GetComponentsInChildren<Renderer>();
-            foreach (Renderer r in renderers)
-            {
-                if (!originalEmissions.ContainsKey(r))
-                {
-                    if (r.material.HasProperty("_EmissiveColor"))
-                        originalEmissions[r] = r.material.GetColor("_EmissiveColor");
-                    else
-                        originalEmissions[r] = Color.black;
-                }
-
-                r.GetPropertyBlock(propBlock);
-                Color targetColor = turnOn ? originalEmissions[r] : Color.black;
-                propBlock.SetColor("_EmissiveColor", targetColor);
-                r.SetPropertyBlock(propBlock);
-            }
-        }
-
-        // --------------------------------------
-
-        #endregion
-
-        #region Standard Teleportation & Utilities
-
-        private void AttemptSpawnDistant()
-        {
-            Vector3 randomDirection = playerTransform.forward + UnityEngine.Random.insideUnitSphere * 0.5f;
-            Vector3 targetPos = playerTransform.position + randomDirection.normalized * UnityEngine.Random.Range(20f, 35f);
-
-            if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
-            {
-                Vector3 rayOrigin = hit.position + Vector3.up * 1.5f;
-                Vector3 playerEye = playerTransform.position + Vector3.up * 1.5f;
-
-                if (!Physics.Linecast(rayOrigin, playerEye, obstacleMask, QueryTriggerInteraction.Ignore))
-                {
-                    agent.enabled = false;
-                    hasPlayedDistantAudio = false;
-
-                    float randomScale = UnityEngine.Random.Range(scaleRange.x, scaleRange.y);
-                    transform.localScale = Vector3.one * randomScale;
-
-                    if (UnityEngine.Random.value <= ceilingSpawnChance && FindCeilingPosition(hit.position, out Vector3 ceilingPos))
-                    {
-                        transform.position = ceilingPos;
-                        transform.up = Vector3.down;
-                        isSpawnedOnCeiling = true;
-                    }
-                    else
-                    {
-                        transform.position = hit.position;
-                        transform.up = Vector3.up;
-                        isSpawnedOnCeiling = false;
-                    }
-
-                    ToggleVisibility(true);
-
-                    initialDistanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
-                    TransitionToPhase(WatcherPhase.DistantStare);
-                }
-            }
-        }
-
-        private void TeleportBehindPlayer()
-        {
-            ToggleVisibility(false);
-
-            float randomScale = UnityEngine.Random.Range(scaleRange.x, scaleRange.y);
-            transform.localScale = Vector3.one * randomScale;
-            transform.up = Vector3.up;
-            isSpawnedOnCeiling = false;
-
-            Vector3 bodyForward = playerTransform.forward;
-            Vector3 behindDirection = -bodyForward;
-            behindDirection.y = 0;
-            behindDirection.Normalize();
-
-            Vector3 startPos = playerTransform.position + (behindDirection * stalkDistance);
-            startPos.y = playerTransform.position.y;
-            transform.position = startPos;
-
-            lastPlayerPosition = playerTransform.position;
-            stalkingTimeout = 7f;
-            ToggleVisibility(true);
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
         }
 
         private void VanishEntity()
         {
             ToggleVisibility(false);
             transform.position = new Vector3(0, -500f, 0);
-            isSpawnedOnCeiling = false;
-        }
-
-        private bool FindCeilingPosition(Vector3 groundPos, out Vector3 ceilingPos)
-        {
-            ceilingPos = Vector3.zero;
-            if (Physics.Raycast(groundPos, Vector3.up, out RaycastHit hit, 30f, obstacleMask))
-            {
-                ceilingPos = hit.point;
-                return true;
-            }
-            return false;
         }
 
         private void ToggleVisibility(bool isVisible)
         {
-            foreach (Renderer r in GetComponentsInChildren<Renderer>())
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             {
                 r.enabled = isVisible;
             }
         }
 
-        #endregion
-
-        #region Mechanics & Audio
-
-        private IEnumerator JumpscareRoutine()
-        {
-            // Pass the Phase 1 dedicated clip
-            PlayJumpscareAudio(jumpscareClip);
-            isFirstEncounter = false;
-
-            yield return new WaitForSeconds(jumpscareDuration);
-
-            VanishEntity();
-            cooldownTimer = UnityEngine.Random.Range(20f, 40f);
-            TransitionToPhase(WatcherPhase.Cooldown);
-        }
-
         private void PlayAudioSprite(float startTime, float endTime)
         {
+            if (audioSource == null || combinedAudioClip == null) return;
+
             if (activeAudioCoroutine != null) StopCoroutine(activeAudioCoroutine);
             if (audioSource.clip != combinedAudioClip) audioSource.clip = combinedAudioClip;
 
@@ -555,29 +394,25 @@ namespace TER.EnemyAI
             audioSource.time = startTime;
             audioSource.Play();
 
-            float duration = endTime - startTime;
+            float duration = Mathf.Max(0.1f, endTime - startTime);
             activeAudioCoroutine = StartCoroutine(StopAudioRoutine(duration));
         }
 
-        /// <summary>
-        /// Plays a dedicated jumpscare audio clip dynamically based on the current phase.
-        /// </summary>
         private void PlayJumpscareAudio(AudioClip clipToPlay)
         {
+            if (audioSource == null || clipToPlay == null) return;
+
             if (activeAudioCoroutine != null) StopCoroutine(activeAudioCoroutine);
-            if (clipToPlay != null)
-            {
-                audioSource.Stop();
-                audioSource.clip = clipToPlay;
-                audioSource.time = 0f;
-                audioSource.Play();
-            }
+            audioSource.Stop();
+            audioSource.clip = clipToPlay;
+            audioSource.time = 0f;
+            audioSource.Play();
         }
 
         private IEnumerator StopAudioRoutine(float duration)
         {
             yield return new WaitForSeconds(duration);
-            audioSource.Stop();
+            if (audioSource != null) audioSource.Stop();
         }
 
         private bool CheckDirectStare()
@@ -606,15 +441,6 @@ namespace TER.EnemyAI
             return false;
         }
 
-        private bool CheckPlayerLookBack()
-        {
-            if (mainCam == null) return false;
-
-            Vector3 dirToEntity = (transform.position - mainCam.transform.position).normalized;
-            float lookDotProduct = Vector3.Dot(mainCam.transform.forward, dirToEntity);
-            return lookDotProduct > 0.5f;
-        }
-
         private void TransitionToPhase(WatcherPhase newPhase)
         {
             currentPhase = newPhase;
@@ -626,13 +452,12 @@ namespace TER.EnemyAI
 
         public override void ApplyStun(float duration)
         {
-            Debug.Log("[TheWatcher] Tried to stun, but this entity is immune to physical interactions.");
+            Debug.Log("[TheWatcher] Tried to stun, but this entity is immune in Phase 1.");
         }
 
         protected override void HandleDeath()
         {
-            Debug.Log("[TheWatcher] Cannot be killed. Transcending physical death.");
-            RestoreAllEmissionsAndLights(); // Clean up lights if destroyed abruptly
+            Debug.Log("[TheWatcher] Cannot be killed in Phase 1.");
         }
 
         #endregion

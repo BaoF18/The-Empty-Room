@@ -310,7 +310,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 1667966875
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -389,6 +389,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Coin
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 14a1cba8a32e5e640996553bc2cdc0fa, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -451,6 +455,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 139f6e7ed21c6f445bfb08810671b6b3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CoinPickup
+  ShowTopMostFoldoutHeaderGroup: 1
   itemDefinition: {fileID: 11400000, guid: 61ff4712bf183cc4ab168fae045f72cb, type: 2}
   playerPrefsKey: Player_Coins
   minAmount: 1

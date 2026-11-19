@@ -120,6 +120,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0d32c1ba4891c2f46977e4b0d92b6767, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3176969914300095572}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0d32c1ba4891c2f46977e4b0d92b6767, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6563661143120949529}
   m_SourcePrefab: {fileID: 100100000, guid: 0d32c1ba4891c2f46977e4b0d92b6767, type: 3}
 --- !u!1 &8540911362977149576 stripped
 GameObject:
@@ -190,6 +193,23 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &6563661143120949529
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8540911362977149576}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
+  damageAmount: 20
+  weaponData: {fileID: 11400000, guid: ce702c01003c2c745aa3fc3bc16cfac3, type: 2}
+  onDamageDealt:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!4 &9064823622235449394 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 0d32c1ba4891c2f46977e4b0d92b6767, type: 3}
