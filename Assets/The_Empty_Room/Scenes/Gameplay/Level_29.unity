@@ -4213,6 +4213,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SlotMachine
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 1e3a4729d3721e14eb5d89052d9e1c22, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -5718,6 +5722,75 @@ RectTransform:
   m_AnchoredPosition: {x: 50, y: -257.6}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1001 &6035614634965485738
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 188099626818824369, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_Size.x
+      value: 6.21
+      objectReference: {fileID: 0}
+    - target: {fileID: 188099626818824369, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_Size.z
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 1151239904451823631, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_Name
+      value: ObungaTriggerSpawnerTest
+      objectReference: {fileID: 0}
+    - target: {fileID: 2199813358448677069, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: worldGenerator
+      value: 
+      objectReference: {fileID: 322203107}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 66.68
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 5.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3557887185137776661, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 167e78dc7b965c34fafc80a785f4a5da, type: 3}
 --- !u!1 &6044407998265197029
 GameObject:
   m_ObjectHideFlags: 0
@@ -6757,6 +6830,7 @@ SceneRoots:
   - {fileID: 1157313033}
   - {fileID: 157207114}
   - {fileID: 432432461}
+  - {fileID: 6035614634965485738}
   - {fileID: 2013410475}
   - {fileID: 322203106}
   - {fileID: 244581231}

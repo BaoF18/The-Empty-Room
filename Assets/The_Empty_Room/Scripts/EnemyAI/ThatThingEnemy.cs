@@ -390,9 +390,25 @@ namespace TER.EnemyAI
             RestorePlayerComponents(disabledComponents);
 
             // Cleanup
+            if (old2DModel != null) old2DModel.SetActive(false);
             if (new3DModel != null) new3DModel.SetActive(false);
+            foreach (Collider col in GetComponentsInChildren<Collider>(true))
+            {
+                col.enabled = false;
+            }
+
             StopChaseAudio();
             RestoreMapLights();
+            TransitionToPhase(ThatThingPhase.Hidden);
+
+            // Chờ phát hết tiếng biến mất để audio không bị ngắt đột ngột
+            if (killDisappearClip != null)
+            {
+                yield return new WaitForSeconds(killDisappearClip.length);
+            }
+
+            gameObject.SetActive(false);
+            Destroy(transform.root.gameObject);
         }
 
         #endregion
