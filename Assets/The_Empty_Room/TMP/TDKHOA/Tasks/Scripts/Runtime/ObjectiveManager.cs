@@ -31,6 +31,7 @@ public class ObjectiveManager : MonoBehaviour
             eventChannel.OnSignalRaised += HandleSignal;
 
         GameFlagStore.FlagSet += HandleFlagSet;
+        TER.Items.Inventory.OnItemAddedGlobal += HandleItemAddedGlobal;
     }
 
     void OnDisable()
@@ -42,6 +43,7 @@ public class ObjectiveManager : MonoBehaviour
             eventChannel.OnSignalRaised -= HandleSignal;
 
         GameFlagStore.FlagSet -= HandleFlagSet;
+        TER.Items.Inventory.OnItemAddedGlobal -= HandleItemAddedGlobal;
     }
 
     private GameFlagStore ResolveFlagStore()
@@ -65,6 +67,38 @@ public class ObjectiveManager : MonoBehaviour
         // We still call HandleSignal directly if eventChannel is not wired.
         if (eventChannel == null)
             HandleSignal(flag);
+    }
+
+    private void HandleItemAddedGlobal(TER.Items.Inventory inv, TER.Items.ItemDefinition item)
+    {
+        if (item == null || missionManager == null)
+            return;
+
+        foreach (var mission in missionManager.Progress.Values)
+        {
+            if (mission == null || mission.State != MissionState.Active || mission.Objectives == null)
+                continue;
+
+            var def = missionManager.GetDefinition(mission.MissionId);
+            if (def == null)
+                continue;
+
+            var snapshot = new List<ObjectiveProgress>(mission.Objectives);
+            foreach (var obj in snapshot)
+            {
+                if (obj.State != ObjectiveState.Active)
+                    continue;
+
+                var objDef = FindObjectiveDef(def, obj.ObjectiveId);
+                if (objDef != null &&
+                    objDef.ConditionType == ObjectiveConditionType.InventoryContains &&
+                    !string.IsNullOrEmpty(objDef.RequiredItemId) &&
+                    string.Equals(objDef.RequiredItemId, item.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    CompleteObjective(mission, obj, objDef, def);
+                }
+            }
+        }
     }
 
     // ---------- Mission activation ----------
@@ -147,8 +181,18 @@ public class ObjectiveManager : MonoBehaviour
             return;
 
         var objDef = FindObjectiveDef(missionDef, objProgress.ObjectiveId);
-        if (objDef == null || objDef.ConditionType == ObjectiveConditionType.InventoryContains)
+        if (objDef == null)
             return;
+
+        if (objDef.ConditionType == ObjectiveConditionType.InventoryContains)
+        {
+            var inv = FindFirstObjectByType<TER.Items.Inventory>();
+            if (inv != null && !string.IsNullOrEmpty(objDef.RequiredItemId) && inv.HasId(objDef.RequiredItemId))
+            {
+                CompleteObjective(mission, objProgress, objDef, missionDef);
+            }
+            return;
+        }
 
         GameFlagStore store = ResolveFlagStore();
         bool checkHistoricalSignals = objDef.ConditionType == ObjectiveConditionType.FlagSet;

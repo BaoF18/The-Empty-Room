@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52a28ef41444a924b9935abdc30be8b3, type: 3}
+  m_Name: Lv4_Elevator
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Definitions.StoryRoomDefinition
+  id: Lv4_Elevator
+  width: 5
+  height: 5
+  minSpawnCount: 1
+  maxSpawnCount: 1
+  randomPosition: 1
+  cellX: 1
+  cellY: 1
+  targetFloor: 0
+  randomChunk: 0
+  chunkX: 0
+  chunkY: 0
+  type: 0
+  prefab: {fileID: 4104794819873161169, guid: 4a0f580cbec9bb74ead4a5bd13d5cda6, type: 3}
+  spawnOnlyOnce: 1
+  lockRotation: 1
+  replaceFloorAndCeiling: 1
+  removeInternalWalls: 1

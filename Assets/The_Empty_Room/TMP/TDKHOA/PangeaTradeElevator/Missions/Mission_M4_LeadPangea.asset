@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 292a737a66c07a54babbde83b769c574, type: 3}
+  m_Name: Mission_M4_LeadPangea
+  m_EditorClassIdentifier: Assembly-CSharp::MissionDefinition
+  id: m4_lead_pangea
+  activation: 1
+  requiredSignals:
+  - m3_completed
+  matchMode: 0
+  persistProgressAcrossSceneLoads: 1
+  title: "\u0110\xF3n Pangea v\xE0 d\u1EABn \u0111\u01B0\u1EDDng t\u1EDBi thang m\xE1y"
+  description: "\u0110\xE3 gom \u0111\u1EE7 3 linh ki\u1EC7n! H\xE3y quay v\u1EC1
+    ph\xF2ng Trade \u0111\xF3n Pangea v\xE0 c\xF9ng c\xF4 \u1EA5y t\u1EDBi thang
+    m\xE1y."
+  category: 0
+  sortOrder: 0
+  showInJournal: 1
+  notifyWhenAvailable: 1
+  completionMode: 0
+  objectives:
+  - {fileID: 11400000, guid: 612353d6893486d4f8c2700af65ab129, type: 2}
+  completionSignalId: m4_completed

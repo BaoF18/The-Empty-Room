@@ -4739,7 +4739,63 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5335601853256353763, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2729167092153233046}
+    - targetCorrespondingSourceObject: {fileID: 6890694251247617773, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5757443066544730356}
+    - targetCorrespondingSourceObject: {fileID: 6890694251247617773, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8870378325721057388}
   m_SourcePrefab: {fileID: 100100000, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+--- !u!1 &372488426446235374 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6890694251247617773, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+  m_PrefabInstance: {fileID: 6524574196150132739}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &5757443066544730356
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 372488426446235374}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.016782885, y: 0.0042761834, z: 0.030627772}
+  m_Center: {x: -0.008365097, y: 0.00027220426, z: -9.313464e-10}
+--- !u!114 &8870378325721057388
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 372488426446235374}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f1073a30bd82054d854d103f26e75ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Doors.DoorInteractable
+  requiredKey: {fileID: 0}
+  requiredFlag: 
+  openedFlag: 
+  lockedPrompt: 
+  failMessage: 
+  requiredFlagAfterClose: 
+  lockedPromptAfterClose: 
+  failMessageAfterClose: 
+  locked: 0
+  blockingCollider: {fileID: 5757443066544730356}
+  openAngle: 90
+  openDuration: 0.6
 --- !u!1 &1188998905329068000 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5335601853256353763, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
