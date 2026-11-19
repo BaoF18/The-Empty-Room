@@ -609,7 +609,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 11400000, guid: c54614a942e54764e8ef4bd5c7b983ad, type: 2}
   - {fileID: 0}
-  - {fileID: 11400000, guid: c8a067732cfd0944ab3581c423b4c542, type: 2}
+  - {fileID: 11400000, guid: 668efb173a3404b4fb93a0345478a492, type: 2}
   - {fileID: 11400000, guid: 8fa7fd3a5bad9dc4cba4268601982b9c, type: 2}
   - {fileID: 11400000, guid: 59c1a1c0431da254aac73a8e70614dd6, type: 2}
   - {fileID: 0}
@@ -700,6 +700,10 @@ MonoBehaviour:
   - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
     minCount: 40
     maxCount: 50
+    spawnChance: 100
+  - itemPrefab: {fileID: 415606095600835299, guid: 565ee60d2c612714f816988db0d1279a, type: 3}
+    minCount: 20
+    maxCount: 25
     spawnChance: 100
 --- !u!114 &322203211
 MonoBehaviour:

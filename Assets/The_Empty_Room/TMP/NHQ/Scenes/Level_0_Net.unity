@@ -2116,8 +2116,8 @@ MonoBehaviour:
   floorCount: 1
   cellSize: 5
   floorHeight: 5
-  loopChance: 0.5
-  chunkSize: 20
+  loopChance: 0.106
+  chunkSize: 15
   chunkCountX: 1
   chunkCountY: 1
   defaultWall: {fileID: 11400000, guid: ff503cc2da8d33a44ae5f74070d962e8, type: 2}
@@ -2194,7 +2194,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Spawning.MapItemSpawner
   cellSize: 5
   floorHeight: 5
-  itemSpawnHeightOffset: 0.1
+  itemSpawnHeightOffset: 0.05
   itemsToSpawn:
   - itemPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
     minCount: 5
@@ -2212,6 +2212,18 @@ MonoBehaviour:
     minCount: 40
     maxCount: 50
     spawnChance: 100
+  - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+    minCount: 40
+    maxCount: 50
+    spawnChance: 100
+  - itemPrefab: {fileID: 415606095600835299, guid: 565ee60d2c612714f816988db0d1279a, type: 3}
+    minCount: 20
+    maxCount: 25
+    spawnChance: 85.4
+  - itemPrefab: {fileID: 415606095600835299, guid: 565ee60d2c612714f816988db0d1279a, type: 3}
+    minCount: 3
+    maxCount: 10
+    spawnChance: 85.4
 --- !u!114 &322203211
 MonoBehaviour:
   m_ObjectHideFlags: 0

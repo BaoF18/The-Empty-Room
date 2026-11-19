@@ -533,7 +533,7 @@ namespace TER.Services
         {
             switch (SelectedDifficulty)
             {
-                case GameDifficulty.Easy: return 10;
+                case GameDifficulty.Easy: return 1;
                 case GameDifficulty.Medium: return 15;
                 case GameDifficulty.Hard: return 20;
                 default: return 10;
