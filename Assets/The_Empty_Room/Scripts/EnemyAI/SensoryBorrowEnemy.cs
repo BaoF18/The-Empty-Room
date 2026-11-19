@@ -5,6 +5,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using TER.EnemyAI.Base;
+using TER.Player.Visibility;
 
 namespace TER.EnemyAI
 {
@@ -105,6 +106,10 @@ namespace TER.EnemyAI
             if (isStaredDirectly)
             {
                 stareGraceTimer = 0.5f;
+                if (playerTransform == null && mainCam != null)
+                {
+                    playerTransform = mainCam.transform.root;
+                }
             }
             else if (stareGraceTimer > 0f)
             {
@@ -173,7 +178,20 @@ namespace TER.EnemyAI
         /// <returns>True if the enemy is near the center of the viewport and not obscured by environment.</returns>
         private bool CheckDirectStare()
         {
-            if (mainCam == null || playerTransform == null) return false;
+            if (mainCam == null || !mainCam.gameObject.activeInHierarchy)
+            {
+                mainCam = Camera.main;
+                if (mainCam == null)
+                {
+                    var localPlayer = PlayerVisibilityController.ActivePlayers.Find(p => p != null && p.IsOwner);
+                    if (localPlayer != null)
+                    {
+                        mainCam = localPlayer.GetComponentInChildren<Camera>(false);
+                    }
+                }
+            }
+
+            if (mainCam == null) return false;
 
             Vector3 startPos = mainCam.transform.position;
             Vector3 targetPos = transform.position + Vector3.up * 1.5f;

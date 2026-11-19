@@ -128,8 +128,16 @@ namespace TER.TDKHOA.Items
         {
             if (toolbar == null)
             {
-                GameObject canvas = GameObject.Find("InventoryCanvas");
-                if (canvas != null) toolbar = canvas.transform.Find("Toolbar");
+                Transform childToolbar = transform.Find("InventoryCanvas/Toolbar");
+                if (childToolbar != null)
+                {
+                    toolbar = childToolbar;
+                }
+                else
+                {
+                    GameObject canvas = GameObject.Find("InventoryCanvas");
+                    if (canvas != null) toolbar = canvas.transform.Find("Toolbar");
+                }
             }
 
             if (toolbar == null) return false;

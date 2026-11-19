@@ -142,9 +142,8 @@ namespace TER.TDKHOA.Items
             GetComponent<ItemThrowController>()?.CancelCharge();
             int layer = animator != null && animator.runtimeAnimatorController != null
                 ? animator.GetLayerIndex("DropLayer") : -1;
-            var movement = GetComponent<TER.TDKHOA.Gameplay.Modified_PlayerMovementController>();
             var coreMovement = GetComponent<TER.Player.Core.PlayerMovementController>();
-            bool crouching = (movement != null && movement.IsCrouching) || (coreMovement != null && coreMovement.IsCrouching);
+            bool crouching = coreMovement != null && coreMovement.IsCrouching;
             int state = Animator.StringToHash(crouching
                 ? "DropLayer.DropItem_Crouching" : "DropLayer.DropItem_StandUp");
             if (layer < 0 || !animator.HasState(layer, state))

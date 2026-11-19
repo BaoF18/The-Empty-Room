@@ -53,6 +53,32 @@ public class HealthBarUI : MonoBehaviour
         }
     }
 
+    private void Start()
+    {
+        // Trong chế độ Multiplayer: Thanh máu HUD Screen Space chỉ được render trên chính máy của Local Player
+        if (!enableStealthVisibility)
+        {
+            var netObj = GetComponentInParent<Unity.Netcode.NetworkObject>();
+            if (netObj != null && Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsListening)
+            {
+                if (!netObj.IsOwner)
+                {
+                    Canvas parentCanvas = GetComponentInParent<Canvas>();
+                    if (parentCanvas != null && parentCanvas.renderMode != RenderMode.WorldSpace)
+                    {
+                        parentCanvas.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        gameObject.SetActive(false);
+                    }
+                    enabled = false;
+                    return;
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Updates the visual fill of the health bar. 
     /// This method is designed to be called directly from a HealthComponent's UnityEvent via the Inspector.
@@ -60,13 +86,12 @@ public class HealthBarUI : MonoBehaviour
     /// <param name="percentage">A normalized float value between 0.0 and 1.0.</param>
     public void UpdateHealthFill(float percentage)
     {
+        // Nếu không phải đối tượng active hoặc là Remote Player thì không cập nhật
+        if (!isActiveAndEnabled && !enableStealthVisibility) return;
+
         if (healthFillImage != null)
         {
             healthFillImage.fillAmount = Mathf.Clamp01(percentage);
-        }
-        else
-        {
-            Debug.LogWarning("HealthBarUI: Missing Image reference on " + gameObject.name);
         }
     }
 

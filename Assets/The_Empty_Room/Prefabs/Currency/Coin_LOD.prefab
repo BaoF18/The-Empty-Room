@@ -406,6 +406,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 14a1cba8a32e5e640996553bc2cdc0fa, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1912794917654344483}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 14a1cba8a32e5e640996553bc2cdc0fa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7058710934725308138}
   m_SourcePrefab: {fileID: 100100000, guid: 14a1cba8a32e5e640996553bc2cdc0fa, type: 3}
 --- !u!23 &459826370396810924 stripped
 MeshRenderer:
@@ -462,3 +465,24 @@ MonoBehaviour:
   maxAmount: 1
   pickupSound: {fileID: 8300000, guid: cbbca964cc50c8942b77f50ed8d2c382, type: 3}
   destroyOnPickup: 1
+--- !u!65 &7058710934725308138
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2117076473536073593}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.080882035, y: 0.08628059, z: 1.984618}
+  m_Center: {x: -0.00219551, y: 0.004762389, z: 0.982308}

@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
+using Unity.Netcode;
 using TER.Generator;
 using TER.Data;
 
@@ -49,10 +50,34 @@ namespace TER.Items.Spawning
             }
 
             // 4. Rải từng loại vật phẩm
+            bool isNetwork = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+            bool isServer = NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
+
             int positionIndex = 0;
             foreach (var config in itemsToSpawn)
             {
                 if (config.itemPrefab == null) continue;
+
+                var netObjPrefab = config.itemPrefab.GetComponent<NetworkObject>();
+                bool hasNetObj = netObjPrefab != null;
+
+                // Nếu là NetworkObject trong chế độ chơi mạng: Chỉ Server mới được sinh và gọi netObj.Spawn(true)
+                // Client bỏ qua việc instantiate để tránh bị duplicate hoặc unspawned NetworkObject!
+                if (isNetwork && hasNetObj && !isServer)
+                {
+                    // Vẫn phải tính Random để giữ nguyên đồng bộ chuỗi Seed cho các món tiếp theo
+                    int dummySpawnCount = Random.Range(config.minCount, config.maxCount + 1);
+                    int dummySpawned = 0;
+                    while (dummySpawned < dummySpawnCount && positionIndex < availablePositions.Count)
+                    {
+                        if (Random.Range(0f, 100f) <= config.spawnChance)
+                        {
+                            dummySpawned++;
+                        }
+                        positionIndex++;
+                    }
+                    continue;
+                }
 
                 int spawnCount = Random.Range(config.minCount, config.maxCount + 1);
                 int spawned = 0;
@@ -69,7 +94,20 @@ namespace TER.Items.Spawning
                         spawnPos.z += Random.Range(-1.5f, 1.5f);
 
                         Quaternion randomRot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                        Instantiate(config.itemPrefab, spawnPos, randomRot, transform);
+
+                        // NetworkObject trong Netcode NGO không được phép làm child của Transform không có NetworkObject khi Spawn(true)
+                        Transform parentTransform = (isNetwork && hasNetObj) ? null : transform;
+                        GameObject spawnedObj = Instantiate(config.itemPrefab, spawnPos, randomRot, parentTransform);
+
+                        if (isNetwork && isServer && hasNetObj)
+                        {
+                            var netObj = spawnedObj.GetComponent<NetworkObject>();
+                            if (netObj != null)
+                            {
+                                netObj.Spawn(true);
+                            }
+                        }
+
                         spawned++;
                     }
                     positionIndex++;
@@ -101,11 +139,17 @@ namespace TER.Items.Spawning
                             CellData cell = chunk.Grid.GetCell(x, y);
                             if (cell != null && cell.Floor != null && cell.Floor.Walkable)
                             {
-                                positions.Add(new Vector3(
+                                Vector3 pos = new Vector3(
                                     cell.CellX * cellSize + halfCell,
                                     floor.FloorIndex * floorHeight,
                                     cell.CellY * cellSize + halfCell
-                                ));
+                                );
+
+                                // Không rải đồ/coin vào trong khu vực Base Safe Zone (GDD Mục 2)
+                                if (TER.Combat.BaseSafeZone.IsPositionSafe(pos))
+                                    continue;
+
+                                positions.Add(pos);
                             }
                         }
                     }

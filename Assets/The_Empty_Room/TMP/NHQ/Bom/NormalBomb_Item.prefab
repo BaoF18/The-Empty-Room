@@ -259,7 +259,7 @@ GameObject:
   - component: {fileID: 8796710140124693361}
   - component: {fileID: 8364033055106104184}
   m_Layer: 0
-  m_Name: Grenade_Item
+  m_Name: NormalBomb_Item
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -524,9 +524,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ThrowableBomb
   ShowTopMostFoldoutHeaderGroup: 1
   countdownTime: 3
-  damageRadius: 5
+  damageRadius: 15
   explosionDamage: 100
-  explosionForce: 500
+  explosionForce: 400
   damageableLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -540,6 +540,7 @@ MonoBehaviour:
   explosionClip: {fileID: 8300000, guid: a1c2045d62df4fe4c890b084e303463d, type: 3}
   startBeepInterval: 0.5
   minBeepInterval: 0.07
+  isArmed: 0
 --- !u!114 &8796710140124693361
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -552,7 +553,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
-  item: {fileID: 11400000, guid: 40ec5907bdfff3b45aeb646f056d0ede, type: 2}
+  item: {fileID: 11400000, guid: f0c00b8ae01e4e548950b3d053ab1f7d, type: 2}
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}

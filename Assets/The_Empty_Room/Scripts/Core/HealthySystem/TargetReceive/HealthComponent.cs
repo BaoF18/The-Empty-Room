@@ -35,6 +35,7 @@ public class HealthComponent : MonoBehaviour, IDamageable
 
     // Sự kiện nội bộ hỗ trợ đồng bộ mạng trên Player
     public event Action<float> OnLocalHealRequested;
+    public event Action<float> OnLocalDamageRequested;
     public event Action<float> OnServerHealthModified;
 
     /// <summary>
@@ -71,7 +72,11 @@ public class HealthComponent : MonoBehaviour, IDamageable
         if (isDead || amount <= 0f) return;
 
         // Trong chế độ mạng, chỉ Host (Server) mới tính sát thương rồi đồng bộ về Client
-        if (isNetworkControlled && !isServerAuthority) return;
+        if (isNetworkControlled && !isServerAuthority)
+        {
+            OnLocalDamageRequested?.Invoke(amount);
+            return;
+        }
 
         // Player đứng trong khu vực Base an toàn tuyệt đối -> miễn nhiễm sát thương
         if (CompareTag("Player") && TER.Combat.BaseSafeZone.IsPositionSafe(transform.position))

@@ -8,6 +8,7 @@ namespace TER.MiniGame.Casino
 {
     /// <summary>
     /// Điều khiển hoạt ảnh cuộn quay và dừng chính xác của một cột (Reel) trên máy Casino.
+    /// Tự động loại bỏ các symbol lỗi hoặc thiếu icon, đảm bảo tuyệt đối không bị hiện ô vuông trắng.
     /// </summary>
     public class CasinoReel : MonoBehaviour
     {
@@ -35,16 +36,65 @@ namespace TER.MiniGame.Casino
         public CasinoSymbolDefinition CurrentCenterSymbol => currentCenterSymbol;
         public bool IsSpinning { get; private set; }
 
+        private void Awake()
+        {
+            AutoResolveImageReferences();
+        }
+
+        private void AutoResolveImageReferences()
+        {
+            if (topSymbolImage == null || centerSymbolImage == null || bottomSymbolImage == null)
+            {
+                Image[] childImages = GetComponentsInChildren<Image>(true);
+                // Lọc bỏ image của chính container nếu có
+                List<Image> itemImages = new List<Image>();
+                foreach (var img in childImages)
+                {
+                    if (img.gameObject != gameObject)
+                    {
+                        itemImages.Add(img);
+                    }
+                }
+
+                if (itemImages.Count >= 3)
+                {
+                    if (topSymbolImage == null) topSymbolImage = itemImages[0];
+                    if (centerSymbolImage == null) centerSymbolImage = itemImages[1];
+                    if (bottomSymbolImage == null) bottomSymbolImage = itemImages[2];
+                }
+            }
+        }
+
         public void Initialize(List<CasinoSymbolDefinition> symbols)
         {
-            availableSymbols = symbols;
-            if (availableSymbols != null && availableSymbols.Count > 0)
+            AutoResolveImageReferences();
+
+            availableSymbols = new List<CasinoSymbolDefinition>();
+            if (symbols != null)
             {
-                // Khởi tạo hình ảnh ngẫu nhiên ban đầu
+                foreach (var sym in symbols)
+                {
+                    if (sym != null && sym.icon != null)
+                    {
+                        availableSymbols.Add(sym);
+                    }
+                }
+            }
+
+            if (availableSymbols.Count > 0)
+            {
+                // Khởi tạo hình ảnh ban đầu
                 SetSymbol(topSymbolImage, GetRandomSymbol());
                 currentCenterSymbol = GetRandomSymbol();
                 SetSymbol(centerSymbolImage, currentCenterSymbol);
                 SetSymbol(bottomSymbolImage, GetRandomSymbol());
+            }
+            else
+            {
+                // Nếu chưa có symbol hợp lệ, ẩn tạm màu trắng
+                SetSymbol(topSymbolImage, null);
+                SetSymbol(centerSymbolImage, null);
+                SetSymbol(bottomSymbolImage, null);
             }
         }
 
@@ -106,10 +156,17 @@ namespace TER.MiniGame.Casino
 
         private void SetSymbol(Image img, CasinoSymbolDefinition symbol)
         {
-            if (img != null && symbol != null && symbol.icon != null)
+            if (img == null) return;
+
+            if (symbol != null && symbol.icon != null)
             {
                 img.sprite = symbol.icon;
                 img.color = Color.white;
+                img.enabled = true;
+            }
+            else
+            {
+                img.color = Color.clear; // Không để lộ ô vuông màu trắng mặc định
             }
         }
 
@@ -121,4 +178,3 @@ namespace TER.MiniGame.Casino
         }
     }
 }
-

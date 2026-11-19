@@ -1,4 +1,5 @@
 using System.Collections;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TER.MiniGame.Casino
@@ -52,7 +53,7 @@ namespace TER.MiniGame.Casino
                 return;
             }
 
-            StartCoroutine(DropRoutine(itemPrefab, amount, -1));
+            StartCoroutine(DropRoutine(itemPrefab, amount, -1, false));
         }
 
         public void DropRewardItemsDeterministic(GameObject itemPrefab, int amount, int seed)
@@ -60,10 +61,18 @@ namespace TER.MiniGame.Casino
             if (itemPrefab == null || dropAreaCollider == null)
                 return;
 
-            StartCoroutine(DropRoutine(itemPrefab, amount, seed));
+            StartCoroutine(DropRoutine(itemPrefab, amount, seed, false));
         }
 
-        private IEnumerator DropRoutine(GameObject itemPrefab, int amount, int seed)
+        public void DropRewardNetworked(GameObject itemPrefab, int amount, int seed)
+        {
+            if (itemPrefab == null || dropAreaCollider == null)
+                return;
+
+            StartCoroutine(DropRoutine(itemPrefab, amount, seed, true));
+        }
+
+        private IEnumerator DropRoutine(GameObject itemPrefab, int amount, int seed, bool spawnNetworkObject = false)
         {
             Bounds bounds = dropAreaCollider.bounds;
             System.Random rng = seed >= 0 ? new System.Random(seed) : null;
@@ -87,24 +96,49 @@ namespace TER.MiniGame.Casino
                 );
                 GameObject spawned = Instantiate(itemPrefab, spawnPos, randomRot);
 
+                Vector3 force = popForce;
+                Vector3 torqueDir = Vector3.up;
+
+                // Thêm lực vật lý nếu item có Rigidbody
+                if (spawned.TryGetComponent<Rigidbody>(out var rb))
+                {
+                    float fx = rng != null ? (float)(rng.NextDouble() * 2.0 - 1.0) * forceVariance : Random.Range(-forceVariance, forceVariance);
+                    float fy = rng != null ? (float)rng.NextDouble() * forceVariance : Random.Range(0f, forceVariance);
+                    float fz = rng != null ? (float)(rng.NextDouble() * 2.0 - 1.0) * forceVariance : Random.Range(-forceVariance, forceVariance);
+                    force = popForce + new Vector3(fx, fy, fz);
+                    rb.AddForce(force, ForceMode.Impulse);
+
+                    torqueDir = rng != null
+                        ? new Vector3(
+                            (float)(rng.NextDouble() * 2.0 - 1.0),
+                            (float)(rng.NextDouble() * 2.0 - 1.0),
+                            (float)(rng.NextDouble() * 2.0 - 1.0)
+                        ).normalized
+                        : Random.insideUnitSphere;
+                    rb.AddTorque(torqueDir * 2f, ForceMode.Impulse);
+                }
+
+                if (spawnNetworkObject)
+                {
+                    if (spawned.TryGetComponent<NetworkObject>(out var netObj))
+                    {
+                        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                        {
+                            netObj.Spawn(true);
+                            if (spawned.TryGetComponent<TER.Items.ThrowableBomb>(out var tb))
+                            {
+                                tb.SyncDropPhysicsClientRpc(spawnPos, force, torqueDir * 2f);
+                            }
+                        }
+                    }
+                }
+
                 var pickup = spawned.GetComponent<TER.Items.ItemPickup>();
                 if (pickup != null)
                 {
                     var allHeld = FindObjectsByType<TER.TDKHOA.Items.HeldItemController>(FindObjectsSortMode.None);
                     for (int h = 0; h < allHeld.Length; h++)
                         allHeld[h]?.RegisterTemplate(pickup);
-                }
-
-                // Thêm lực vật lý nếu item có Rigidbody
-                if (spawned.TryGetComponent<Rigidbody>(out var rb))
-                {
-                    Vector3 force = popForce + new Vector3(
-                        Random.Range(-forceVariance, forceVariance),
-                        Random.Range(0f, forceVariance),
-                        Random.Range(-forceVariance, forceVariance)
-                    );
-                    rb.AddForce(force, ForceMode.Impulse);
-                    rb.AddTorque(Random.insideUnitSphere * 2f, ForceMode.Impulse);
                 }
 
                 if (i < amount - 1 && delayBetweenItems > 0f)

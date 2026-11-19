@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using Unity.Netcode;
 
 namespace TER.Environment
@@ -50,12 +50,26 @@ namespace TER.Environment
         {
             if (prefab == null) return;
 
+            bool isNetPrefab = prefab.GetComponent<NetworkObject>() != null;
+            if (isNetPrefab)
+            {
+                // Nếu là NetworkObject: CHỈ SERVER MỚI SPAWN để Netcode đồng bộ sang Client, tránh trùng lặp vật phẩm!
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && !NetworkManager.Singleton.IsServer)
+                    return;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 Vector2 randomCircle = Random.insideUnitCircle * scatterRadius;
                 Vector3 spawnPos = spawnCenter.position + new Vector3(randomCircle.x, 0.35f, randomCircle.y);
 
                 GameObject item = Instantiate(prefab, spawnPos, prefab.transform.rotation);
+
+                if (isNetPrefab && NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                {
+                    var no = item.GetComponent<NetworkObject>();
+                    if (no != null) no.Spawn(true);
+                }
 
                 var pickup = item.GetComponent<TER.Items.ItemPickup>();
                 if (pickup != null)

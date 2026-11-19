@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TER.Flags;
 using TER.Items;
 using TER.Player.Core;
@@ -129,13 +129,50 @@ namespace TER.Interaction
                     if (hotbar != null && hotbar.IsFull)
                         return;
 
-                    netSync.RequestPickupItem(pickupTarget.Item.Id, pickupTarget.transform.position);
+                    Unity.Netcode.NetworkObject no = pickupTarget.GetComponent<Unity.Netcode.NetworkObject>();
+                    ulong netId = (no != null && no.IsSpawned) ? no.NetworkObjectId : 0;
+                    netSync.RequestPickupItem(netId, pickupTarget.Item.Id, pickupTarget.transform.position);
                     return;
                 }
 
                 // 2. NẾU CHƠI SINGLE-PLAYER HOẶC TƯƠNG TÁC KHÁC (Cửa, Puzzle, Story) -> Chạy lệnh gốc
                 current.Interact(context);
                 return;
+            }
+
+            // 3. XỬ LÝ DÙNG HOẶC KÍCH HOẠT ITEM TRÊN TAY KHI BẤM E
+            var hotbarComponent = GetComponent<TER.TDKHOA.Items.Inventory>();
+            if (hotbarComponent != null)
+            {
+                if (hotbarComponent.SelectedItem is BombItemDefinition bombDef)
+                {
+                    // Quả bom: Bấm E để kích hoạt ngòi nổ trên tay (Click Chuột Trái để ném)
+                    var bombHandler = GetComponent<TER.Items.PlayerBombHandler>();
+                    if (bombHandler == null)
+                        bombHandler = gameObject.AddComponent<TER.Items.PlayerBombHandler>();
+
+                    bombHandler.ActivateHeldBomb(bombDef);
+                    return;
+                }
+                else if (hotbarComponent.SelectedItem is RestorativeItemDefinition ||
+                         (hotbarComponent.SelectedItem != null && !(hotbarComponent.SelectedItem is WeaponItemDefinition)))
+                {
+                    // Bấm E để sử dụng Medical Kit, Healbottle/Potion, Pin đèn pin, Thuốc tăng tốc...
+                    hotbarComponent.UseSelectedItem();
+                    return;
+                }
+                else if (hotbarComponent.SelectedItem == null)
+                {
+                    // Nếu đang trống tay mà trong túi có bom, bấm E sẽ chọn bom lên tay
+                    for (int i = 0; i < hotbarComponent.Items.Count; i++)
+                    {
+                        if (hotbarComponent.Items[i] is BombItemDefinition)
+                        {
+                            hotbarComponent.SelectSlot(i);
+                            return;
+                        }
+                    }
+                }
             }
 
             TryInspectSelectedStoryItem();

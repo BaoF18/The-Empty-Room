@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TER.Player.Core;
 using Unity.Netcode;
 using UnityEngine;
@@ -139,6 +139,7 @@ namespace TER.Player.Visibility
             ToggleComponent<TER.TDKHOA.Items.InventoryToolbarUI>(canControl);
             ToggleComponent<TER.TDKHOA.Items.ItemDropController>(canControl);
             ToggleComponent<TER.TDKHOA.Items.ItemThrowController>(canControl);
+            ToggleComponent<TER.Items.PlayerBombHandler>(canControl);
             ToggleComponent<TER.PlayerSystems.SensoryDevice>(canControl);
 
             var flashlight = GetComponent<TER.Flashlight.FlashlightController>();
@@ -153,7 +154,60 @@ namespace TER.Player.Visibility
                 cc.enabled = isInLobby || isLocal;
             }
 
-            // 4. XỬ LÝ CON TRỎ CHUỘT
+            // 4. XỬ LÝ CANVAS CỦA LOCAL / REMOTE PLAYER (HUD MÁU, TÚI ĐỒ, OVERLAY)
+            // Chỉ bật các Canvas 2D (ScreenSpaceOverlay / ScreenSpaceCamera) trên Local Player khi vào trận.
+            // Các Remote Player tuyệt đối không render Canvas 2D (tránh đè thanh máu, túi đồ của người khác lên màn hình).
+            // Riêng Canvas 3D (WorldSpace - như Tên & Voice Icon trên đầu) thì luôn bật để nhìn thấy nhau cả ở Sảnh và trong trận.
+            Canvas[] childCanvases = GetComponentsInChildren<Canvas>(true);
+            foreach (var c in childCanvases)
+            {
+                if (c == null) continue;
+
+                if (c.renderMode == RenderMode.WorldSpace)
+                {
+                    // Luôn hiển thị bảng tên và icon voice chớp tắt trên đầu nhân vật (cả ở Sảnh chờ lẫn trong trận đấu)
+                    c.gameObject.SetActive(true);
+                }
+                else
+                {
+                    // Screen Space 2D (InventoryCanvas, PlayerHUD_Canvas thanh máu, TextPlayScreenCanvas):
+                    if (!isLocal || isInLobby)
+                    {
+                        c.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        // Khi vào trận (isLocal && !isInLobby):
+                        // Tuyệt đối KHÔNG tự ý bật các Canvas dạng popup/giải đố/jumpscare
+                        // (Ví dụ: Khóa số CombinationLockCanvas, StoryInspectCanvas, Jumpscare_Screen...)
+                        string canvasName = c.gameObject.name;
+                        if (canvasName.Contains("CombinationLock") || 
+                            canvasName.Contains("Lock") || 
+                            canvasName.Contains("Inspect") || 
+                            canvasName.Contains("Puzzle") ||
+                            canvasName.Contains("Jumpscare"))
+                        {
+                            c.gameObject.SetActive(false);
+                            continue;
+                        }
+
+                        c.gameObject.SetActive(true);
+                    }
+                }
+            }
+
+            // Nếu trong scene có InventoryCanvas mồ côi (chưa được gán hoặc bị sót lại từ scene gốc):
+            // Luôn ẩn đi để tránh hiển thị đè 6 ô trống vô dụng lên màn hình!
+            var sceneCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var sc in sceneCanvases)
+            {
+                if (sc != null && sc.name.Contains("InventoryCanvas") && sc.transform.parent == null)
+                {
+                    sc.gameObject.SetActive(false);
+                }
+            }
+
+            // 5. XỬ LÝ CON TRỎ CHUỘT
             if (isLocal)
             {
                 if (isInLobby || PlayerInteractionLock.IsBusy)

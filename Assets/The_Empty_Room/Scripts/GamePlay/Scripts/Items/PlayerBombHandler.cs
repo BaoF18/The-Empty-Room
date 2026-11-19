@@ -1,0 +1,204 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using Unity.Netcode;
+using TER.Player.Core;
+using TER.TDKHOA.Items;
+
+namespace TER.Items
+{
+    /// <summary>
+    /// Quản lý cơ chế KÍCH HOẠT (ARM) quả bom khi đang cầm trên tay (bấm E để kích hoạt, click chuột trái để ném).
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class PlayerBombHandler : MonoBehaviour
+    {
+        private TER.TDKHOA.Items.Inventory inventory;
+        private HeldItemController heldController;
+        private HealthComponent healthComponent;
+
+        private Coroutine armCountdownRoutine;
+        private bool isBombArmed = false;
+        private BombItemDefinition activeBombDef;
+
+        public bool IsBombArmed => isBombArmed;
+
+        private void Awake()
+        {
+            inventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+            heldController = GetComponent<HeldItemController>();
+            healthComponent = GetComponent<HealthComponent>();
+        }
+
+        private void OnDisable()
+        {
+            CancelBombArming();
+        }
+
+        /// <summary>
+        /// Kích hoạt ngòi nổ quả bom trên tay khi người chơi bấm E (chứ không ném).
+        /// </summary>
+        public void ActivateHeldBomb(BombItemDefinition bombDef)
+        {
+            if (isBombArmed)
+                return; // Đã kích hoạt ngòi nổ rồi, không kích hoạt lặp lại
+
+            isBombArmed = true;
+            activeBombDef = bombDef;
+
+            if (armCountdownRoutine != null)
+                StopCoroutine(armCountdownRoutine);
+
+            armCountdownRoutine = StartCoroutine(BombCookingRoutine(bombDef));
+        }
+
+        /// <summary>
+        /// Gọi khi người chơi ném quả bom đi bằng Click Chuột Trái (ItemThrowController).
+        /// </summary>
+        public void OnBombThrown()
+        {
+            CancelBombArming();
+        }
+
+        /// <summary>
+        /// Hủy trạng thái kích hoạt (khi đổi vũ khí, cất đồ vào túi hoặc đã ném).
+        /// </summary>
+        public void CancelBombArming()
+        {
+            if (armCountdownRoutine != null)
+            {
+                StopCoroutine(armCountdownRoutine);
+                armCountdownRoutine = null;
+            }
+            isBombArmed = false;
+            activeBombDef = null;
+        }
+
+        private IEnumerator BombCookingRoutine(BombItemDefinition bombDef)
+        {
+            float totalTime = 5.0f; // Thời gian tối đa giữ bom trên tay trước khi nổ
+            float elapsed = 0f;
+            float beepInterval = 0.6f;
+            float nextBeepTime = 0f;
+
+            // Lấy Audio & VFX từ prefab bom nếu có
+            AudioClip beepClip = null;
+            AudioClip explodeClip = null;
+            GameObject vfxPrefab = null;
+
+            if (bombDef != null && bombDef.bombPrefab != null)
+            {
+                var tb = bombDef.bombPrefab.GetComponent<ThrowableBomb>();
+                if (tb != null)
+                {
+                    beepClip = tb.BeepClip;
+                    explodeClip = tb.ExplosionClip;
+                    vfxPrefab = tb.ExplosionVFXPrefab;
+                }
+            }
+
+            Debug.Log("<color=yellow>[BOMB]</color> Ngòi nổ đã được kích hoạt! Nhấn Chuột Trái để ném trước khi phát nổ!");
+
+            while (elapsed < totalTime)
+            {
+                // Kiểm tra xem người chơi có còn cầm quả bom này trên tay không
+                if (inventory == null || inventory.SelectedItem != bombDef)
+                {
+                    CancelBombArming();
+                    yield break;
+                }
+
+                float progress = elapsed / totalTime;
+
+                if (elapsed >= nextBeepTime)
+                {
+                    PlayHeldFeedback(progress, beepClip);
+                    float currentInterval = Mathf.Lerp(beepInterval, 0.12f, progress * progress);
+                    nextBeepTime = elapsed + currentInterval;
+                }
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            // HẾT 5 GIÂY MÀ NGƯỜI CHƠI KHÔNG NÉM: PHÁT NỔ NGAY TRÊN TAY!
+            isBombArmed = false;
+            armCountdownRoutine = null;
+            ExplodeInHands(bombDef, explodeClip, vfxPrefab);
+        }
+
+        private void PlayHeldFeedback(float progress, AudioClip beepClip)
+        {
+            GameObject heldObj = heldController != null ? heldController.HeldObject : null;
+            if (heldObj != null)
+            {
+                AudioSource audio = heldObj.GetComponent<AudioSource>();
+                if (audio != null)
+                {
+                    audio.pitch = Mathf.Lerp(1.0f, 1.8f, progress);
+                    if (beepClip != null)
+                        audio.PlayOneShot(beepClip);
+                    else
+                        audio.Play();
+                }
+
+                Light light = heldObj.GetComponentInChildren<Light>();
+                if (light != null)
+                {
+                    StartCoroutine(BlinkLight(light));
+                }
+            }
+        }
+
+        private IEnumerator BlinkLight(Light light)
+        {
+            if (light == null) yield break;
+            light.enabled = true;
+            yield return new WaitForSeconds(0.04f);
+            if (light != null) light.enabled = false;
+        }
+
+        private void ExplodeInHands(BombItemDefinition bombDef, AudioClip explodeClip, GameObject vfxPrefab)
+        {
+            Vector3 explosionPos = transform.position + Vector3.up * 1.2f;
+
+            // 1. Hiệu ứng âm thanh & hình ảnh nổ
+            if (vfxPrefab != null)
+            {
+                Instantiate(vfxPrefab, explosionPos, Quaternion.identity);
+            }
+
+            if (explodeClip != null)
+            {
+                AudioSource.PlayClipAtPoint(explodeClip, explosionPos, 1f);
+            }
+
+            // 2. Xóa quả bom khỏi túi đồ
+            if (inventory != null)
+            {
+                inventory.RemoveSelectedItem(out _);
+            }
+
+            // 3. Gây sát thương nổ lên chính người chơi
+            if (healthComponent != null && !healthComponent.IsDead)
+            {
+                healthComponent.TakeDamage(bombDef.explosionDamage);
+            }
+
+            // 4. Gây sát thương diện rộng xung quanh
+            Collider[] hits = Physics.OverlapSphere(explosionPos, bombDef.explosionRadius);
+            HashSet<HealthComponent> damaged = new HashSet<HealthComponent>();
+
+            foreach (var col in hits)
+            {
+                HealthComponent hc = col.GetComponentInParent<HealthComponent>();
+                if (hc != null && hc != healthComponent && !damaged.Contains(hc))
+                {
+                    damaged.Add(hc);
+                    hc.TakeDamage(bombDef.explosionDamage);
+                }
+            }
+        }
+    }
+}
+
