@@ -35,6 +35,7 @@ namespace TER.TDKHOA.NPC
 
         private readonly List<Button> optionButtons = new List<Button>();
         private readonly List<NPCDialogueChoice> displayedChoices = new List<NPCDialogueChoice>();
+        private NPCDialogueNode currentNode;
         private bool ready;
         private Coroutine typing;
         private Action currentTypingCallback;
@@ -115,10 +116,22 @@ namespace TER.TDKHOA.NPC
                 }
             }
 
-            exitButton.GetComponentInChildren<TMP_Text>(true).text = exitOption.DisplayName;
-            exitButton.transform.SetAsLastSibling();
-            exitButton.gameObject.SetActive(true);
-            exitButton.interactable = true;
+            currentNode = node;
+            bool shouldShowExit = AllowExit && (node.AddExitOption || displayedChoices.Count == 0);
+            if (exitButton != null)
+            {
+                if (shouldShowExit)
+                {
+                    exitButton.GetComponentInChildren<TMP_Text>(true).text = exitOption.DisplayName;
+                    exitButton.transform.SetAsLastSibling();
+                    exitButton.gameObject.SetActive(true);
+                    exitButton.interactable = true;
+                }
+                else
+                {
+                    exitButton.gameObject.SetActive(false);
+                }
+            }
 
             if (nameText != null && !string.IsNullOrEmpty(nameText.text))
             {
@@ -183,8 +196,8 @@ namespace TER.TDKHOA.NPC
 
         private void RequestExit()
         {
-             // if (IsOpen && ready)
-            if (IsOpen && AllowExit)
+            bool canExit = AllowExit && (currentNode == null || currentNode.AddExitOption || displayedChoices.Count == 0);
+            if (IsOpen && canExit)
             {
                 ExitRequested?.Invoke();
                 Close();
@@ -310,7 +323,8 @@ namespace TER.TDKHOA.NPC
             }
 
             // Phím Escape để thoát hội thoại (nếu được phép)
-            if (IsOpen && AllowExit && UnityEngine.Input.GetKeyDown(KeyCode.Escape))
+            bool canExit = AllowExit && (currentNode == null || currentNode.AddExitOption || displayedChoices.Count == 0);
+            if (IsOpen && canExit && UnityEngine.Input.GetKeyDown(KeyCode.Escape))
             {
                 RequestExit();
                 return;
