@@ -122,6 +122,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SlotMachine
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 1e3a4729d3721e14eb5d89052d9e1c22, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -163,6 +167,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CasinoMachineInteractable
   casinoCanvasRoot: {fileID: 0}
   casinoGame: {fileID: 0}
+  idleOutsideLoopClip: {fileID: 0}
+  machineAudioSource: {fileID: 0}
+  maxSoundDistance: 10
+  minSoundDistance: 1.5
   interactPrompt: E - Play
   customBlackBoxPromptUI: {fileID: 0}
 --- !u!65 &3682903880985157068
