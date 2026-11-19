@@ -7900,7 +7900,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 47e7d02afe6a4914a8e3daf1af62d1ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Level29_Urania.UraniaDoor
-  openAngle: 90
+  openAngle: -90
   openDuration: 0.8
   blockingCollider: {fileID: 0}
   requiredKey: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
@@ -10730,7 +10730,7 @@ Transform:
   m_GameObject: {fileID: 4728907961712582741}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.0155, z: -0}
+  m_LocalPosition: {x: -0.00867, y: -0.02001, z: -0.0053}
   m_LocalScale: {x: 0.02, y: 0.02, z: 0.02}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10755,8 +10755,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1.0341123, z: 0.30351081}
-  m_Center: {x: 0, y: -0.24311303, z: -0.3482464}
+  m_Size: {x: 3.274211, y: 1.1486934, z: 0.30351108}
+  m_Center: {x: -0.012535913, y: -0.18582317, z: -0.34825352}
 --- !u!54 &8003682904653540080
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -10799,6 +10799,7 @@ MonoBehaviour:
   uraniaDoor: {fileID: 7766528259172581955}
   standardDoor: {fileID: 0}
   autoFindDoor: 1
+  delayBeforeClose: 0.1
   closeDuration: 0.25
   slamSound: {fileID: 0}
   closeMessage: "C\xE1nh c\u1EEDa \u0111\xF3ng s\u1EADp l\u1EA1i ph\xEDa sau b\u1EA1n
@@ -10855,9 +10856,9 @@ MonoBehaviour:
   triggerImmediatelyOnSignal: 1
   triggerOnce: 1
   staySignal: signal.urania.choice_stay
+  requireKey: 1
   keyItem: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
   keyItemId: ElavatorKey
-  safeKeyObject: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
   continueSignal: signal.urania.choice_continue
   missionEventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
   stopAnimationState: Idle
