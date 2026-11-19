@@ -16,6 +16,15 @@ namespace TER.EnemyAI.Base
 
         bool IsBeingDragged { get; }
 
+        /// <summary>True while the victim is playing its get-up and must not be grabbed again.</summary>
+        bool IsRecovering { get; }
+
+        /// <summary>Grip on the victim's left ankle. The abductor's left hand reaches for this.</summary>
+        Transform LeftGrip { get; }
+
+        /// <summary>Grip on the victim's right ankle. The abductor's right hand reaches for this.</summary>
+        Transform RightGrip { get; }
+
         /// <summary>Hands movement over to the abductor. Returns false if the grab is refused (e.g. already held).</summary>
         bool BeginDrag(Transform abductor);
 
