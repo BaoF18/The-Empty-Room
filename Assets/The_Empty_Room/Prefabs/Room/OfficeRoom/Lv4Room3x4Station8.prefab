@@ -257,7 +257,7 @@ GameObject:
   - component: {fileID: 9040083464222374948}
   m_Layer: 0
   m_Name: BombTest
-  m_TagString: Untagged
+  m_TagString: Things
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -368,6 +368,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
   damageAmount: 20
+  weaponData: {fileID: 0}
   onDamageDealt:
     m_PersistentCalls:
       m_Calls:
@@ -1164,7 +1165,7 @@ GameObject:
   - component: {fileID: 972801398616634143}
   m_Layer: 0
   m_Name: Flashlight
-  m_TagString: Untagged
+  m_TagString: Things
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -3416,7 +3417,7 @@ GameObject:
   - component: {fileID: 8891940782064153329}
   m_Layer: 0
   m_Name: Cylinder
-  m_TagString: Untagged
+  m_TagString: Things
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -4237,6 +4238,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: BUTON2
       objectReference: {fileID: 0}
+    - target: {fileID: 3435811060693887817, guid: dd94b5a94d4e0fd4790c02aa60cfd757, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     - target: {fileID: 7639056021522555988, guid: dd94b5a94d4e0fd4790c02aa60cfd757, type: 3}
       propertyPath: m_Size.x
       value: 0.004
@@ -4330,6 +4335,10 @@ PrefabInstance:
     - target: {fileID: 4036416988799677388, guid: 861d61aff2bf0a64c9f9f518410e6017, type: 3}
       propertyPath: m_Name
       value: HEALBOTTLE
+      objectReference: {fileID: 0}
+    - target: {fileID: 4036416988799677388, guid: 861d61aff2bf0a64c9f9f518410e6017, type: 3}
+      propertyPath: m_TagString
+      value: Things
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -4429,6 +4438,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: BUTON1
       objectReference: {fileID: 0}
+    - target: {fileID: 3435811060693887817, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -4523,6 +4536,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: medical kit
       objectReference: {fileID: 0}
+    - target: {fileID: 835980768550771034, guid: b059b0099b75edd46b4a4119e325bc19, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -4541,9 +4558,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 7829673593073883921}
     m_Modifications:
+    - target: {fileID: 3072892340814482442, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     - target: {fileID: 3629393517929530804, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
       propertyPath: m_Name
       value: Chest
+      objectReference: {fileID: 0}
+    - target: {fileID: 3629393517929530804, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
+      propertyPath: m_TagString
+      value: Things
       objectReference: {fileID: 0}
     - target: {fileID: 4113442875146755854, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
       propertyPath: m_LocalPosition.x
@@ -4597,6 +4622,10 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: -0.019
       objectReference: {fileID: 0}
+    - target: {fileID: 7471339117497801908, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     - target: {fileID: 7485178249169168318, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
       propertyPath: minigamePrefab
       value: 
@@ -4609,6 +4638,10 @@ PrefabInstance:
       propertyPath: requirement.requiredItem
       value: 
       objectReference: {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
+    - target: {fileID: 7549017698484376830, guid: 8634fdcfd94d50e4bab01ab27f309959, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

@@ -265,7 +265,7 @@ GameObject:
   - component: {fileID: 4368094979288196159}
   m_Layer: 0
   m_Name: SensoryBorrow_Enemy
-  m_TagString: Untagged
+  m_TagString: Things
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -354,12 +354,17 @@ MonoBehaviour:
   stoppingDistance: 1
   maxToleranceTime: 3
   centerScreenTolerance: 0.2
+  maxStareDistance: 20
   obstacleMask:
     serializedVersion: 2
     m_Bits: 8
   wanderRadius: 15
   wanderTime: 6
   idleWaitTime: 4
+  attackDamage: 20
+  attackRange: 2
+  attackCooldown: 1.5
+  difficultyMultiplier: 1
   lookClip: {fileID: 8300000, guid: e259c3c1994e97d44beabd61f204b924, type: 3}
   crackClip: {fileID: 8300000, guid: c6f43b68e0221bf4394b0fbe260a0f3a, type: 3}
   screamClip: {fileID: 8300000, guid: 1bd713ec4847b1a48a22d3df566d48ca, type: 3}
@@ -570,6 +575,9 @@ MonoBehaviour:
   OnDie:
     m_PersistentCalls:
       m_Calls: []
+  isNetworkControlled: 0
+  isServerAuthority: 1
+  interceptDeathWithDowned: 0
 --- !u!135 &2004644995210807593
 SphereCollider:
   m_ObjectHideFlags: 0
