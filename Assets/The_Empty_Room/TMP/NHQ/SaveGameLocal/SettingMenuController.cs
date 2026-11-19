@@ -1,6 +1,9 @@
 using TER.Player.Core;
 using TER.Player.Input;
+using TER.RunEnd;
+using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TER.TDKHOA.UI
 {
@@ -16,13 +19,24 @@ namespace TER.TDKHOA.UI
         [Tooltip("Kéo ControlPanel vào đây")]
         [SerializeField] private GameObject controlPanel;
 
+        [Header("Quit")]
+        [Tooltip("Panel hỏi xác nhận. Tự tắt lúc bắt đầu chơi. Gắn nút Thoát game vào ShowQuitConfirm.")]
+        [SerializeField] private GameObject quitConfirmPanel;
+
+        [Tooltip("Scene menu chính khi bấm Về menu.")]
+        [SerializeField] private string menuSceneName = "TestUI";
+
         private PlayerInputReader inputReader;
+        private bool quitPaused;
+        private bool quitLockedPlayer;
+        private float timeScaleBeforeQuit = 1f;
 
         private void Start()
         {
             if (settingPanel != null) settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);
+            if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
 
             // 1. Quét tìm Player nếu nó đã được đặt sẵn trong Scene (Ví dụ: Level 29)
             CheckForExistingPlayer();
@@ -97,6 +111,7 @@ namespace TER.TDKHOA.UI
         {
             if (settingPanel == null) return;
 
+            HideQuitConfirm();
             settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);
@@ -114,6 +129,13 @@ namespace TER.TDKHOA.UI
 
             if (settingPanel == null)
             {
+                return;
+            }
+
+            if (quitConfirmPanel != null && quitConfirmPanel.activeSelf)
+            {
+                PlayerInteractionLock.ConsumeEscape();
+                HideQuitConfirm();
                 return;
             }
 
@@ -164,6 +186,96 @@ namespace TER.TDKHOA.UI
 
             controlPanel.SetActive(false);
             if (settingPanel != null) settingPanel.SetActive(true);
+        }
+
+        public void ShowQuitConfirm()
+        {
+            if (quitConfirmPanel == null)
+                return;
+
+            quitConfirmPanel.SetActive(true);
+            quitConfirmPanel.transform.SetAsLastSibling();
+
+            if (!quitPaused)
+            {
+                timeScaleBeforeQuit = Time.timeScale;
+                Time.timeScale = 0f;
+                quitPaused = true;
+            }
+
+            if (!PlayerInteractionLock.IsBusy)
+            {
+                PlayerInteractionLock.SetBusy(true);
+                quitLockedPlayer = true;
+            }
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        public void HideQuitConfirm()
+        {
+            if (quitConfirmPanel != null)
+                quitConfirmPanel.SetActive(false);
+
+            if (quitPaused)
+            {
+                Time.timeScale = timeScaleBeforeQuit > 0f ? timeScaleBeforeQuit : 1f;
+                quitPaused = false;
+            }
+
+            if (quitLockedPlayer)
+            {
+                PlayerInteractionLock.SetBusy(false);
+                quitLockedPlayer = false;
+            }
+        }
+
+        public void ReturnToMenu()
+        {
+            if (string.IsNullOrWhiteSpace(menuSceneName))
+            {
+                Debug.LogWarning("Chưa điền scene menu.", this);
+                return;
+            }
+
+            HideQuitConfirm();
+            Time.timeScale = 1f;
+            RunRestart.Begin(lockCursorAfterRestart: false);
+            ShutdownNetwork();
+
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null)
+                player.SetActive(false);
+
+            if (GameSceneManager.Instance != null)
+            {
+                GameSceneManager.Instance.LoadScene(menuSceneName);
+                return;
+            }
+
+            SceneManager.LoadScene(menuSceneName);
+            GameSceneManager.SettleLoadedPlayer();
+        }
+
+        public void QuitGame()
+        {
+            HideQuitConfirm();
+            Time.timeScale = 1f;
+            ShutdownNetwork();
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        private static void ShutdownNetwork()
+        {
+            NetworkManager network = NetworkManager.Singleton;
+            if (network != null && network.IsListening)
+                network.Shutdown();
         }
     }
 }
