@@ -31,6 +31,7 @@ namespace TER.TDKHOA.Items
                 inputReader.OnSlotSelected += HandleSlotKeyPressed;
                 inputReader.OnUseItemPressed += UseSelectedItem;
             }
+            OnItemAdded += HandleItemAdded;
         }
 
         private void OnDisable()
@@ -39,6 +40,16 @@ namespace TER.TDKHOA.Items
             {
                 inputReader.OnSlotSelected -= HandleSlotKeyPressed;
                 inputReader.OnUseItemPressed -= UseSelectedItem;
+            }
+            OnItemAdded -= HandleItemAdded;
+        }
+
+        private void HandleItemAdded(ItemDefinition item)
+        {
+            // Tự động cầm lên tay nếu người chơi đang trống tay (SelectedSlot == -1)
+            if (SelectedSlot == -1 && Items.Count > 0)
+            {
+                SelectSlot(Items.Count - 1);
             }
         }
 

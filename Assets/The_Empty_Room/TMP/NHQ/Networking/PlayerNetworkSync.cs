@@ -1,3 +1,4 @@
+using System.Collections;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -110,6 +111,7 @@ namespace TER.Player.Networking
 
         public override void OnNetworkSpawn()
         {
+            claimedPickupIds.Clear();
             if (playerHealth == null) playerHealth = GetComponent<HealthComponent>();
 
             if (IsServer)
@@ -138,6 +140,7 @@ namespace TER.Player.Networking
                 if (playerHealth != null)
                 {
                     playerHealth.OnLocalHealRequested += HandleLocalHealRequested;
+                    playerHealth.OnLocalDamageRequested += HandleLocalDamageRequested;
                 }
 
                 if (inputReader != null)
@@ -169,7 +172,10 @@ namespace TER.Player.Networking
             if (IsOwner)
             {
                 if (playerHealth != null)
+                {
                     playerHealth.OnLocalHealRequested -= HandleLocalHealRequested;
+                    playerHealth.OnLocalDamageRequested -= HandleLocalDamageRequested;
+                }
 
                 if (inputReader != null)
                     inputReader.OnJumpPressed -= OnLocalJump;
@@ -384,6 +390,21 @@ namespace TER.Player.Networking
             }
         }
 
+        private void HandleLocalDamageRequested(float amount)
+        {
+            if (IsSpawned && IsOwner)
+                RequestPlayerDamageServerRpc(amount);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestPlayerDamageServerRpc(float amount)
+        {
+            if (playerHealth != null && !playerHealth.IsDead && amount > 0f)
+            {
+                playerHealth.TakeDamage(amount);
+            }
+        }
+
         // ====================================================
         // CÁC HÀM BÁO MẠNG CHO VỨT ĐỒ & NHẶT ĐỒ
         // ====================================================
@@ -515,44 +536,97 @@ namespace TER.Player.Networking
         // Lưu InstanceID của những vật phẩm đã có người bấm nhặt trên Server
         private static readonly System.Collections.Generic.HashSet<int> claimedPickupIds = new System.Collections.Generic.HashSet<int>();
 
-        public void RequestPickupItem(string itemId, Vector3 worldPos)
+        public void RequestPickupItem(ulong netObjectId, string itemId, Vector3 worldPos)
         {
             if (!IsSpawned) return;
-            RequestPickupServerRpc(itemId, worldPos, NetworkManager.Singleton.LocalClientId);
+            RequestPickupServerRpc(netObjectId, itemId, worldPos, NetworkManager.Singleton.LocalClientId);
+        }
+
+        public void RequestPickupItem(string itemId, Vector3 worldPos)
+        {
+            RequestPickupItem(0, itemId, worldPos);
         }
 
         [Rpc(SendTo.Server)]
-        private void RequestPickupServerRpc(FixedString32Bytes itemId, Vector3 worldPos, ulong requesterClientId)
+        private void RequestPickupServerRpc(ulong netObjectId, FixedString32Bytes itemId, Vector3 worldPos, ulong requesterClientId)
         {
             string idStr = itemId.ToString();
+            TER.Items.ItemPickup serverMatch = null;
+            NetworkObject netObj = null;
 
-            // Server tự kiểm tra xem món đồ đó có còn tồn tại trên mặt đất của Server không
-            TER.Items.ItemPickup serverMatch = FindClosestFloorPickup(idStr, worldPos);
+            // 1. Nếu có NetworkObjectId -> Tìm chính xác 100% bằng SpawnedObjects của Netcode
+            if (netObjectId != 0 && NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(netObjectId, out var foundObj))
+            {
+                netObj = foundObj;
+                serverMatch = foundObj.GetComponent<TER.Items.ItemPickup>();
+            }
+
+            // 2. Fallback nếu không có NetworkObjectId (tìm theo vị trí gần nhất trên Server)
             if (serverMatch == null)
             {
-                // Món đồ đã bị người khác nhặt mất -> Từ chối!
+                serverMatch = FindClosestFloorPickup(idStr, worldPos);
+                if (serverMatch != null)
+                {
+                    netObj = serverMatch.GetComponent<NetworkObject>();
+                }
+            }
+
+            if (serverMatch == null)
+            {
+                // Món đồ không tồn tại hoặc đã bị người khác nhặt mất -> Từ chối!
                 return;
             }
 
             int instanceId = serverMatch.gameObject.GetInstanceID();
             if (claimedPickupIds.Contains(instanceId))
             {
-                // Đã có người bấm nhặt cách đây vài mili-giây -> Từ chối!
+                // Đã có người bấm nhặt món này -> Chống duplicate tuyệt đối!
                 return;
             }
 
-            // Đánh dấu vật phẩm này đã có chủ và phát lệnh cho toàn phòng
+            // Đánh dấu món này đã có chủ trên Server
             claimedPickupIds.Add(instanceId);
-            ConfirmPickupClientRpc(itemId, worldPos, requesterClientId);
+
+            if (netObj != null && netObj.IsSpawned)
+            {
+                StartCoroutine(DespawnNetworkObjectDelayed(netObj, 0.2f));
+            }
+
+            ConfirmPickupClientRpc(netObjectId, itemId, worldPos, requesterClientId);
+        }
+
+        private IEnumerator DespawnNetworkObjectDelayed(NetworkObject netObj, float delay)
+        {
+            if (delay > 0f)
+                yield return new WaitForSeconds(delay);
+
+            if (netObj != null && netObj.IsSpawned)
+            {
+                netObj.Despawn(true);
+            }
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void ConfirmPickupClientRpc(FixedString32Bytes itemId, Vector3 worldPos, ulong winnerClientId)
+        private void ConfirmPickupClientRpc(ulong netObjectId, FixedString32Bytes itemId, Vector3 worldPos, ulong winnerClientId)
         {
             string idStr = itemId.ToString();
-            TER.Items.ItemPickup bestMatch = FindClosestFloorPickup(idStr, worldPos);
+            TER.Items.ItemPickup bestMatch = null;
 
-            // 1. Đăng ký mẫu 3D cho tất cả các nhân vật trước khi món đồ biến mất khỏi mặt đất
+            // 1. Tìm bằng NetworkObjectId chính xác
+            if (netObjectId != 0 && NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(netObjectId, out var foundObj))
+            {
+                bestMatch = foundObj.GetComponent<TER.Items.ItemPickup>();
+            }
+
+            // 2. Fallback nếu không tìm thấy bằng NetId
+            if (bestMatch == null)
+            {
+                bestMatch = FindClosestFloorPickup(idStr, worldPos);
+            }
+
+            // 3. Đăng ký mẫu 3D cho tất cả các nhân vật trước khi món đồ biến mất khỏi mặt đất
             if (bestMatch != null)
             {
                 var allHeldControllers = FindObjectsByType<TER.TDKHOA.Items.HeldItemController>(FindObjectsSortMode.None);
@@ -562,24 +636,43 @@ namespace TER.Player.Networking
                 }
             }
 
-            // 2. NẾU MÌNH LÀ NGƯỜI NHẶT ĐƯỢC DUYỆT -> Gọi hàm nhặt gốc để vào Inventory
+            // 4. NẾU MÌNH LÀ NGƯỜI NHẶT ĐƯỢC DUYỆT (Winner) -> Vào Inventory
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == winnerClientId)
             {
-                if (IsOwner && bestMatch != null)
+                if (IsOwner)
                 {
                     var interactor = GetComponent<TER.Interaction.PlayerInteractor>();
                     if (interactor != null)
                     {
-                        interactor.ExecuteConfirmedPickup(bestMatch);
+                        if (bestMatch != null)
+                        {
+                            interactor.ExecuteConfirmedPickup(bestMatch);
+                        }
+                        else
+                        {
+                            // Fallback bảo vệ: Tự tìm ItemDefinition theo idStr và add vào Inventory
+                            AddItemDirectlyToInventory(idStr);
+                        }
                     }
                 }
                 return;
             }
 
-            // 3. NẾU MÌNH LÀ ĐỒNG ĐỘI ĐỨNG NHÌN -> Xóa đồ dưới đất & phát animation cúi nhặt
+            // 5. NẾU MÌNH LÀ ĐỒNG ĐỘI ĐỨNG NHÌN -> Xóa đồ dưới đất & phát animation cúi nhặt
             if (bestMatch != null)
             {
-                Destroy(bestMatch.gameObject);
+                NetworkObject no = bestMatch.GetComponent<NetworkObject>();
+                if (no != null && no.IsSpawned)
+                {
+                    if (!IsServer)
+                    {
+                        bestMatch.gameObject.SetActive(false);
+                    }
+                }
+                else
+                {
+                    Destroy(bestMatch.gameObject);
+                }
             }
 
             if (OwnerClientId == winnerClientId)
@@ -592,11 +685,29 @@ namespace TER.Player.Networking
             }
         }
 
+        private void AddItemDirectlyToInventory(string itemId)
+        {
+            var inv = GetComponent<TER.TDKHOA.Items.Inventory>();
+            if (inv == null) return;
+
+            var allDefs = Resources.FindObjectsOfTypeAll<TER.Items.ItemDefinition>();
+            foreach (var def in allDefs)
+            {
+                if (def != null && def.Id == itemId)
+                {
+                    inv.Add(def);
+                    var held = GetComponent<TER.TDKHOA.Items.HeldItemController>();
+                    held?.PlayPickupAnimation();
+                    break;
+                }
+            }
+        }
+
         private TER.Items.ItemPickup FindClosestFloorPickup(string itemId, Vector3 worldPos)
         {
             TER.Items.ItemPickup[] allPickups = FindObjectsByType<TER.Items.ItemPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             TER.Items.ItemPickup bestMatch = null;
-            float closestDist = 1.25f;
+            float closestDist = 3.0f;
 
             foreach (var p in allPickups)
             {

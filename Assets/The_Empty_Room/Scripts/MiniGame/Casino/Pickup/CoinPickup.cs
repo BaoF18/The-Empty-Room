@@ -38,6 +38,8 @@ namespace TER.MiniGame.Casino
         [Tooltip("Tự động hủy object đồng xu sau khi nhặt xong")]
         [SerializeField] private bool destroyOnPickup = true;
 
+        private bool isPickedOnServer = false;
+
         /// <summary>
         /// Sự kiện tĩnh phát ra khi người chơi nhặt bất kỳ loại tiền tệ nào.
         /// Tham số: (playerPrefsKey, amount, iconSprite, displayName)
@@ -76,8 +78,14 @@ namespace TER.MiniGame.Casino
             {
                 ulong localId = NetworkManager.Singleton.LocalClientId;
                 PlayPickupAudio();
-                RequestPickupCoinServerRpc(rolledAmount, localId);
 
+                Sprite netIcon = (itemDefinition != null) ? itemDefinition.Icon : null;
+                string netName = (itemDefinition != null && !string.IsNullOrEmpty(itemDefinition.DisplayName))
+                    ? itemDefinition.DisplayName
+                    : "Coin";
+                OnCurrencyPickedUp?.Invoke(playerPrefsKey, rolledAmount, netIcon, netName);
+
+                RequestPickupCoinServerRpc(rolledAmount, localId);
                 return; // Ngắt hàm tại đây, không chạy xuống code Offline phía dưới
             }
 
@@ -123,6 +131,9 @@ namespace TER.MiniGame.Casino
         [ServerRpc(RequireOwnership = false)]
         private void RequestPickupCoinServerRpc(int amount, ulong pickerClientId)
         {
+            if (isPickedOnServer) return;
+            isPickedOnServer = true;
+
             if (TER.Combat.CombatFloorDirector.Instance != null)
             {
                 TER.Combat.CombatFloorDirector.Instance.AddTeamCoin(amount, pickerClientId);

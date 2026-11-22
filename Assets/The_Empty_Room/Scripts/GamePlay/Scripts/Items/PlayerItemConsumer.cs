@@ -35,6 +35,9 @@ namespace TER.Player.Systems
             var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
             if (survival != null && !survival.IsAlive) return;
 
+            if (healthComponent == null) healthComponent = GetComponent<HealthComponent>();
+            if (healthComponent == null) healthComponent = GetComponentInParent<HealthComponent>();
+
             if (item == null || isConsuming || healthComponent == null || healthComponent.IsDead) return;
 
             if (item.useDuration <= 0f)
@@ -99,8 +102,11 @@ namespace TER.Player.Systems
 
         private void ApplyHeal(float amount)
         {
-            healthComponent.Heal(amount);
-            Debug.Log($"[PlayerItemConsumer] Successfully restored {amount} HP.");
+            if (healthComponent != null)
+            {
+                healthComponent.Heal(amount);
+                Debug.Log($"<color=green>[PlayerItemConsumer]</color> Đã hồi phục thành công +{amount} HP! Máu hiện tại: {healthComponent.CurrentHealth}/{healthComponent.MaxHealth}");
+            }
         }
 
         public void InterruptConsumption()

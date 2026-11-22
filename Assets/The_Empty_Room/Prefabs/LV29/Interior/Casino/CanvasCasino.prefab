@@ -126,18 +126,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CasinoGame
   playerPrefsCoinKey: Player_Coins
   defaultCoins: 30
-  spinCost: 3
+  spinCost: 2
   rewardCoin3Match: 12
   rewardCoin2Match: 5
   rewardItem3Match: 5
   rewardItem2Match: 3
   rewardNoMatchConsolation: 2
   availableSymbols:
-  - {fileID: 11400000, guid: 11009cf116b77e4488e3f6ba98af6497, type: 2}
   - {fileID: 11400000, guid: d1db7af55db5e6e4b9afb832bb170ac8, type: 2}
+  - {fileID: 11400000, guid: 11009cf116b77e4488e3f6ba98af6497, type: 2}
   - {fileID: 11400000, guid: 9e4e5519faabd7146a5143450552db27, type: 2}
+  - {fileID: 11400000, guid: a8e750d26a94660498b70908d49b4c68, type: 2}
+  - {fileID: 11400000, guid: e5ac9fcafe814e84fa6e34113823f76e, type: 2}
+  - {fileID: 11400000, guid: 2ceaf306c1f776d4e938697ca3d5d80c, type: 2}
+  - {fileID: 11400000, guid: 18fe67c0d19f96e4f9558af450b63bc7, type: 2}
+  - {fileID: 11400000, guid: 7ea09a34240cfa94aab7c445722e152e, type: 2}
   uiController: {fileID: 2708727919130297491}
-  leverHandle: {fileID: 0}
+  leverHandle: {fileID: 9193580353430108699}
   leverSlider: {fileID: 2686522808148562634}
   reels:
   - {fileID: 5380775279474791876}

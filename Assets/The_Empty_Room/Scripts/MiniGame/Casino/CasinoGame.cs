@@ -10,7 +10,8 @@ namespace TER.MiniGame.Casino
 {
     /// <summary>
     /// Bộ điều khiển trung tâm của Minigame Casino Bar-777:
-    /// - Quản lý số coin từ PlayerPrefs (mỗi lần gạt tốn 3 coin)
+    /// - Quản lý số coin từ CombatFloorDirector (Multiplayer) hoặc PlayerPrefs (Singleplayer)
+    /// - Chi phí quay: 2 coin (khớp hoàn toàn với giao diện UI Cost: 2)
     /// - Điều khiển 3 cột quay (Reels)
     /// - Xử lý tính thưởng:
     ///   * 3 Coin -> Nhận 12 Coin
@@ -18,7 +19,8 @@ namespace TER.MiniGame.Casino
     ///   * 3 Item -> Nhận 5 Item rơi ra khay
     ///   * 2 Item -> Nhận 3 Item rơi ra khay
     ///   * Không trúng -> Nhận an ủi 2 Coin
-    /// - Phát đầy đủ âm thanh cần gạt, lúc quay, khi dừng và khi nhận thưởng
+    /// - Tự động reset và mở khóa cần gạt mỗi lần mở máy, chống kẹt 100%.
+    /// - Cơ chế Timeout ServerRpc an toàn: nếu mất mạng không lo bị treo cần gạt.
     /// </summary>
     public class CasinoGame : MonoBehaviour
     {
@@ -30,7 +32,7 @@ namespace TER.MiniGame.Casino
         [SerializeField] private int defaultCoins = 30;
 
         [Tooltip("Chi phí mỗi lần quay")]
-        [SerializeField] private int spinCost = 3;
+        [SerializeField] private int spinCost = 2;
 
         [Header("Tỷ lệ thưởng (Cố định)")]
         [SerializeField] private int rewardCoin3Match = 12;
@@ -79,7 +81,7 @@ namespace TER.MiniGame.Casino
         [Tooltip("Âm thanh an ủi khi không trúng (nhận 2 coin)")]
         [SerializeField] private AudioClip noMatchClip;
 
-        [Tooltip("Âm thanh cảnh báo khi không đủ 3 coin để chơi")]
+        [Tooltip("Âm thanh cảnh báo khi không đủ coin để chơi")]
         [SerializeField] private AudioClip notEnoughCoinsClip;
 
         [Header("Nguồn phát âm thanh độc lập")]
@@ -91,9 +93,11 @@ namespace TER.MiniGame.Casino
         private int currentCoins;
         private bool isSpinning;
         private bool awaitingSpinConfirm;
+        private Coroutine confirmTimeoutCoroutine;
 
         public bool IsGameOpen => uiController != null && uiController.gameObject.activeInHierarchy;
         public int CurrentCoins => currentCoins;
+        public int SpinCost => spinCost;
 
         private bool IsNetworkMode =>
             NetworkManager.Singleton != null &&
@@ -118,10 +122,8 @@ namespace TER.MiniGame.Casino
                 loopAudioSource.loop = true;
             }
 
-            // Tự động nhận diện hoặc thêm CasinoLeverHandle từ Slider nếu người chơi kéo trực tiếp Slider
             ResolveLeverReference();
 
-            // Tự động tìm UIController nếu chưa gán
             if (uiController == null)
             {
                 uiController = GetComponent<CasinoUIController>();
@@ -129,13 +131,11 @@ namespace TER.MiniGame.Casino
                     uiController = GetComponentInChildren<CasinoUIController>(true);
             }
 
-            // Tự động tìm RewardDropper nếu chưa gán
             if (rewardDropper == null)
             {
                 rewardDropper = FindObjectOfType<CasinoRewardDropper>();
             }
 
-            // Đọc số coin từ PlayerPrefs
             currentCoins = PlayerPrefs.GetInt(playerPrefsCoinKey, defaultCoins);
 
             if (uiController != null)
@@ -144,20 +144,8 @@ namespace TER.MiniGame.Casino
                 uiController.OnCloseRequested += HandleUIClose;
             }
 
-            if (leverHandle != null)
-            {
-                leverHandle.OnLeverPulled += HandleLeverPulled;
-            }
-
-            // Khởi tạo 3 cột cuộn
-            if (reels != null)
-            {
-                foreach (var reel in reels)
-                {
-                    if (reel != null)
-                        reel.Initialize(availableSymbols);
-                }
-            }
+            EnsureSymbolsLoaded();
+            InitializeReels();
         }
 
         private void ResolveLeverReference()
@@ -175,11 +163,52 @@ namespace TER.MiniGame.Casino
             {
                 leverHandle = GetComponentInChildren<CasinoLeverHandle>(true);
             }
+
+            if (leverHandle != null)
+            {
+                leverHandle.OnLeverPulled -= HandleLeverPulled;
+                leverHandle.OnLeverPulled += HandleLeverPulled;
+            }
         }
 
-        private void Start()
+        private void EnsureSymbolsLoaded()
         {
-            // Để trống, không tắt Canvas ở đây
+            // Lọc bỏ các symbol rác hoặc thiếu icon
+            if (availableSymbols != null)
+            {
+                availableSymbols.RemoveAll(s => s == null || s.icon == null);
+            }
+
+            // Nếu danh sách trống hoặc thiếu, tự động tìm kiếm trong dự án
+            if (availableSymbols == null || availableSymbols.Count < 3)
+            {
+                if (availableSymbols == null) availableSymbols = new List<CasinoSymbolDefinition>();
+                CasinoSymbolDefinition[] loaded = Resources.FindObjectsOfTypeAll<CasinoSymbolDefinition>();
+                foreach (var sym in loaded)
+                {
+                    if (sym != null && sym.icon != null && !availableSymbols.Contains(sym))
+                    {
+                        availableSymbols.Add(sym);
+                    }
+                }
+            }
+        }
+
+        private void InitializeReels()
+        {
+            if (reels == null || reels.Length == 0 || reels[0] == null)
+            {
+                reels = GetComponentsInChildren<CasinoReel>(true);
+            }
+
+            if (reels != null)
+            {
+                foreach (var reel in reels)
+                {
+                    if (reel != null)
+                        reel.Initialize(availableSymbols);
+                }
+            }
         }
 
         private void OnEnable()
@@ -207,6 +236,29 @@ namespace TER.MiniGame.Casino
 
         public void OpenGame()
         {
+            ResolveLeverReference();
+            EnsureSymbolsLoaded();
+            InitializeReels();
+
+            // Reset toàn bộ cờ trạng thái, mở khóa cần gạt 100%
+            isSpinning = false;
+            awaitingSpinConfirm = false;
+            if (confirmTimeoutCoroutine != null)
+            {
+                StopCoroutine(confirmTimeoutCoroutine);
+                confirmTimeoutCoroutine = null;
+            }
+
+            if (leverHandle != null)
+            {
+                leverHandle.ResetToDefault();
+            }
+            else if (leverSlider != null)
+            {
+                leverSlider.interactable = true;
+                leverSlider.value = 0f;
+            }
+
             currentCoins = IsNetworkMode
                 ? CombatFloorDirector.Instance.teamCoins.Value
                 : PlayerPrefs.GetInt(playerPrefsCoinKey, defaultCoins);
@@ -217,12 +269,12 @@ namespace TER.MiniGame.Casino
                 uiController.OpenUI();
             }
 
-            // Phát readyClip trong UI
+            // Âm thanh chào mừng
             if (audioSource != null)
             {
                 audioSource.Stop();
                 audioSource.loop = false;
-                audioSource.spatialBlend = 0f; // 2D rót thẳng vào tai người chơi khi mở UI
+                audioSource.spatialBlend = 0f;
 
                 if (readyClip != null)
                 {
@@ -234,7 +286,13 @@ namespace TER.MiniGame.Casino
 
         private void HandleUIClose()
         {
-            // Tắt ngay lập tức readyClip hoặc bất kỳ âm thanh nào đang phát khi bấm ESC hoặc Close [X]
+            if (confirmTimeoutCoroutine != null)
+            {
+                StopCoroutine(confirmTimeoutCoroutine);
+                confirmTimeoutCoroutine = null;
+            }
+            awaitingSpinConfirm = false;
+
             if (audioSource != null && audioSource.isPlaying)
             {
                 audioSource.Stop();
@@ -243,6 +301,11 @@ namespace TER.MiniGame.Casino
             if (loopAudioSource != null && loopAudioSource.isPlaying)
             {
                 loopAudioSource.Stop();
+            }
+
+            if (leverHandle != null)
+            {
+                leverHandle.ResetToDefault();
             }
 
             OnGameClosed?.Invoke();
@@ -255,10 +318,9 @@ namespace TER.MiniGame.Casino
         {
             if (isSpinning || awaitingSpinConfirm) return;
 
-            // Xóa trắng kết quả cũ ngay khi người chơi kéo cần quay lượt mới
             uiController?.ClearMessage();
 
-            // Kiểm tra đủ 3 coin không
+            // Kiểm tra đủ coin không
             if (currentCoins < spinCost)
             {
                 PlaySound(notEnoughCoinsClip);
@@ -266,43 +328,76 @@ namespace TER.MiniGame.Casino
                 {
                     uiController.ShowMessage($"CẦN {spinCost} COIN ĐỂ QUAY!", new Color(1f, 0.3f, 0.3f), 2.5f);
                 }
+                leverHandle?.ResetToDefault();
                 return;
             }
 
             if (IsNetworkMode)
             {
                 awaitingSpinConfirm = true;
-                if (leverHandle != null) leverHandle.SetLocked(true);
+                leverHandle?.SetLocked(true);
+
+                if (confirmTimeoutCoroutine != null)
+                    StopCoroutine(confirmTimeoutCoroutine);
+                confirmTimeoutCoroutine = StartCoroutine(NetworkConfirmTimeoutRoutine(3.5f));
+
                 CombatFloorDirector.Instance.RequestCasinoSpinServerRpc(spinCost, NetworkManager.Singleton.LocalClientId);
                 return;
             }
 
-            // Trừ 3 coin và lưu PlayerPrefs (Offline)
+            // Trừ coin và lưu PlayerPrefs (Offline)
             DeductCoins(spinCost);
             PlaySound(leverPullClip);
 
             StartCoroutine(ExecuteSpinRoutine());
         }
 
-        private void HandleNetworkSpinApproved(bool approved, int newBalance, ulong targetClientId)
+        private IEnumerator NetworkConfirmTimeoutRoutine(float timeout)
         {
+            yield return new WaitForSecondsRealtime(timeout);
+            if (awaitingSpinConfirm)
+            {
+                Debug.LogWarning("[CasinoGame] Hết thời gian chờ phản hồi Server (Timeout) -> Tự động nhả cần gạt.");
+                awaitingSpinConfirm = false;
+                leverHandle?.ResetToDefault();
+                uiController?.ShowMessage("MÁY CHỦ BẬN, HÃY THỬ LẠI!", new Color(1f, 0.6f, 0.2f), 2.5f);
+            }
+            confirmTimeoutCoroutine = null;
+        }
+
+        private void HandleNetworkSpinApproved(bool approved, int newBalance, ulong targetClientId, string s1, string s2, string s3, int dropSeed)
+        {
+            if (confirmTimeoutCoroutine != null)
+            {
+                StopCoroutine(confirmTimeoutCoroutine);
+                confirmTimeoutCoroutine = null;
+            }
+
             awaitingSpinConfirm = false;
             currentCoins = newBalance;
             uiController?.UpdateCoinDisplay(currentCoins);
 
             if (!approved)
             {
-                if (leverHandle != null) leverHandle.SetLocked(false);
+                leverHandle?.ResetToDefault();
                 PlaySound(notEnoughCoinsClip);
                 uiController?.ShowMessage($"CẦN {spinCost} COIN ĐỂ QUAY!", new Color(1f, 0.3f, 0.3f), 2.5f);
                 return;
             }
 
             PlaySound(leverPullClip);
-            StartCoroutine(ExecuteSpinRoutine());
+
+            CasinoSymbolDefinition sym1 = availableSymbols.Find(s => s != null && s.symbolId == s1);
+            CasinoSymbolDefinition sym2 = availableSymbols.Find(s => s != null && s.symbolId == s2);
+            CasinoSymbolDefinition sym3 = availableSymbols.Find(s => s != null && s.symbolId == s3);
+            if (sym1 == null && availableSymbols.Count > 0) sym1 = availableSymbols[0];
+            if (sym2 == null && availableSymbols.Count > 0) sym2 = availableSymbols[0];
+            if (sym3 == null && availableSymbols.Count > 0) sym3 = availableSymbols[0];
+
+            StartCoroutine(ExecuteSpinRoutine(new CasinoSymbolDefinition[] { sym1, sym2, sym3 }));
         }
 
-        private IEnumerator ExecuteSpinRoutine()
+        private IEnumerator ExecuteSpinRoutine(CasinoSymbolDefinition[] serverResults = null)
         {
             isSpinning = true;
             if (leverHandle != null)
@@ -315,11 +410,20 @@ namespace TER.MiniGame.Casino
                 loopAudioSource.Play();
             }
 
-            // Chọn ngẫu nhiên kết quả cho 3 cuộn dựa trên danh sách symbols
+            // Chọn kết quả cho 3 cuộn: Ưu tiên kết quả do Server quyết định (Multiplayer), fallback ngẫu nhiên (Singleplayer)
             CasinoSymbolDefinition[] finalResults = new CasinoSymbolDefinition[3];
-            for (int i = 0; i < 3; i++)
+            if (serverResults != null && serverResults.Length == 3)
             {
-                finalResults[i] = PickRandomSymbol();
+                finalResults[0] = serverResults[0];
+                finalResults[1] = serverResults[1];
+                finalResults[2] = serverResults[2];
+            }
+            else
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    finalResults[i] = PickRandomSymbol();
+                }
             }
 
             // Quay lần lượt từng cuộn với thời gian dừng so le (1.2s, 1.8s, 2.4s)
@@ -358,7 +462,7 @@ namespace TER.MiniGame.Casino
 
             isSpinning = false;
             if (leverHandle != null)
-                leverHandle.SetLocked(false);
+                leverHandle.ResetToDefault();
         }
 
         /// <summary>
@@ -383,7 +487,6 @@ namespace TER.MiniGame.Casino
                 }
                 else
                 {
-                    // Rơi 5 vật phẩm vào khay
                     DropItems(s1, rewardItem3Match);
                     PlaySound(win3MatchClip);
                     string itemName = !string.IsNullOrEmpty(s1.displayName) ? s1.displayName : s1.symbolId;
@@ -409,7 +512,6 @@ namespace TER.MiniGame.Casino
                 }
                 else
                 {
-                    // Rơi 3 vật phẩm vào khay
                     DropItems(matchedPair, rewardItem2Match);
                     PlaySound(win2MatchClip);
                     string itemName = !string.IsNullOrEmpty(matchedPair.displayName) ? matchedPair.displayName : matchedPair.symbolId;
@@ -439,33 +541,28 @@ namespace TER.MiniGame.Casino
 
             if (IsNetworkMode)
             {
-                CombatFloorDirector.Instance.RequestSpawnCasinoRewardServerRpc(
-                    symbol.symbolId,
-                    rewardDropper.transform.position,
-                    amount);
+                // Ở chế độ Multiplayer, Server đã tự động xử lý thả vật phẩm và đồng bộ cho tất cả người chơi
                 return;
             }
 
             rewardDropper.DropRewardItems(symbol.item3DPrefab, amount);
         }
 
-        private void HandleNetworkRewardSynced(string symbolId, Vector3 dropperPos, int amount, int seed)
+        private void HandleNetworkRewardSynced(string symbolId, Vector3 dropPos, int count, int seed)
         {
+            if (Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsServer) return;
             if (rewardDropper == null) return;
-            if (Vector3.Distance(rewardDropper.transform.position, dropperPos) > 1.5f) return;
-
-            for (int i = 0; i < availableSymbols.Count; i++)
+            CasinoSymbolDefinition symbol = availableSymbols.Find(s => s != null && s.symbolId == symbolId);
+            if (symbol != null && symbol.item3DPrefab != null)
             {
-                if (availableSymbols[i] != null && availableSymbols[i].symbolId == symbolId)
-                {
-                    rewardDropper.DropRewardItemsDeterministic(availableSymbols[i].item3DPrefab, amount, seed);
-                    break;
-                }
+                rewardDropper.DropRewardItemsDeterministic(symbol.item3DPrefab, count, seed);
             }
         }
 
         private void DeductCoins(int amount)
         {
+            if (IsNetworkMode) return;
+
             currentCoins = Mathf.Max(0, currentCoins - amount);
             SaveCoins();
             uiController?.UpdateCoinDisplay(currentCoins);
@@ -475,7 +572,8 @@ namespace TER.MiniGame.Casino
         {
             if (IsNetworkMode)
             {
-                CombatFloorDirector.Instance.AddCasinoTeamCoinsServerRpc(amount);
+                // Ở chế độ Multiplayer, Server đã tự động cộng coin vào teamCoins
+                RefreshCoinsFromDirector();
                 return;
             }
 
@@ -495,17 +593,20 @@ namespace TER.MiniGame.Casino
             if (availableSymbols == null || availableSymbols.Count == 0)
                 return null;
 
-            // Tính tổng trọng số
             int totalWeight = 0;
             foreach (var s in availableSymbols)
             {
-                totalWeight += Mathf.Max(1, s.weight);
+                if (s != null && s.icon != null)
+                    totalWeight += Mathf.Max(1, s.weight);
             }
+
+            if (totalWeight <= 0) return availableSymbols[0];
 
             int roll = UnityEngine.Random.Range(0, totalWeight);
             int running = 0;
             foreach (var s in availableSymbols)
             {
+                if (s == null || s.icon == null) continue;
                 running += Mathf.Max(1, s.weight);
                 if (roll < running)
                     return s;
@@ -518,7 +619,6 @@ namespace TER.MiniGame.Casino
         {
             if (clip == null) return;
 
-            // Ưu tiên phát qua AudioManager nếu dự án đang có
             if (AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlaySFX_2D(clip);

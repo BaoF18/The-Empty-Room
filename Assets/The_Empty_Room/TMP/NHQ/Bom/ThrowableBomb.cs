@@ -38,6 +38,14 @@ namespace TER.Items
         [Tooltip("Khoảng nghỉ giữa 2 tiếng bíp sát lúc nổ")]
         [SerializeField] private float minBeepInterval = 0.07f;
 
+        [Header("5. Trạng thái Kích hoạt")]
+        [Tooltip("Khi vừa spawn ra trên sàn (hoặc rớt từ máy Casino), bom ở trạng thái an toàn (false) để người chơi nhặt lên. Chỉ khi ném hoặc bấm E kích hoạt mới chuyển sang true")]
+        [SerializeField] private bool isArmed = false;
+        public bool IsArmed => isArmed;
+        public AudioClip BeepClip => beepClip;
+        public AudioClip ExplosionClip => explosionClip;
+        public GameObject ExplosionVFXPrefab => explosionVfxPrefab;
+
         private Rigidbody rb;
         private AudioSource audioSource;
         private bool hasTouchedGround = false;
@@ -54,6 +62,9 @@ namespace TER.Items
 
             if (indicatorLight != null)
                 indicatorLight.enabled = false;
+
+            // Mặc định an toàn cho tới khi được người chơi nhặt lên và bấm E kích hoạt ném
+            isArmed = false;
         }
 
         public void SetThrower(GameObject thrower)
@@ -68,10 +79,26 @@ namespace TER.Items
         }
 
         /// <summary>
+        /// Kích hoạt bom và vô hiệu hóa ItemPickup để bom trở thành vũ khí đang hoạt động.
+        /// </summary>
+        public void ArmBomb()
+        {
+            isArmed = true;
+
+            var pickup = GetComponent<ItemPickup>();
+            if (pickup != null)
+                pickup.enabled = false;
+
+            if (rb != null)
+                rb.isKinematic = false;
+        }
+
+        /// <summary>
         /// Gọi hàm này khi ném bom (Server gọi qua Network hoặc local ở Single-player).
         /// </summary>
         public void Throw(Vector3 forwardDirection)
         {
+            ArmBomb();
             ApplyThrowPhysics(forwardDirection);
             if (IsSpawned && IsServer)
             {
@@ -84,7 +111,22 @@ namespace TER.Items
         {
             if (IsServer) return;
             transform.position = startPos;
+            ArmBomb();
             ApplyThrowPhysics(forwardDirection);
+        }
+
+        [ClientRpc]
+        public void SyncDropPhysicsClientRpc(Vector3 startPos, Vector3 impulse, Vector3 torque)
+        {
+            if (IsServer) return;
+            transform.position = startPos;
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.isKinematic = false;
+                rb.AddForce(impulse, ForceMode.Impulse);
+                rb.AddTorque(torque, ForceMode.Impulse);
+            }
         }
 
         private void ApplyThrowPhysics(Vector3 forwardDirection)
@@ -98,13 +140,26 @@ namespace TER.Items
 
         private void OnCollisionEnter(Collision collision)
         {
+            // NẾU BOM CHƯA ĐƯỢC KÍCH HOẠT (đang nằm trên sàn chờ người chơi nhặt) -> Tuyệt đối không đếm ngược nổ!
+            if (!isArmed)
+                return;
+
             if (IsSpawned && !IsServer)
                 return;
 
-            if (hasTouchedGround || hasExploded) return;
+            if (hasExploded) return;
             if (collision.gameObject.CompareTag("Player")) return;
 
+            // Nếu trúng trực tiếp quái vật -> Kích nổ tức thì!
+            if (collision.gameObject.CompareTag("Enemy") || collision.gameObject.GetComponentInParent<HealthComponent>() != null)
+            {
+                Explode();
+                return;
+            }
+
+            if (hasTouchedGround) return;
             hasTouchedGround = true;
+
             if (IsSpawned && IsServer)
                 StartCountdownClientRpc();
 
