@@ -71,7 +71,7 @@ namespace TER.Combat
 
         [SerializeField] private float timeLimit = 180f;
 
-        [Tooltip("Nếu bật, tự động lấy 30 phút (1800s) và số quái 10/15/20 theo Độ khó GDD")]
+        [Tooltip("Bật: thời gian và số kill lấy từ Round Rules trên SessionManager. Tắt: dùng timeLimit ở trên và số kill của spawner.")]
         [SerializeField] private bool useGddDifficultyConfig = true;
 
         readonly HashSet<ulong> briefingAcks = new HashSet<ulong>();
@@ -459,7 +459,7 @@ namespace TER.Combat
             }
 
             SessionManager.FloorIndex++;
-            string nextScene = SessionManager.CurrentMapScene;
+            string nextScene = SessionManager.RollSceneForRound();
             if (string.IsNullOrEmpty(nextScene))
             {
                 totalKills.Value = SessionManager.RunTotalKills;
@@ -529,7 +529,8 @@ namespace TER.Combat
 
             if (useGddDifficultyConfig)
             {
-                requiredKills.Value = SessionManager.GetTargetEnemyCount();
+                FloorRecipe recipe = SessionManager.CurrentRecipe();
+                requiredKills.Value = Mathf.Max(1, recipe.KillQuota);
                 timeLimit = SessionManager.GetFloorTimeLimitSeconds();
             }
             else

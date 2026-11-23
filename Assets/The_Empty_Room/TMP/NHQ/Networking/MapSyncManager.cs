@@ -9,6 +9,8 @@ namespace TER.Generator
     public class MapSyncManager : NetworkBehaviour
     {
         public NetworkVariable<int> networkedSeed = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public NetworkVariable<int> networkedChunkSize = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public NetworkVariable<float> networkedLoopChance = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         [Header("Kéo WorldGenerator vào đây")]
         [SerializeField] private WorldGenerator worldGenerator;
@@ -26,33 +28,47 @@ namespace TER.Generator
                 StartCoroutine(HostSetSeedDelay());
             }
 
-            networkedSeed.OnValueChanged += OnSeedReceived;
+            networkedSeed.OnValueChanged += OnLayoutValueChanged;
+            networkedChunkSize.OnValueChanged += OnLayoutValueChanged;
+            networkedLoopChance.OnValueChanged += OnLoopValueChanged;
 
-            if (networkedSeed.Value > 0)
-            {
-                TriggerOnce(networkedSeed.Value);
-            }
+            TryStartFromNetwork();
         }
 
         private IEnumerator HostSetSeedDelay()
         {
             yield return new WaitForSeconds(0.5f);
-            Debug.Log($"[Host Network] Bắn Seed qua mạng lúc: {Time.timeAsDouble}s");
-            networkedSeed.Value = TER.Services.SessionManager.TargetSeed;
+            TER.Services.FloorRecipe recipe = TER.Services.SessionManager.CurrentRecipe();
+            Debug.Log($"[Host Network] Vòng {recipe.RoundIndex + 1}/{recipe.RoundCount} | Seed màn {recipe.FloorSeed} | chunk {recipe.ChunkSize} | loop {recipe.LoopChance:0.00}");
+            networkedChunkSize.Value = recipe.ChunkSize;
+            networkedLoopChance.Value = recipe.LoopChance;
+            networkedSeed.Value = recipe.FloorSeed;
         }
 
         public override void OnNetworkDespawn()
         {
-            networkedSeed.OnValueChanged -= OnSeedReceived;
+            networkedSeed.OnValueChanged -= OnLayoutValueChanged;
+            networkedChunkSize.OnValueChanged -= OnLayoutValueChanged;
+            networkedLoopChance.OnValueChanged -= OnLoopValueChanged;
         }
 
-        private void OnSeedReceived(int previousValue, int newValue)
+        private void OnLayoutValueChanged(int previousValue, int newValue)
         {
-            if (newValue > 0)
-            {
-                Debug.Log($"[Client Network] Nhận được Seed từ Host lúc: {Time.timeAsDouble}s");
-                TriggerOnce(newValue);
-            }
+            TryStartFromNetwork();
+        }
+
+        private void OnLoopValueChanged(float previousValue, float newValue)
+        {
+            TryStartFromNetwork();
+        }
+
+        private void TryStartFromNetwork()
+        {
+            if (networkedSeed.Value <= 0 || networkedChunkSize.Value <= 0)
+                return;
+
+            Debug.Log($"[MapSync] Nhận layout: seed {networkedSeed.Value}, chunk {networkedChunkSize.Value}, loop {networkedLoopChance.Value:0.00}");
+            TriggerOnce(networkedSeed.Value);
         }
 
         private void TriggerOnce(int syncedSeed)
@@ -72,16 +88,23 @@ namespace TER.Generator
                 lobbyUI.gameObject.SetActive(false);
             }
 
-            // 2. Ra lệnh tạo Map
-            if (worldGenerator != null)
+            bool procedural = TER.Services.SessionManager.IsProceduralScene(gameObject.scene.name);
+
+            // 2. Scene procedural mới generate. Scene dựng sẵn giữ map có sẵn.
+            if (procedural && worldGenerator != null)
             {
+                worldGenerator.ApplyLayout(networkedChunkSize.Value, networkedLoopChance.Value);
                 worldGenerator.StartGenerationWithSeed(syncedSeed);
+            }
+            else if (!procedural)
+            {
+                Debug.Log("[MapSync] Scene dựng sẵn, bỏ qua generate và đồ trên sàn.");
             }
 
             yield return new WaitForSeconds(2.0f);
 
             var itemSpawner = GetComponent<TER.Items.Spawning.MapItemSpawner>();
-            if (itemSpawner != null)
+            if (procedural && itemSpawner != null && worldGenerator != null)
             {
                 itemSpawner.SpawnItems(worldGenerator.World, syncedSeed);
             }
