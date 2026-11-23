@@ -101,7 +101,7 @@ namespace TER.Items
 
         private void EnsureRadarPing()
         {
-            if (item != null && item.Id == RadarHoldGate.DefaultItemId)
+            if (item == null || !item.ShowOnRadar || item.Id == RadarHoldGate.DefaultItemId)
             {
                 RadarPing existing = GetComponent<RadarPing>();
                 if (existing != null)
@@ -112,9 +112,6 @@ namespace TER.Items
             RadarPing ping = GetComponent<RadarPing>();
             if (ping == null)
                 ping = gameObject.AddComponent<RadarPing>();
-
-            if (item == null)
-                return;
 
             ping.Label = item.DisplayName;
             if (item.Kind == ItemKind.Key)
