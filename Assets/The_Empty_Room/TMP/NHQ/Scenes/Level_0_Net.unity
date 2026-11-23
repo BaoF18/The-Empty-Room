@@ -2127,7 +2127,7 @@ MonoBehaviour:
   floorBuilder: {fileID: 1493625473}
   ceilingBuilder: {fileID: 1441115435}
   storyRoomDefinitions:
-  - {fileID: 0}
+  - {fileID: 11400000, guid: 8fa7fd3a5bad9dc4cba4268601982b9c, type: 2}
   - {fileID: 0}
   - {fileID: 11400000, guid: cd6169d0fcb69344bb1c511307fb24d5, type: 2}
   storyRoomParent: {fileID: 0}
@@ -2173,6 +2173,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.MapSyncManager
   ShowTopMostFoldoutHeaderGroup: 1
   networkedSeed:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  networkedChunkSize:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  networkedLoopChance:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -5422,6 +5432,8 @@ MonoBehaviour:
   settingPanel: {fileID: 2091877144}
   AudioPanel: {fileID: 970356020}
   controlPanel: {fileID: 0}
+  quitConfirmPanel: {fileID: 0}
+  menuSceneName: TestUI
 --- !u!114 &754882055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10935,6 +10947,8 @@ MonoBehaviour:
   settingPanel: {fileID: 2103824597}
   AudioPanel: {fileID: 1784414624}
   controlPanel: {fileID: 2094983249}
+  quitConfirmPanel: {fileID: 0}
+  menuSceneName: TestUI
 --- !u!114 &1873600217
 MonoBehaviour:
   m_ObjectHideFlags: 0

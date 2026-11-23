@@ -2011,6 +2011,111 @@ MonoBehaviour:
   minPlayersToStart: 2
   allowSoloTestInEditor: 1
   maxPlayersPerRoom: 4
+  roundRules:
+    maxRounds: 10
+    seedStride: 10007
+    floorTimeLimitSeconds: 800
+    minDistance: 12
+    occupiedRadius: 2
+    tieSlack: 0.5
+    navSampleRadius: 2
+    growth:
+      chunkSizePerRound: 1
+      loopChancePerRound: 0.04
+      roundsPerExtraAlive: 2
+      startDelayPerRound: 0
+      startDelayFloor: 0
+      windowSecondsPerRound: 1.5
+      windowCap: 40
+      spawnIntervalPerRound: -0.25
+      spawnIntervalFloor: 1.5
+      cooldownSecondsPerRound: -1
+      cooldownFloor: 6
+    easy:
+      chunkSize: 16
+      chunkSizeCap: 26
+      loopChance: 0.2
+      loopChanceCap: 0.7
+      killQuota: 5
+      extraKillsPerRound: 2
+      aliveCap: 3
+      healthMultiplier: 1
+      startDelay: 4
+      windowSeconds: 3
+      spawnInterval: 3
+      cooldownSeconds: 3
+      enemies:
+      - enemyName: Static Distant Guy
+        prefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
+        weight: 6
+        maxAliveOfThisType: 0
+      - enemyName: Sensory Guy
+        prefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
+        weight: 3
+        maxAliveOfThisType: 0
+      - enemyName: Shadow Diver Guy
+        prefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
+        weight: 1
+        maxAliveOfThisType: 0
+    medium:
+      chunkSize: 20
+      chunkSizeCap: 30
+      loopChance: 0.35
+      loopChanceCap: 0.8
+      killQuota: 15
+      extraKillsPerRound: 3
+      aliveCap: 4
+      healthMultiplier: 1.2
+      startDelay: 3
+      windowSeconds: 20
+      spawnInterval: 4
+      cooldownSeconds: 15
+      enemies:
+      - enemyName: Static Distant Guy
+        prefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
+        weight: 4
+        maxAliveOfThisType: 0
+      - enemyName: Sensory Guy
+        prefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
+        weight: 3
+        maxAliveOfThisType: 0
+      - enemyName: Shadow Diver Guy
+        prefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
+        weight: 3
+        maxAliveOfThisType: 0
+    hard:
+      chunkSize: 22
+      chunkSizeCap: 32
+      loopChance: 0.5
+      loopChanceCap: 0.85
+      killQuota: 20
+      extraKillsPerRound: 4
+      aliveCap: 5
+      healthMultiplier: 1.5
+      startDelay: 2
+      windowSeconds: 22
+      spawnInterval: 3.5
+      cooldownSeconds: 12
+      enemies:
+      - enemyName: Static Distant Guy
+        prefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
+        weight: 2
+        maxAliveOfThisType: 0
+      - enemyName: Sensory Guy
+        prefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
+        weight: 4
+        maxAliveOfThisType: 0
+      - enemyName: Shadow Diver Guy
+        prefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
+        weight: 4
+        maxAliveOfThisType: 0
+  roundScenes:
+  - sceneName: Level_0_Net
+    weight: 1
+    procedural: 1
+  - sceneName: Level_29_Net
+    weight: 1
+    procedural: 1
 --- !u!1 &1010747329
 GameObject:
   m_ObjectHideFlags: 0
