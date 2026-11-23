@@ -15,6 +15,15 @@ namespace TER.Services
         Hard = 2
     }
 
+    [Serializable]
+    public class RoundSceneEntry
+    {
+        public string sceneName = FloorRecipe.ProceduralMapScene;
+        [Min(0f)] public float weight = 1f;
+        [Tooltip("Bật: generate map theo Round Rules. Tắt: scene dựng sẵn, bỏ qua generate và đồ trên sàn.")]
+        public bool procedural = true;
+    }
+
     public class SessionManager : MonoBehaviour
     {
         public static int TargetSeed = 0;
@@ -36,13 +45,16 @@ namespace TER.Services
         [Tooltip("Bật true để bạn có thể tự bấm Start 1 mình khi test trong Editor")]
         [SerializeField] private bool allowSoloTestInEditor = true;
 
-        public static readonly string[] MapScenes = { FloorRecipe.ProceduralMapScene };
+        public static string[] MapScenes => SceneNames();
 
         public static int RoundCount => Mathf.Clamp(SelectedLevelCount, 1, FloorRecipe.MaxRounds);
 
         public static bool IsFinalFloor => FloorIndex >= RoundCount - 1;
 
-        public static string CurrentMapScene => FloorRecipe.ProceduralMapScene;
+        public static string ActiveSceneName { get; private set; }
+
+        public static string CurrentMapScene =>
+            string.IsNullOrEmpty(ActiveSceneName) ? FloorRecipe.ProceduralMapScene : ActiveSceneName;
 
         public static FloorRecipe CurrentRecipe()
         {
@@ -74,6 +86,9 @@ namespace TER.Services
         [Header("Round Rules — sửa trên Inspector. Scene Home, component SessionManager.")]
         [SerializeField] private FloorRoundRules roundRules = null;
 
+        [Header("Scene mỗi vòng — host bốc theo trọng số. Weight 0 = không trúng.")]
+        [SerializeField] private List<RoundSceneEntry> roundScenes = new List<RoundSceneEntry>();
+
         public Action<List<ISessionInfo>> OnSessionListUpdated;
         public Action<string> OnError;
         public Action<string, string> OnJoinSuccess;
@@ -93,6 +108,7 @@ namespace TER.Services
             _instance = this;
             DontDestroyOnLoad(gameObject);
             EnsureRules();
+            EnsureScenes();
         }
 
         static FloorRoundRules fallbackRules;
@@ -117,6 +133,119 @@ namespace TER.Services
         {
             if (roundRules == null || !roundRules.IsUsable)
                 roundRules = FloorRoundRules.CreateDefault();
+        }
+
+        void EnsureScenes()
+        {
+            if (roundScenes == null)
+                roundScenes = new List<RoundSceneEntry>();
+            if (roundScenes.Count == 0)
+                roundScenes.Add(DefaultScene());
+        }
+
+        static RoundSceneEntry DefaultScene()
+        {
+            return new RoundSceneEntry
+            {
+                sceneName = FloorRecipe.ProceduralMapScene,
+                weight = 1f,
+                procedural = true
+            };
+        }
+
+        static List<RoundSceneEntry> SourceScenes()
+        {
+            if (_instance != null)
+            {
+                _instance.EnsureScenes();
+                return _instance.roundScenes;
+            }
+
+            return new List<RoundSceneEntry> { DefaultScene() };
+        }
+
+        static List<RoundSceneEntry> UsableScenes()
+        {
+            List<RoundSceneEntry> source = SourceScenes();
+            List<RoundSceneEntry> usable = new List<RoundSceneEntry>();
+            HashSet<string> seen = new HashSet<string>();
+            for (int i = 0; i < source.Count; i++)
+            {
+                RoundSceneEntry row = source[i];
+                if (row == null || string.IsNullOrWhiteSpace(row.sceneName) || row.weight <= 0f)
+                    continue;
+
+                string name = row.sceneName.Trim();
+                if (!seen.Add(name))
+                {
+                    Debug.LogWarning("[SessionManager] Scene " + name + " bị lặp. Chỉ giữ dòng đầu.");
+                    continue;
+                }
+
+                usable.Add(row);
+            }
+
+            return usable;
+        }
+
+        static string[] SceneNames()
+        {
+            List<RoundSceneEntry> rows = UsableScenes();
+            if (rows.Count == 0)
+                return new[] { FloorRecipe.ProceduralMapScene };
+
+            string[] names = new string[rows.Count];
+            for (int i = 0; i < rows.Count; i++)
+                names[i] = rows[i].sceneName.Trim();
+            return names;
+        }
+
+        public static string RollSceneForRound()
+        {
+            List<RoundSceneEntry> rows = UsableScenes();
+            float total = 0f;
+            for (int i = 0; i < rows.Count; i++)
+                total += rows[i].weight;
+
+            if (total <= 0f)
+            {
+                Debug.LogWarning("[SessionManager] Không có scene nào có trọng số. Dùng Level_0_Net.");
+                ActiveSceneName = FloorRecipe.ProceduralMapScene;
+                return ActiveSceneName;
+            }
+
+            float roll = UnityEngine.Random.value * total;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                roll -= rows[i].weight;
+                if (roll <= 0f)
+                {
+                    ActiveSceneName = rows[i].sceneName.Trim();
+                    return ActiveSceneName;
+                }
+            }
+
+            ActiveSceneName = rows[rows.Count - 1].sceneName.Trim();
+            return ActiveSceneName;
+        }
+
+        public static bool IsProceduralScene(string sceneName)
+        {
+            if (string.IsNullOrWhiteSpace(sceneName))
+                return true;
+
+            string name = sceneName.Trim();
+            List<RoundSceneEntry> source = SourceScenes();
+            for (int i = 0; i < source.Count; i++)
+            {
+                RoundSceneEntry row = source[i];
+                if (row == null || string.IsNullOrWhiteSpace(row.sceneName) || row.weight <= 0f)
+                    continue;
+                if (row.sceneName.Trim() == name)
+                    return row.procedural;
+            }
+
+            return name == FloorRecipe.ProceduralMapScene;
         }
 
         bool sceneHooked;
@@ -152,6 +281,7 @@ namespace TER.Services
             FloorIndex = 0;
             RunTeamCoins = 0;
             RunKillsPerPlayer.Clear();
+            ActiveSceneName = null;
         }
 
         public static void AddPlayerKill(ulong clientId)
@@ -545,27 +675,18 @@ namespace TER.Services
             // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.
             TargetSeed = UnityEngine.Random.Range(10000, 99999);
 
+            string openingScene = RollSceneForRound();
             FloorRecipe opening = CurrentRecipe();
-            Debug.Log($"[Host] Bắt đầu {CurrentMapScene} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
+            Debug.Log($"[Host] Bắt đầu {openingScene} | procedural {IsProceduralScene(openingScene)} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
 
             // 2. Kéo cả phòng sang tầng đầu. Tầng kế do CombatFloorDirector load.
-            NetworkManager.Singleton.SceneManager.LoadScene(CurrentMapScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+            NetworkManager.Singleton.SceneManager.LoadScene(openingScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
 
         // --- [BƯỚC 1 - HÀM LẤY THÔNG SỐ THEO BẢNG 5.4 GDD] ---
         public static int GetTargetEnemyCount()
         {
-<<<<<<< Updated upstream
-            switch (SelectedDifficulty)
-            {
-                case GameDifficulty.Easy: return 2;
-                case GameDifficulty.Medium: return 3;
-                case GameDifficulty.Hard: return 4;
-                default: return 10;
-            }
-=======
             return FloorRecipe.Resolve(SelectedDifficulty, 0, RoundCount, 0).KillQuota;
->>>>>>> Stashed changes
         }
 
         public static float GetDifficultyStatMultiplier()
