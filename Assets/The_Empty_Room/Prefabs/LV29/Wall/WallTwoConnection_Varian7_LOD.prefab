@@ -50,7 +50,7 @@ GameObject:
   - component: {fileID: 1330774652350672265}
   m_Layer: 0
   m_Name: armchair
-  m_TagString: Untagged
+  m_TagString: Things
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -264,7 +264,7 @@ GameObject:
   - component: {fileID: 8492066030950493098}
   - component: {fileID: 5993528375189056830}
   - component: {fileID: 6968597920573141796}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: WallTwoConnection
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -379,7 +379,7 @@ GameObject:
   - component: {fileID: 2013961741127466151}
   m_Layer: 0
   m_Name: armchair
-  m_TagString: Untagged
+  m_TagString: Things
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -537,6 +537,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2317002051590553091}
     m_Modifications:
+    - target: {fileID: 2352817807015165135, guid: 37497e0ea4f5c8a4d96585ba07c45ad1, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     - target: {fileID: 4188329651386110849, guid: 37497e0ea4f5c8a4d96585ba07c45ad1, type: 3}
       propertyPath: m_Name
       value: TvTable (1)

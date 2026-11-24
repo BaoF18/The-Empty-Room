@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
+  m_Name: Node_Urania_Choice_Confront
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
+  response: {fileID: 11400000, guid: 289ec5f3a488472db876d4dae63df529, type: 2}
+  addExitOption: 0
+  choices:
+  - option: {fileID: 11400000, guid: d30dfe01ffe54d04852766a36f767171, type: 2}
+    nextNode: {fileID: 11400000, guid: ac83a8fca751439a9d6f2111f81a20ca, type: 2}
+    action: 0
+  - option: {fileID: 11400000, guid: d3182cac2ac245119bf10f3572ec8750, type: 2}
+    nextNode: {fileID: 11400000, guid: bac4e26350a84e6b82c3288770759291, type: 2}
+    action: 0
+  - option: {fileID: 11400000, guid: d6f7068a320643a0869e354dfcf953ef, type: 2}
+    nextNode: {fileID: 11400000, guid: 2769b091da96425986caccaa49499b93, type: 2}
+    action: 0

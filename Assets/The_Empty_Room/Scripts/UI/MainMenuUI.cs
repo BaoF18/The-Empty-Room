@@ -1,10 +1,15 @@
 ﻿using UnityEngine;
 using TMPro;
+using TER.SaveSystem;
 
 public class MainMenuUI : MonoBehaviour
 {
     [Header("Scene Settings")]
     [SerializeField] private string firstLevelName = "Level_01";
+
+    [Header("Game Save & Progress")]
+    [Tooltip("Tự động xóa tiến trình cũ (ParkingTV, SafeKeypad...) khi bấm Play ván mới")]
+    [SerializeField] private bool resetProgressOnPlay = true;
 
     [Header("Optional Visual Effects")]
     [SerializeField] private TMP_Text targetText;
@@ -30,6 +35,12 @@ public class MainMenuUI : MonoBehaviour
     public void OnClickPlayButton()
     {
         Debug.Log(" Executing Play Button Click!");
+
+        // Tự động reset tiến trình minigame để người chơi chơi ván mới
+        if (resetProgressOnPlay)
+        {
+            SaveManager.ResetAllGameProgress();
+        }
 
         if (audioSource != null && clickSound != null)
         {

@@ -23,6 +23,7 @@ namespace TER.TDKHOA.NPC
         [SerializeField] private MissionManager missionManager;
         [SerializeField] private List<NPCConversationDefinition> conversations =
             new List<NPCConversationDefinition>();
+        [SerializeField] private NPCConversationDefinition overrideConversation;
         private NPCDialogueNode currentNode;
         private NPCConversationDefinition activeConversation;
         private readonly HashSet<string> completedConversationIds = new HashSet<string>();
@@ -55,6 +56,9 @@ namespace TER.TDKHOA.NPC
 
         */
 
+        [Header("Interaction State")]
+        [SerializeField] private bool canInteract = true;
+
         [Header("State Events")]
         [SerializeField] private UnityEvent onHappy = new UnityEvent();
         [SerializeField] private UnityEvent onSad = new UnityEvent();
@@ -62,6 +66,13 @@ namespace TER.TDKHOA.NPC
         [SerializeField]
         private UnityEvent onConversationEnded =
             new UnityEvent();
+
+        public UnityEvent OnConversationEnded => onConversationEnded;
+        public bool CanInteractFlag
+        {
+            get => canInteract && isActiveAndEnabled;
+            set => canInteract = value;
+        }
 
         private Transform player;
         private Camera conversationCamera;
@@ -80,15 +91,27 @@ namespace TER.TDKHOA.NPC
                 movement = GetComponent<NPCMovement>();
             if (stateAnimation == null)
                 stateAnimation = GetComponentInChildren<NPCStateAnimation>();
+            if (missionManager == null)
+                missionManager = FindFirstObjectByType<MissionManager>();
         }
 
-        public string Prompt => $"Nhấn E — Nói chuyện với {speakerName}";
+        private void Start()
+        {
+            if (missionManager == null)
+                missionManager = FindFirstObjectByType<MissionManager>();
+        }
+
+        public string Prompt => canInteract && isActiveAndEnabled
+            ? $"Nhấn E — Nói chuyện với {speakerName}"
+            : string.Empty;
 
         public bool CanInteract(InteractionContext context)
         {
+            if (!canInteract || !isActiveAndEnabled)
+                return false;
+
             NPCDialogueNode nodeToOpen = GetNodeForNextInteraction();
-            return isActiveAndEnabled &&
-                !interacting &&
+            return !interacting &&
                 // Dang bi enemy keo thi khong mo hoi thoai (mo se tat NPCMovement va vo tinh giai cuu NPC).
                 (movement == null || (!movement.IsBeingDragged && !movement.IsRecovering)) &&
                 nodeToOpen != null && nodeToOpen.IsConfigured &&
@@ -99,6 +122,24 @@ namespace TER.TDKHOA.NPC
                 dialogueUI.isActiveAndEnabled &&
                 dialogueUI.IsConfigured &&
                 !dialogueUI.IsOpen;
+        }
+
+        /// <summary>
+        /// Khóa vĩnh viễn không cho người chơi tương tác với NPC này nữa
+        /// </summary>
+        public void DisableInteractionPermanently()
+        {
+            canInteract = false;
+            enabled = false;
+
+            var colliders = GetComponentsInChildren<Collider>();
+            foreach (var col in colliders)
+            {
+                if (col.isTrigger)
+                {
+                    col.enabled = false;
+                }
+            }
         }
 
         public void Interact(InteractionContext context)
@@ -337,7 +378,13 @@ namespace TER.TDKHOA.NPC
 
             RaisePendingTriggerSignals(conversationToFinish);
             if (wasDialogueOpened)
+            {
                 RaiseCompletionSignal(conversationToFinish);
+                if (conversationToFinish != null && conversationToFinish.UseCompletionSignal)
+                {
+                    MarkConversationCompleted(conversationToFinish);
+                }
+            }
             onConversationEnded.Invoke();
             activeConversation = null;
 
@@ -362,8 +409,29 @@ namespace TER.TDKHOA.NPC
                 : conversation.OpeningNode;
         }
 
+        public IReadOnlyList<NPCConversationDefinition> Conversations => conversations;
+
+        public NPCConversationDefinition OverrideConversation
+        {
+            get => overrideConversation;
+            set => overrideConversation = value;
+        }
+
+        public void SetOverrideConversation(NPCConversationDefinition conversation)
+        {
+            overrideConversation = conversation;
+        }
+
+        public void ClearOverrideConversation()
+        {
+            overrideConversation = null;
+        }
+
         private NPCConversationDefinition GetConversationForNextInteraction()
         {
+            if (overrideConversation != null)
+                return overrideConversation;
+
             if (conversations == null || conversations.Count == 0)
                 return null;
 
@@ -416,6 +484,9 @@ namespace TER.TDKHOA.NPC
         private bool IsMissionCompleted(
             NPCConversationDefinition conversation)
         {
+            if (missionManager == null)
+                missionManager = FindFirstObjectByType<MissionManager>();
+
             MissionProgress progress = missionManager != null
                 ? missionManager.GetProgress(conversation.MissionId)
                 : null;

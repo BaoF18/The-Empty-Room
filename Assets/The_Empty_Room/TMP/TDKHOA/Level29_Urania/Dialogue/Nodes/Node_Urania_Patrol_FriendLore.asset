@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
+  m_Name: Node_Urania_Patrol_FriendLore
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
+  response: {fileID: 11400000, guid: fc67548012b14dcabf71e6744a4f4eb8, type: 2}
+  choices:
+  - option: {fileID: 11400000, guid: 51d7adac57b24423b865e1b27f285c53, type: 2}
+    nextNode: {fileID: 11400000, guid: 0097309b38654dfcae083c69d0c74b55, type: 2}
+    action: 0
+  - option: {fileID: 11400000, guid: ee346ff6bd244511912d5c17feed8fcf, type: 2}
+    nextNode: {fileID: 0}
+    action: 0

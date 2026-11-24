@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: Objective_09_FollowRadarToExit
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: urania_obj_09_follow_radar
+  title: "Dựa vào chỉ dẫn radar để đến lối thoát"
+  description: "Quan sát tín hiệu điều hướng từ radar để tìm đường đến lối thoát cuối cùng của khu vực."
+  isOptional: 0
+  conditionType: 0
+  requiredItemId: 
+  completionSignals:
+  - signal.urania.exit_reached
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0
