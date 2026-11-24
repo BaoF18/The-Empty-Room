@@ -408,8 +408,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7391407103938582091}
-  - component: {fileID: 6146490295787913817}
-  - component: {fileID: 4419896552967374096}
   m_Layer: 0
   m_Name: Petit+coffre+fort
   m_TagString: Untagged
@@ -437,53 +435,6 @@ Transform:
   - {fileID: 2550934690213880848}
   m_Father: {fileID: 7987462173472430279}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
---- !u!65 &6146490295787913817
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583170764459285894}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.9643371, y: 0.6374288, z: 0.64337236}
-  m_Center: {x: -0.01188779, y: 0.30610564, z: -0.005944029}
---- !u!114 &4419896552967374096
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583170764459285894}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 65c9e22091b8bdd409887d574d47f1b0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.SafeKeypad.Interaction.SafeInteractable
-  correctPassword: 3482
-  saveKey: Safe_Box_Unlocked
-  keypadUI: {fileID: 7177874952313161735}
-  doorTransform: {fileID: 7901539414753770407}
-  openRotationOffset: {x: 0, y: 0, z: -90}
-  openDuration: 1.2
-  keyPrefab: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
-  keySpawnPoint: {fileID: 2550934690213880848}
-  preplacedKeyObject: {fileID: 0}
-  safe3DAudio: {fileID: 0}
-  doorOpenSound: {fileID: 0}
-  lockedPrompt: "Nh\u1EA5n E \u2014 Nh\u1EADp M\xE3 K\xE9t S\u1EAFt"
-  openedPrompt: "K\xE9t s\u1EAFt [\u0110\xE3 M\u1EDF]"
-  enableCheatReset: 1
 --- !u!1 &3085207505943768934
 GameObject:
   m_ObjectHideFlags: 0
@@ -496,6 +447,7 @@ GameObject:
   - component: {fileID: 7459859775629521912}
   - component: {fileID: 8262875925099775057}
   - component: {fileID: 4652290710568696473}
+  - component: {fileID: 3256977172456635051}
   m_Layer: 0
   m_Name: Porte
   m_TagString: Untagged
@@ -603,8 +555,34 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.0077488595, y: 0.00078649813, z: 0.0049646446}
-  m_Center: {x: 0.0040980754, y: 0.00056384184, z: -0.000006248243}
+  m_Size: {x: 0.009430512, y: 0.0012596158, z: 0.0060707848}
+  m_Center: {x: 0.0039551607, y: 0.000800401, z: -0.000025384034}
+--- !u!114 &3256977172456635051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3085207505943768934}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65c9e22091b8bdd409887d574d47f1b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.SafeKeypad.Interaction.SafeInteractable
+  correctPassword: 3482
+  saveKey: Safe_Box_Unlocked
+  keypadUI: {fileID: 7177874952313161735}
+  doorTransform: {fileID: 7901539414753770407}
+  openRotationOffset: {x: 0, y: 0, z: -90}
+  openDuration: 1.2
+  keyPrefab: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
+  keySpawnPoint: {fileID: 2550934690213880848}
+  preplacedKeyObject: {fileID: 0}
+  safe3DAudio: {fileID: 0}
+  doorOpenSound: {fileID: 0}
+  lockedPrompt: "Nh\u1EA5n E \u2014 Nh\u1EADp M\xE3 K\xE9t S\u1EAFt"
+  openedPrompt: "K\xE9t s\u1EAFt [\u0110\xE3 M\u1EDF]"
+  enableCheatReset: 1
 --- !u!1 &3302628918434357593
 GameObject:
   m_ObjectHideFlags: 0

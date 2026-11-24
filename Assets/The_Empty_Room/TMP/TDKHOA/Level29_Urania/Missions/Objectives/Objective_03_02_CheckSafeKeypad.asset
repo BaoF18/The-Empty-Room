@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: Objective_03_02_CheckSafeKeypad
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: urania_obj_03_02_check_keypad
+  title: "Ki\u1EC3m tra b\xE0n ph\xEDm k\xE9t s\u1EAFt"
+  description: "T\u01B0\u01A1ng t\xE1c v\u1EDBi k\xE9t s\u1EAFt v\xE0 ki\u1EC3m tra."
+  isOptional: 0
+  conditionType: 0
+  requiredItemId: 
+  completionSignals:
+  - signal.urania.safe_keypad_closed
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0

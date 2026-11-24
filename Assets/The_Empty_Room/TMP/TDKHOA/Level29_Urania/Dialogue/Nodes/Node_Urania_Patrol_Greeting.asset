@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
+  m_Name: Node_Urania_Patrol_Greeting
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
+  response: {fileID: 11400000, guid: d90e4a5973634be3b0b2e1c25c5cc67e, type: 2}
+  choices:
+  - option: {fileID: 11400000, guid: 541335ab0fe04aa3b2824d5e6f6c1f4a, type: 2}
+    nextNode: {fileID: 11400000, guid: df47af3fa976478c868a4de7cccd9b2c, type: 2}
+    action: 0
+  - option: {fileID: 11400000, guid: 8efd766f85c747d89a774c4738041883, type: 2}
+    nextNode: {fileID: 11400000, guid: fd64be2700c64974bf390bae8a815cd5, type: 2}
+    action: 0
+  - option: {fileID: 11400000, guid: 3fc7ec851e1a4e9ca4255c0f87c34df7, type: 2}
+    nextNode: {fileID: 11400000, guid: 395a912d7bd0423ea162ee5f6085acff, type: 2}
+    action: 0

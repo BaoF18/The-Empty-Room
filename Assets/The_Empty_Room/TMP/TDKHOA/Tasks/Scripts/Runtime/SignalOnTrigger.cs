@@ -3,6 +3,8 @@ using UnityEngine;
 public class SignalOnTrigger : MonoBehaviour
 {
     [SerializeField] private MissionEventChannel eventChannel;
+    [Tooltip("Tín hiệu/cờ bắt buộc phải có trước thì trigger mới hoạt động. Để trống nếu không cần điều kiện.")]
+    [SerializeField] private string requiredSignal;
     [SerializeField] private string signalId;
     [Tooltip("Để trống nếu trigger chấp nhận mọi collider.")]
     [SerializeField] private string requiredTag = "Player";
@@ -34,6 +36,24 @@ public class SignalOnTrigger : MonoBehaviour
             enteringObject.GetComponentInParent<TER.Flags.GameFlagStore>();
         if (flags == null)
             flags = TER.Flags.GameFlagStore.FindActiveStore();
+
+        // Kiểm tra điều kiện requiredSignal (nếu có cấu hình)
+        if (!string.IsNullOrWhiteSpace(requiredSignal))
+        {
+            bool satisfied = (flags != null && flags.Has(requiredSignal));
+            if (!satisfied)
+            {
+                var manager = FindFirstObjectByType<MissionManager>();
+                if (manager != null && manager.HasReceivedSignal(requiredSignal))
+                {
+                    satisfied = true;
+                }
+            }
+
+            // Nếu chưa thỏa mãn signal điều kiện thì bỏ qua, KHÔNG khóa hasTriggered
+            if (!satisfied)
+                return;
+        }
 
         bool flagWasAlreadySet = flags != null && flags.Has(signalId);
         bool signalWasRaised = eventChannel != null && eventChannel.Raise(signalId);

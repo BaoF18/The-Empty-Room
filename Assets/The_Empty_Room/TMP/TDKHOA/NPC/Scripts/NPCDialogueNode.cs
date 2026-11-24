@@ -42,6 +42,8 @@ namespace TER.TDKHOA.NPC
         [Tooltip("NPC text is read from this item's Story.Body.")]
         [SerializeField] private NPCDialogueResponseDefinition response;
         // [SerializeField] private NPCDialogueEmotion emotion;
+        [Tooltip("Bật/tắt nút thoát (Exit) cho lượt thoại này. Bỏ chọn nếu muốn người chơi bắt buộc phải chọn một trong các lựa chọn bên dưới.")]
+        [SerializeField] private bool addExitOption = true;
         [SerializeField] private NPCDialogueChoice[] choices = Array.Empty<NPCDialogueChoice>();
 
 
@@ -49,6 +51,7 @@ namespace TER.TDKHOA.NPC
         // public NPCDialogueEmotion Emotion => emotion;
         public NPCDialogueState State => response != null
             ? response.State : NPCDialogueState.None;
+        public bool AddExitOption => addExitOption;
         public System.Collections.Generic.IReadOnlyList<NPCDialogueChoice> Choices => choices;
         public bool IsConfigured => response != null && response.IsConfigured;
 

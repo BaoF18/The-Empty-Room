@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27191db3323b7e4479c7c1acf18bc13e, type: 3}
+  m_Name: Objective_08_FollowSound
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveDefinition
+  id: urania_obj_08_follow_sound
+  title: "\u0110i theo \xE2m thanh ph\xE1t ra"
+  description: "L\u1EAFng nghe v\xE0 l\u1EA7n theo \xE2m thanh k\u1EF3 l\u1EA1 vang
+    v\u1ECDng t\u1EEB b\xEAn ngo\xE0i h\xE0nh lang \u0111\u1EC3 t\xECm thi\u1EBFt
+    b\u1ECB radar."
+  isOptional: 0
+  conditionType: 5
+  requiredItemId: R1
+  completionSignals:
+  - signal.urania.sound_followed
+  completionMatchMode: 0
+  failSignals: []
+  failMatchMode: 0

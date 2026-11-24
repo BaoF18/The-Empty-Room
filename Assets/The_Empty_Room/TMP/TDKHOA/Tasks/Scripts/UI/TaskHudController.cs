@@ -12,8 +12,8 @@ public sealed class TaskHudController : MonoBehaviour
 
     [Header("HUD")]
     [SerializeField] private GameObject taskPanel;
-    [SerializeField] private float minExpandedPanelWidth = 320f;
-    [SerializeField] private float maxExpandedPanelWidth = 520f;
+    [SerializeField] private float minExpandedPanelWidth = 380f;
+    [SerializeField] private float maxExpandedPanelWidth = 540f;
     [SerializeField] private float expandedPanelPadding = 24f;
     [SerializeField] private float collapsedPanelWidth = 68f;
     [SerializeField] private TMP_Text missionTitle;
@@ -21,6 +21,17 @@ public sealed class TaskHudController : MonoBehaviour
     [SerializeField] private GameObject objectiveList;
     [SerializeField] private TMP_Text objectiveRowTemplate;
     [SerializeField] private RectTransform arrow;
+
+    [Header("Text Display Options")]
+    [Tooltip("Cho phép tên nhiệm vụ tự động xuống dòng khi quá dài")]
+    [SerializeField] private bool wrapMissionTitle = true;
+    [Tooltip("Chế độ cắt chữ nếu tên nhiệm vụ vẫn vượt khung (Ellipsis, Truncate)")]
+    [SerializeField] private TextOverflowModes missionTitleOverflowMode = TextOverflowModes.Ellipsis;
+
+    [Header("Width Options")]
+    [Tooltip("Cố định chiều rộng HUD thay vì tự co giãn (khuyên dùng khi áp dụng sprite 9-slice)")]
+    [SerializeField] private bool useFixedWidth = false;
+    [SerializeField] private float fixedPanelWidth = 460f;
 
     [Header("Arrow rotation")]
     [SerializeField] private float collapsedAngle;
@@ -43,9 +54,13 @@ public sealed class TaskHudController : MonoBehaviour
             objectiveManager = FindFirstObjectByType<ObjectiveManager>();
 
         // ObjectiveText được dùng làm mẫu, không hiện như một dòng thật.
-        objectiveRowTemplate.gameObject.SetActive(false);
-        ConfigureSingleLine(missionTitle);
-        ConfigureWrappedText(objectiveRowTemplate);
+        if (objectiveRowTemplate != null)
+        {
+            objectiveRowTemplate.gameObject.SetActive(false);
+            ConfigureWrappedText(objectiveRowTemplate);
+        }
+
+        ConfigureMissionTitle(missionTitle);
         SetExpanded(false);
     }
 
@@ -196,11 +211,17 @@ public sealed class TaskHudController : MonoBehaviour
         taskPanel.SetActive(true);
         missionTitle.text = completed ? $"<s>{definition.Title}</s>" : definition.Title;
         displayedMissionId = progress.MissionId;
+        ConfigureMissionTitle(missionTitle);
         MeasureObjectiveTitles(definition);
         BuildObjectiveRows(progress, definition, completed);
 
         if (isExpanded)
             SetExpanded(true);
+
+        if (taskPanel != null && taskPanel.transform is RectTransform panelRect)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panelRect);
+        }
     }
 
     private void BuildObjectiveRows(
@@ -326,6 +347,7 @@ public sealed class TaskHudController : MonoBehaviour
             size.x = expanded ? GetExpandedPanelWidth() : GetCollapsedPanelWidth();
             panelRect.sizeDelta = size;
 
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panelRect);
         }
 
         if (arrow != null)
@@ -335,6 +357,9 @@ public sealed class TaskHudController : MonoBehaviour
 
     private float GetExpandedPanelWidth()
     {
+        if (useFixedWidth)
+            return fixedPanelWidth;
+
         if (missionTitle == null || string.IsNullOrEmpty(missionTitle.text))
             return minExpandedPanelWidth;
 
@@ -366,21 +391,24 @@ public sealed class TaskHudController : MonoBehaviour
             LayoutUtility.GetPreferredWidth(toggleHint));
     }
 
-    private static void ConfigureSingleLine(TMP_Text text)
+    private void ConfigureMissionTitle(TMP_Text text)
     {
         if (text == null)
             return;
 
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.overflowMode = TextOverflowModes.Overflow;
+        text.textWrappingMode = wrapMissionTitle ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+        text.overflowMode = wrapMissionTitle ? TextOverflowModes.Truncate : missionTitleOverflowMode;
+        text.enableWordWrapping = wrapMissionTitle;
     }
+
     private static void ConfigureWrappedText(TMP_Text text)
     {
         if (text == null)
             return;
 
         text.textWrappingMode = TextWrappingModes.Normal;
-        text.overflowMode = TextOverflowModes.Overflow;
+        text.overflowMode = TextOverflowModes.Truncate;
+        text.enableWordWrapping = true;
     }
 
     private void MeasureObjectiveTitles(MissionDefinition definition)

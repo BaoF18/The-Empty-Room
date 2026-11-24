@@ -5137,6 +5137,84 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 789460289}
   m_CullTransparentMesh: 1
+--- !u!1 &816637670
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 816637672}
+  - component: {fileID: 816637671}
+  m_Layer: 0
+  m_Name: NightParadeSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &816637671
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 816637670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd9bb8f8643b7ac4a877ebb36c6fb406, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.NightParadeDirector
+  worldGenerator: {fileID: 322203107}
+  suspendStoryDirectorDuringEvent: 1
+  pauseTriggerWhenPlayerBusyOrDead: 1
+  initialDelay: 15
+  eventInterval: 15
+  matchWarningToAudioClip: 1
+  warningDuration: 5
+  blackoutDuration: 30
+  enemyPrefab: {fileID: 2377636472019138444, guid: c1ec873464ee5034a83e79d1055e1d68, type: 3}
+  extraEnemyPrefabs: []
+  spawnCount: 12
+  focusPlayerFloorOnly: 1
+  cellSize: 5
+  floorHeight: 5
+  minDistanceFromPlayer: 12
+  maxDistanceFromPlayer: 0
+  minSpacingBetweenEnemies: 8
+  navSampleRadius: 2.5
+  navMeshReadyTimeout: 10
+  navMeshCheckInterval: 0.25
+  navMeshProbeCount: 12
+  mapLightLayer:
+    serializedVersion: 2
+    m_Bits: 512
+  controlEmissiveMeshes: 1
+  flickerSpeed: 14
+  flickerMinMultiplier: 0.05
+  enforceBlackoutInterval: 0.25
+  sfxSource: {fileID: 0}
+  blackoutAmbienceSource: {fileID: 0}
+  warningClip: {fileID: 8300000, guid: bc5f2ecddda4a324a8ab089227d94ce7, type: 3}
+  blackoutSnapClip: {fileID: 8300000, guid: 01c1e0498fe0642468c05d0704b68a93, type: 3}
+  blackoutAmbienceLoopClip: {fileID: 0}
+  lightsRestoreClip: {fileID: 8300000, guid: 01c1e0498fe0642468c05d0704b68a93, type: 3}
+--- !u!4 &816637672
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 816637670}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &830745924
 GameObject:
   m_ObjectHideFlags: 0
@@ -8918,15 +8996,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 10
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[3].spawnCount
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].enemyPrefab
@@ -12446,3 +12524,4 @@ SceneRoots:
   - {fileID: 1863861932}
   - {fileID: 1871704434}
   - {fileID: 7454165893364488887}
+  - {fileID: 816637672}

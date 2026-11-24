@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 2868821832508026941}
   - component: {fileID: 7209222156364135369}
   - component: {fileID: 5751297403012050971}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: WallTwoConnection
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -332,9 +332,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 3789154418423796907}
     m_Modifications:
+    - target: {fileID: 482627106806560503, guid: c6242df52eabaeb4aa5d22c79f0a3f29, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     - target: {fileID: 617433397005794074, guid: c6242df52eabaeb4aa5d22c79f0a3f29, type: 3}
       propertyPath: m_Name
       value: OldWoodenAlmirah_LOD (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 682772569606238489, guid: c6242df52eabaeb4aa5d22c79f0a3f29, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
+    - target: {fileID: 2393854834791264725, guid: c6242df52eabaeb4aa5d22c79f0a3f29, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
+    - target: {fileID: 4954920209420320059, guid: c6242df52eabaeb4aa5d22c79f0a3f29, type: 3}
+      propertyPath: m_TagString
+      value: Things
       objectReference: {fileID: 0}
     - target: {fileID: 8430049628276461955, guid: c6242df52eabaeb4aa5d22c79f0a3f29, type: 3}
       propertyPath: m_LocalPosition.x

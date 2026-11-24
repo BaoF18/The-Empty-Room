@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d880f2981643a68aa2c832cee15194, type: 3}
+  m_Name: Node_Urania_Intro_WhereAmI
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
+  response: {fileID: 11400000, guid: ffcf67a778da45dba020b5325e3f5ca4, type: 2}
+  addExitOption: 0
+  choices:
+  - option: {fileID: 11400000, guid: ed2ccfe6001c476a8547f122a9d8431d, type: 2}
+    nextNode: {fileID: 11400000, guid: 3c606903ad004c3c8b0746423544eb34, type: 2}
+    action: 0
+  - option: {fileID: 11400000, guid: 2c9acdc1ee9a4b6486d417d62548c0a7, type: 2}
+    nextNode: {fileID: 11400000, guid: 02b08258243f43b98d6a82dc9ae441bd, type: 2}
+    action: 0

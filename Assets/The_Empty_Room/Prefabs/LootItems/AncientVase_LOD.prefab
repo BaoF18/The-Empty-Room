@@ -120,6 +120,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: AncientVase
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -133,6 +137,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7456608951414341882}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7317156152749755557}
   m_SourcePrefab: {fileID: 100100000, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
 --- !u!23 &351320601068688794 stripped
 MeshRenderer:
@@ -208,6 +215,23 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &7317156152749755557
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5846908629138498573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
+  damageAmount: 20
+  weaponData: {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
+  onDamageDealt:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!4 &6516625953077542583 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
