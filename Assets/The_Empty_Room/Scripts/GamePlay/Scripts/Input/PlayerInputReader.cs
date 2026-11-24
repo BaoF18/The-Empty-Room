@@ -31,6 +31,8 @@ namespace TER.Player.Input
         // Giữ Alt trong một LookFocusZone thì camera quay về điểm nhìn.
         public bool IsLookFocusHolding { get; private set; }
 
+        public bool IsInteractHeld { get; private set; }
+
         // --- CÁC SỰ KIỆN NÚT BẤM (BUTTON EVENTS) ---
         public event Action OnJumpPressed;
         public event Action OnInteractPressed;
@@ -138,9 +140,16 @@ namespace TER.Player.Input
 
         private void Update()
         {
-            if (!IsLocalPlayer) return;
+            if (!IsLocalPlayer || inputActions == null)
+            {
+                IsInteractHeld = false;
+                return;
+            }
 
-            if (SceneManager.GetActiveScene().name != "Multiplayer")
+            bool inLobby = SceneManager.GetActiveScene().name == "Multiplayer";
+            IsInteractHeld = !inLobby && inputActions.Player.Interact.IsPressed();
+
+            if (!inLobby)
             {
                 Vector2 moveData = inputActions.Player.Move.ReadValue<Vector2>();
                 MoveRight = moveData.x;
