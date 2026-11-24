@@ -352,12 +352,19 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
   maxToleranceTime: 3
   centerScreenTolerance: 0.2
   maxStareDistance: 20
   obstacleMask:
     serializedVersion: 2
-    m_Bits: 8
+    m_Bits: 10248
   wanderRadius: 15
   wanderTime: 6
   idleWaitTime: 4

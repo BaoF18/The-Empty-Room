@@ -10688,9 +10688,17 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
   lightCheckInterval: 0.2
-  forceHuntingMode: 1
-  stopAutoTrackDistance: 30
+  forceHuntingMode: 0
+  stopAutoTrackDistance: 15
+  lkpLookAroundTime: 1.5
   vanishRadius: 3
   reachRadius: 6
   lightLayer:
