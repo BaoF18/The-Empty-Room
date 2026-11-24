@@ -161,6 +161,7 @@ MonoBehaviour:
   onDamageDealt:
     m_PersistentCalls:
       m_Calls: []
+  damageOnTriggerEnter: 0
 --- !u!1 &2122544167462795280
 GameObject:
   m_ObjectHideFlags: 0
@@ -10563,6 +10564,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       propertyPath: m_Name
       value: ShadowEnemy
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      propertyPath: m_TagString
+      value: Things
       objectReference: {fileID: 0}
     - target: {fileID: 1172324090021531726, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
