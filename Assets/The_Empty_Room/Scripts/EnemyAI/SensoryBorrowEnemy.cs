@@ -54,6 +54,10 @@ namespace TER.EnemyAI
         private bool isSuperChasing = false;
         private Camera mainCam;
         private float stareGraceTimer = 0f;
+        private float nextRepathTime = 0f;
+        private float nextStareCheckTime = 0f;
+        private bool cachedDirectStare = false;
+        private Coroutine chaseAudioCoroutine;
 
         [Header("AoE Damage Settings")]
         [Tooltip("Time interval (in seconds) between each damage tick.")]
@@ -61,11 +65,23 @@ namespace TER.EnemyAI
         private float nextAoEDamageTime = 0f;
         private DamageDealer damageDealer;
 
+        protected override bool ParticipatesInPatrolSeparation => true;
+
         protected override void Awake()
         {
             base.Awake();
             mainCam = Camera.main;
             damageDealer = GetComponent<DamageDealer>();
+
+            // Ensure doors and wardrobes always block direct-stare line of sight.
+            if (obstacleMask.value == 0)
+            {
+                obstacleMask = LayerMask.GetMask("Wall", "Door", "Wardrobes", "Default");
+            }
+            else
+            {
+                obstacleMask |= LayerMask.GetMask("Door", "Wardrobes");
+            }
         }
 
         protected override void OnEnable()
@@ -78,18 +94,41 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             AllEnemies.Remove(this);
+            StopChaseAndResetAudio(forceClearPenalty: false);
         }
 
         protected override void HandleStateMachine()
         {
+            if (IsPlayerDead())
+            {
+                if (isSuperChasing)
+                {
+                    Vector3 deadPos = playerTransform != null ? playerTransform.position : transform.position;
+                    StopChaseAndResetAudio(forceClearPenalty: true);
+                    QueuePostDispersePatrol(deadPos, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.3f);
+                }
+                else
+                {
+                    // Remain passive when the player is already dead instead of building anger from a dead camera.
+                    isObservedByDevice = false;
+                    cachedDirectStare = false;
+                    stareGraceTimer = 0f;
+                    if (currentAnger > 0f) currentAnger = 0f;
+                    if (buildUpSource != null && buildUpSource.isPlaying) buildUpSource.Stop();
+                }
+
+                ProcessWandering();
+                return;
+            }
+
             if (isSuperChasing)
             {
                 if (playerTransform != null)
                 {
                     if (agent != null && agent.enabled && agent.isOnNavMesh)
                     {
-                        agent.SetDestination(playerTransform.position);
                         agent.isStopped = false;
+                        SetDestinationThrottled(playerTransform.position, ref nextRepathTime, 0.2f);
                     }
 
                     if (Time.time >= lastAttackTime + attackCooldown &&
@@ -101,7 +140,12 @@ namespace TER.EnemyAI
                 return;
             }
 
-            bool isStaredDirectly = CheckDirectStare();
+            if (Time.time >= nextStareCheckTime)
+            {
+                nextStareCheckTime = Time.time + 0.1f;
+                cachedDirectStare = CheckDirectStare();
+            }
+            bool isStaredDirectly = cachedDirectStare;
 
             if (isStaredDirectly)
             {
@@ -152,24 +196,10 @@ namespace TER.EnemyAI
 
         private void ProcessWandering()
         {
-            wanderTimer -= Time.deltaTime;
-            if (wanderTimer <= 0)
-            {
-                isWandering = !isWandering;
-                wanderTimer = isWandering ? wanderTime : idleWaitTime;
-
-                if (isWandering && agent.isOnNavMesh)
-                {
-                    Vector3 randomPoint = transform.position + UnityEngine.Random.insideUnitSphere * wanderRadius;
-                    if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, wanderRadius, NavMesh.AllAreas))
-                    {
-                        agent.SetDestination(hit.position);
-                        agent.isStopped = false;
-                    }
-                    else isWandering = false;
-                }
-                else if (agent.isOnNavMesh) agent.isStopped = true;
-            }
+            float maxDist = Mathf.Max(4f, wanderRadius);
+            float minDist = Mathf.Clamp(maxDist * 0.45f, 3f, maxDist);
+            TickSmartPatrol(minDist, maxDist, patrolPauseMin, patrolPauseMax, out bool isPaused);
+            isWandering = !isPaused;
         }
 
         /// <summary>
@@ -227,7 +257,9 @@ namespace TER.EnemyAI
         private void TriggerSuperChase()
         {
             isSuperChasing = true;
-            agent.speed *= 2f;
+            nextRepathTime = 0f;
+            ResetSmartPatrolState();
+            if (agent != null) agent.speed = moveSpeed * 2f;
 
             if (buildUpSource != null) buildUpSource.Stop();
 
@@ -236,8 +268,54 @@ namespace TER.EnemyAI
                 screamSource.PlayOneShot(crackClip);
             }
 
-            StartCoroutine(PlayChaseAudioRoutine());
+            if (chaseAudioCoroutine != null) StopCoroutine(chaseAudioCoroutine);
+            chaseAudioCoroutine = StartCoroutine(PlayChaseAudioRoutine());
             OnSuperChaseTriggered?.Invoke(true);
+        }
+
+        private bool AnyOtherEnemySuperChasing()
+        {
+            for (int i = 0; i < AllEnemies.Count; i++)
+            {
+                SensoryBorrowEnemy other = AllEnemies[i];
+                if (other != null && other != this && other.isActiveAndEnabled && other.isSuperChasing)
+                    return true;
+            }
+            return false;
+        }
+
+        private void StopChaseAndResetAudio(bool forceClearPenalty)
+        {
+            if (chaseAudioCoroutine != null)
+            {
+                StopCoroutine(chaseAudioCoroutine);
+                chaseAudioCoroutine = null;
+            }
+
+            if (buildUpSource != null && buildUpSource.isPlaying) buildUpSource.Stop();
+            if (screamSource != null && screamSource.isPlaying) screamSource.Stop();
+            if (musicSource != null && musicSource.isPlaying) musicSource.Stop();
+
+            if (agent != null && agent.enabled)
+            {
+                agent.speed = moveSpeed;
+            }
+
+            isObservedByDevice = false;
+            currentAnger = 0f;
+            cachedDirectStare = false;
+            nextStareCheckTime = 0f;
+            nextRepathTime = 0f;
+            stareGraceTimer = 0f;
+
+            if (isSuperChasing)
+            {
+                isSuperChasing = false;
+                if (forceClearPenalty || !AnyOtherEnemySuperChasing())
+                {
+                    OnSuperChaseTriggered?.Invoke(false);
+                }
+            }
         }
 
         private void PerformAttack()
@@ -287,7 +365,7 @@ namespace TER.EnemyAI
         private void OnTriggerStay(Collider other)
         {
             if (currentState == EnemyState.Dead || currentState == EnemyState.Stun ||
-                (healthComponent != null && healthComponent.IsDead)) return;
+                (healthComponent != null && healthComponent.IsDead) || IsPlayerDead()) return;
 
             // Enforce damage tick rate (cooldown)
             if (Time.time >= nextAoEDamageTime)
@@ -313,22 +391,7 @@ namespace TER.EnemyAI
         protected override void HandleDeath()
         {
             base.HandleDeath();
-
-            StopAllCoroutines();
-
-            if (buildUpSource != null) buildUpSource.Stop();
-            if (screamSource != null) screamSource.Stop();
-            if (musicSource != null) musicSource.Stop();
-
-            // Release the camera sensory lock
-            isObservedByDevice = false;
-            currentAnger = 0f;
-
-            if (isSuperChasing)
-            {
-                isSuperChasing = false;
-                OnSuperChaseTriggered?.Invoke(false);
-            }
+            StopChaseAndResetAudio(forceClearPenalty: false);
 
             Debug.Log("[SensoryBorrowEnemy] Died. All activations muted.");
         }
@@ -339,21 +402,8 @@ namespace TER.EnemyAI
         /// </summary>
         public override void ApplyStun(float duration)
         {
-            StopAllCoroutines();
-
-            if (buildUpSource != null) buildUpSource.Stop();
-            if (screamSource != null) screamSource.Stop();
-            if (musicSource != null) musicSource.Stop();
-
+            StopChaseAndResetAudio(forceClearPenalty: false);
             base.ApplyStun(duration);
-
-            currentAnger = 0f;
-
-            if (isSuperChasing)
-            {
-                isSuperChasing = false;
-                OnSuperChaseTriggered?.Invoke(false);
-            }
 
             Debug.Log("[SensoryBorrowEnemy] Stunned! Anger reset, audio muted, and penalties cleared.");
         }

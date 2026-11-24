@@ -423,6 +423,13 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
   signalThresholdToEstimate: 1
   signalThresholdToApproach: 3
   signalThresholdToChase: 5
@@ -434,6 +441,10 @@ MonoBehaviour:
   proximityAttackRadius: 3
   attackDamage: 25
   attackCooldown: 2
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 10248
+  eyeHeight: 1.5
   enemyRenderer: {fileID: 1571488230354163735}
   originalMaterial:
   - {fileID: 2100000, guid: 4907662b899048e4d844ddb623537791, type: 2}
