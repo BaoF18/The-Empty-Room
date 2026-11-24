@@ -223,6 +223,34 @@ namespace TER.Player.Visibility
             }
         }
 
+        public Camera ViewCamera
+        {
+            get
+            {
+                if (playerCamera == null)
+                    playerCamera = GetComponentInChildren<Camera>(true);
+                return playerCamera;
+            }
+        }
+
+        /// <summary>
+        /// Người chết xem camera này từ vị trí mắt. Ẩn các mesh đầu/thân để không nhìn từ trong hộp sọ.
+        /// </summary>
+        public void SetSpectatorFirstPerson(bool hideBody)
+        {
+            if (!hideBody)
+            {
+                ApplyVisibility();
+                return;
+            }
+
+            for (int i = 0; i < bodyPartsToHide.Count; i++)
+            {
+                if (bodyPartsToHide[i] != null)
+                    bodyPartsToHide[i].enabled = false;
+            }
+        }
+
         private void ToggleComponent<T>(bool state) where T : MonoBehaviour
         {
             T comp = GetComponent<T>();

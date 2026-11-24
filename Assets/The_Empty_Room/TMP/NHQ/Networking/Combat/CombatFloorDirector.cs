@@ -550,6 +550,23 @@ namespace TER.Combat
             playerKillSummary.Value = default;
             briefingAcks.Clear();
             phase.Value = CombatPhase.Briefing;
+            ResetPlayersForNewFloor();
+        }
+
+        void ResetPlayersForNewFloor()
+        {
+            if (NetworkManager == null)
+                return;
+
+            foreach (NetworkClient client in NetworkManager.ConnectedClientsList)
+            {
+                if (client == null || client.PlayerObject == null)
+                    continue;
+
+                PlayerSurvivalState survival = client.PlayerObject.GetComponent<PlayerSurvivalState>();
+                if (survival != null)
+                    survival.ResetSurvivalOnServer();
+            }
         }
 
         void CommitFloorTime()

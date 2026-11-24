@@ -50,6 +50,11 @@ public class HealthComponent : MonoBehaviour, IDamageable
     [HideInInspector] public bool isServerAuthority = true;
     [HideInInspector] public bool interceptDeathWithDowned = false;
 
+    /// <summary>
+    /// Đang gục hoặc đã chết theo vòng sinh tồn: sát thương thêm không trừ máu và không rút giờ chảy máu.
+    /// </summary>
+    [HideInInspector] public bool ignoreFurtherDamage = false;
+
     private void Awake()
     {
         currentHealth = maxHealth;
@@ -69,7 +74,7 @@ public class HealthComponent : MonoBehaviour, IDamageable
     /// </summary>
     public void TakeDamage(float amount, GameObject damageSource = null)
     {
-        if (isDead || amount <= 0f) return;
+        if (isDead || ignoreFurtherDamage || amount <= 0f) return;
 
         // Trong chế độ mạng, chỉ Host (Server) mới tính sát thương rồi đồng bộ về Client
         if (isNetworkControlled && !isServerAuthority)
