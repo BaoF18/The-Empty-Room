@@ -2352,6 +2352,10 @@ MonoBehaviour:
     pickupPrefab: {fileID: 4678088215757964073, guid: b6c638fa409025e49b263cd675d9097d, type: 3}
   - item: {fileID: 11400000, guid: b6a04f154c815624aafe5034166ecdfa, type: 2}
     pickupPrefab: {fileID: 4678088215757964073, guid: b9e6fcfc59f433544995360f8f43e4b5, type: 3}
+  - item: {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
+    pickupPrefab: {fileID: 7352848211078350103, guid: 3f7b0dd1dcffc814a9c02a37b9679a9f, type: 3}
+  - item: {fileID: 11400000, guid: ce702c01003c2c745aa3fc3bc16cfac3, type: 2}
+    pickupPrefab: {fileID: 858013507488118049, guid: e1caa79401c58a9449c00a587f0660c6, type: 3}
   releaseNormalizedTime: 0.5
 --- !u!114 &304970001680122974
 MonoBehaviour:
@@ -2411,6 +2415,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4c7c8d63e017ded4390c6e8108759866, type: 2}
   - {fileID: 11400000, guid: b6a04f154c815624aafe5034166ecdfa, type: 2}
   - {fileID: 11400000, guid: d80c717e93ef8014f93f2a74977415ea, type: 2}
+  - {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
+  - {fileID: 11400000, guid: ce702c01003c2c745aa3fc3bc16cfac3, type: 2}
 --- !u!114 &440892264867783055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2518,6 +2524,7 @@ MonoBehaviour:
   isNetworkControlled: 0
   isServerAuthority: 1
   interceptDeathWithDowned: 0
+  ignoreFurtherDamage: 0
 --- !u!114 &-2681739903188469059
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2599,6 +2606,11 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 40
+  ReviveProgress:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &6887246192869388930
 MonoBehaviour:
   m_ObjectHideFlags: 0

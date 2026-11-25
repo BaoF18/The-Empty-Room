@@ -140,6 +140,15 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7317156152749755557}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7370536445696266279}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7836297104983337923}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5395413706346735045}
   m_SourcePrefab: {fileID: 100100000, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
 --- !u!23 &351320601068688794 stripped
 MeshRenderer:
@@ -232,6 +241,72 @@ MonoBehaviour:
   onDamageDealt:
     m_PersistentCalls:
       m_Calls: []
+  damageOnTriggerEnter: 1
+--- !u!114 &7370536445696266279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5846908629138498573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &7836297104983337923
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5846908629138498573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  activeSyncInterval: 0.05
+  clientLerpSpeed: 18
+  snapDistanceThreshold: 4
+  genericImpactVfxPrefab: {fileID: 0}
+  genericImpactClip: {fileID: 0}
+  vfxDestroyDelay: 3
+--- !u!114 &5395413706346735045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5846908629138498573}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cb4963b9ff5b864e97687b063925fee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.DirectDamageImpactPayload
+  damageAmount: 25
+  stunDuration: 2
+  enemiesOnly: 1
+  destroyOnEnemyHit: 1
+  impactVfxPrefab: {fileID: 0}
+  impactSound: {fileID: 0}
+  vfxDestroyDelay: 2
 --- !u!4 &6516625953077542583 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
