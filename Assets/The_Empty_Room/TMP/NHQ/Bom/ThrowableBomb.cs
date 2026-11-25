@@ -96,10 +96,12 @@ namespace TER.Items
         /// <summary>
         /// Launches the bomb using a default forward throw impulse (used by BombItemDefinition.Use).
         /// </summary>
-        public void Throw(Vector3 forwardDirection)
+        public void Throw(Vector3 forwardDirection, float ignoreSeconds = 0.2f)
         {
             ArmBomb();
             ApplyThrowPhysics(forwardDirection);
+            StartIgnoreThrower(ignoreSeconds);
+
             if (IsSpawned && IsServer)
             {
                 if (GetComponent<TER.Items.Network.NetworkItemSync>() != null)
@@ -110,18 +112,60 @@ namespace TER.Items
         }
 
         /// <summary>
-        /// Launches the bomb with an exact server-authoritative velocity vector (used by ItemThrowController).
+        /// Launches the bomb with an exact server-authoritative velocity vector calculated by ItemThrowController.
+        /// Mirrors ThrownItemImpact physics (ContinuousDynamic, Interpolate, IgnoreThrower).
         /// </summary>
-        public void ThrowWithVelocity(Vector3 velocity)
+        public void ThrowWithVelocity(Vector3 velocity, float ignoreSeconds = 0.2f)
         {
             ArmBomb();
             ApplyThrowVelocity(velocity);
+            StartIgnoreThrower(ignoreSeconds);
+
             if (IsSpawned && IsServer)
             {
                 if (GetComponent<TER.Items.Network.NetworkItemSync>() != null)
                     SyncArmedStateClientRpc();
                 else
                     SyncThrowVelocityClientRpc(transform.position, velocity);
+            }
+        }
+
+        private void StartIgnoreThrower(float ignoreSeconds)
+        {
+            if (throwerObject != null && ignoreSeconds > 0f && gameObject.activeInHierarchy)
+            {
+                StartCoroutine(IgnoreThrowerRoutine(throwerObject.transform, ignoreSeconds));
+            }
+        }
+
+        private IEnumerator IgnoreThrowerRoutine(Transform throwerRoot, float seconds)
+        {
+            Collider[] bombCols = GetComponentsInChildren<Collider>(true);
+            Collider[] playerCols = throwerRoot.GetComponentsInChildren<Collider>(true);
+            var ignoredPairs = new List<(Collider a, Collider b)>(bombCols.Length);
+
+            for (int i = 0; i < bombCols.Length; i++)
+            {
+                Collider bc = bombCols[i];
+                if (bc == null || bc.isTrigger) continue;
+
+                for (int j = 0; j < playerCols.Length; j++)
+                {
+                    Collider pc = playerCols[j];
+                    if (pc == null || !pc.enabled || pc.isTrigger) continue;
+
+                    Physics.IgnoreCollision(bc, pc, true);
+                    ignoredPairs.Add((bc, pc));
+                }
+            }
+
+            yield return new WaitForSeconds(seconds);
+
+            for (int i = 0; i < ignoredPairs.Count; i++)
+            {
+                var pair = ignoredPairs[i];
+                if (pair.a != null && pair.b != null)
+                    Physics.IgnoreCollision(pair.a, pair.b, false);
             }
         }
 
@@ -158,6 +202,8 @@ namespace TER.Items
             if (rb == null) rb = GetComponent<Rigidbody>();
             rb.isKinematic = false;
             rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.linearVelocity = velocity;
             rb.AddTorque(Random.insideUnitSphere * rollTorque, ForceMode.Impulse);
         }
@@ -180,6 +226,9 @@ namespace TER.Items
         {
             if (rb == null) rb = GetComponent<Rigidbody>();
             rb.isKinematic = false;
+            rb.useGravity = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
             Vector3 forceToAdd = forwardDirection.normalized * throwForce + Vector3.up * upwardForce;
             rb.AddForce(forceToAdd, ForceMode.Impulse);
             rb.AddTorque(Random.insideUnitSphere * rollTorque, ForceMode.Impulse);
@@ -187,17 +236,23 @@ namespace TER.Items
 
         private void OnCollisionEnter(Collision collision)
         {
-            // NẾU BOM CHƯA ĐƯỢC KÍCH HOẠT (đang nằm trên sàn chờ người chơi nhặt) -> Tuyệt đối không đếm ngược nổ!
+            // Inactive floor pickup must never arm or explode until thrown.
             if (!isArmed)
                 return;
 
+            // Server-authority guard: only the Server evaluates collisions and damage.
             if (IsSpawned && !IsServer)
                 return;
 
-            if (hasExploded) return;
-            if (collision.gameObject.CompareTag("Player")) return;
+            if (hasExploded || collision == null) return;
 
-            // Nếu trúng trực tiếp quái vật -> Kích nổ tức thì!
+            if (throwerObject != null && collision.transform.IsChildOf(throwerObject.transform))
+                return;
+
+            if (collision.gameObject.CompareTag("Player") || collision.transform.root.CompareTag("Player"))
+                return;
+
+            // Instant detonation on direct hit against an enemy or damageable target.
             if (collision.gameObject.CompareTag("Enemy") || collision.gameObject.GetComponentInParent<HealthComponent>() != null)
             {
                 Explode();
@@ -272,6 +327,7 @@ namespace TER.Items
         private void Explode()
         {
             if (hasExploded) return;
+            if (IsSpawned && !IsServer) return;
             hasExploded = true;
 
             Vector3 bombPos = transform.position;
@@ -285,7 +341,7 @@ namespace TER.Items
                 SpawnExplosionEffectsLocal(bombPos);
             }
 
-            // Quét hình cầu gây sát thương (chỉ tính 1 lần cho mỗi HealthComponent để tránh multi-collider hit trùng)
+            // Server-only spherical AoE damage sweep (deduplicated per HealthComponent to prevent multi-collider double-damage).
             Collider[] hitColliders = Physics.OverlapSphere(bombPos, damageRadius, damageableLayers);
             HashSet<HealthComponent> damagedTargets = new HashSet<HealthComponent>();
 
@@ -303,7 +359,7 @@ namespace TER.Items
                     dmgTarget?.TakeDamage(explosionDamage, throwerObject != null ? throwerObject : gameObject);
                 }
 
-                if (hit.TryGetComponent<Rigidbody>(out Rigidbody targetRb))
+                if (hit.TryGetComponent<Rigidbody>(out Rigidbody targetRb) && !targetRb.isKinematic)
                 {
                     targetRb.AddExplosionForce(explosionForce, bombPos, damageRadius, 1.0f, ForceMode.Impulse);
                 }

@@ -376,7 +376,7 @@ namespace TER.TDKHOA.Items
 
             if (throwableBomb != null)
             {
-                throwableBomb.ThrowWithVelocity(velocity);
+                throwableBomb.ThrowWithVelocity(velocity, playerIgnoreDuration);
                 return thrown;
             }
 

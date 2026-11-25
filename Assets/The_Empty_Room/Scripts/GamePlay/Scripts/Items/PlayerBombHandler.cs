@@ -162,10 +162,31 @@ namespace TER.Items
         {
             Vector3 explosionPos = transform.position + Vector3.up * 1.2f;
 
-            // 1. Hiệu ứng âm thanh & hình ảnh nổ
+            // 1. Remove the cooked bomb from local inventory immediately.
+            if (inventory != null)
+            {
+                inventory.RemoveSelectedItem(out _);
+            }
+
+            // 2. Multiplayer path: delegate AoE damage and VFX/SFX broadcast to the authoritative Server.
+            var netSync = GetComponent<TER.Player.Networking.PlayerNetworkSync>();
+            if (netSync != null && netSync.IsSpawned)
+            {
+                string prefabName = bombDef != null && bombDef.bombPrefab != null
+                    ? bombDef.bombPrefab.name
+                    : string.Empty;
+                float damage = bombDef != null ? bombDef.explosionDamage : 60f;
+                float radius = bombDef != null ? bombDef.explosionRadius : 5f;
+
+                netSync.RequestDetonateHeldBomb(prefabName, explosionPos, damage, radius);
+                return;
+            }
+
+            // 3. Singleplayer (Offline) fallback: local VFX, SFX, and AoE damage.
             if (vfxPrefab != null)
             {
-                Instantiate(vfxPrefab, explosionPos, Quaternion.identity);
+                GameObject vfx = Instantiate(vfxPrefab, explosionPos, Quaternion.identity);
+                Destroy(vfx, 2.5f);
             }
 
             if (explodeClip != null)
@@ -173,19 +194,11 @@ namespace TER.Items
                 AudioSource.PlayClipAtPoint(explodeClip, explosionPos, 1f);
             }
 
-            // 2. Xóa quả bom khỏi túi đồ
-            if (inventory != null)
-            {
-                inventory.RemoveSelectedItem(out _);
-            }
-
-            // 3. Gây sát thương nổ lên chính người chơi
             if (healthComponent != null && !healthComponent.IsDead)
             {
                 healthComponent.TakeDamage(bombDef.explosionDamage);
             }
 
-            // 4. Gây sát thương diện rộng xung quanh
             Collider[] hits = Physics.OverlapSphere(explosionPos, bombDef.explosionRadius);
             HashSet<HealthComponent> damaged = new HashSet<HealthComponent>();
 

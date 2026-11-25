@@ -998,6 +998,75 @@ namespace TER.Player.Networking
             }
         }
 
+        /// <summary>
+        /// Requests server-authoritative detonation when a cooked bomb explodes in a player's hands.
+        /// </summary>
+        public void RequestDetonateHeldBomb(string bombPrefabName, Vector3 explosionPos, float damage, float radius)
+        {
+            if (!IsSpawned) return;
+            RequestDetonateHeldBombServerRpc(bombPrefabName ?? string.Empty, explosionPos, damage, radius);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestDetonateHeldBombServerRpc(
+            FixedString64Bytes bombPrefabName,
+            Vector3 explosionPos,
+            float damage,
+            float radius)
+        {
+            float safeDamage = Mathf.Clamp(damage, 0f, 300f);
+            float safeRadius = Mathf.Clamp(radius, 0.5f, 25f);
+
+            // Compute explosion center near the authoritative player position to prevent spoofing.
+            Vector3 serverCenter = (transform.position + Vector3.up * 1.2f);
+            if ((explosionPos - serverCenter).sqrMagnitude <= 4f)
+            {
+                serverCenter = explosionPos;
+            }
+
+            Collider[] hits = Physics.OverlapSphere(serverCenter, safeRadius);
+            HashSet<HealthComponent> damagedTargets = new HashSet<HealthComponent>();
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                HealthComponent hc = hits[i].GetComponentInParent<HealthComponent>();
+                if (hc != null && !hc.IsDead && damagedTargets.Add(hc))
+                {
+                    hc.TakeDamage(safeDamage, gameObject);
+                }
+            }
+
+            // Ensure the bomb holder always takes damage even if colliders were excluded.
+            if (playerHealth != null && !playerHealth.IsDead && damagedTargets.Add(playerHealth))
+            {
+                playerHealth.TakeDamage(safeDamage, gameObject);
+            }
+
+            PlayHeldBombExplosionClientRpc(bombPrefabName, serverCenter);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlayHeldBombExplosionClientRpc(FixedString64Bytes bombPrefabName, Vector3 explosionPos)
+        {
+            GameObject prefab = FindRegisteredPrefabByName(bombPrefabName.ToString());
+            ThrowableBomb tb = prefab != null ? prefab.GetComponent<ThrowableBomb>() : null;
+            if (tb == null) return;
+
+            if (tb.ExplosionVFXPrefab != null)
+            {
+                GameObject vfx = Instantiate(tb.ExplosionVFXPrefab, explosionPos, Quaternion.identity);
+                Destroy(vfx, 2.5f);
+            }
+
+            if (tb.ExplosionClip != null)
+            {
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySFX_3D(tb.ExplosionClip, explosionPos, 1f, AudioType.SFX);
+                else
+                    AudioSource.PlayClipAtPoint(tb.ExplosionClip, explosionPos, 1f);
+            }
+        }
+
         private static GameObject FindRegisteredPrefabByName(string prefabName)
         {
             if (string.IsNullOrEmpty(prefabName))
