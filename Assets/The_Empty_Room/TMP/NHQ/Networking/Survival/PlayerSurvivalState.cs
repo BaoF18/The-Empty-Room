@@ -34,6 +34,7 @@ namespace TER.Player.Survival
         [SerializeField] private string revivePrompt = "Giữ E — Hồi sinh đồng đội";
 
         const float ReviveBodySlack = 1f;
+        const float BleedWriteInterval = 0.1f;
 
         public NetworkVariable<SurvivalStatus> Status = new NetworkVariable<SurvivalStatus>(
             SurvivalStatus.Alive,
@@ -63,6 +64,10 @@ namespace TER.Player.Survival
         PlayerSpectatorController spectatorController;
         CharacterController characterController;
         CapsuleCollider reviveTrigger;
+        float bleedAccum;
+        float bleedAnchor;
+        float bleedAnchorTime;
+        bool bleedAnchorReady;
 
         public SurvivalStatus CurrentStatus => Status.Value;
         public bool IsAlive => Status.Value == SurvivalStatus.Alive;
@@ -70,6 +75,20 @@ namespace TER.Player.Survival
         public bool IsCompletelyDead => Status.Value == SurvivalStatus.Dead;
 
         public string Prompt => revivePrompt;
+
+        /// <summary>
+        /// Số giây để vẽ HUD. Đếm tiếp từ mốc server vừa gửi. Không dùng số này để chuyển Dead.
+        /// </summary>
+        public float DisplayedBleedRemaining
+        {
+            get
+            {
+                if (!bleedAnchorReady || Status.Value != SurvivalStatus.Downed)
+                    return BleedOutRemaining.Value;
+
+                return Mathf.Max(0f, bleedAnchor - (Time.time - bleedAnchorTime));
+            }
+        }
 
         void Awake()
         {
@@ -96,9 +115,11 @@ namespace TER.Player.Survival
             if (IsServer)
             {
                 Status.Value = SurvivalStatus.Alive;
-                BleedOutRemaining.Value = bleedOutDuration;
+                SetBleedFullOnServer();
                 ReviveProgress.Value = 0f;
             }
+
+            NoteBleedSample(BleedOutRemaining.Value);
 
             ApplyStatusLocally(Status.Value);
             OnAnySurvivalStateChanged?.Invoke();
@@ -141,12 +162,25 @@ namespace TER.Player.Survival
                 CombatFloorDirector.Instance.phase.Value != CombatPhase.GoToElevator)
                 return;
 
-            float next = Mathf.Max(0f, BleedOutRemaining.Value - Time.deltaTime);
-            if (Mathf.Abs(next - BleedOutRemaining.Value) >= 0.1f || next <= 0f)
-                BleedOutRemaining.Value = next;
+            bleedAccum += Time.deltaTime;
+            float remaining = BleedOutRemaining.Value;
+            bool intervalElapsed = bleedAccum >= BleedWriteInterval;
+            bool timeUp = remaining - bleedAccum <= 0f;
+            if (!intervalElapsed && !timeUp)
+                return;
+
+            float next = Mathf.Max(0f, remaining - bleedAccum);
+            bleedAccum = 0f;
+            BleedOutRemaining.Value = next;
 
             if (next <= 0f)
                 TransitionToDeadOnServer();
+        }
+
+        void SetBleedFullOnServer()
+        {
+            bleedAccum = 0f;
+            BleedOutRemaining.Value = bleedOutDuration;
         }
 
         void TickReviveHolds()
@@ -218,7 +252,7 @@ namespace TER.Player.Survival
                 healthComponent.ignoreFurtherDamage = true;
 
             ClearReviveHolds();
-            BleedOutRemaining.Value = bleedOutDuration;
+            SetBleedFullOnServer();
             Status.Value = SurvivalStatus.Downed;
             CombatFloorDirector.Instance?.CheckWipeOutOnServer();
         }
@@ -229,6 +263,7 @@ namespace TER.Player.Survival
                 return;
 
             ClearReviveHolds();
+            bleedAccum = 0f;
             if (healthComponent != null)
                 healthComponent.ignoreFurtherDamage = true;
 
@@ -244,7 +279,7 @@ namespace TER.Player.Survival
 
             ClearReviveHolds();
             SetReviveProgressOnServer(0f);
-            BleedOutRemaining.Value = bleedOutDuration;
+            SetBleedFullOnServer();
 
             if (healthComponent != null)
                 healthComponent.ignoreFurtherDamage = false;
@@ -319,7 +354,7 @@ namespace TER.Player.Survival
         void CompleteReviveOnServer()
         {
             ClearReviveHolds();
-            BleedOutRemaining.Value = bleedOutDuration;
+            SetBleedFullOnServer();
 
             if (healthComponent != null)
                 healthComponent.ignoreFurtherDamage = false;
@@ -393,13 +428,24 @@ namespace TER.Player.Survival
 
         void HandleStatusChanged(SurvivalStatus previous, SurvivalStatus next)
         {
+            if (next != SurvivalStatus.Downed)
+                bleedAnchorReady = false;
+
             ApplyStatusLocally(next);
             OnAnySurvivalStateChanged?.Invoke();
         }
 
         void HandleTimerChanged(float previous, float next)
         {
+            NoteBleedSample(next);
             OnAnySurvivalStateChanged?.Invoke();
+        }
+
+        void NoteBleedSample(float serverValue)
+        {
+            bleedAnchor = serverValue;
+            bleedAnchorTime = Time.time;
+            bleedAnchorReady = true;
         }
 
         void ApplyStatusLocally(SurvivalStatus current)

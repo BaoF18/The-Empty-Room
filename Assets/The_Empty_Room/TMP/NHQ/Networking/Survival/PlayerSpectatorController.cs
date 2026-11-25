@@ -314,7 +314,7 @@ namespace TER.Player.Survival
                     ClientId = p.OwnerClientId,
                     DisplayName = name,
                     Status = survival != null ? survival.CurrentStatus : SurvivalStatus.Alive,
-                    BleedOutRemaining = survival != null ? survival.BleedOutRemaining.Value : 40f,
+                    BleedOutRemaining = survival != null ? survival.DisplayedBleedRemaining : 40f,
                     IsLocal = p.IsOwner,
                     IsBeingSpectated = p.OwnerClientId == spectateTarget
                 });
