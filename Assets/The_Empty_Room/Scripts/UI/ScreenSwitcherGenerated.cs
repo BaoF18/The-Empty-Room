@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using TER.Radar;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
@@ -27,9 +28,20 @@ public class MultiScreenSwitcher : MonoBehaviour
 
     public List<ScreenMapping> screenMappings = new List<ScreenMapping>();
 
+    private RadarScreenState screenState;
+
     private void OnEnable()
     {
         MigrateLegacyKeys();
+        BindState();
+        ApplyCurrent();
+    }
+
+    private void OnDisable()
+    {
+        if (screenState != null)
+            screenState.Changed -= ApplyScreen;
+        screenState = null;
     }
 
     private void OnValidate()
@@ -37,54 +49,55 @@ public class MultiScreenSwitcher : MonoBehaviour
         MigrateLegacyKeys();
     }
 
-    private void Update()
+    private void BindState()
+    {
+        RadarScreenState found = GetComponentInParent<RadarScreenState>();
+        if (found == screenState)
+            return;
+
+        if (screenState != null)
+            screenState.Changed -= ApplyScreen;
+
+        screenState = found;
+        if (screenState != null)
+            screenState.Changed += ApplyScreen;
+    }
+
+    private void ApplyCurrent()
+    {
+        if (screenState == null)
+            return;
+
+        ApplyScreen(screenState.Current);
+    }
+
+    private void ApplyScreen(RadarScreen screen)
     {
         if (screenMappings == null)
             return;
 
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard != null)
-        {
-            for (int i = 0; i < screenMappings.Count; i++)
-            {
-                ScreenMapping mapping = screenMappings[i];
-                Key key = ResolveKey(mapping);
-                if (key == Key.None)
-                    continue;
-
-                if (!keyboard[key].wasPressedThisFrame)
-                    continue;
-
-                if (mapping.requireHeldRadar &&
-                    !TER.Radar.RadarHoldGate.IsHoldingRadar(mapping.requiredItemId))
-                {
-                    Debug.Log("Radar locked: hold the radar device to open this screen.");
-                    break;
-                }
-
-                ExecuteScreenSwitch(mapping);
-                break;
-            }
-        }
-
+        Key wanted = KeyFor(screen);
         for (int i = 0; i < screenMappings.Count; i++)
         {
             ScreenMapping mapping = screenMappings[i];
-            if (!mapping.requireHeldRadar)
+            if (ResolveKey(mapping) != wanted)
                 continue;
 
-            if (TER.Radar.RadarHoldGate.IsHoldingRadar(mapping.requiredItemId))
-                continue;
+            ExecuteScreenSwitch(mapping);
+            return;
+        }
+    }
 
-            if (mapping.panelsToEnable == null)
-                continue;
-
-            for (int p = 0; p < mapping.panelsToEnable.Count; p++)
-            {
-                GameObject panel = mapping.panelsToEnable[p];
-                if (panel != null && panel.activeSelf)
-                    panel.SetActive(false);
-            }
+    private static Key KeyFor(RadarScreen screen)
+    {
+        switch (screen)
+        {
+            case RadarScreen.Distance:
+                return Key.Digit0;
+            case RadarScreen.Map:
+                return Key.Digit9;
+            default:
+                return Key.Tab;
         }
     }
 

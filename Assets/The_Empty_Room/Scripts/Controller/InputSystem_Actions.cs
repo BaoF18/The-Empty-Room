@@ -289,6 +289,33 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""RadarScreenDistance"",
+                    ""type"": ""Button"",
+                    ""id"": ""a7e1c0d2-4b6f-4c31-9a10-0d5e6f708192"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""RadarScreenMap"",
+                    ""type"": ""Button"",
+                    ""id"": ""b8f2d1e3-5c70-4d42-8b21-1e6f708192a3"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""RadarScreenMenu"",
+                    ""type"": ""Button"",
+                    ""id"": ""c9a3e2f4-6d81-4e53-9c32-2f708192a3b4"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
                 }
             ],
             ""bindings"": [
@@ -635,34 +662,34 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                 },
                 {
                     ""name"": """",
-                    ""id"": ""6854171e-6466-488e-907d-b6020e5c6f07"",
-                    ""path"": ""<Keyboard>/7"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": """",
-                    ""action"": ""SwitchScreen"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""56806ba9-b39d-4e00-b04b-2ec5d051efca"",
-                    ""path"": ""<Keyboard>/8"",
-                    ""interactions"": """",
-                    ""processors"": """",
-                    ""groups"": """",
-                    ""action"": ""SwitchScreen"",
-                    ""isComposite"": false,
-                    ""isPartOfComposite"": false
-                },
-                {
-                    ""name"": """",
-                    ""id"": ""16cba161-a8de-4a0d-91dc-64975712ba75"",
+                    ""id"": ""d0b4f3a5-7e92-4f64-8d43-3a8192a3b4c5"",
                     ""path"": ""<Keyboard>/0"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
-                    ""action"": ""SwitchScreen"",
+                    ""action"": ""RadarScreenDistance"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""e1c5a4b6-8f03-4065-9e54-4b92a3b4c5d6"",
+                    ""path"": ""<Keyboard>/9"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""RadarScreenMap"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""f2d6b5c7-9014-4176-af65-5ca3b4c5d6e7"",
+                    ""path"": ""<Keyboard>/tab"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""RadarScreenMenu"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
@@ -1415,6 +1442,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         m_Player_Slot5 = m_Player.FindAction("Slot5", throwIfNotFound: true);
         m_Player_Slot6 = m_Player.FindAction("Slot6", throwIfNotFound: true);
         m_Player_UseItem = m_Player.FindAction("UseItem", throwIfNotFound: true);
+        m_Player_RadarScreenDistance = m_Player.FindAction("RadarScreenDistance", throwIfNotFound: true);
+        m_Player_RadarScreenMap = m_Player.FindAction("RadarScreenMap", throwIfNotFound: true);
+        m_Player_RadarScreenMenu = m_Player.FindAction("RadarScreenMenu", throwIfNotFound: true);
         // UI
         m_UI = asset.FindActionMap("UI", throwIfNotFound: true);
         m_UI_Navigate = m_UI.FindAction("Navigate", throwIfNotFound: true);
@@ -1530,6 +1560,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_Slot5;
     private readonly InputAction m_Player_Slot6;
     private readonly InputAction m_Player_UseItem;
+    private readonly InputAction m_Player_RadarScreenDistance;
+    private readonly InputAction m_Player_RadarScreenMap;
+    private readonly InputAction m_Player_RadarScreenMenu;
     /// <summary>
     /// Provides access to input actions defined in input action map "Player".
     /// </summary>
@@ -1630,6 +1663,18 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @UseItem => m_Wrapper.m_Player_UseItem;
         /// <summary>
+        /// Provides access to the underlying input action "Player/RadarScreenDistance".
+        /// </summary>
+        public InputAction @RadarScreenDistance => m_Wrapper.m_Player_RadarScreenDistance;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/RadarScreenMap".
+        /// </summary>
+        public InputAction @RadarScreenMap => m_Wrapper.m_Player_RadarScreenMap;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/RadarScreenMenu".
+        /// </summary>
+        public InputAction @RadarScreenMenu => m_Wrapper.m_Player_RadarScreenMenu;
+        /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
         public InputActionMap Get() { return m_Wrapper.m_Player; }
@@ -1721,6 +1766,15 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @UseItem.started += instance.OnUseItem;
             @UseItem.performed += instance.OnUseItem;
             @UseItem.canceled += instance.OnUseItem;
+            @RadarScreenDistance.started += instance.OnRadarScreenDistance;
+            @RadarScreenDistance.performed += instance.OnRadarScreenDistance;
+            @RadarScreenDistance.canceled += instance.OnRadarScreenDistance;
+            @RadarScreenMap.started += instance.OnRadarScreenMap;
+            @RadarScreenMap.performed += instance.OnRadarScreenMap;
+            @RadarScreenMap.canceled += instance.OnRadarScreenMap;
+            @RadarScreenMenu.started += instance.OnRadarScreenMenu;
+            @RadarScreenMenu.performed += instance.OnRadarScreenMenu;
+            @RadarScreenMenu.canceled += instance.OnRadarScreenMenu;
         }
 
         /// <summary>
@@ -1798,6 +1852,15 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @UseItem.started -= instance.OnUseItem;
             @UseItem.performed -= instance.OnUseItem;
             @UseItem.canceled -= instance.OnUseItem;
+            @RadarScreenDistance.started -= instance.OnRadarScreenDistance;
+            @RadarScreenDistance.performed -= instance.OnRadarScreenDistance;
+            @RadarScreenDistance.canceled -= instance.OnRadarScreenDistance;
+            @RadarScreenMap.started -= instance.OnRadarScreenMap;
+            @RadarScreenMap.performed -= instance.OnRadarScreenMap;
+            @RadarScreenMap.canceled -= instance.OnRadarScreenMap;
+            @RadarScreenMenu.started -= instance.OnRadarScreenMenu;
+            @RadarScreenMenu.performed -= instance.OnRadarScreenMenu;
+            @RadarScreenMenu.canceled -= instance.OnRadarScreenMenu;
         }
 
         /// <summary>
@@ -2252,6 +2315,27 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnUseItem(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "RadarScreenDistance" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnRadarScreenDistance(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "RadarScreenMap" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnRadarScreenMap(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "RadarScreenMenu" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnRadarScreenMenu(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "UI" which allows adding and removing callbacks.
