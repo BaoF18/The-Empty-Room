@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TER.Player.Core;
 using TER.Player.Survival;
+using TER.Player.Visibility;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -108,6 +109,31 @@ namespace TER.Combat
                 TryBind();
 
             KeepDeadPlayerCursorFree();
+            RefreshBleedCountdown();
+        }
+
+        void RefreshBleedCountdown()
+        {
+            if (director == null || !director.IsSpawned)
+                return;
+
+            CombatPhase phase = director.phase.Value;
+            if (phase != CombatPhase.Combat && phase != CombatPhase.GoToElevator)
+                return;
+
+            var players = PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i] == null)
+                    continue;
+
+                PlayerSurvivalState survival = players[i].GetComponent<PlayerSurvivalState>();
+                if (survival != null && survival.IsDowned)
+                {
+                    RefreshSurvivalUI();
+                    return;
+                }
+            }
         }
 
         void OnDisable()
@@ -261,7 +287,7 @@ namespace TER.Combat
             SetActive(downedBannerRoot, isLocalDowned);
             if (isLocalDowned && downedTimerText != null)
             {
-                int sec = Mathf.CeilToInt(localSurvival.BleedOutRemaining.Value);
+                int sec = Mathf.CeilToInt(localSurvival.DisplayedBleedRemaining);
                 downedTimerText.text = $"BẠN ĐÃ GỤC NGÃ — CHỜ ĐỒNG ĐỘI CỨU ({sec}s)";
             }
 

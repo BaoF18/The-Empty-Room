@@ -203,6 +203,33 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "RadarScreenDistance",
+                    "type": "Button",
+                    "id": "a7e1c0d2-4b6f-4c31-9a10-0d5e6f708192",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "RadarScreenMap",
+                    "type": "Button",
+                    "id": "b8f2d1e3-5c70-4d42-8b21-1e6f708192a3",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "RadarScreenMenu",
+                    "type": "Button",
+                    "id": "c9a3e2f4-6d81-4e53-9c32-2f708192a3b4",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -549,34 +576,34 @@
                 },
                 {
                     "name": "",
-                    "id": "6854171e-6466-488e-907d-b6020e5c6f07",
-                    "path": "<Keyboard>/7",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "SwitchScreen",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "56806ba9-b39d-4e00-b04b-2ec5d051efca",
-                    "path": "<Keyboard>/8",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "SwitchScreen",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "16cba161-a8de-4a0d-91dc-64975712ba75",
+                    "id": "d0b4f3a5-7e92-4f64-8d43-3a8192a3b4c5",
                     "path": "<Keyboard>/0",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "SwitchScreen",
+                    "action": "RadarScreenDistance",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e1c5a4b6-8f03-4065-9e54-4b92a3b4c5d6",
+                    "path": "<Keyboard>/9",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "RadarScreenMap",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "f2d6b5c7-9014-4176-af65-5ca3b4c5d6e7",
+                    "path": "<Keyboard>/tab",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "RadarScreenMenu",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

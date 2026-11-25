@@ -66,9 +66,10 @@ namespace TER.EnemyAI
         public float glitchTriggerRadius = 15f;
 
         [Header("Stalking Jumpscare (Punishment)")]
-        [Tooltip("Keep this AudioSource in 2D (Spatial Blend = 0) for Jumpscare effects")]
+        [Tooltip("2D source for screen-space jumpscare stingers. Spatial blend is forced to 0 at runtime.")]
         public AudioSource audioSource;
         public AudioClip[] jumpscareClips;
+        [Tooltip("Scales the single jumpscare one-shot. 5 plays at full volume. The clip is not stacked.")]
         [Range(1, 5)] public int jumpscareVolumeBoost = 2;
         public AudioClip[] caveSoundClips;
         [Range(0f, 1f)] public float caveSoundVolume = 0.4f;
@@ -87,14 +88,23 @@ namespace TER.EnemyAI
         private static float globalAmbientNextTime = 0f;
 
         [Header("Chase Audio Settings")]
-        [Tooltip("Dedicated audio source for looping chase music.")]
+        [Tooltip("Legacy reference. Chase music is played from one shared 2D source so it does not follow an enemy or stack.")]
         public AudioSource chaseAudioSource;
 
-        [Tooltip("Dedicated audio source for looping the spotting scream/roar.")]
+        [Tooltip("3D scream while this diver can see the player. A child source is created if this reference is shared with another slot.")]
         public AudioSource screamAudioSource;
 
         public AudioClip chaseMusicClip;
         public AudioClip spotScreamClip;
+
+        private const float VoiceMinDistance = 3f;
+        private const float VoiceMaxDistance = 22f;
+        private const float AmbientMinDistance = 3f;
+        private const float AmbientMaxDistance = 25f;
+
+        // One 2D chase bed for every diver. Voice stays on the enemy.
+        private static AudioSource sharedChaseMusic;
+        private static ShadowDiverEnemy chaseMusicOwner;
 
         // Encapsulates the active chase state to prevent redundant audio triggers
         private bool isActivelyChasing = false;
@@ -158,22 +168,7 @@ namespace TER.EnemyAI
             activeDivers.Add(this);
             propBlock = new MaterialPropertyBlock();
 
-            if (audioSource == null) audioSource = GetComponent<AudioSource>();
-
-            if (ambientSource == null)
-            {
-                ambientSource = gameObject.AddComponent<AudioSource>();
-                ambientSource.spatialBlend = 1f;
-                ambientSource.rolloffMode = AudioRolloffMode.Linear;
-                ambientSource.minDistance = 3f;
-                ambientSource.maxDistance = 25f;
-            }
-
-            // Ensure the scream audio source is configured for looping if attached
-            if (screamAudioSource != null)
-            {
-                screamAudioSource.loop = true;
-            }
+            EnsureAudioSources();
 
             if (globalAmbientNextTime == 0f)
             {
@@ -198,6 +193,8 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             activeDivers.Remove(this);
+            EndChaseState();
+            if (audioSource != null) audioSource.Stop();
             ReleaseReachLock(applyGraceCooldown: true);
             hasEverSpottedPlayerDuringHunt = false;
             isLookingAroundAtLkp = false;
@@ -366,8 +363,6 @@ namespace TER.EnemyAI
             }
             // -------------------------------
 
-            PlayAmbientSounds();
-
             if (playerTransform == null)
             {
                 GameObject player = GameObject.FindGameObjectWithTag("Player");
@@ -393,6 +388,8 @@ namespace TER.EnemyAI
 
             if (playerTransform == null) return;
 
+            PlayAmbientSounds();
+
             float distanceToPlayer = GetFlatDistance(transform.position, playerTransform.position);
 
             if (distanceToPlayer <= glitchTriggerRadius)
@@ -406,14 +403,27 @@ namespace TER.EnemyAI
 
         private void PlayAmbientSounds()
         {
-            if (ambientClips == null || ambientClips.Length == 0 || ambientSource == null) return;
+            if (ambientClips == null || ambientClips.Length == 0 || ambientSource == null || playerTransform == null) return;
+            if (Time.time < globalAmbientNextTime) return;
 
-            if (Time.time >= globalAmbientNextTime)
+            float myDistance = GetFlatDistance(transform.position, playerTransform.position);
+            if (myDistance > AmbientMaxDistance) return;
+
+            // One whisper per interval, from the closest diver the player can actually hear.
+            for (int i = 0; i < activeDivers.Count; i++)
             {
-                AudioClip clip = ambientClips[Random.Range(0, ambientClips.Length)];
-                ambientSource.PlayOneShot(clip, 1f);
-                globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
+                ShadowDiverEnemy other = activeDivers[i];
+                if (other == null || other == this || !other.isActiveAndEnabled || other.playerTransform == null) continue;
+
+                float otherDistance = other.GetFlatDistance(other.transform.position, other.playerTransform.position);
+                if (otherDistance > AmbientMaxDistance) continue;
+                if (otherDistance < myDistance - 0.05f) return;
+                if (Mathf.Abs(otherDistance - myDistance) <= 0.05f && other.GetInstanceID() < GetInstanceID()) return;
             }
+
+            AudioClip clip = ambientClips[Random.Range(0, ambientClips.Length)];
+            ambientSource.PlayOneShot(clip, 1f);
+            globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
         }
 
         private void ProcessStalking(float distance)
@@ -477,12 +487,9 @@ namespace TER.EnemyAI
 
             if (audioSource != null)
             {
-                if (jumpscareClips.Length > 0)
-                {
-                    AudioClip scareClip = jumpscareClips[Random.Range(0, jumpscareClips.Length)];
-                    for (int i = 0; i < jumpscareVolumeBoost; i++) audioSource.PlayOneShot(scareClip, 1f);
-                }
-                if (caveSoundClips.Length > 0)
+                if (jumpscareClips != null && jumpscareClips.Length > 0)
+                    PlayJumpscareClip(jumpscareClips[Random.Range(0, jumpscareClips.Length)]);
+                if (caveSoundClips != null && caveSoundClips.Length > 0)
                 {
                     AudioClip caveClip = caveSoundClips[Random.Range(0, caveSoundClips.Length)];
                     audioSource.PlayOneShot(caveClip, caveSoundVolume);
@@ -665,11 +672,8 @@ namespace TER.EnemyAI
             }
 
             agent.isStopped = true;
-            if (audioSource != null && attackJumpscareClips.Length > 0)
-            {
-                AudioClip scareClip = attackJumpscareClips[Random.Range(0, attackJumpscareClips.Length)];
-                for (int i = 0; i < jumpscareVolumeBoost; i++) audioSource.PlayOneShot(scareClip, 1f);
-            }
+            if (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
+                PlayJumpscareClip(attackJumpscareClips[Random.Range(0, attackJumpscareClips.Length)]);
 
             if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
 
@@ -694,6 +698,145 @@ namespace TER.EnemyAI
             RelocateToFarPoint(allowHuntingAfterRelocate: false);
         }
 
+        private void EnsureAudioSources()
+        {
+            if (audioSource == null) audioSource = GetComponent<AudioSource>();
+            if (audioSource != null)
+            {
+                audioSource.spatialBlend = 0f;
+                audioSource.loop = false;
+                audioSource.playOnAwake = false;
+                audioSource.dopplerLevel = 0f;
+            }
+
+            bool screamIsShared = screamAudioSource == null
+                || screamAudioSource == audioSource
+                || screamAudioSource == chaseAudioSource
+                || screamAudioSource == ambientSource;
+            if (screamIsShared)
+                screamAudioSource = GetOrCreateChildSource("VoiceAudio3D");
+
+            Configure3D(screamAudioSource, VoiceMinDistance, VoiceMaxDistance);
+            screamAudioSource.loop = true;
+
+            bool ambientIsShared = ambientSource == null || ambientSource == audioSource || ambientSource == screamAudioSource;
+            if (ambientIsShared)
+                ambientSource = GetOrCreateChildSource("AmbientAudio3D");
+
+            Configure3D(ambientSource, AmbientMinDistance, AmbientMaxDistance);
+            ambientSource.loop = false;
+        }
+
+        private AudioSource GetOrCreateChildSource(string childName)
+        {
+            Transform child = transform.Find(childName);
+            if (child == null)
+            {
+                GameObject go = new GameObject(childName);
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                child = go.transform;
+            }
+
+            AudioSource source = child.GetComponent<AudioSource>();
+            if (source == null) source = child.gameObject.AddComponent<AudioSource>();
+            return source;
+        }
+
+        private static void Configure3D(AudioSource source, float minDistance, float maxDistance)
+        {
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = minDistance;
+            source.maxDistance = maxDistance;
+            source.dopplerLevel = 0f;
+            source.playOnAwake = false;
+        }
+
+        private void PlayJumpscareClip(AudioClip clip)
+        {
+            if (audioSource == null || clip == null) return;
+            float volume = Mathf.Clamp(jumpscareVolumeBoost / 5f, 0.2f, 1f);
+            audioSource.PlayOneShot(clip, volume);
+        }
+
+        private void PlayVanishSound()
+        {
+            if (vanishClip == null) return;
+            if (ambientSource != null)
+                ambientSource.PlayOneShot(vanishClip, 1f);
+            else
+                AudioSource.PlayClipAtPoint(vanishClip, transform.position + Vector3.up * 1.5f);
+        }
+
+        private void AcquireSharedChaseMusic()
+        {
+            if (chaseMusicClip == null) return;
+            EnsureSharedChaseMusic();
+
+            if (chaseMusicOwner != null && chaseMusicOwner != this && chaseMusicOwner.isActiveAndEnabled && chaseMusicOwner.isActivelyChasing)
+                return;
+
+            chaseMusicOwner = this;
+            if (!sharedChaseMusic.isPlaying || sharedChaseMusic.clip != chaseMusicClip)
+            {
+                sharedChaseMusic.clip = chaseMusicClip;
+                sharedChaseMusic.loop = true;
+                sharedChaseMusic.volume = 1f;
+                sharedChaseMusic.Play();
+            }
+        }
+
+        private void ReleaseSharedChaseMusic()
+        {
+            if (chaseMusicOwner != this) return;
+
+            ShadowDiverEnemy nextOwner = null;
+            float nearestSqr = float.MaxValue;
+            Vector3 listenerPosition = playerTransform != null ? playerTransform.position : transform.position;
+            for (int i = 0; i < activeDivers.Count; i++)
+            {
+                ShadowDiverEnemy other = activeDivers[i];
+                if (other == null || other == this || !other.isActiveAndEnabled || !other.isActivelyChasing || other.chaseMusicClip == null)
+                    continue;
+
+                float sqr = (other.transform.position - listenerPosition).sqrMagnitude;
+                if (sqr < nearestSqr)
+                {
+                    nearestSqr = sqr;
+                    nextOwner = other;
+                }
+            }
+
+            if (nextOwner != null)
+            {
+                chaseMusicOwner = nextOwner;
+                if (sharedChaseMusic != null && sharedChaseMusic.clip != nextOwner.chaseMusicClip)
+                {
+                    sharedChaseMusic.clip = nextOwner.chaseMusicClip;
+                    sharedChaseMusic.loop = true;
+                    sharedChaseMusic.Play();
+                }
+                return;
+            }
+
+            chaseMusicOwner = null;
+            if (sharedChaseMusic != null) sharedChaseMusic.Stop();
+        }
+
+        private static void EnsureSharedChaseMusic()
+        {
+            if (sharedChaseMusic != null) return;
+
+            GameObject audioObject = new GameObject("ShadowDiver_ChaseMusic");
+            sharedChaseMusic = audioObject.AddComponent<AudioSource>();
+            sharedChaseMusic.spatialBlend = 0f;
+            sharedChaseMusic.loop = true;
+            sharedChaseMusic.playOnAwake = false;
+            sharedChaseMusic.dopplerLevel = 0f;
+            sharedChaseMusic.volume = 1f;
+        }
+
         /// <summary>
         /// Encapsulates the logic for initiating the active chase state, including continuous audio cues.
         /// Prevents redundant audio triggers if the enemy is already in a chase state.
@@ -704,19 +847,16 @@ namespace TER.EnemyAI
 
             isActivelyChasing = true;
 
-            // Start the looping spot scream
+            // 3D scream follows this diver. 2D music is shared so several hunters do not stack the bed.
             if (screamAudioSource != null && spotScreamClip != null)
             {
                 screamAudioSource.clip = spotScreamClip;
+                screamAudioSource.loop = true;
+                screamAudioSource.volume = 1f;
                 screamAudioSource.Play();
             }
 
-            // Start the looping chase music
-            if (chaseAudioSource != null && chaseMusicClip != null)
-            {
-                chaseAudioSource.clip = chaseMusicClip;
-                chaseAudioSource.Play();
-            }
+            AcquireSharedChaseMusic();
 
             Debug.Log("[ShadowDiverEnemy] Chase State TRIGGERED. Playing looping scream and chase music.");
         }
@@ -730,15 +870,10 @@ namespace TER.EnemyAI
 
             isActivelyChasing = false;
 
-            if (chaseAudioSource != null && chaseAudioSource.isPlaying)
-            {
-                chaseAudioSource.Stop();
-            }
-
-            if (screamAudioSource != null && screamAudioSource.isPlaying)
-            {
+            if (screamAudioSource != null && screamAudioSource != audioSource)
                 screamAudioSource.Stop();
-            }
+
+            ReleaseSharedChaseMusic();
 
             Debug.Log("[ShadowDiverEnemy] Chase State ENDED. Halting all chase audio.");
         }
@@ -852,6 +987,7 @@ namespace TER.EnemyAI
             if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
             if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
             if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
+            if (audioSource != null) audioSource.Stop();
 
             if (playerTransform != null)
             {
@@ -937,10 +1073,7 @@ namespace TER.EnemyAI
 
                     Debug.Log("Shadow Diver exposed to flashlight! Initiating flee protocol.");
 
-                    if (vanishClip != null)
-                    {
-                        AudioSource.PlayClipAtPoint(vanishClip, transform.position);
-                    }
+                    PlayVanishSound();
 
                     if (isReaching || isJumpscaring)
                     {
@@ -958,6 +1091,7 @@ namespace TER.EnemyAI
         /// </summary>
         private void InitiateFleeSequence()
         {
+            EndChaseState();
             isFleeing = true;
             fleeTimer = fleeDuration;
             isLookingAroundAtLkp = false;

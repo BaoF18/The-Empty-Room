@@ -69,7 +69,9 @@ namespace TER.Radar
             if (!isActiveAndEnabled)
                 return;
 
-            if (requireHeldItem && !RadarHoldGate.IsHoldingRadar(requiredItemId))
+            ResolvePlayer();
+
+            if (requireHeldItem && !RadarHoldGate.IsHoldingRadar(this, requiredItemId))
             {
                 if (mapRoot != null)
                     mapRoot.gameObject.SetActive(false);
@@ -196,7 +198,7 @@ namespace TER.Radar
                 return;
 
             PlayerMovementController movement =
-                FindFirstObjectByType<PlayerMovementController>();
+                GetComponentInParent<PlayerMovementController>();
             if (movement != null)
                 player = movement.transform;
         }
