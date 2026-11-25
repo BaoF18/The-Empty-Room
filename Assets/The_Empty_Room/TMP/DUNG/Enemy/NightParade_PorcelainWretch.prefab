@@ -160,6 +160,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 12
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: aaf91e5d50539df4e98ff746342ccd8d, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     - target: {fileID: 1082271958561512970, guid: aaf91e5d50539df4e98ff746342ccd8d, type: 3}
       propertyPath: m_Layer
       value: 12
@@ -356,22 +360,30 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
   patrolSpeed: 2.6
   chaseSpeed: 5.4
   wanderRadius: 18
   wanderPauseMin: 0.6
   wanderPauseMax: 1.8
   repathInterval: 0.2
-  detectionRadius: 12
-  loseTargetRadius: 18
-  closeSenseRadius: 4
-  requireLineOfSight: 1
+  stopAutoTrackDistance: 15
   obstacleMask:
     serializedVersion: 2
     m_Bits: 10248
   eyeHeight: 1.5
   searchDuration: 4
-  detectionCheckInterval: 0.15
+  searchRadius: 5
+  evadeWalkAwayMinDistance: 10
+  resumeGlobalHuntAfterEvade: 0
+  evadeWanderDuration: 8
+  lineOfSightCheckInterval: 0.15
   attackRange: 1.8
   attackHitRange: 2.5
   attackImpactDelay: 0.45
