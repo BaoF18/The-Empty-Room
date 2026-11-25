@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.Video;
 using System.Collections.Generic;
 using System.Collections;
 using System.Threading;
@@ -32,11 +31,22 @@ public class TerminalHackingManager : MonoBehaviour
     public int screenMaterialIndex = 3;
     public Material blackMaterial;
 
-    [Header("Video Reward Setup")]
-    public VideoPlayer rewardVideo;
-    [Tooltip("HDR emission brightness for the monitor screen while playing the reward video so it remains clearly visible during blackouts.")]
-    [Min(0f)]
-    [SerializeField] private float videoEmissionIntensity = 3f;
+    [Header("Terminal Screen Messages")]
+    [TextArea(4, 10)]
+    [SerializeField] private string instructionMessage =
+        "<color=#00FF88><size=46>HƯỚNG DẪN KHÔI PHỤC NGUỒN ĐIỆN</size></color>\n\n" +
+        "<color=white><size=34>1. Ghi nhớ vị trí các ô <color=#FF4444>ĐỎ (Lỗi mạch)</color> khi chúng nhấp nháy.\n" +
+        "2. Giữ chuột trái từ ô <color=#00FF66>XANH LÁ (Bắt đầu)</color>, kéo qua\n" +
+        "toàn bộ ô an toàn đến ô <color=#FFD700>VÀNG (Kết thúc)</color>.\n" +
+        "3. Không chạm ô lỗi và không thả chuột giữa chừng.</size></color>\n\n" +
+        "<color=#FFD700><size=36>[Click chuột trái] hoặc [Space] để bắt đầu</size></color>\n" +
+        "<color=#AAAAAA><size=28>[Chuột phải] hoặc [T] để thoát</size></color>";
+
+    [TextArea(3, 8)]
+    [SerializeField] private string completionMessage =
+        "<color=#00FF88><size=52>ĐIỆN ĐÃ ĐƯỢC SỬA XONG</size></color>\n\n" +
+        "<color=white><size=36>Hệ thống điện đã được khôi phục ổn định.</size></color>\n\n" +
+        "<color=#AAAAAA><size=34>[Chuột phải] hoặc [T] để rời khỏi</size></color>";
 
     [Header("Flags")]
     [Tooltip("Set once when the hack succeeds. Match the door's Required Flag After Close.")]
@@ -45,8 +55,6 @@ public class TerminalHackingManager : MonoBehaviour
     [SerializeField] private string failFlag = "terminal_failed";
 
     private Material[] originalMaterials;
-    private RenderTexture videoRenderTexture;
-    private Material videoMaterial;
 
     private string skipMinigameCode = "skipmini";
     private string currentInput = "";
@@ -57,6 +65,7 @@ public class TerminalHackingManager : MonoBehaviour
     private TerminalNode endNode;
 
     private bool isGameActive = false;
+    private bool isShowingInstructions = false;
     private int safeNodeCount;
     private bool isBoardGenerated = false;
 
@@ -90,31 +99,15 @@ public class TerminalHackingManager : MonoBehaviour
     private void Awake()
     {
         mainCam = Camera.main;
-
-        if (rewardVideo != null)
-        {
-            // FORCE SETTINGS: Override Inspector settings to prevent accidental bugs
-            rewardVideo.playOnAwake = false;
-            rewardVideo.isLooping = false;
-
-            // DYNAMIC RENDER TEXTURE: Bulletproof method for multi-material screens
-            videoRenderTexture = new RenderTexture(1280, 720, 0);
-            rewardVideo.renderMode = VideoRenderMode.RenderTexture;
-            rewardVideo.targetTexture = videoRenderTexture;
-
-            rewardVideo.loopPointReached += OnVideoPlaybackComplete;
-        }
     }
 
     private void OnDestroy()
     {
-        if (rewardVideo != null)
+        if (cancellationTokenSource != null)
         {
-            rewardVideo.loopPointReached -= OnVideoPlaybackComplete;
-        }
-        if (videoRenderTexture != null)
-        {
-            videoRenderTexture.Release();
+            cancellationTokenSource.Cancel();
+            cancellationTokenSource.Dispose();
+            cancellationTokenSource = null;
         }
     }
 
@@ -136,6 +129,18 @@ public class TerminalHackingManager : MonoBehaviour
         if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.T))
         {
             CloseTerminal();
+            return;
+        }
+
+        if (isShowingInstructions)
+        {
+            // Wait for the player to finish reading instructions before generating the puzzle.
+            if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                isShowingInstructions = false;
+                StartNewPuzzleProcess();
+            }
+            return;
         }
 
         if (isLockedOut)
@@ -241,10 +246,9 @@ public class TerminalHackingManager : MonoBehaviour
 
         if (floatingIndicator != null) floatingIndicator.SetActive(false);
 
-        // FORCE STOP: Ensure the video doesn't accidentally play from Unity's activation cycle
-        if (rewardVideo != null) rewardVideo.Stop();
-
         gameObject.SetActive(true);
+        if (hackGridPanel != null) hackGridPanel.SetActive(false);
+        if (statusText != null) statusText.gameObject.SetActive(false);
         SwapScreenToBlack();
 
         PlayerInteractionLock.SetBusy(true);
@@ -275,13 +279,11 @@ public class TerminalHackingManager : MonoBehaviour
             else if (!isHacked)
             {
                 isLockedOut = false;
-                StartNewPuzzleProcess();
+                ShowInstructionScreen();
             }
-            else if (isHacked && rewardVideo != null && !rewardVideo.isPlaying)
+            else
             {
-                // Re-apply video material and play if interacting with a hacked terminal
-                ApplyVideoMaterialToScreen();
-                rewardVideo.Play();
+                ShowCompletionScreen();
             }
         }));
     }
@@ -298,13 +300,9 @@ public class TerminalHackingManager : MonoBehaviour
         }
 
         isGameActive = false;
+        isShowingInstructions = false;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
-
-        if (rewardVideo != null && rewardVideo.isPlaying)
-        {
-            rewardVideo.Stop();
-        }
 
         Vector3 returnPos = mainCam.transform.position;
         Quaternion returnRot = mainCam.transform.rotation;
@@ -477,7 +475,7 @@ public class TerminalHackingManager : MonoBehaviour
 
         BoardData generatedData = await Task.Run(() => CalculateBoardDataOnBackgroundThread(rows, cols, virusCount, token));
 
-        if (token.IsCancellationRequested) return;
+        if (token.IsCancellationRequested || isHacked) return;
 
         ApplyBoardDataToUI(generatedData);
 
@@ -690,24 +688,39 @@ public class TerminalHackingManager : MonoBehaviour
             RaiseFlag(unlockFlag);
 
         isGameActive = false;
+        isShowingInstructions = false;
         isHacked = true;
-
-        if (hackGridPanel != null) hackGridPanel.SetActive(false);
-        if (statusText != null) statusText.gameObject.SetActive(false);
 
         if (floatingIndicator != null)
         {
             floatingIndicator.SetActive(false);
         }
 
-        if (rewardVideo != null)
-        {
-            ApplyVideoMaterialToScreen();
-            rewardVideo.Play();
-            Debug.Log("<color=green>HACK SUCCESSFUL: Playing reward video dynamically.</color>");
-        }
-
+        ShowCompletionScreen();
         NotifyTerminalCompleted();
+    }
+
+    private void ShowInstructionScreen()
+    {
+        isGameActive = false;
+        isShowingInstructions = true;
+
+        if (hackGridPanel != null) hackGridPanel.SetActive(false);
+        if (statusText != null)
+        {
+            statusText.text = instructionMessage;
+            statusText.gameObject.SetActive(true);
+        }
+    }
+
+    private void ShowCompletionScreen()
+    {
+        if (hackGridPanel != null) hackGridPanel.SetActive(false);
+        if (statusText != null)
+        {
+            statusText.text = completionMessage;
+            statusText.gameObject.SetActive(true);
+        }
     }
 
     private void NotifyTerminalCompleted()
@@ -728,110 +741,6 @@ public class TerminalHackingManager : MonoBehaviour
             flags = GameFlagStore.FindActiveStore();
 
         flags?.Set(flag);
-    }
-
-    /// <summary>
-    /// Dynamically creates a temporary material mapped to the video render texture
-    /// and injects it securely into the specified screen material index.
-    /// </summary>
-    private void ApplyVideoMaterialToScreen()
-    {
-        if (monitorRenderer == null || videoRenderTexture == null) return;
-
-        // FIX: Clone the ORIGINAL screen material instead of the black one, 
-        // to inherit the correct shader and emission properties.
-        if (videoMaterial == null)
-        {
-            if (originalMaterials != null && screenMaterialIndex >= 0 && screenMaterialIndex < originalMaterials.Length)
-            {
-                videoMaterial = new Material(originalMaterials[screenMaterialIndex]);
-            }
-            else
-            {
-                videoMaterial = new Material(Shader.Find("Standard"));
-            }
-        }
-
-        // CRITICAL FIX: Reset the base tint to pure white. 
-        // If the base color remains black, the video texture multiplied by black equals a black screen.
-        videoMaterial.color = Color.white;
-        if (videoMaterial.HasProperty("_BaseColor"))
-        {
-            videoMaterial.SetColor("_BaseColor", Color.white);
-        }
-
-        // Broadly assign the video texture to cover HDRP, URP, and Standard shader pipelines
-        if (videoMaterial.HasProperty("_BaseColorMap"))
-            videoMaterial.SetTexture("_BaseColorMap", videoRenderTexture); // HDRP Lit
-        if (videoMaterial.HasProperty("_UnlitColorMap"))
-            videoMaterial.SetTexture("_UnlitColorMap", videoRenderTexture); // HDRP Unlit
-        if (videoMaterial.HasProperty("_BaseMap"))
-            videoMaterial.SetTexture("_BaseMap", videoRenderTexture);      // URP
-        if (videoMaterial.HasProperty("_MainTex"))
-            videoMaterial.SetTexture("_MainTex", videoRenderTexture);      // Standard
-        videoMaterial.mainTexture = videoRenderTexture;
-
-        // Drive self-illumination from the video texture so the monitor stays clearly visible during blackouts
-        Color hdrEmission = new Color(videoEmissionIntensity, videoEmissionIntensity, videoEmissionIntensity, 1f);
-
-        // HDRP (Lit / Unlit)
-        if (videoMaterial.HasProperty("_EmissiveColorMap"))
-        {
-            videoMaterial.SetTexture("_EmissiveColorMap", videoRenderTexture);
-            if (videoMaterial.HasProperty("_BaseColorMap"))
-            {
-                videoMaterial.SetTextureScale("_EmissiveColorMap", videoMaterial.GetTextureScale("_BaseColorMap"));
-                videoMaterial.SetTextureOffset("_EmissiveColorMap", videoMaterial.GetTextureOffset("_BaseColorMap"));
-            }
-            videoMaterial.EnableKeyword("_EMISSIVE_COLOR_MAP");
-        }
-        if (videoMaterial.HasProperty("_UseEmissiveIntensity"))
-            videoMaterial.SetFloat("_UseEmissiveIntensity", 1f);
-        if (videoMaterial.HasProperty("_EmissiveColorLDR"))
-            videoMaterial.SetColor("_EmissiveColorLDR", Color.white);
-        if (videoMaterial.HasProperty("_EmissiveIntensity"))
-            videoMaterial.SetFloat("_EmissiveIntensity", videoEmissionIntensity);
-        if (videoMaterial.HasProperty("_EmissiveColor"))
-            videoMaterial.SetColor("_EmissiveColor", hdrEmission);
-
-        // Standard / URP fallback
-        if (videoMaterial.HasProperty("_EmissionMap"))
-            videoMaterial.SetTexture("_EmissionMap", videoRenderTexture);
-        if (videoMaterial.HasProperty("_EmissionColor"))
-        {
-            videoMaterial.EnableKeyword("_EMISSION");
-            videoMaterial.SetColor("_EmissionColor", hdrEmission);
-        }
-
-        // Apply the newly generated video material to the specified slot
-        Material[] mats = monitorRenderer.materials;
-        if (screenMaterialIndex >= 0 && screenMaterialIndex < mats.Length)
-        {
-            mats[screenMaterialIndex] = videoMaterial;
-            monitorRenderer.materials = mats;
-        }
-    }
-
-    /// <summary>
-    /// Event callback triggered automatically when the VideoPlayer reaches the end of the clip.
-    /// Swaps the screen back to black and displays an exit prompt.
-    /// The original material will be restored when the player physically closes the terminal.
-    /// </summary>
-    private void OnVideoPlaybackComplete(VideoPlayer vp)
-    {
-        // Strict guard: Only execute if the terminal is actually hacked
-        if (isHacked)
-        {
-            Debug.Log("<color=cyan>VIDEO FINISHED: Swapping to black screen and showing exit prompt.</color>");
-
-            SwapScreenToBlack();
-
-            if (statusText != null)
-            {
-                statusText.text = "MINIGAME COMPLETE\n\nYou can now exit this room :)\n\n<size=40>[Right Click] or [T] to disconnect</size>";
-                statusText.gameObject.SetActive(true);
-            }
-        }
     }
 
     private void HandleCheatCode()
