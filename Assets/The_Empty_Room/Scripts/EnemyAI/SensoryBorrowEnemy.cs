@@ -43,9 +43,19 @@ namespace TER.EnemyAI
         public AudioClip screamClip;
         public AudioClip musicClip;
 
+        [Tooltip("2D buildup heard while this enemy is being watched. Volume follows anger.")]
         public AudioSource buildUpSource;
+        [Tooltip("3D voice for the crack and the chase scream. Spatial blend is forced at runtime.")]
         public AudioSource screamSource;
+        [Tooltip("Legacy reference. Chase music plays from one shared 2D source so several enemies do not stack it.")]
         public AudioSource musicSource;
+
+        private const float VoiceMinDistance = 3f;
+        private const float VoiceMaxDistance = 22f;
+
+        // One 2D chase bed. The scream stays on the enemy that is actually hunting.
+        private static AudioSource sharedChaseMusic;
+        private static SensoryBorrowEnemy chaseMusicOwner;
 
         public bool isObservedByDevice = false;
         public float DangerPercentage => currentAnger / maxToleranceTime;
@@ -82,12 +92,15 @@ namespace TER.EnemyAI
             {
                 obstacleMask |= LayerMask.GetMask("Door", "Wardrobes");
             }
+
+            ConfigureLocalAudio();
         }
 
         protected override void OnEnable()
         {
             base.OnEnable();
             AllEnemies.Add(this);
+            ConfigureLocalAudio();
         }
 
         protected override void OnDisable()
@@ -170,6 +183,7 @@ namespace TER.EnemyAI
                     if (!buildUpSource.isPlaying)
                     {
                         buildUpSource.clip = lookClip;
+                        buildUpSource.loop = true;
                         buildUpSource.Play();
                     }
                     buildUpSource.volume = DangerPercentage;
@@ -316,6 +330,103 @@ namespace TER.EnemyAI
                     OnSuperChaseTriggered?.Invoke(false);
                 }
             }
+
+            ReleaseSharedChaseMusic();
+        }
+
+        private void ConfigureLocalAudio()
+        {
+            if (buildUpSource != null)
+            {
+                buildUpSource.spatialBlend = 0f;
+                buildUpSource.loop = true;
+                buildUpSource.playOnAwake = false;
+                buildUpSource.dopplerLevel = 0f;
+            }
+
+            if (screamSource != null)
+            {
+                screamSource.spatialBlend = 1f;
+                screamSource.rolloffMode = AudioRolloffMode.Linear;
+                screamSource.minDistance = VoiceMinDistance;
+                screamSource.maxDistance = VoiceMaxDistance;
+                screamSource.dopplerLevel = 0f;
+                screamSource.playOnAwake = false;
+            }
+
+            if (musicSource != null)
+            {
+                musicSource.playOnAwake = false;
+                musicSource.Stop();
+            }
+        }
+
+        private void AcquireSharedChaseMusic()
+        {
+            if (musicClip == null) return;
+            EnsureSharedChaseMusic();
+
+            if (chaseMusicOwner != null && chaseMusicOwner != this && chaseMusicOwner.isActiveAndEnabled && chaseMusicOwner.isSuperChasing)
+                return;
+
+            chaseMusicOwner = this;
+            if (!sharedChaseMusic.isPlaying || sharedChaseMusic.clip != musicClip)
+            {
+                sharedChaseMusic.clip = musicClip;
+                sharedChaseMusic.loop = true;
+                sharedChaseMusic.volume = 1f;
+                sharedChaseMusic.Play();
+            }
+        }
+
+        private void ReleaseSharedChaseMusic()
+        {
+            if (chaseMusicOwner != this) return;
+
+            SensoryBorrowEnemy nextOwner = null;
+            float nearestSqr = float.MaxValue;
+            Vector3 listenerPosition = playerTransform != null ? playerTransform.position : transform.position;
+            for (int i = 0; i < AllEnemies.Count; i++)
+            {
+                SensoryBorrowEnemy other = AllEnemies[i];
+                if (other == null || other == this || !other.isActiveAndEnabled || !other.isSuperChasing || other.musicClip == null)
+                    continue;
+
+                float sqr = (other.transform.position - listenerPosition).sqrMagnitude;
+                if (sqr < nearestSqr)
+                {
+                    nearestSqr = sqr;
+                    nextOwner = other;
+                }
+            }
+
+            if (nextOwner != null)
+            {
+                chaseMusicOwner = nextOwner;
+                if (sharedChaseMusic != null && sharedChaseMusic.clip != nextOwner.musicClip)
+                {
+                    sharedChaseMusic.clip = nextOwner.musicClip;
+                    sharedChaseMusic.loop = true;
+                    sharedChaseMusic.Play();
+                }
+                return;
+            }
+
+            chaseMusicOwner = null;
+            if (sharedChaseMusic != null) sharedChaseMusic.Stop();
+        }
+
+        private static void EnsureSharedChaseMusic()
+        {
+            if (sharedChaseMusic != null) return;
+
+            GameObject audioObject = new GameObject("SensoryBorrow_ChaseMusic");
+            sharedChaseMusic = audioObject.AddComponent<AudioSource>();
+            sharedChaseMusic.spatialBlend = 0f;
+            sharedChaseMusic.loop = true;
+            sharedChaseMusic.playOnAwake = false;
+            sharedChaseMusic.dopplerLevel = 0f;
+            sharedChaseMusic.volume = 1f;
         }
 
         private void PerformAttack()
@@ -349,13 +460,7 @@ namespace TER.EnemyAI
                 screamSource.Play();
             }
 
-            if (musicSource != null && musicClip != null)
-            {
-                musicSource.clip = musicClip;
-                musicSource.loop = true;
-                musicSource.volume = 1f;
-                musicSource.Play();
-            }
+            AcquireSharedChaseMusic();
         }
 
         /// <summary>
