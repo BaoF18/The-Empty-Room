@@ -28,6 +28,9 @@ namespace TER.SaveSystem
 
             // 4. Tiền tệ Casino (Tùy chọn)
             public const string PLAYER_COINS = "Player_Coins";
+
+            // 5. Tiến trình Nhiệm vụ (Task System)
+            public const string CURRENT_TASK_ORDER = "Current_Task_Order";
         }
 
         [Header("Tùy chọn Reset khi Chơi mới")]
@@ -78,6 +81,7 @@ namespace TER.SaveSystem
             PlayerPrefs.DeleteKey(Keys.SAFE_BOX_UNLOCKED);
             PlayerPrefs.DeleteKey(Keys.LIVE_OR_DIE_WIN);
             PlayerPrefs.DeleteKey(Keys.DTH_REMOVE_STARTING_KEYS);
+            PlayerPrefs.DeleteKey(Keys.CURRENT_TASK_ORDER);
             PlayerPrefs.Save();
 
             Debug.Log("<color=cyan><b>[SaveManager]</b> Đã xóa trạng thái hoàn thành của ParkingTV và SafeKeypad.</color>");

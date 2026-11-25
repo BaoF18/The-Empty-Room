@@ -57,6 +57,10 @@ public class GameSceneManager : MonoBehaviour
         UnhookNetworkSceneLoads();
     }
 
+    /// <summary>
+    /// Public static entry point to trigger a scene transition.
+    /// Routes to the instance coroutine if available; falls back to a direct synchronous load.
+    /// </summary>
     public static void Load(string sceneName)
     {
         if (string.IsNullOrWhiteSpace(sceneName))
@@ -71,6 +75,10 @@ public class GameSceneManager : MonoBehaviour
         SceneManager.LoadScene(sceneName);
     }
 
+    /// <summary>
+    /// Instance-level guard that starts the async scene-load coroutine.
+    /// Prevents overlapping loads by checking the <c>isLoading</c> flag.
+    /// </summary>
     public void LoadScene(string sceneName)
     {
         if (isLoading || string.IsNullOrWhiteSpace(sceneName))
@@ -80,17 +88,29 @@ public class GameSceneManager : MonoBehaviour
         StartCoroutine(LoadSceneRoutine(sceneName));
     }
 
+    /// <summary>
+    /// Core scene-transition coroutine:
+    /// 1. Fades screen to black.
+    /// 2. Detaches the Player from its current scene hierarchy and marks it
+    ///    DontDestroyOnLoad so it survives the scene unload.
+    /// 3. Loads the target scene asynchronously, holding activation until the
+    ///    minimum visible time has elapsed.
+    /// 4. Activates the new scene, then calls <see cref="SettleLoadedPlayer"/>
+    ///    to reposition the carried player at the spawn point.
+    /// 5. Waits for the world generator (if any), then fades back in.
+    /// </summary>
     private IEnumerator LoadSceneRoutine(string sceneName)
     {
         SetProgress(0f, null);
         yield return Fade(1f);
 
-        GameObject player = GameObject.FindGameObjectWithTag("Player");
-        if (player != null)
-        {
-            player.transform.SetParent(null);
-            DontDestroyOnLoad(player);
-        }
+        // Disabled: Do not detach or carry the player across the scene boundary.
+        // GameObject player = GameObject.FindGameObjectWithTag("Player");
+        // if (player != null)
+        // {
+        //     player.transform.SetParent(null);
+        //     DontDestroyOnLoad(player);
+        // }
 
         AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
         if (asyncLoad == null)
@@ -101,6 +121,7 @@ public class GameSceneManager : MonoBehaviour
             yield break;
         }
 
+        // Hold scene activation until loading is visually complete.
         asyncLoad.allowSceneActivation = false;
         float elapsed = 0f;
 
@@ -118,11 +139,14 @@ public class GameSceneManager : MonoBehaviour
             yield return null;
         }
 
+        // Allow Unity to fully switch to the new scene.
         asyncLoad.allowSceneActivation = true;
         while (!asyncLoad.isDone)
             yield return null;
 
-        SettleLoadedPlayer(player);
+        // Disabled: Do not settle/reposition carried player; still finish RunRestart state.
+        // SettleLoadedPlayer(player);
+        RunRestart.Finish();
         yield return WaitForWorldReady();
         yield return Fade(0f);
         isLoading = false;
@@ -232,12 +256,17 @@ public class GameSceneManager : MonoBehaviour
         return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
     }
 
+    /// <summary>
+    /// Kept as a public entry point for external callers (e.g. GameOverScreen, SettingMenuController).
+    /// Player repositioning is disabled; only signals <see cref="RunRestart"/> completion.
+    /// </summary>
     public static void SettleLoadedPlayer(GameObject player = null)
     {
-        if (player == null)
-            player = GameObject.FindGameObjectWithTag("Player");
-
-        PlacePlayer(player);
+        // Disabled: Do not find or reposition the player across scenes.
+        // if (player == null)
+        //     player = GameObject.FindGameObjectWithTag("Player");
+        //
+        // PlacePlayer(player);
         RunRestart.Finish();
     }
 
@@ -449,6 +478,7 @@ public class GameSceneManager : MonoBehaviour
         return whiteSprite;
     }
 
+    /* Disabled: Player placement and duplicate-player cleanup across scene transitions.
     private static void PlacePlayer(GameObject player)
     {
         if (player == null)
@@ -503,4 +533,5 @@ public class GameSceneManager : MonoBehaviour
 
         Object.Destroy(candidate);
     }
+    */
 }

@@ -1,3 +1,4 @@
+using System;
 using TER.Interaction;
 using TER.Radar;
 using TER.Story;
@@ -12,6 +13,20 @@ namespace TER.Items
         [SerializeField] private bool addToInventory = true;
         [SerializeField] private bool destroyOnPickup = true;
         [SerializeField] private SubtitleSequenceDefinition pickupSubtitle;
+
+        [Header("Pickup Notification")]
+        [Tooltip("Enable loot feed HUD notification (similar to coin pickup)")]
+        [SerializeField] private bool showPickupNotification = true;
+        [Tooltip("Amount of items acquired displayed in the UI")]
+        [SerializeField] private int pickupAmount = 1;
+
+        /// <summary>
+        /// Static event fired whenever any item is picked up via ItemPickup.
+        /// Parameters: (string key, int amount, Sprite icon, string displayName)
+        /// Matches the signature expected by CurrencyPickupNotificationUI.
+        /// </summary>
+        public static event Action<string, int, Sprite, string> OnItemPickedUp;
+        public static event Action<ItemDefinition, int> OnAnyItemPickedUp;
 
         public ItemDefinition Item
         {
@@ -67,6 +82,16 @@ namespace TER.Items
             {
                 StoryInspectUI inspect = context.Player.GetComponent<StoryInspectUI>();
                 inspect?.Open(item.Story);
+            }
+
+            // Emit HUD notification using the shared notification feed
+            if (showPickupNotification && item != null)
+            {
+                Sprite icon = item.Icon;
+                string displayName = !string.IsNullOrEmpty(item.DisplayName) ? item.DisplayName : "Vật phẩm";
+
+                OnItemPickedUp?.Invoke("Player_Coins", pickupAmount, icon, displayName);
+                OnAnyItemPickedUp?.Invoke(item, pickupAmount);
             }
 
             if (destroyOnPickup)
