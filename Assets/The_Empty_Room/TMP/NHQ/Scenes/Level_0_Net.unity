@@ -865,7 +865,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &100321421
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2128,8 +2128,11 @@ MonoBehaviour:
   ceilingBuilder: {fileID: 1441115435}
   storyRoomDefinitions:
   - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 11400000, guid: a913ed9f00cb3ca458bb9042210bd0f0, type: 2}
   - {fileID: 11400000, guid: cd6169d0fcb69344bb1c511307fb24d5, type: 2}
+  - {fileID: 11400000, guid: 17b3803c6bf92b94fb2e5f7c538f2113, type: 2}
+  - {fileID: 11400000, guid: bf7cdb902a26318449aa04fd56dbe611, type: 2}
+  - {fileID: 11400000, guid: 49784c78c82b42244b509f681cc9f04a, type: 2}
   storyRoomParent: {fileID: 0}
   playerObject: {fileID: 0}
 --- !u!114 &322203108
@@ -2173,6 +2176,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.MapSyncManager
   ShowTopMostFoldoutHeaderGroup: 1
   networkedSeed:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  networkedChunkSize:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  networkedLoopChance:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  networkedLayoutVersion:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -3280,7 +3298,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &351249284
 Transform:
   m_ObjectHideFlags: 0
@@ -3310,7 +3328,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
   GlobalObjectIdHash: 2904139355
   InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
+  m_InScenePlacedDisabledByDefault: 1
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
@@ -5422,6 +5440,8 @@ MonoBehaviour:
   settingPanel: {fileID: 2091877144}
   AudioPanel: {fileID: 970356020}
   controlPanel: {fileID: 0}
+  quitConfirmPanel: {fileID: 0}
+  menuSceneName: TestUI
 --- !u!114 &754882055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7755,6 +7775,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 40350059104694695, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 40350059104694695, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: casinoGame
       value: 
       objectReference: {fileID: 1212767086}
@@ -7805,6 +7829,10 @@ PrefabInstance:
     - target: {fileID: 5386908389826483904, guid: 81be6898be8db7949968b8b192385567, type: 3}
       propertyPath: m_Name
       value: SlotMachine
+      objectReference: {fileID: 0}
+    - target: {fileID: 5386908389826483904, guid: 81be6898be8db7949968b8b192385567, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -10935,6 +10963,8 @@ MonoBehaviour:
   settingPanel: {fileID: 2103824597}
   AudioPanel: {fileID: 1784414624}
   controlPanel: {fileID: 2094983249}
+  quitConfirmPanel: {fileID: 0}
+  menuSceneName: TestUI
 --- !u!114 &1873600217
 MonoBehaviour:
   m_ObjectHideFlags: 0

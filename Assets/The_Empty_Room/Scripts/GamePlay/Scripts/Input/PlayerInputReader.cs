@@ -1,5 +1,6 @@
 ﻿
 using System;
+using TER.Radar;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -30,6 +31,8 @@ namespace TER.Player.Input
 
         // Giữ Alt trong một LookFocusZone thì camera quay về điểm nhìn.
         public bool IsLookFocusHolding { get; private set; }
+
+        public bool IsInteractHeld { get; private set; }
 
         // --- CÁC SỰ KIỆN NÚT BẤM (BUTTON EVENTS) ---
         public event Action OnJumpPressed;
@@ -138,9 +141,16 @@ namespace TER.Player.Input
 
         private void Update()
         {
-            if (!IsLocalPlayer) return;
+            if (!IsLocalPlayer || inputActions == null)
+            {
+                IsInteractHeld = false;
+                return;
+            }
 
-            if (SceneManager.GetActiveScene().name != "Multiplayer")
+            bool inLobby = SceneManager.GetActiveScene().name == "Multiplayer";
+            IsInteractHeld = !inLobby && inputActions.Player.Interact.IsPressed();
+
+            if (!inLobby)
             {
                 Vector2 moveData = inputActions.Player.Move.ReadValue<Vector2>();
                 MoveRight = moveData.x;
@@ -317,6 +327,34 @@ namespace TER.Player.Input
             if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(5);
         }
 
-        public void OnSwitchScreen(InputAction.CallbackContext context) { /* Chưa dùng tới */ }
+        public void OnSwitchScreen(InputAction.CallbackContext context) { }
+
+        public void OnRadarScreenDistance(InputAction.CallbackContext context)
+        {
+            SelectRadarScreen(context, RadarScreen.Distance);
+        }
+
+        public void OnRadarScreenMap(InputAction.CallbackContext context)
+        {
+            SelectRadarScreen(context, RadarScreen.Map);
+        }
+
+        public void OnRadarScreenMenu(InputAction.CallbackContext context)
+        {
+            SelectRadarScreen(context, RadarScreen.Menu);
+        }
+
+        private void SelectRadarScreen(InputAction.CallbackContext context, RadarScreen screen)
+        {
+            if (SceneManager.GetActiveScene().name == "Multiplayer")
+                return;
+            if (!context.started)
+                return;
+
+            RadarScreenState state = GetComponent<RadarScreenState>();
+            if (state == null)
+                state = gameObject.AddComponent<RadarScreenState>();
+            state.TrySelect(screen);
+        }
     }
 }

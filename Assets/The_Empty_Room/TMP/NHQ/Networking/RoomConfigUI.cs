@@ -13,10 +13,9 @@ namespace TER.Networking.UI
         [SerializeField] private Button btnMedium;
         [SerializeField] private Button btnHard;
 
-        [Header("2. Nút Chọn Số Màn Chơi (1 hoặc 2 Màn)")]
+        [Header("2. Số vòng (1 đến 10). Nút trái giảm, nút phải tăng")]
         [SerializeField] private Button btnOneLevel;
         [SerializeField] private Button btnTwoLevels;
-        [Tooltip("Tùy chọn: Nếu chọn 1 màn, cho phép chọn chơi Level 0 hay Level 29")]
         [SerializeField] private GameObject singleLevelPickerRoot;
         [SerializeField] private Button btnFloor0;
         [SerializeField] private Button btnFloor29;
@@ -33,13 +32,22 @@ namespace TER.Networking.UI
             if (btnMedium != null) btnMedium.onClick.AddListener(() => SelectDifficulty(1));
             if (btnHard != null) btnHard.onClick.AddListener(() => SelectDifficulty(2));
 
-            if (btnOneLevel != null) btnOneLevel.onClick.AddListener(() => SelectLevelCount(1));
-            if (btnTwoLevels != null) btnTwoLevels.onClick.AddListener(() => SelectLevelCount(2));
-            if (btnFloor0 != null) btnFloor0.onClick.AddListener(() => SelectSingleFloor(0));
-            if (btnFloor29 != null) btnFloor29.onClick.AddListener(() => SelectSingleFloor(1));
+            if (btnOneLevel != null) btnOneLevel.onClick.AddListener(() => AdjustRounds(-1));
+            if (btnTwoLevels != null) btnTwoLevels.onClick.AddListener(() => AdjustRounds(1));
 
-            // Khởi tạo trạng thái mặc định khi mở UI
+            FitSummary();
             RefreshUI();
+        }
+
+        private void FitSummary()
+        {
+            if (txtConfigSummary == null)
+                return;
+
+            txtConfigSummary.fontSize = 18f;
+            RectTransform rect = txtConfigSummary.rectTransform;
+            rect.sizeDelta = new Vector2(Mathf.Max(rect.sizeDelta.x, 900f), 96f);
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -150f);
         }
 
         private void OnEnable()
@@ -72,21 +80,14 @@ namespace TER.Networking.UI
             if (SessionManager.Instance != null)
                 SessionManager.Instance.SetLevelCountFromUI(levelCount);
             else
-                SessionManager.SelectedLevelCount = Mathf.Clamp(levelCount, 1, 2);
+                SessionManager.SelectedLevelCount = Mathf.Clamp(levelCount, 1, FloorRecipe.MaxRounds);
 
             RefreshUI();
         }
 
-        public void SelectSingleFloor(int floorIndex)
+        public void AdjustRounds(int delta)
         {
-            if (!CanModifyConfig()) return;
-
-            if (SessionManager.Instance != null)
-                SessionManager.Instance.SetSingleFloorFromUI(floorIndex);
-            else
-                SessionManager.SelectedSingleFloorIndex = Mathf.Clamp(floorIndex, 0, 1);
-
-            RefreshUI();
+            SelectLevelCount(SessionManager.SelectedLevelCount + delta);
         }
 
         private bool CanModifyConfig()
@@ -101,39 +102,44 @@ namespace TER.Networking.UI
         public void RefreshUI()
         {
             GameDifficulty diff = SessionManager.SelectedDifficulty;
-            int levels = SessionManager.SelectedLevelCount;
+            int rounds = SessionManager.RoundCount;
+            FloorRecipe opening = FloorRecipe.Resolve(diff, 0, rounds, 0);
 
-            // Làm nổi bật nút đang được chọn
             SetButtonHighlight(btnEasy, diff == GameDifficulty.Easy);
             SetButtonHighlight(btnMedium, diff == GameDifficulty.Medium);
             SetButtonHighlight(btnHard, diff == GameDifficulty.Hard);
-
-            SetButtonHighlight(btnOneLevel, levels == 1);
-            SetButtonHighlight(btnTwoLevels, levels == 2);
+            SetButtonLabel(btnOneLevel, "− Vòng");
+            SetButtonLabel(btnTwoLevels, "+ Vòng");
 
             if (singleLevelPickerRoot != null)
-                singleLevelPickerRoot.SetActive(levels == 1);
+                singleLevelPickerRoot.SetActive(false);
 
-            int singleFloor = SessionManager.SelectedSingleFloorIndex;
-            SetButtonHighlight(btnFloor0, singleFloor == 0);
-            SetButtonHighlight(btnFloor29, singleFloor == 1);
-
-            // Khóa nút nếu là máy Client đang ngồi trong phòng chờ
             bool interactable = CanModifyConfig();
             SetButtonInteractable(btnEasy, interactable);
             SetButtonInteractable(btnMedium, interactable);
             SetButtonInteractable(btnHard, interactable);
             SetButtonInteractable(btnOneLevel, interactable);
             SetButtonInteractable(btnTwoLevels, interactable);
-            SetButtonInteractable(btnFloor0, interactable);
-            SetButtonInteractable(btnFloor29, interactable);
+            SetButtonInteractable(btnFloor0, false);
+            SetButtonInteractable(btnFloor29, false);
 
             if (txtConfigSummary != null)
             {
-                int enemies = SessionManager.GetTargetEnemyCount();
                 float mult = SessionManager.GetDifficultyStatMultiplier();
-                txtConfigSummary.text = $"Độ khó: <b>{diff}</b> ({enemies} Quái/màn | Chỉ số x{mult:0.0}) | Số màn: <b>{levels}</b> | Giới hạn: <b>30 Phút</b>";
+                int loopPercent = Mathf.RoundToInt(opening.LoopChance * 100f);
+                txtConfigSummary.text =
+                    $"Độ khó: <b>{diff}</b> | <b>{rounds}</b> vòng (vòng {rounds} là màn cuối)\n" +
+                    $"Vòng 1: chunk <b>{opening.ChunkSize}</b>, đục tường <b>{loopPercent}%</b>, <b>{opening.KillQuota}</b> kill, sống cùng lúc <b>{opening.AliveCap}</b> | Máu x{mult:0.0}\n" +
+                    "Vòng sau to hơn, thủng hơn và nhiều quái hơn. Mỗi vòng 800 giây.";
             }
+        }
+
+        private void SetButtonLabel(Button btn, string label)
+        {
+            if (btn == null) return;
+            TMP_Text text = btn.GetComponentInChildren<TMP_Text>(true);
+            if (text != null)
+                text.text = label;
         }
 
         private void SetButtonHighlight(Button btn, bool isSelected)

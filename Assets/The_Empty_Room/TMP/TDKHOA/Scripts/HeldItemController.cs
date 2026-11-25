@@ -44,6 +44,7 @@ namespace TER.TDKHOA.Items
         private bool isRemoteControlled = false;
         private string remoteItemId = string.Empty;
 
+        public string RadarItemId => string.IsNullOrWhiteSpace(radarItemId) ? "R1" : radarItemId;
         public string DisplayedItemId => displayedItemId ?? string.Empty;
         public void SetRemoteHeldItem(string itemId)
         {
@@ -133,6 +134,9 @@ namespace TER.TDKHOA.Items
 
             if (GetComponent<FirstPersonArmRig>() == null)
                 gameObject.AddComponent<FirstPersonArmRig>();
+
+            if (GetComponent<TER.Radar.RadarScreenState>() == null)
+                gameObject.AddComponent<TER.Radar.RadarScreenState>();
         }
 
         private void Update()

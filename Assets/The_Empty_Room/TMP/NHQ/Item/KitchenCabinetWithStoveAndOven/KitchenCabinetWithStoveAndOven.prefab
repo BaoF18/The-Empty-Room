@@ -96,6 +96,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7823587953091316394}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6573417075264732945}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -7737442383988152636}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -5538842668901731753}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8475849905818849381}
   m_SourcePrefab: {fileID: 100100000, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}
 --- !u!1 &416906068534311926 stripped
 GameObject:
@@ -139,6 +151,98 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+--- !u!54 &6573417075264732945
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 416906068534311926}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &-7737442383988152636
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 416906068534311926}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2084700165
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &-5538842668901731753
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 416906068534311926}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  activeSyncInterval: 0.05
+  clientLerpSpeed: 18
+  snapDistanceThreshold: 4
+  genericImpactVfxPrefab: {fileID: 0}
+  genericImpactClip: {fileID: 0}
+  vfxDestroyDelay: 3
+--- !u!114 &8475849905818849381
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 416906068534311926}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cb4963b9ff5b864e97687b063925fee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.DirectDamageImpactPayload
+  damageAmount: 10
+  stunDuration: 2
+  enemiesOnly: 1
+  destroyOnEnemyHit: 1
+  impactVfxPrefab: {fileID: 0}
+  impactSound: {fileID: 0}
+  vfxDestroyDelay: 2
 --- !u!4 &1045667928596373836 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e72bb18a0a7c4654b9090adbe4376aca, type: 3}

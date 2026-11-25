@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TER.Player.Core;
 using TER.Player.Survival;
+using TER.Player.Visibility;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -63,6 +64,8 @@ namespace TER.Combat
 
         void Awake()
         {
+            EnsureFallbackSurvivalUi();
+
             if (director == null)
                 director = GetComponent<CombatFloorDirector>();
 
@@ -104,6 +107,33 @@ namespace TER.Combat
         {
             if (!bound)
                 TryBind();
+
+            KeepDeadPlayerCursorFree();
+            RefreshBleedCountdown();
+        }
+
+        void RefreshBleedCountdown()
+        {
+            if (director == null || !director.IsSpawned)
+                return;
+
+            CombatPhase phase = director.phase.Value;
+            if (phase != CombatPhase.Combat && phase != CombatPhase.GoToElevator)
+                return;
+
+            var players = PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i] == null)
+                    continue;
+
+                PlayerSurvivalState survival = players[i].GetComponent<PlayerSurvivalState>();
+                if (survival != null && survival.IsDowned)
+                {
+                    RefreshSurvivalUI();
+                    return;
+                }
+            }
         }
 
         void OnDisable()
@@ -257,7 +287,7 @@ namespace TER.Combat
             SetActive(downedBannerRoot, isLocalDowned);
             if (isLocalDowned && downedTimerText != null)
             {
-                int sec = Mathf.CeilToInt(localSurvival.BleedOutRemaining.Value);
+                int sec = Mathf.CeilToInt(localSurvival.DisplayedBleedRemaining);
                 downedTimerText.text = $"BẠN ĐÃ GỤC NGÃ — CHỜ ĐỒNG ĐỘI CỨU ({sec}s)";
             }
 
@@ -309,9 +339,124 @@ namespace TER.Combat
             if (isLocalDead && spectatorTargetText != null)
             {
                 spectatorTargetText.text = string.IsNullOrEmpty(spectatedName)
-                    ? "CHẾ ĐỘ KHÁN GIẢ — Không còn đồng đội khả dụng"
+                    ? "CHẾ ĐỘ KHÁN GIẢ — Giữ góc nhìn tại vị trí tử trận"
                     : $"CHẾ ĐỘ KHÁN GIẢ — Đang xem: {spectatedName} (Nhấn 1–4 hoặc chọn bên cạnh)";
             }
+        }
+
+        void KeepDeadPlayerCursorFree()
+        {
+            if (modalApplied || director == null || !director.IsSpawned)
+                return;
+
+            CombatPhase phase = director.phase.Value;
+            if (phase != CombatPhase.Combat && phase != CombatPhase.GoToElevator)
+                return;
+
+            if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClient?.PlayerObject == null)
+                return;
+
+            PlayerSurvivalState local = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<PlayerSurvivalState>();
+            if (local == null || !local.IsCompletelyDead)
+                return;
+
+            if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+
+        void EnsureFallbackSurvivalUi()
+        {
+            bool missingBanner = downedBannerRoot == null || downedTimerText == null
+                || spectatorBannerRoot == null || spectatorTargetText == null;
+            bool missingSlots = playerSlotButtons == null || playerSlotButtons.Length == 0 || playerSlotButtons[0] == null;
+            if (!missingBanner && !missingSlots && teamStatusPanelRoot != null)
+                return;
+
+            TMP_FontAsset font = hudText != null ? hudText.font : TMP_Settings.defaultFontAsset;
+            if (font == null)
+                font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+
+            Canvas canvas = TER.Interaction.OverlayCanvas.Create("SurvivalFallbackCanvas", 40);
+            canvas.transform.SetParent(transform, false);
+
+            if (missingBanner)
+            {
+                downedBannerRoot = CreateStretchPanel(canvas.transform, "DownedBanner", new Vector2(0.15f, 0.58f), new Vector2(0.85f, 0.7f));
+                downedTimerText = CreateLabel(downedBannerRoot.transform, font, 28, TextAlignmentOptions.Center, new Color(1f, 0.72f, 0.2f));
+
+                spectatorBannerRoot = CreateStretchPanel(canvas.transform, "SpectatorBanner", new Vector2(0.15f, 0.08f), new Vector2(0.85f, 0.18f));
+                spectatorTargetText = CreateLabel(spectatorBannerRoot.transform, font, 24, TextAlignmentOptions.Center, Color.white);
+            }
+
+            if (teamStatusPanelRoot == null || missingSlots)
+            {
+                if (teamStatusPanelRoot == null)
+                    teamStatusPanelRoot = CreateStretchPanel(canvas.transform, "TeamStatus", new Vector2(0.02f, 0.28f), new Vector2(0.28f, 0.72f));
+
+                playerSlotButtons = new Button[4];
+                playerSlotLabels = new TMP_Text[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    Button button = CreateSlotButton(teamStatusPanelRoot.transform, font, i);
+                    playerSlotButtons[i] = button;
+                    playerSlotLabels[i] = button.GetComponentInChildren<TMP_Text>(true);
+                }
+            }
+        }
+
+        static GameObject CreateStretchPanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            return go;
+        }
+
+        static TMP_Text CreateLabel(Transform parent, TMP_FontAsset font, int size, TextAlignmentOptions align, Color color)
+        {
+            GameObject go = new GameObject("Label");
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+            if (font != null)
+                text.font = font;
+            text.fontSize = size;
+            text.alignment = align;
+            text.color = color;
+            text.raycastTarget = false;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            return text;
+        }
+
+        static Button CreateSlotButton(Transform parent, TMP_FontAsset font, int index)
+        {
+            GameObject go = new GameObject($"Slot{index + 1}");
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f - (index + 1) * 0.25f);
+            rect.anchorMax = new Vector2(1f, 1f - index * 0.25f);
+            rect.offsetMin = new Vector2(0f, 4f);
+            rect.offsetMax = new Vector2(0f, -4f);
+
+            Image image = go.AddComponent<Image>();
+            image.color = new Color(0.08f, 0.08f, 0.08f, 0.82f);
+
+            Button button = go.AddComponent<Button>();
+            TMP_Text label = CreateLabel(go.transform, font, 18, TextAlignmentOptions.Left, Color.white);
+            label.margin = new Vector4(12f, 4f, 8f, 4f);
+            return button;
         }
 
         void SetModal(bool open)

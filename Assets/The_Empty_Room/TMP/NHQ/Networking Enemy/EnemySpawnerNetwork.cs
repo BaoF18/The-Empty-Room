@@ -1,11 +1,15 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using Unity.AI.Navigation;
 using Unity.Netcode;
+using UnityEngine.AI;
 using TER.Generator;
 using TER.Data;
+using TER.Player.Core;
+using TER.Player.Survival;
+using TER.Player.Visibility;
+using TER.Services;
 
 namespace TER.EnemyAI.Networking
 {
@@ -18,18 +22,37 @@ namespace TER.EnemyAI.Networking
         [Header("Spawn Configuration")]
         [SerializeField] private float cellSize = 5f;
         [SerializeField] private float floorHeight = 5f;
-        [Tooltip("Khoảng cách an toàn tối thiểu cách chỗ xuất phát của người chơi (Base)")]
+        [Tooltip("Chỉ lọc ô của lần đẻ một phát (khi tắt Round Rules). Nhịp mạng dùng khoảng cách trong Round Rules.")]
         [SerializeField] private float minDistanceFromPlayers = 12f;
 
         [Header("Chế độ Spawn Quái Multiplayer (GDD 5.2 & 5.4)")]
-        [Tooltip("BẬT (Khuyến nghị GDD): Tự động đẻ đúng số quái theo độ khó phòng (Easy: 10, Medium: 15, Hard: 20) và chia đều luân phiên theo danh sách Prefabs bên dưới. TẮT: Đẻ theo đúng số lượng spawnCount của từng con.")]
+        [Tooltip("Bật: đẻ theo nhịp và list quái trong Round Rules trên SessionManager. Tắt: đẻ một lần theo list cũ bên dưới.")]
         [SerializeField] private bool useGddDifficultyCount = true;
 
-        [Tooltip("Danh sách quái vật tham gia trận đấu. PHẢI dùng Prefab trong thư mục 'EnemyNetList' (đã có NetworkObject).")]
+        [Tooltip("Chỉ dùng khi tắt chế độ Round Rules. Trận mạng đang bật thì không đọc list này.")]
         [SerializeField] private List<EnemySpawnConfig> enemiesToSpawn = new List<EnemySpawnConfig>();
+
+        sealed class SpawnedMark
+        {
+            public HealthComponent health;
+            public int entryIndex;
+        }
+
+        struct SpotChoice
+        {
+            public Vector3 navPosition;
+            public Quaternion rotation;
+            public float nearestPlayerDistance;
+        }
 
         private NavMeshSurface navMeshSurface;
         private bool hasSpawned = false;
+        private bool loggedEmptyCatalog;
+        private readonly List<SpawnedMark> spawnedMarks = new List<SpawnedMark>();
+        private readonly List<PlayerVisibilityController> livingPlayers = new List<PlayerVisibilityController>();
+        private readonly List<SpotChoice> spotBuffer = new List<SpotChoice>();
+        private readonly HashSet<int> rejectedEntries = new HashSet<int>();
+        private static readonly Vector3 BaseCenter = new Vector3(5f, 0f, 5f);
 
         private void Awake()
         {
@@ -86,7 +109,10 @@ namespace TER.EnemyAI.Networking
                 if (NetworkManager.Singleton.IsServer && !hasSpawned)
                 {
                     hasSpawned = true;
-                    SpawnNetworkEnemies(worldGenerator.World);
+                    if (useGddDifficultyCount)
+                        yield return RunCadence(worldGenerator.World);
+                    else
+                        SpawnNetworkEnemies(worldGenerator.World);
                 }
             }
             else
@@ -101,7 +127,7 @@ namespace TER.EnemyAI.Networking
             get
             {
                 if (useGddDifficultyCount)
-                    return TER.Services.SessionManager.GetTargetEnemyCount();
+                    return SessionManager.CurrentRecipe().KillQuota;
 
                 int total = 0;
                 if (enemiesToSpawn == null)
@@ -240,7 +266,384 @@ namespace TER.EnemyAI.Networking
             Debug.Log("<color=cyan>[EnemySpawnerNetwork] Host đã spawn và đồng bộ toàn bộ Enemy thành công!</color>");
         }
 
-        private List<Vector3> GetWalkablePositions(WorldData world)
+        private IEnumerator RunCadence(WorldData world)
+        {
+            FloorRecipe recipe = SessionManager.CurrentRecipe();
+            FloorRoundRules rules = SessionManager.ActiveRules;
+            List<Vector3> walkable = GetWalkablePositions(world, false);
+            int spawned = 0;
+            bool inWindow = false;
+            float startLeft = recipe.StartDelay;
+            float windowLeft = recipe.WindowSeconds;
+            float tickLeft = recipe.SpawnInterval;
+            float cooldownLeft = 0f;
+
+            Debug.Log($"<color=cyan>[EnemySpawnerNetwork] Vòng {recipe.RoundIndex + 1}: chờ {recipe.StartDelay:0.0}s, quota {recipe.KillQuota}, trần sống {recipe.AliveCap}, cửa sổ {recipe.WindowSeconds:0.0}s, nhịp {recipe.SpawnInterval:0.00}s.</color>");
+
+            while (spawned < recipe.KillQuota)
+            {
+                if (!IsCombatPhase())
+                    yield break;
+
+                RefreshLivingPlayers();
+                if (livingPlayers.Count == 0 || AllLivingPlayersLocked())
+                {
+                    yield return null;
+                    continue;
+                }
+
+                if (startLeft > 0f)
+                {
+                    startLeft -= Time.deltaTime;
+                    yield return null;
+                    continue;
+                }
+
+                if (!inWindow)
+                {
+                    cooldownLeft -= Time.deltaTime;
+                    if (cooldownLeft > 0f)
+                    {
+                        yield return null;
+                        continue;
+                    }
+
+                    inWindow = true;
+                    windowLeft = recipe.WindowSeconds;
+                    tickLeft = 0f;
+                    Debug.Log($"[EnemySpawnerNetwork] Mở cửa sổ spawn. Đã đẻ {spawned}/{recipe.KillQuota}.");
+                }
+
+                if (CountAlive() >= recipe.AliveCap)
+                {
+                    inWindow = false;
+                    cooldownLeft = recipe.CooldownSeconds;
+                    Debug.Log($"[EnemySpawnerNetwork] Đủ trần sống, nghỉ {cooldownLeft:0.0}s. Đã đẻ {spawned}/{recipe.KillQuota}.");
+                    yield return null;
+                    continue;
+                }
+
+                windowLeft -= Time.deltaTime;
+                tickLeft -= Time.deltaTime;
+                if (tickLeft <= 0f)
+                {
+                    if (TrySpawnOne(recipe, rules, walkable))
+                        spawned++;
+
+                    tickLeft += recipe.SpawnInterval;
+                    if (tickLeft <= 0f)
+                        tickLeft = recipe.SpawnInterval;
+                }
+
+                if (windowLeft <= 0f)
+                {
+                    inWindow = false;
+                    cooldownLeft = recipe.CooldownSeconds;
+                    Debug.Log($"[EnemySpawnerNetwork] Hết cửa sổ, nghỉ {cooldownLeft:0.0}s. Đã đẻ {spawned}/{recipe.KillQuota}.");
+                }
+
+                yield return null;
+            }
+
+            Debug.Log($"<color=cyan>[EnemySpawnerNetwork] Đã đẻ đủ {spawned} quái của vòng {recipe.RoundIndex + 1}.</color>");
+        }
+
+        private static bool IsCombatPhase()
+        {
+            TER.Combat.CombatFloorDirector director = TER.Combat.CombatFloorDirector.Instance;
+            return director != null
+                && director.IsSpawned
+                && director.phase.Value == TER.Combat.CombatPhase.Combat;
+        }
+
+        private int CountAlive()
+        {
+            int alive = 0;
+            for (int i = spawnedMarks.Count - 1; i >= 0; i--)
+            {
+                HealthComponent health = spawnedMarks[i].health;
+                if (health == null)
+                {
+                    spawnedMarks.RemoveAt(i);
+                    continue;
+                }
+
+                if (!health.IsDead)
+                    alive++;
+            }
+
+            return alive;
+        }
+
+        private int CountAliveOfType(int entryIndex)
+        {
+            int alive = 0;
+            for (int i = 0; i < spawnedMarks.Count; i++)
+            {
+                SpawnedMark mark = spawnedMarks[i];
+                if (mark.entryIndex != entryIndex || mark.health == null || mark.health.IsDead)
+                    continue;
+                alive++;
+            }
+
+            return alive;
+        }
+
+        private bool TrySpawnOne(FloorRecipe recipe, FloorRoundRules rules, List<Vector3> walkable)
+        {
+            if (!TryPickEntry(recipe, out int entryIndex, out NetworkEnemyEntry entry))
+                return false;
+            if (!TryPickPosition(rules, walkable, out Vector3 position, out Quaternion rotation))
+                return false;
+
+            GameObject enemyObj = Instantiate(entry.prefab, position, rotation);
+            TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
+
+            SensoryBorrowEnemy sensory = enemyObj.GetComponent<SensoryBorrowEnemy>();
+            if (sensory != null)
+                sensory.difficultyMultiplier = SessionManager.GetDifficultyStatMultiplier();
+
+            NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
+            if (netObj == null)
+            {
+                Debug.LogError($"<color=red>[EnemySpawnerNetwork] {entry.prefab.name} chưa có NetworkObject.</color>");
+                Destroy(enemyObj);
+                return false;
+            }
+
+            netObj.Spawn(true);
+            HealthComponent health = enemyObj.GetComponent<HealthComponent>();
+            spawnedMarks.Add(new SpawnedMark { health = health, entryIndex = entryIndex });
+            return true;
+        }
+
+        private bool TryPickEntry(FloorRecipe recipe, out int entryIndex, out NetworkEnemyEntry entry)
+        {
+            entryIndex = -1;
+            entry = null;
+            List<NetworkEnemyEntry> catalog = SessionManager.ActiveRules.Row(recipe.Difficulty).enemies;
+            if (catalog == null || catalog.Count == 0)
+            {
+                if (!loggedEmptyCatalog)
+                {
+                    loggedEmptyCatalog = true;
+                    Debug.LogWarning("[EnemySpawnerNetwork] Round Rules chưa có list quái cho độ khó " + recipe.Difficulty + ".");
+                }
+
+                return false;
+            }
+
+            float total = 0f;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                if (!EntryUsable(catalog, i))
+                    continue;
+                total += catalog[i].weight;
+            }
+
+            if (total <= 0f)
+                return false;
+
+            float roll = Random.value * total;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                if (!EntryUsable(catalog, i))
+                    continue;
+                roll -= catalog[i].weight;
+                if (roll <= 0f)
+                {
+                    entryIndex = i;
+                    entry = catalog[i];
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool EntryUsable(List<NetworkEnemyEntry> catalog, int index)
+        {
+            if (rejectedEntries.Contains(index))
+                return false;
+
+            NetworkEnemyEntry entry = catalog[index];
+            if (entry == null || entry.prefab == null || entry.weight <= 0f)
+                return false;
+
+            if (entry.prefab.GetComponent<NetworkObject>() == null)
+            {
+                rejectedEntries.Add(index);
+                Debug.LogWarning("[EnemySpawnerNetwork] Prefab " + entry.prefab.name + " thiếu NetworkObject. Bỏ loại này.");
+                return false;
+            }
+
+            if (entry.maxAliveOfThisType > 0 && CountAliveOfType(index) >= entry.maxAliveOfThisType)
+                return false;
+
+            return true;
+        }
+
+        private void RefreshLivingPlayers()
+        {
+            livingPlayers.Clear();
+            List<PlayerVisibilityController> players = PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < players.Count; i++)
+            {
+                PlayerVisibilityController player = players[i];
+                if (player == null || player.isInLobby || !IsPlayerAlive(player))
+                    continue;
+                livingPlayers.Add(player);
+            }
+        }
+
+        private static bool IsPlayerAlive(PlayerVisibilityController player)
+        {
+            PlayerSurvivalState survival = player.GetComponent<PlayerSurvivalState>();
+            if (survival != null)
+                return survival.IsAlive;
+
+            HealthComponent health = player.GetComponent<HealthComponent>();
+            return health == null || !health.IsDead;
+        }
+
+        private bool AllLivingPlayersLocked()
+        {
+            if (livingPlayers.Count == 0 || !PlayerInteractionLock.IsBusy)
+                return false;
+
+            for (int i = 0; i < livingPlayers.Count; i++)
+            {
+                if (!livingPlayers[i].IsOwner)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private bool TryPickPosition(FloorRoundRules rules, List<Vector3> walkable, out Vector3 position, out Quaternion rotation)
+        {
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+            spotBuffer.Clear();
+
+            StorySpawnPoint[] points = FindObjectsByType<StorySpawnPoint>(FindObjectsSortMode.None);
+            for (int i = 0; i < points.Length; i++)
+            {
+                StorySpawnPoint point = points[i];
+                if (point == null || !point.IsUsable)
+                    continue;
+                ConsiderSpot(rules, point.transform.position, point.transform.rotation, point.ResolveFloor(floorHeight));
+            }
+
+            if (spotBuffer.Count == 0)
+            {
+                for (int i = 0; i < walkable.Count; i++)
+                {
+                    int cellFloor = Mathf.RoundToInt(walkable[i].y / Mathf.Max(0.01f, floorHeight));
+                    ConsiderSpot(rules, walkable[i], Quaternion.identity, cellFloor);
+                }
+            }
+
+            return ChooseFarthest(rules.tieSlack, out position, out rotation);
+        }
+
+        private void ConsiderSpot(FloorRoundRules rules, Vector3 rawPosition, Quaternion rawRotation, int spotFloor)
+        {
+            if (!SharesFloorWithLiving(spotFloor))
+                return;
+            if (!FarFromThreats(rules, rawPosition))
+                return;
+            if (!NavMesh.SamplePosition(rawPosition, out NavMeshHit hit, Mathf.Max(0.1f, rules.navSampleRadius), NavMesh.AllAreas))
+                return;
+
+            spotBuffer.Add(new SpotChoice
+            {
+                navPosition = hit.position,
+                rotation = rawRotation,
+                nearestPlayerDistance = NearestPlayerDistance(rawPosition)
+            });
+        }
+
+        private bool ChooseFarthest(float tieSlack, out Vector3 position, out Quaternion rotation)
+        {
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+            if (spotBuffer.Count == 0)
+                return false;
+
+            float best = spotBuffer[0].nearestPlayerDistance;
+            for (int i = 1; i < spotBuffer.Count; i++)
+                best = Mathf.Max(best, spotBuffer[i].nearestPlayerDistance);
+
+            float cutoff = best - Mathf.Max(0f, tieSlack);
+            int eligible = 0;
+            for (int i = 0; i < spotBuffer.Count; i++)
+            {
+                if (spotBuffer[i].nearestPlayerDistance < cutoff)
+                    continue;
+                spotBuffer[eligible] = spotBuffer[i];
+                eligible++;
+            }
+
+            SpotChoice chosen = spotBuffer[Random.Range(0, eligible)];
+            position = chosen.navPosition;
+            rotation = chosen.rotation;
+            return true;
+        }
+
+        private bool SharesFloorWithLiving(int floorIndex)
+        {
+            for (int i = 0; i < livingPlayers.Count; i++)
+            {
+                int playerFloor = Mathf.RoundToInt(livingPlayers[i].transform.position.y / Mathf.Max(0.01f, floorHeight));
+                if (playerFloor == floorIndex)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private bool FarFromThreats(FloorRoundRules rules, Vector3 candidate)
+        {
+            float minimum = Mathf.Max(0f, rules.minDistance);
+            if (HorizontalDistance(candidate, BaseCenter) < minimum)
+                return false;
+
+            for (int i = 0; i < livingPlayers.Count; i++)
+            {
+                if (HorizontalDistance(candidate, livingPlayers[i].transform.position) < minimum)
+                    return false;
+            }
+
+            float occupied = Mathf.Max(0f, rules.occupiedRadius);
+            for (int i = 0; i < spawnedMarks.Count; i++)
+            {
+                HealthComponent health = spawnedMarks[i].health;
+                if (health == null || health.IsDead)
+                    continue;
+                if (HorizontalDistance(candidate, health.transform.position) < occupied)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private float NearestPlayerDistance(Vector3 candidate)
+        {
+            float nearest = float.MaxValue;
+            for (int i = 0; i < livingPlayers.Count; i++)
+                nearest = Mathf.Min(nearest, HorizontalDistance(candidate, livingPlayers[i].transform.position));
+            return nearest;
+        }
+
+        private static float HorizontalDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
+        }
+
+        private List<Vector3> GetWalkablePositions(WorldData world, bool filterFromBase = true)
         {
             List<Vector3> positions = new List<Vector3>();
             float halfCell = cellSize * 0.5f;
@@ -254,6 +657,9 @@ namespace TER.EnemyAI.Networking
                 {
                     if (chunk.Grid == null) continue;
 
+                    float chunkOriginX = chunk.ChunkX * chunk.Grid.GridWidth * cellSize;
+                    float chunkOriginZ = chunk.ChunkY * chunk.Grid.GridHeight * cellSize;
+
                     for (int x = 0; x < chunk.Grid.GridWidth; x++)
                     {
                         for (int y = 0; y < chunk.Grid.GridHeight; y++)
@@ -262,9 +668,9 @@ namespace TER.EnemyAI.Networking
                             if (cell != null && cell.Floor != null && cell.Floor.Walkable)
                             {
                                 Vector3 cellPosition = new Vector3(
-                                    cell.CellX * cellSize + halfCell,
+                                    chunkOriginX + cell.CellX * cellSize + halfCell,
                                     floor.FloorIndex * floorHeight,
-                                    cell.CellY * cellSize + halfCell
+                                    chunkOriginZ + cell.CellY * cellSize + halfCell
                                 );
                                 positions.Add(cellPosition);
                             }
@@ -273,7 +679,10 @@ namespace TER.EnemyAI.Networking
                 }
             }
 
-            // Lọc ra các vị trí an toàn (xa người chơi)
+            if (!filterFromBase)
+                return positions;
+
+            // Lần đẻ một phát vẫn né tâm base. Nhịp mạng tự lọc bằng Round Rules.
             List<Vector3> safePositions = new List<Vector3>();
             foreach (var pos in positions)
             {

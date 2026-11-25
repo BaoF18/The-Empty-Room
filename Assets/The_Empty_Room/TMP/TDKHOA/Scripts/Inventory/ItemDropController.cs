@@ -254,6 +254,23 @@ namespace TER.TDKHOA.Items
                 return false;
             }
 
+            // Server-authoritative drop path for registered NetworkObject prefabs in Multiplayer:
+            // Avoids creating local unspawned NetworkObject ghosts on clients.
+            bool isNetworked = netSync != null && netSync.IsSpawned;
+            if (isNetworked && TER.Player.Networking.PlayerNetworkSync.IsRegisteredNetworkPrefab(pickupPrefab))
+            {
+                if (!inventory.RemoveSelectedItem(out ItemDefinition removedNetItem))
+                    return false;
+
+                netSync.RequestDropNetworkItem(removedNetItem.Id, dropPosition, pickupPrefab.transform.rotation);
+
+                if (toolbarUI != null)
+                    toolbarUI.ShowTemporarily();
+
+                Debug.Log($"Requested network drop for item: {removedNetItem.DisplayName}", this);
+                return true;
+            }
+
             // Spawn the pickup before removing the inventory
             // item. This prevents item loss when configuration
             // is missing.
@@ -276,7 +293,7 @@ namespace TER.TDKHOA.Items
 
             PlayDropItemSound(removedItem, dropPosition);
 
-            if (netSync != null && netSync.IsSpawned)
+            if (isNetworked)
             {
                 netSync.NotifyItemDropped(removedItem.Id, dropPosition, pickupPrefab.transform.rotation);
             }
@@ -315,6 +332,13 @@ namespace TER.TDKHOA.Items
                     return mapping.pickupPrefab;
             }
 
+            // Auto-discover fallback from registered NetworkPrefabs so new prefab items work without manual list duplication.
+            if (TER.Player.Networking.PlayerNetworkSync.TryFindRegisteredItemPrefabById(item.Id, out _, out GameObject netPrefab))
+                return netPrefab;
+
+            if (item is TER.Items.BombItemDefinition bombDef && bombDef.bombPrefab != null)
+                return bombDef.bombPrefab;
+
             return null;
         }
 
@@ -329,6 +353,10 @@ namespace TER.TDKHOA.Items
                 if (mapping != null && mapping.item != null && mapping.pickupPrefab != null && mapping.item.Id == itemId)
                     return mapping.pickupPrefab;
             }
+
+            if (TER.Player.Networking.PlayerNetworkSync.TryFindRegisteredItemPrefabById(itemId, out _, out GameObject netPrefab))
+                return netPrefab;
+
             return null;
         }
 
@@ -360,6 +388,9 @@ namespace TER.TDKHOA.Items
                 prefab = mapping.pickupPrefab;
                 return true;
             }
+
+            if (TER.Player.Networking.PlayerNetworkSync.TryFindRegisteredItemPrefabById(itemId, out item, out prefab))
+                return true;
 
             return false;
         }

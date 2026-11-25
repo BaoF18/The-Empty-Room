@@ -3,6 +3,7 @@ using TER.Flags;
 using TER.Items;
 using TER.Player.Core;
 using TER.Player.Input;
+using TER.Player.Survival;
 using TER.Story;
 using UnityEngine;
 
@@ -24,6 +25,8 @@ namespace TER.Interaction
         private InteractionContext context;
         private IInteractable current;
         private TER.Player.Networking.PlayerNetworkSync netSync;
+        private PlayerSurvivalState reviveTarget;
+        private float nextRevivePulseTime;
 
         private void Awake()
         {
@@ -43,14 +46,11 @@ namespace TER.Interaction
 
             if (view == null)
             {
-                //Camera camera = GetComponentInChildren<Camera>();
-                //if (camera != null)
-                //view = camera.transform;
-
-                if (Camera.main != null)
-                {
+                Camera ownCamera = GetComponentInChildren<Camera>(true);
+                if (ownCamera != null)
+                    view = ownCamera.transform;
+                else if (Camera.main != null)
                     view = Camera.main.transform;
-                }
             }
 
             context = new InteractionContext(gameObject, inventory, flags);
@@ -66,19 +66,23 @@ namespace TER.Interaction
         {
             if (inputReader != null)
                 inputReader.OnInteractPressed -= HandleInteract;
+
+            ReleaseReviveHold();
         }
 
         private void Update()
         {
-            if (view == null)
+            if (view == null || !view.IsChildOf(transform))
             {
-                Camera cam = GetComponentInChildren<Camera>();
-                if (cam != null) view = cam.transform;
+                Camera cam = GetComponentInChildren<Camera>(true);
+                if (cam != null)
+                    view = cam.transform;
             }
 
             if (PlayerInteractionLock.IsBusy)
             {
                 current = null;
+                ReleaseReviveHold();
                 promptUi?.Hide();
                 lootGlance?.Hide();
                 return;
@@ -87,12 +91,14 @@ namespace TER.Interaction
             if (subtitleUi != null && subtitleUi.IsSequencePlaying)
             {
                 current = null;
+                ReleaseReviveHold();
                 promptUi?.Hide();
                 lootGlance?.Hide();
                 return;
             }
 
             current = FindInteractable(out Vector3 glancePoint);
+            TickReviveHold();
 
             ItemPickup pickup = current as ItemPickup;
             if (pickup != null && pickup.CanInteract(context))
@@ -105,7 +111,7 @@ namespace TER.Interaction
 
             lootGlance?.Hide();
             if (current != null && current.CanInteract(context))
-                promptUi?.Show(current.Prompt);
+                promptUi?.Show(BuildPrompt(current));
             else
                 promptUi?.Hide();
         }
@@ -116,6 +122,9 @@ namespace TER.Interaction
                 return;
 
             if (subtitleUi != null && subtitleUi.TryAdvance())
+                return;
+
+            if (current is PlayerSurvivalState)
                 return;
 
             if (current != null && current.CanInteract(context))
@@ -245,6 +254,52 @@ namespace TER.Interaction
             }
 
             return Camera.main;
+        }
+
+        void TickReviveHold()
+        {
+            PlayerSurvivalState downed = current as PlayerSurvivalState;
+            bool holding = downed != null && downed.CanInteract(context) && inputReader != null && inputReader.IsInteractHeld;
+            if (!holding)
+            {
+                ReleaseReviveHold();
+                return;
+            }
+
+            if (reviveTarget != null && reviveTarget != downed)
+                ReleaseReviveHold();
+
+            reviveTarget = downed;
+
+            PlayerSurvivalState self = GetComponent<PlayerSurvivalState>();
+            bool channelActive = self != null && self.ReviveProgress.Value > 0.001f;
+            if (!channelActive && Time.time >= nextRevivePulseTime)
+            {
+                downed.SubmitReviveHold();
+                nextRevivePulseTime = Time.time + 0.2f;
+            }
+        }
+
+        void ReleaseReviveHold()
+        {
+            if (reviveTarget == null)
+                return;
+
+            reviveTarget.SubmitReviveRelease();
+            reviveTarget = null;
+        }
+
+        string BuildPrompt(IInteractable interactable)
+        {
+            if (interactable is PlayerSurvivalState)
+            {
+                PlayerSurvivalState self = GetComponent<PlayerSurvivalState>();
+                float progress = self != null ? self.ReviveProgress.Value : 0f;
+                if (progress > 0.01f)
+                    return $"Đang hồi sinh… {Mathf.RoundToInt(progress * 100f)}%";
+            }
+
+            return interactable.Prompt;
         }
     }
 }

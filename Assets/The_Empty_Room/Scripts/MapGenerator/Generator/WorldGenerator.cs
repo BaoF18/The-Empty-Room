@@ -160,6 +160,18 @@ namespace TER.Generator
             StartCoroutine(SafeGenerateWorld()); // Hoặc gọi GenerateWorld(); tùy logic cũ của ông
         }
 
+        public void ApplyLayout(int syncedChunkSize, float syncedLoopChance)
+        {
+            if (hasGenerated)
+                return;
+
+            if (syncedChunkSize > 0)
+                chunkSize = syncedChunkSize;
+
+            loopChance = Mathf.Clamp01(syncedLoopChance);
+            Debug.Log($"<color=green>[WORLD GEN] Layout vòng này: chunkSize={chunkSize}, loopChance={loopChance:0.00}. Số chunk giữ nguyên.</color>");
+        }
+
         public void StartGenerationWithSeed(int syncedSeed)
         {
             if (hasGenerated) return;

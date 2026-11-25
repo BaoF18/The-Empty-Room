@@ -12,7 +12,10 @@ namespace TER.Items
         public bool ConsumedOnUse;
         public StoryEntryDefinition Story;
 
-        
+        [Header("Radar")]
+        [Tooltip("Bật thì vật phẩm này hiện trên radar khi còn nằm dưới đất.")]
+        public bool ShowOnRadar = false;
+
         [Header("Pickup")]
         public Sprite Icon;
         public SubtitleSequenceDefinition PickupSubtitle;

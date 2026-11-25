@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TER.Combat;
 using TER.Player.Core;
 using TER.Player.Visibility;
 using Unity.Netcode;
@@ -20,11 +21,11 @@ namespace TER.Player.Survival
     }
 
     /// <summary>
-    /// Chế độ Khán giả (Spectator) cho người chơi đã chết hẳn (GDD Mục 3):
-    /// - Chuyển Camera sang góc nhìn đồng đội.
-    /// - Phím 1, 2, 3, 4 hoặc click UI để chuyển góc nhìn tương ứng.
+    /// Người đã chết xem bằng camera của mình, copy vị trí và hướng nhìn đã sync của đồng đội
+    /// (Alive hoặc Downed). Phím 1–4 hoặc click slot. Hết người thì đứng yên tại chỗ chết.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(1000)]
     public class PlayerSpectatorController : NetworkBehaviour
     {
         public static PlayerSpectatorController LocalSpectator { get; private set; }
@@ -32,11 +33,15 @@ namespace TER.Player.Survival
 
         private bool isSpectating;
         private ulong currentTargetClientId = ulong.MaxValue;
-        private Camera activeSpectateCam;
-        private AudioListener activeSpectateListener;
+        private Transform followCam;
+        private PlayerVisibilityController followVisibility;
 
         private PlayerCameraController ownCameraController;
         private PlayerVisibilityController ownVisibility;
+        private Camera ownCam;
+        private Vector3 ownCamLocalPos;
+        private Quaternion ownCamLocalRot;
+        private bool ownCamPoseStored;
 
         public bool IsSpectating => isSpectating;
         public ulong CurrentTargetClientId => currentTargetClientId;
@@ -45,6 +50,7 @@ namespace TER.Player.Survival
         {
             ownCameraController = GetComponent<PlayerCameraController>();
             ownVisibility = GetComponent<PlayerVisibilityController>();
+            CacheOwnCamera();
         }
 
         public override void OnNetworkSpawn()
@@ -77,11 +83,26 @@ namespace TER.Player.Survival
                 else if (kb.digit4Key.wasPressedThisFrame) SpectateSlot(3);
             }
 
-            // Nếu đồng đội đang xem vừa thoát hoặc vừa chết hẳn -> tự chuyển sang người còn sống khác
+            // Nếu đồng đội đang xem vừa thoát hoặc vừa chết hẳn -> tự chuyển sang người còn lại
             if (!IsTargetValidForSpectate(currentTargetClientId))
-            {
                 SwitchToFirstAvailableTeammate();
-            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsOwner || !isSpectating)
+                return;
+
+            if (ownCameraController != null)
+                ownCameraController.enabled = false;
+
+            if (followVisibility != null)
+                followVisibility.SetSpectatorFirstPerson(true);
+
+            if (followCam == null || ownCam == null)
+                return;
+
+            ownCam.transform.SetPositionAndRotation(followCam.position, followCam.rotation);
         }
 
         public void EnterSpectatorMode()
@@ -90,9 +111,11 @@ namespace TER.Player.Survival
                 return;
 
             isSpectating = true;
+            CacheOwnCamera();
             if (ownCameraController != null)
                 ownCameraController.enabled = false;
 
+            EnableOwnCamera();
             SwitchToFirstAvailableTeammate();
             OnSpectatorChanged?.Invoke();
         }
@@ -103,8 +126,12 @@ namespace TER.Player.Survival
                 return;
 
             isSpectating = false;
-            ClearCurrentSpectateCamera();
+            ReleaseFollowTarget();
             currentTargetClientId = ulong.MaxValue;
+            RestoreOwnCameraPose();
+
+            if (ownCameraController != null && !IsModalPhase())
+                ownCameraController.enabled = true;
 
             if (ownVisibility != null)
                 ownVisibility.ApplyVisibility();
@@ -149,7 +176,11 @@ namespace TER.Player.Survival
                 }
             }
 
-            ClearCurrentSpectateCamera();
+            if (followCam == null && currentTargetClientId == ulong.MaxValue)
+                return;
+
+            ReleaseFollowTarget();
+            RestoreOwnCameraPose();
             currentTargetClientId = ulong.MaxValue;
             OnSpectatorChanged?.Invoke();
         }
@@ -159,47 +190,76 @@ namespace TER.Player.Survival
             if (target == null)
                 return;
 
-            ClearCurrentSpectateCamera();
+            ReleaseFollowTarget();
+            CacheOwnCamera();
+            EnableOwnCamera();
 
-            // Tắt camera & listener của chính mình
-            Camera ownCam = GetComponentInChildren<Camera>(true);
-            AudioListener ownListener = GetComponentInChildren<AudioListener>(true);
-            if (ownCam != null) ownCam.enabled = false;
-            if (ownListener != null) ownListener.enabled = false;
-
-            Camera targetCam = target.GetComponentInChildren<Camera>(true);
-            AudioListener targetListener = target.GetComponentInChildren<AudioListener>(true);
-
-            if (targetCam != null)
-            {
-                targetCam.gameObject.SetActive(true);
-                targetCam.enabled = true;
-                activeSpectateCam = targetCam;
-            }
-
-            if (targetListener != null)
-            {
-                targetListener.enabled = true;
-                activeSpectateListener = targetListener;
-            }
+            Camera targetCam = target.ViewCamera;
+            followCam = targetCam != null ? targetCam.transform : null;
+            followVisibility = target;
+            followVisibility.SetSpectatorFirstPerson(true);
 
             currentTargetClientId = target.OwnerClientId;
             OnSpectatorChanged?.Invoke();
         }
 
-        private void ClearCurrentSpectateCamera()
+        private void ReleaseFollowTarget()
         {
-            if (activeSpectateCam != null && activeSpectateCam.transform.root != transform)
-            {
-                activeSpectateCam.enabled = false;
-            }
-            if (activeSpectateListener != null && activeSpectateListener.transform.root != transform)
-            {
-                activeSpectateListener.enabled = false;
-            }
+            if (followVisibility != null)
+                followVisibility.SetSpectatorFirstPerson(false);
 
-            activeSpectateCam = null;
-            activeSpectateListener = null;
+            followVisibility = null;
+            followCam = null;
+        }
+
+        private void CacheOwnCamera()
+        {
+            if (ownCam == null && ownVisibility != null)
+                ownCam = ownVisibility.ViewCamera;
+            if (ownCam == null)
+                ownCam = GetComponentInChildren<Camera>(true);
+
+            if (ownCam == null || ownCamPoseStored)
+                return;
+
+            ownCamLocalPos = ownCam.transform.localPosition;
+            ownCamLocalRot = ownCam.transform.localRotation;
+            ownCamPoseStored = true;
+        }
+
+        private void EnableOwnCamera()
+        {
+            CacheOwnCamera();
+            if (ownCam == null)
+                return;
+
+            ownCam.gameObject.SetActive(true);
+            ownCam.enabled = true;
+
+            AudioListener listener = ownCam.GetComponent<AudioListener>();
+            if (listener == null)
+                listener = GetComponentInChildren<AudioListener>(true);
+            if (listener != null)
+                listener.enabled = true;
+        }
+
+        private void RestoreOwnCameraPose()
+        {
+            EnableOwnCamera();
+            if (ownCam == null || !ownCamPoseStored)
+                return;
+
+            ownCam.transform.SetLocalPositionAndRotation(ownCamLocalPos, ownCamLocalRot);
+        }
+
+        static bool IsModalPhase()
+        {
+            CombatFloorDirector director = CombatFloorDirector.Instance;
+            if (director == null || !director.IsSpawned)
+                return false;
+
+            CombatPhase phase = director.phase.Value;
+            return phase == CombatPhase.Briefing || phase == CombatPhase.GameOver || phase == CombatPhase.Victory;
         }
 
         private bool IsTargetValidForSpectate(ulong clientId)
@@ -254,7 +314,7 @@ namespace TER.Player.Survival
                     ClientId = p.OwnerClientId,
                     DisplayName = name,
                     Status = survival != null ? survival.CurrentStatus : SurvivalStatus.Alive,
-                    BleedOutRemaining = survival != null ? survival.BleedOutRemaining.Value : 40f,
+                    BleedOutRemaining = survival != null ? survival.DisplayedBleedRemaining : 40f,
                     IsLocal = p.IsOwner,
                     IsBeingSpectated = p.OwnerClientId == spectateTarget
                 });
