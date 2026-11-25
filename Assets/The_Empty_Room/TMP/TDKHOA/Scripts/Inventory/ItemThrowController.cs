@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using Unity.Netcode;
 using TER.Combat;
 using TER.EnemyAI.Base;
+using TER.Items.Network;
 using TER.Player.Core;
 
 using ItemDefinition = TER.Items.ItemDefinition;
@@ -256,7 +257,7 @@ namespace TER.TDKHOA.Items
             if (dropController == null)
                 return;
 
-            GameObject prefab = dropController.GetDropPrefab(item);
+            GameObject prefab = ResolveThrowPrefab(item);
             if (!CanThrowPrefab(prefab))
             {
                 Debug.LogWarning(
@@ -271,22 +272,145 @@ namespace TER.TDKHOA.Items
             if (bombHandler != null)
                 bombHandler.OnBombThrown();
 
+            // Server-authoritative path for registered NetworkObject prefabs in Multiplayer:
+            // Client does NOT Instantiate locally; Server spawns and simulates the projectile.
+            bool isNetworked = netSync != null && netSync.IsSpawned;
+            if (isNetworked && TER.Player.Networking.PlayerNetworkSync.IsRegisteredNetworkPrefab(prefab))
+            {
+                if (!inventory.RemoveSelectedItem(out ItemDefinition removed) || removed != item)
+                    return;
+
+                netSync.RequestThrowNetworkItem(item.Id, origin, rotation, velocity);
+
+                if (toolbarUI != null)
+                    toolbarUI.ShowTemporarily();
+                return;
+            }
+
             int throwId = ++nextThrowId;
             GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, true);
             if (thrown == null)
                 return;
 
-            if (!inventory.RemoveSelectedItem(out ItemDefinition removed) || removed != item)
+            if (!inventory.RemoveSelectedItem(out ItemDefinition removedLocal) || removedLocal != item)
             {
                 DestroyThrown(throwId);
                 return;
             }
 
-            if (netSync != null && netSync.IsSpawned)
+            if (isNetworked)
                 netSync.NotifyItemThrown(item.Id, origin, rotation, velocity, throwId);
 
             if (toolbarUI != null)
                 toolbarUI.ShowTemporarily();
+        }
+
+        /// <summary>
+        /// Server-only: instantiates a registered NetworkObject throwable prefab, spawns it via NGO,
+        /// and initializes either ThrowableBomb (legacy) or NetworkItemSync + ThrownItemImpact (modular).
+        /// </summary>
+        public GameObject SpawnNetworkedProjectileOnServer(
+            ItemDefinition item,
+            GameObject prefab,
+            Vector3 origin,
+            Quaternion rotation,
+            Vector3 velocity)
+        {
+            if (prefab == null || !CanThrowPrefab(prefab))
+                return null;
+
+            GameObject thrown = Instantiate(prefab, origin, rotation);
+            if (thrown == null)
+                return null;
+
+            NetworkObject netObj = thrown.GetComponent<NetworkObject>();
+            if (netObj == null)
+            {
+                Destroy(thrown);
+                return null;
+            }
+
+            AttachDisabledDealer(thrown);
+
+            Rigidbody body = thrown.GetComponentInChildren<Rigidbody>(true);
+            if (body == null)
+            {
+                Destroy(thrown);
+                return null;
+            }
+
+            body.gameObject.SetActive(true);
+
+            Collider[] colliders = thrown.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null && !colliders[i].isTrigger)
+                    colliders[i].enabled = true;
+            }
+
+            ItemPickup pickup = thrown.GetComponentInChildren<ItemPickup>(true);
+            if (pickup != null && heldItems != null)
+            {
+                heldItems.RegisterTemplate(pickup);
+            }
+
+            var throwableBomb = thrown.GetComponentInChildren<TER.Items.ThrowableBomb>(true);
+            NetworkItemSync itemSync = thrown.GetComponent<NetworkItemSync>();
+
+            if (throwableBomb != null)
+            {
+                throwableBomb.SetThrower(gameObject);
+                if (item is TER.Items.BombItemDefinition bombDef)
+                {
+                    throwableBomb.ConfigureStats(bombDef.explosionDamage, bombDef.explosionRadius);
+                }
+            }
+
+            // Spawn on the network first so NetworkVariables and ClientRpcs are active.
+            netObj.Spawn(true);
+
+            if (itemSync != null)
+            {
+                itemSync.SetLifecycleOnServer(NetworkItemLifecycle.ThrownProjectile);
+            }
+
+            if (throwableBomb != null)
+            {
+                throwableBomb.ThrowWithVelocity(velocity);
+                return thrown;
+            }
+
+            if (itemSync == null && thrown.GetComponent<Unity.Netcode.Components.NetworkTransform>() == null)
+            {
+                Debug.LogWarning(
+                    $"[ItemThrowController] Networked prefab '{prefab.name}' has no NetworkItemSync or NetworkTransform. " +
+                    "Attach NetworkItemSync to synchronize flight trajectory and impact VFX/SFX across clients.",
+                    thrown);
+            }
+
+            ThrownItemImpact impact = body.GetComponent<ThrownItemImpact>();
+            if (impact == null)
+                impact = body.gameObject.AddComponent<ThrownItemImpact>();
+
+            LayerMask ground = dropController != null ? dropController.GroundMask : (LayerMask)Physics.DefaultRaycastLayers;
+            impact.LaunchServerAuthoritative(item, ground, velocity, gameObject, playerIgnoreDuration, itemSync);
+            return thrown;
+        }
+
+        private GameObject ResolveThrowPrefab(ItemDefinition item)
+        {
+            if (item == null) return null;
+
+            GameObject prefab = dropController != null ? dropController.GetDropPrefab(item) : null;
+            if (prefab != null) return prefab;
+
+            if (item is TER.Items.BombItemDefinition bombDef && bombDef.bombPrefab != null)
+                return bombDef.bombPrefab;
+
+            if (TER.Player.Networking.PlayerNetworkSync.TryFindRegisteredItemPrefabById(item.Id, out _, out GameObject netPrefab))
+                return netPrefab;
+
+            return null;
         }
 
         GameObject SpawnProjectile(

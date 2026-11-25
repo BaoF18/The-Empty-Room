@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -9,6 +10,7 @@ using TER.Player.Visibility;
 using TER.TDKHOA.Items;
 using TER.Flashlight;
 using TER.Items;
+using TER.Items.Network;
 
 namespace TER.Player.Networking
 {
@@ -815,6 +817,185 @@ namespace TER.Player.Networking
             var netObj = obj.GetComponent<NetworkObject>();
             if (netObj != null)
                 netObj.Spawn(true);
+        }
+
+        // ====================================================
+        // SERVER-AUTHORITATIVE COMPONENT-BASED ITEM DROP & THROW
+        // ====================================================
+        private static int cachedNetworkManagerInstanceId;
+        private static int cachedPrefabsCount = -1;
+        private static readonly Dictionary<string, (ItemDefinition def, GameObject prefab)> registeredItemsById
+            = new Dictionary<string, (ItemDefinition, GameObject)>();
+        private static readonly HashSet<GameObject> registeredNetworkPrefabs = new HashSet<GameObject>();
+        private static readonly HashSet<string> registeredNetworkPrefabNames = new HashSet<string>();
+
+        private static void EnsureNetworkPrefabCache()
+        {
+            if (NetworkManager.Singleton == null || NetworkManager.Singleton.NetworkConfig?.Prefabs == null)
+                return;
+
+            int managerId = NetworkManager.Singleton.GetInstanceID();
+            var list = NetworkManager.Singleton.NetworkConfig.Prefabs.Prefabs;
+            if (managerId == cachedNetworkManagerInstanceId && list.Count == cachedPrefabsCount)
+                return;
+
+            cachedNetworkManagerInstanceId = managerId;
+            cachedPrefabsCount = list.Count;
+            registeredItemsById.Clear();
+            registeredNetworkPrefabs.Clear();
+            registeredNetworkPrefabNames.Clear();
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                GameObject prefab = list[i].Prefab;
+                if (prefab == null) continue;
+
+                registeredNetworkPrefabs.Add(prefab);
+                registeredNetworkPrefabNames.Add(prefab.name);
+
+                ItemPickup pickup = prefab.GetComponentInChildren<ItemPickup>(true);
+                if (pickup != null && pickup.Item != null && !string.IsNullOrEmpty(pickup.Item.Id))
+                {
+                    if (!registeredItemsById.ContainsKey(pickup.Item.Id))
+                    {
+                        registeredItemsById[pickup.Item.Id] = (pickup.Item, prefab);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns true if the prefab has a NetworkObject and is registered in NetworkManager's NetworkPrefabsList.
+        /// </summary>
+        public static bool IsRegisteredNetworkPrefab(GameObject prefab)
+        {
+            if (prefab == null || prefab.GetComponent<NetworkObject>() == null)
+                return false;
+
+            EnsureNetworkPrefabCache();
+            return registeredNetworkPrefabs.Contains(prefab) || registeredNetworkPrefabNames.Contains(prefab.name);
+        }
+
+        /// <summary>
+        /// Auto-discovers a registered NetworkObject item prefab by its ItemDefinition.Id.
+        /// Allows new items to work across the network simply by registering the prefab in DefaultNetworkPrefabs.
+        /// </summary>
+        public static bool TryFindRegisteredItemPrefabById(string itemId, out ItemDefinition itemDef, out GameObject prefab)
+        {
+            itemDef = null;
+            prefab = null;
+            if (string.IsNullOrWhiteSpace(itemId))
+                return false;
+
+            EnsureNetworkPrefabCache();
+            if (registeredItemsById.TryGetValue(itemId, out var entry) && entry.prefab != null)
+            {
+                itemDef = entry.def;
+                prefab = entry.prefab;
+                return true;
+            }
+
+            return false;
+        }
+
+        public void RequestDropNetworkItem(string itemId, Vector3 dropPos, Quaternion dropRot)
+        {
+            if (!IsSpawned || string.IsNullOrWhiteSpace(itemId)) return;
+            RequestDropNetworkItemServerRpc(itemId, dropPos, dropRot);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestDropNetworkItemServerRpc(FixedString32Bytes itemId, Vector3 dropPos, Quaternion dropRot)
+        {
+            string idStr = itemId.ToString();
+            ItemDefinition itemDef = null;
+            GameObject prefab = null;
+
+            var dropCtrl = GetComponent<ItemDropController>();
+            if (dropCtrl == null || !dropCtrl.TryResolveDrop(idStr, out itemDef, out prefab))
+            {
+                TryFindRegisteredItemPrefabById(idStr, out itemDef, out prefab);
+            }
+
+            if (prefab == null || !IsRegisteredNetworkPrefab(prefab))
+            {
+                Debug.LogWarning($"[PlayerNetworkSync] Cannot network-drop item '{idStr}': prefab not registered in DefaultNetworkPrefabs.");
+                return;
+            }
+
+            GameObject obj = Instantiate(prefab, dropPos, dropRot);
+            NetworkObject netObj = obj.GetComponent<NetworkObject>();
+            if (netObj == null)
+            {
+                Destroy(obj);
+                return;
+            }
+
+            netObj.Spawn(true);
+
+            NetworkItemSync itemSync = obj.GetComponent<NetworkItemSync>();
+            if (itemSync != null)
+            {
+                itemSync.SetLifecycleOnServer(NetworkItemLifecycle.FloorPickup);
+                itemSync.BroadcastDropSound(idStr, dropPos);
+            }
+            else
+            {
+                PlayFallbackDropSoundClientRpc(itemId, dropPos);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlayFallbackDropSoundClientRpc(FixedString32Bytes itemId, Vector3 dropPos)
+        {
+            if (AudioManager.Instance == null) return;
+
+            var dropCtrl = GetComponent<ItemDropController>();
+            ItemDefinition itemDef = null;
+            if (dropCtrl == null || !dropCtrl.TryResolveDrop(itemId.ToString(), out itemDef, out _))
+            {
+                TryFindRegisteredItemPrefabById(itemId.ToString(), out itemDef, out _);
+            }
+
+            if (itemDef != null && itemDef.DropItemSound != null)
+            {
+                AudioManager.Instance.PlaySFX_3D(itemDef.DropItemSound, dropPos, 1f, AudioType.SFX);
+            }
+        }
+
+        public void RequestThrowNetworkItem(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        {
+            if (!IsSpawned || string.IsNullOrWhiteSpace(itemId)) return;
+            RequestThrowNetworkItemServerRpc(itemId, origin, rotation, velocity);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestThrowNetworkItemServerRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        {
+            string idStr = itemId.ToString();
+            ItemDefinition itemDef = null;
+            GameObject prefab = null;
+
+            var dropCtrl = GetComponent<ItemDropController>();
+            if (dropCtrl == null || !dropCtrl.TryResolveDrop(idStr, out itemDef, out prefab))
+            {
+                TryFindRegisteredItemPrefabById(idStr, out itemDef, out prefab);
+            }
+
+            if (prefab == null || !IsRegisteredNetworkPrefab(prefab))
+            {
+                Debug.LogWarning($"[PlayerNetworkSync] Cannot network-throw item '{idStr}': prefab not registered in DefaultNetworkPrefabs.");
+                return;
+            }
+
+            // Clamp throw velocity on Server for basic sanity / anti-cheat protection.
+            Vector3 safeVelocity = Vector3.ClampMagnitude(velocity, 35f);
+
+            var throwCtrl = GetComponent<ItemThrowController>();
+            if (throwCtrl != null)
+            {
+                throwCtrl.SpawnNetworkedProjectileOnServer(itemDef, prefab, origin, rotation, safeVelocity);
+            }
         }
 
         private static GameObject FindRegisteredPrefabByName(string prefabName)

@@ -94,7 +94,7 @@ namespace TER.Items
         }
 
         /// <summary>
-        /// Gọi hàm này khi ném bom (Server gọi qua Network hoặc local ở Single-player).
+        /// Launches the bomb using a default forward throw impulse (used by BombItemDefinition.Use).
         /// </summary>
         public void Throw(Vector3 forwardDirection)
         {
@@ -102,8 +102,46 @@ namespace TER.Items
             ApplyThrowPhysics(forwardDirection);
             if (IsSpawned && IsServer)
             {
-                SyncThrowPhysicsClientRpc(transform.position, forwardDirection);
+                if (GetComponent<TER.Items.Network.NetworkItemSync>() != null)
+                    SyncArmedStateClientRpc();
+                else
+                    SyncThrowPhysicsClientRpc(transform.position, forwardDirection);
             }
+        }
+
+        /// <summary>
+        /// Launches the bomb with an exact server-authoritative velocity vector (used by ItemThrowController).
+        /// </summary>
+        public void ThrowWithVelocity(Vector3 velocity)
+        {
+            ArmBomb();
+            ApplyThrowVelocity(velocity);
+            if (IsSpawned && IsServer)
+            {
+                if (GetComponent<TER.Items.Network.NetworkItemSync>() != null)
+                    SyncArmedStateClientRpc();
+                else
+                    SyncThrowVelocityClientRpc(transform.position, velocity);
+            }
+        }
+
+        [ClientRpc]
+        private void SyncArmedStateClientRpc()
+        {
+            if (IsServer) return;
+            isArmed = true;
+            var pickup = GetComponent<ItemPickup>();
+            if (pickup != null)
+                pickup.enabled = false;
+        }
+
+        [ClientRpc]
+        private void SyncThrowVelocityClientRpc(Vector3 startPos, Vector3 velocity)
+        {
+            if (IsServer) return;
+            transform.position = startPos;
+            ArmBomb();
+            ApplyThrowVelocity(velocity);
         }
 
         [ClientRpc]
@@ -113,6 +151,15 @@ namespace TER.Items
             transform.position = startPos;
             ArmBomb();
             ApplyThrowPhysics(forwardDirection);
+        }
+
+        private void ApplyThrowVelocity(Vector3 velocity)
+        {
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            rb.isKinematic = false;
+            rb.useGravity = true;
+            rb.linearVelocity = velocity;
+            rb.AddTorque(Random.insideUnitSphere * rollTorque, ForceMode.Impulse);
         }
 
         [ClientRpc]
