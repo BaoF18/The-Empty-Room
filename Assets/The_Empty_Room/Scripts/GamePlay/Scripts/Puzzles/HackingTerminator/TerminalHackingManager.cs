@@ -70,18 +70,18 @@ public class TerminalHackingManager : MonoBehaviour
     private const float LOCKOUT_DURATION = 8f;
 
     private bool isHacked = false;
-    private bool hasCompletedVideo = false;
+    private bool hasNotifiedCompletion = false;
     private GameFlagStore flags;
 
     /// <summary>
-    /// Raised once when the terminal hack is fully completed (after the reward video finishes and the completion screen is shown).
+    /// Raised once immediately when the player wins the terminal hacking minigame.
     /// </summary>
     public event System.Action OnTerminalCompleted;
 
     /// <summary>
-    /// True once the reward video has finished playing and the completion screen has been shown.
+    /// True once the terminal hacking minigame has been won and completion has been notified.
     /// </summary>
-    public bool IsTerminalCompleted => hasCompletedVideo;
+    public bool IsTerminalCompleted => hasNotifiedCompletion;
 
     private CancellationTokenSource cancellationTokenSource;
     private Dictionary<Renderer, bool> originalRendererStates = new Dictionary<Renderer, bool>();
@@ -706,18 +706,16 @@ public class TerminalHackingManager : MonoBehaviour
             rewardVideo.Play();
             Debug.Log("<color=green>HACK SUCCESSFUL: Playing reward video dynamically.</color>");
         }
-        else
-        {
-            NotifyTerminalCompleted();
-        }
+
+        NotifyTerminalCompleted();
     }
 
     private void NotifyTerminalCompleted()
     {
-        if (hasCompletedVideo)
+        if (hasNotifiedCompletion)
             return;
 
-        hasCompletedVideo = true;
+        hasNotifiedCompletion = true;
         OnTerminalCompleted?.Invoke();
     }
 
@@ -833,8 +831,6 @@ public class TerminalHackingManager : MonoBehaviour
                 statusText.text = "MINIGAME COMPLETE\n\nYou can now exit this room :)\n\n<size=40>[Right Click] or [T] to disconnect</size>";
                 statusText.gameObject.SetActive(true);
             }
-
-            NotifyTerminalCompleted();
         }
     }
 

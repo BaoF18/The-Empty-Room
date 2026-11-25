@@ -98,18 +98,6 @@ public class SinkholeController : MonoBehaviour
         }
     }
 
-    private void Update()
-    {
-        if (!isHoleActive)
-        {
-            // CRITICAL: Input detection must ALWAYS remain in Update() to prevent frame-skipping issues.
-            if (Input.GetKeyDown(KeyCode.K))
-            {
-                ActivateSinkhole();
-            }
-        }
-    }
-
     private void FixedUpdate()
     {
         // Wait for the scene, network, and player entities to fully synchronize on varying hardware specs
