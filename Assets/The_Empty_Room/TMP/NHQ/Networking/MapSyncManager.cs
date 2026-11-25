@@ -12,6 +12,10 @@ namespace TER.Generator
         public NetworkVariable<int> networkedChunkSize = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         public NetworkVariable<float> networkedLoopChance = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // Phải khai báo sau seed, chunk và loop. Netcode áp biến theo thứ tự này,
+        // nên callback của version chạy khi ba giá trị kia đã được gán.
+        public NetworkVariable<int> networkedLayoutVersion = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         [Header("Kéo WorldGenerator vào đây")]
         [SerializeField] private WorldGenerator worldGenerator;
 
@@ -31,6 +35,7 @@ namespace TER.Generator
             networkedSeed.OnValueChanged += OnLayoutValueChanged;
             networkedChunkSize.OnValueChanged += OnLayoutValueChanged;
             networkedLoopChance.OnValueChanged += OnLoopValueChanged;
+            networkedLayoutVersion.OnValueChanged += OnLayoutValueChanged;
 
             TryStartFromNetwork();
         }
@@ -39,10 +44,12 @@ namespace TER.Generator
         {
             yield return new WaitForSeconds(0.5f);
             TER.Services.FloorRecipe recipe = TER.Services.SessionManager.CurrentRecipe();
-            Debug.Log($"[Host Network] Vòng {recipe.RoundIndex + 1}/{recipe.RoundCount} | Seed màn {recipe.FloorSeed} | chunk {recipe.ChunkSize} | loop {recipe.LoopChance:0.00}");
+            int layoutVersion = recipe.RoundIndex + 1;
+            Debug.Log($"[Host Network] Vòng {recipe.RoundIndex + 1}/{recipe.RoundCount} | Seed màn {recipe.FloorSeed} | chunk {recipe.ChunkSize} | loop {recipe.LoopChance:0.00} | version {layoutVersion}");
             networkedChunkSize.Value = recipe.ChunkSize;
             networkedLoopChance.Value = recipe.LoopChance;
             networkedSeed.Value = recipe.FloorSeed;
+            networkedLayoutVersion.Value = layoutVersion;
         }
 
         public override void OnNetworkDespawn()
@@ -50,6 +57,7 @@ namespace TER.Generator
             networkedSeed.OnValueChanged -= OnLayoutValueChanged;
             networkedChunkSize.OnValueChanged -= OnLayoutValueChanged;
             networkedLoopChance.OnValueChanged -= OnLoopValueChanged;
+            networkedLayoutVersion.OnValueChanged -= OnLayoutValueChanged;
         }
 
         private void OnLayoutValueChanged(int previousValue, int newValue)
@@ -64,22 +72,24 @@ namespace TER.Generator
 
         private void TryStartFromNetwork()
         {
+            if (networkedLayoutVersion.Value <= 0)
+                return;
+
             if (networkedSeed.Value <= 0 || networkedChunkSize.Value <= 0)
                 return;
 
-            Debug.Log($"[MapSync] Nhận layout: seed {networkedSeed.Value}, chunk {networkedChunkSize.Value}, loop {networkedLoopChance.Value:0.00}");
-            TriggerOnce(networkedSeed.Value);
+            TriggerOnce();
         }
 
-        private void TriggerOnce(int syncedSeed)
+        private void TriggerOnce()
         {
             if (hasTriggered) return;
             hasTriggered = true;
 
-            StartCoroutine(TriggerGenerationRoutine(syncedSeed));
+            StartCoroutine(TriggerGenerationRoutine());
         }
 
-        private IEnumerator TriggerGenerationRoutine(int syncedSeed)
+        private IEnumerator TriggerGenerationRoutine()
         {
             // 1. Tắt giao diện Sảnh chờ (UI)
             var lobbyUI = FindFirstObjectByType<TER.UI.MultiplayerUIManager>(FindObjectsInactive.Include);
@@ -88,12 +98,17 @@ namespace TER.Generator
                 lobbyUI.gameObject.SetActive(false);
             }
 
+            int syncedSeed = networkedSeed.Value;
+            int syncedChunkSize = networkedChunkSize.Value;
+            float syncedLoopChance = networkedLoopChance.Value;
+            int syncedVersion = networkedLayoutVersion.Value;
             bool procedural = TER.Services.SessionManager.IsProceduralScene(gameObject.scene.name);
 
             // 2. Scene procedural mới generate. Scene dựng sẵn giữ map có sẵn.
             if (procedural && worldGenerator != null)
             {
-                worldGenerator.ApplyLayout(networkedChunkSize.Value, networkedLoopChance.Value);
+                Debug.Log($"[MapSync] Trước generate: seed {syncedSeed}, chunk {syncedChunkSize}, loop {syncedLoopChance:0.00}, version {syncedVersion}");
+                worldGenerator.ApplyLayout(syncedChunkSize, syncedLoopChance);
                 worldGenerator.StartGenerationWithSeed(syncedSeed);
             }
             else if (!procedural)
