@@ -29,6 +29,12 @@ namespace TER.EnemyAI
         // [FIX] Cooldown should generally be longer than the attack animation duration
         public float attackCooldown = 2.0f;
 
+        [Header("Line of Sight & Hiding")]
+        [Tooltip("Layers that block proximity detection and melee strikes (e.g. Wall, Door, Wardrobes). Defaults automatically when unassigned.")]
+        public LayerMask obstacleMask;
+        [Tooltip("Eye height offset used for line-of-sight checks against wardrobes, doors, and walls.")]
+        [Min(0.1f)] public float eyeHeight = 1.5f;
+
         [Header("Visuals & Animation")]
         [Tooltip("The MeshRenderer of the enemy to toggle visibility.")]
         public SkinnedMeshRenderer enemyRenderer;
@@ -60,23 +66,34 @@ namespace TER.EnemyAI
         // [FIX] Flag to lock state transitions while an attack is actively executing
         private bool isCurrentlyAttacking = false;
         private bool attackImpactTriggered = false;
+        private float nextRepathTime = 0f;
+        private bool hasActiveSearchPoint = false;
+
+        protected override bool ParticipatesInPatrolSeparation => true;
 
         protected override void Awake()
         {
             base.Awake();
             animator = GetComponentInChildren<Animator>();
+
+            if (obstacleMask.value == 0)
+            {
+                obstacleMask = LayerMask.GetMask("Wall", "Door", "Wardrobes", "Default");
+            }
         }
 
-        private void OnEnable()
+        protected override void OnEnable()
         {
             base.OnEnable();
             RadarSystem.OnRadarSignalBroadcast += HandleIncomingSignal;
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
             base.OnDisable();
             RadarSystem.OnRadarSignalBroadcast -= HandleIncomingSignal;
+            hasActiveSearchPoint = false;
+            nextRepathTime = 0f;
 
             if (isContributingToAudio)
             {
@@ -88,7 +105,27 @@ namespace TER.EnemyAI
 
         public override void ChangeState(EnemyState newState)
         {
+            EnemyState prevState = currentState;
             base.ChangeState(newState);
+
+            if (newState == EnemyState.Idle && prevState == EnemyState.Searching)
+            {
+                // Disperse away from the radar search cluster and re-anchor territory at the dispersed destination.
+                QueuePostDispersePatrol(estimatedPlayerPosition, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.4f);
+                isWandering = false;
+                hasActiveSearchPoint = false;
+            }
+            else if (newState == EnemyState.Searching)
+            {
+                hasActiveSearchPoint = false;
+                ResetSmartPatrolState();
+            }
+            else if (newState == EnemyState.Estimating || newState == EnemyState.Approaching || newState == EnemyState.Attacking)
+            {
+                nextRepathTime = 0f;
+                hasActiveSearchPoint = false;
+                ResetSmartPatrolState();
+            }
 
             if (newState == EnemyState.Attacking)
             {
@@ -202,19 +239,52 @@ namespace TER.EnemyAI
             }
         }
 
+        private bool HasLineOfSightToPlayer()
+        {
+            if (playerTransform == null) return false;
+            if (obstacleMask.value == 0) return true;
+
+            Vector3 origin = transform.position + Vector3.up * eyeHeight;
+            Vector3 target = playerTransform.position + Vector3.up * eyeHeight;
+
+            if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleMask, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.transform.root == playerTransform.root)
+                    return true;
+
+                return false;
+            }
+
+            return true;
+        }
+
         private void CheckProximityAttack()
         {
             if (playerTransform == null) return;
 
+            if (IsPlayerDead())
+            {
+                if (currentState == EnemyState.Attacking)
+                {
+                    Vector3 deadPos = playerTransform.position;
+                    ChangeState(EnemyState.Idle);
+                    QueuePostDispersePatrol(deadPos, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.4f);
+                    isWandering = false;
+                }
+                return;
+            }
+
             float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
+            bool hasLineOfSight = distanceToPlayer <= proximityAttackRadius + 0.5f && HasLineOfSightToPlayer();
 
             // [FIX] Add a small hysteresis (buffer) to prevent rapid toggling between Attack and Search
-            if (distanceToPlayer <= proximityAttackRadius)
+            if (distanceToPlayer <= proximityAttackRadius && hasLineOfSight)
             {
                 estimatedPlayerPosition = playerTransform.position;
                 ChangeState(EnemyState.Attacking);
             }
-            else if (currentState == EnemyState.Attacking && distanceToPlayer > proximityAttackRadius + 0.5f)
+            else if (currentState == EnemyState.Attacking &&
+                     (distanceToPlayer > proximityAttackRadius + 0.5f || !hasLineOfSight))
             {
                 // The +0.5f buffer ensures the enemy doesn't instantly cancel the attack if the player moves 0.1m away
                 estimatedPlayerPosition = playerTransform.position;
@@ -224,6 +294,25 @@ namespace TER.EnemyAI
 
         private void ProcessRadarSignal()
         {
+            // Ignore radar signals when the currently targeted player is already dead (RadarSystem does not auto-disable on death).
+            if (IsPlayerDead())
+            {
+                radarActiveDuration = 0f;
+                trackingAccuracy = 0f;
+
+                if (currentState == EnemyState.Estimating ||
+                    currentState == EnemyState.Approaching ||
+                    currentState == EnemyState.Searching ||
+                    currentState == EnemyState.Attacking)
+                {
+                    Vector3 deadPos = playerTransform != null ? playerTransform.position : estimatedPlayerPosition;
+                    ChangeState(EnemyState.Idle);
+                    QueuePostDispersePatrol(deadPos, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.4f);
+                    isWandering = false;
+                }
+                return;
+            }
+
             if (isReceivingSignal)
             {
                 radarActiveDuration += Time.deltaTime;
@@ -253,24 +342,10 @@ namespace TER.EnemyAI
 
         private void ProcessIdleState()
         {
-            wanderTimer -= Time.deltaTime;
-            if (wanderTimer <= 0)
-            {
-                isWandering = !isWandering;
-                wanderTimer = isWandering ? wanderTime : idleWaitTime;
-
-                if (isWandering && agent.isOnNavMesh)
-                {
-                    Vector3 randomPoint = transform.position + UnityEngine.Random.insideUnitSphere * wanderRadius;
-                    if (UnityEngine.AI.NavMesh.SamplePosition(randomPoint, out UnityEngine.AI.NavMeshHit hit, wanderRadius, UnityEngine.AI.NavMesh.AllAreas))
-                    {
-                        agent.SetDestination(hit.position);
-                        agent.isStopped = false;
-                    }
-                    else isWandering = false;
-                }
-                else if (agent.isOnNavMesh) agent.isStopped = true;
-            }
+            float maxDist = Mathf.Max(4f, wanderRadius);
+            float minDist = Mathf.Clamp(maxDist * 0.45f, 3f, maxDist);
+            TickSmartPatrol(minDist, maxDist, patrolPauseMin, patrolPauseMax, out bool isPaused);
+            isWandering = !isPaused;
         }
 
         private void ProcessEstimatingState()
@@ -282,20 +357,42 @@ namespace TER.EnemyAI
         private void ProcessApproachingState()
         {
             agent.isStopped = false;
-            UpdateEstimatedPosition();
-            agent.SetDestination(estimatedPlayerPosition);
+            if (Time.time >= nextRepathTime)
+            {
+                UpdateEstimatedPosition();
+                SetDestinationThrottled(estimatedPlayerPosition, ref nextRepathTime, 0.2f);
+            }
         }
 
         private void ProcessSearchingState()
         {
             agent.isStopped = false;
 
-            if (stateTime == 0f || agent.remainingDistance <= agent.stoppingDistance)
+            if (!hasActiveSearchPoint || HasReachedDestination())
             {
-                Vector3 randomOffset = UnityEngine.Random.insideUnitSphere * blindSearchRadius;
-                randomOffset.y = 0;
-                Vector3 searchPoint = estimatedPlayerPosition + randomOffset;
-                agent.SetDestination(searchPoint);
+                bool picked = false;
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    Vector2 offset2D = UnityEngine.Random.insideUnitCircle * blindSearchRadius;
+                    Vector3 rawSearchPoint = new Vector3(
+                        estimatedPlayerPosition.x + offset2D.x,
+                        transform.position.y,
+                        estimatedPlayerPosition.z + offset2D.y);
+
+                    if (TrySampleCleanPoint(rawSearchPoint, 2.0f, out Vector3 cleanSearchPoint, usePatrolBudget: false))
+                    {
+                        agent.SetDestination(cleanSearchPoint);
+                        hasActiveSearchPoint = true;
+                        picked = true;
+                        break;
+                    }
+                }
+
+                if (!picked && TrySampleCleanPoint(estimatedPlayerPosition, 3.0f, out Vector3 fallbackPoint, usePatrolBudget: false))
+                {
+                    agent.SetDestination(fallbackPoint);
+                    hasActiveSearchPoint = true;
+                }
             }
 
             if (stateTime >= blindSearchDuration)
@@ -306,30 +403,34 @@ namespace TER.EnemyAI
 
         private void ProcessAttackingState()
         {
-            if (playerTransform != null)
+            if (playerTransform == null || IsPlayerDead())
             {
-                Vector3 directionToPlayer = (playerTransform.position - transform.position).normalized;
-                directionToPlayer.y = 0;
+                ChangeState(EnemyState.Idle);
+                return;
+            }
 
-                if (directionToPlayer != Vector3.zero)
-                {
-                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(directionToPlayer), Time.deltaTime * 10f);
-                }
+            Vector3 directionToPlayer = (playerTransform.position - transform.position).normalized;
+            directionToPlayer.y = 0;
 
-                // [FIX] Enforce cooldown. The logic only allows triggering if enough time has passed.
-                if (Time.time >= lastAttackTime + attackCooldown)
+            if (directionToPlayer != Vector3.zero)
+            {
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(directionToPlayer), Time.deltaTime * 10f);
+            }
+
+            // [FIX] Enforce cooldown. The logic only allows triggering if enough time has passed.
+            if (Time.time >= lastAttackTime + attackCooldown)
+            {
+                if (Vector3.Distance(transform.position, playerTransform.position) <= proximityAttackRadius &&
+                    HasLineOfSightToPlayer())
                 {
-                    if (Vector3.Distance(transform.position, playerTransform.position) <= proximityAttackRadius)
-                    {
-                        PerformAttack();
-                    }
+                    PerformAttack();
                 }
-                else
-                {
-                    // Keep pursuing player if on cooldown but still in attack range
-                    agent.isStopped = false;
-                    agent.SetDestination(playerTransform.position);
-                }
+            }
+            else
+            {
+                // Keep pursuing player if on cooldown but still in attack range
+                agent.isStopped = false;
+                SetDestinationThrottled(playerTransform.position, ref nextRepathTime, 0.2f);
             }
         }
 
@@ -367,14 +468,14 @@ namespace TER.EnemyAI
             attackImpactTriggered = true;
 
             if (currentState == EnemyState.Stun || currentState == EnemyState.Dead ||
-                (healthComponent != null && healthComponent.IsDead)) return;
+                (healthComponent != null && healthComponent.IsDead) || IsPlayerDead()) return;
 
             if (playerTransform != null)
             {
                 float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
 
                 // [FIX] Slightly larger tolerance to ensure the hit registers even if the player steps back minimally
-                if (distanceToPlayer <= proximityAttackRadius + 0.8f)
+                if (distanceToPlayer <= proximityAttackRadius + 0.8f && HasLineOfSightToPlayer())
                 {
                     var damageDealer = GetComponentInChildren<DamageDealer>();
                     if (damageDealer != null)

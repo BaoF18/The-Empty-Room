@@ -4612,6 +4612,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: maxHealth
+      value: 1000
+      objectReference: {fileID: 0}
     - target: {fileID: 6239110673064003362, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_AnchoredPosition.x
       value: 0.00024414062
@@ -5137,6 +5141,63 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 789460289}
   m_CullTransparentMesh: 1
+--- !u!1001 &806252865
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 27.32058
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.00000004766153
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 11.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 569069889287834963, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7019915395066039960, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
+      propertyPath: m_Name
+      value: ComputerSetup
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 8abc52f02cd66614784b1f5d3bc9610e, type: 3}
 --- !u!1 &816637670
 GameObject:
   m_ObjectHideFlags: 0
@@ -5169,6 +5230,8 @@ MonoBehaviour:
   worldGenerator: {fileID: 322203107}
   suspendStoryDirectorDuringEvent: 1
   pauseTriggerWhenPlayerBusyOrDead: 1
+  missionEventChannel: {fileID: 0}
+  stopEventSignalId: t05_computer_hacked
   initialDelay: 15
   eventInterval: 15
   matchWarningToAudioClip: 1
@@ -8996,11 +9059,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 1
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[3].spawnCount
@@ -12525,3 +12588,4 @@ SceneRoots:
   - {fileID: 1871704434}
   - {fileID: 7454165893364488887}
   - {fileID: 816637672}
+  - {fileID: 806252865}

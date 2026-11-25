@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using TER.Data;
+using TER.Flags;
 using TER.Flashlight;
 using TER.Generator;
 using TER.Player.Core;
@@ -52,6 +53,13 @@ namespace TER.EnemyAI
 
         [Tooltip("Delay starting a new event while the player is dead or busy in inspect/puzzle UI.")]
         [SerializeField] private bool pauseTriggerWhenPlayerBusyOrDead = true;
+
+        [Header("Permanent Shutdown Signal")]
+        [Tooltip("Optional MissionEventChannel to listen for permanent shutdown. Also listens to GameFlagStore.FlagSet automatically.")]
+        [SerializeField] private MissionEventChannel missionEventChannel;
+
+        [Tooltip("Signal ID / GameFlag that permanently disables the Night Parade blackout event (e.g., after completing the terminal PC video). Leave empty to never auto-disable.")]
+        [SerializeField] private string stopEventSignalId = "t05_computer_hacked";
 
         [Header("Event Timing (Seconds)")]
         [Tooltip("Delay (seconds) before the first blackout event starts.")]
@@ -203,11 +211,26 @@ namespace TER.EnemyAI
             EnsureAudioSources();
         }
 
+        private void OnEnable()
+        {
+            if (IsMultiplayerActive())
+                return;
+
+            SubscribeShutdownSignals();
+        }
+
         private void Start()
         {
             if (IsMultiplayerActive())
             {
                 enabled = false;
+                return;
+            }
+
+            if (IsStopSignalAlreadySet())
+            {
+                currentPhase = ParadePhase.Disabled;
+                Debug.Log($"[NightParadeDirector] Disabled on start because signal/flag '{stopEventSignalId}' is already set.");
                 return;
             }
 
@@ -239,6 +262,8 @@ namespace TER.EnemyAI
 
         private void OnDisable()
         {
+            UnsubscribeShutdownSignals();
+
             if (bootCoroutine != null)
             {
                 StopCoroutine(bootCoroutine);
@@ -250,6 +275,7 @@ namespace TER.EnemyAI
 
         private void OnDestroy()
         {
+            UnsubscribeShutdownSignals();
             ForceCleanupEventState();
         }
 
@@ -297,6 +323,12 @@ namespace TER.EnemyAI
             }
 
             CacheMapLights();
+
+            if (currentPhase == ParadePhase.Disabled || IsStopSignalAlreadySet())
+            {
+                StopAndDisablePermanently(playRestoreSfx: false);
+                yield break;
+            }
 
             currentPhase = ParadePhase.Cooldown;
             phaseTimer = initialDelay;
@@ -627,6 +659,88 @@ namespace TER.EnemyAI
             {
                 EndBlackoutAndRestore();
             }
+        }
+
+        [ContextMenu("Disable Night Parade Permanently")]
+        public void StopAndDisablePermanently()
+        {
+            StopAndDisablePermanently(playRestoreSfx: true);
+        }
+
+        /// <summary>
+        /// Immediately cancels any active warning/blackout, restores map lights, despawns active Night Parade enemies,
+        /// and prevents any future blackout events from starting.
+        /// </summary>
+        public void StopAndDisablePermanently(bool playRestoreSfx)
+        {
+            if (!Application.isPlaying)
+                return;
+
+            if (currentPhase == ParadePhase.Disabled)
+                return;
+
+            bool shouldPlayRestoreSfx = playRestoreSfx &&
+                (lightsCurrentlyModified || currentPhase == ParadePhase.Warning || currentPhase == ParadePhase.BlackoutActive);
+
+            if (bootCoroutine != null)
+            {
+                StopCoroutine(bootCoroutine);
+                bootCoroutine = null;
+            }
+
+            ForceCleanupEventState();
+
+            if (shouldPlayRestoreSfx && lightsRestoreClip != null && sfxSource != null)
+            {
+                sfxSource.PlayOneShot(lightsRestoreClip);
+            }
+
+            currentPhase = ParadePhase.Disabled;
+            phaseTimer = 0f;
+
+            Debug.Log($"[NightParadeDirector] Permanently disabled (signal '{stopEventSignalId}'). Lights restored and future blackout events cancelled.");
+        }
+
+        private void SubscribeShutdownSignals()
+        {
+            GameFlagStore.FlagSet -= HandleStopSignal;
+            GameFlagStore.FlagSet += HandleStopSignal;
+
+            if (missionEventChannel != null)
+            {
+                missionEventChannel.OnSignalRaised -= HandleStopSignal;
+                missionEventChannel.OnSignalRaised += HandleStopSignal;
+            }
+        }
+
+        private void UnsubscribeShutdownSignals()
+        {
+            GameFlagStore.FlagSet -= HandleStopSignal;
+
+            if (missionEventChannel != null)
+            {
+                missionEventChannel.OnSignalRaised -= HandleStopSignal;
+            }
+        }
+
+        private bool IsStopSignalAlreadySet()
+        {
+            if (string.IsNullOrEmpty(stopEventSignalId))
+                return false;
+
+            GameFlagStore store = GameFlagStore.FindActiveStore();
+            return store != null && store.Has(stopEventSignalId);
+        }
+
+        private void HandleStopSignal(string raisedSignalId)
+        {
+            if (string.IsNullOrEmpty(stopEventSignalId) || string.IsNullOrEmpty(raisedSignalId))
+                return;
+
+            if (!string.Equals(raisedSignalId, stopEventSignalId, System.StringComparison.Ordinal))
+                return;
+
+            StopAndDisablePermanently(playRestoreSfx: true);
         }
 
         #endregion

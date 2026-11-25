@@ -23,6 +23,9 @@ namespace TER.PlayerSystems
         private bool isPenaltyActive = false;
 
         private TER.Player.Input.PlayerInputReader inputReader;
+        private HealthComponent playerHealth;
+        private bool wasDeadHandled = false;
+        private float shakeReturnTimer = 0f;
 
         // Define the camera offset used when borrowing vision
         private readonly Vector3 borrowOffset = Vector3.up * 1.5f;
@@ -47,6 +50,7 @@ namespace TER.PlayerSystems
             }
 
             inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
+            playerHealth = GetComponentInParent<HealthComponent>();
         }
 
         private void OnEnable()
@@ -57,12 +61,45 @@ namespace TER.PlayerSystems
         private void OnDisable()
         {
             SensoryBorrowEnemy.OnSuperChaseTriggered -= TriggerPenalty;
+            wasDeadHandled = false;
+            shakeReturnTimer = 0f;
         }
 
         private void Update()
         {
             // Failsafe: Ensure the central controller exists
             if (CameraShakeController.Instance == null) return;
+
+            // Run dead-state camera/volume cleanup strictly once per death transition so death/spectator cameras are never overwritten.
+            if (playerHealth != null && playerHealth.IsDead)
+            {
+                if (!wasDeadHandled)
+                {
+                    wasDeadHandled = true;
+                    bool isLocalDevice = inputReader != null && inputReader.enabled;
+                    bool wasBorrowing = isBorrowing;
+
+                    if (isPenaltyActive || isBorrowing)
+                    {
+                        TriggerPenalty(false);
+                    }
+
+                    if (isLocalDevice)
+                    {
+                        // Snap FOV and camera offset back immediately once if danger zoom/shake was active without borrowing.
+                        if (!wasBorrowing && shakeReturnTimer > 0f)
+                        {
+                            CameraShakeController.Instance.RestoreCameraToPlayer();
+                        }
+
+                        shakeReturnTimer = 0f;
+                        if (lookAwayText != null) lookAwayText.gameObject.SetActive(false);
+                    }
+                }
+                return;
+            }
+
+            wasDeadHandled = false;
 
             bool wantsToBorrow = inputReader != null && inputReader.IsSensoryHolding;
 
@@ -141,6 +178,7 @@ namespace TER.PlayerSystems
             // Handle UI text shake locally, as it pertains strictly to this specific device
             if (dangerPct > 0.1f)
             {
+                shakeReturnTimer = 1.5f;
                 if (lookAwayText != null)
                 {
                     lookAwayText.gameObject.SetActive(true);
@@ -150,6 +188,10 @@ namespace TER.PlayerSystems
             }
             else
             {
+                if (shakeReturnTimer > 0f)
+                {
+                    shakeReturnTimer = Mathf.Max(0f, shakeReturnTimer - Time.deltaTime);
+                }
                 if (lookAwayText != null) lookAwayText.gameObject.SetActive(false);
             }
         }

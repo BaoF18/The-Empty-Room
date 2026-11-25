@@ -34,6 +34,9 @@ public class TerminalHackingManager : MonoBehaviour
 
     [Header("Video Reward Setup")]
     public VideoPlayer rewardVideo;
+    [Tooltip("HDR emission brightness for the monitor screen while playing the reward video so it remains clearly visible during blackouts.")]
+    [Min(0f)]
+    [SerializeField] private float videoEmissionIntensity = 3f;
 
     [Header("Flags")]
     [Tooltip("Set once when the hack succeeds. Match the door's Required Flag After Close.")]
@@ -67,7 +70,18 @@ public class TerminalHackingManager : MonoBehaviour
     private const float LOCKOUT_DURATION = 8f;
 
     private bool isHacked = false;
+    private bool hasCompletedVideo = false;
     private GameFlagStore flags;
+
+    /// <summary>
+    /// Raised once when the terminal hack is fully completed (after the reward video finishes and the completion screen is shown).
+    /// </summary>
+    public event System.Action OnTerminalCompleted;
+
+    /// <summary>
+    /// True once the reward video has finished playing and the completion screen has been shown.
+    /// </summary>
+    public bool IsTerminalCompleted => hasCompletedVideo;
 
     private CancellationTokenSource cancellationTokenSource;
     private Dictionary<Renderer, bool> originalRendererStates = new Dictionary<Renderer, bool>();
@@ -692,6 +706,19 @@ public class TerminalHackingManager : MonoBehaviour
             rewardVideo.Play();
             Debug.Log("<color=green>HACK SUCCESSFUL: Playing reward video dynamically.</color>");
         }
+        else
+        {
+            NotifyTerminalCompleted();
+        }
+    }
+
+    private void NotifyTerminalCompleted()
+    {
+        if (hasCompletedVideo)
+            return;
+
+        hasCompletedVideo = true;
+        OnTerminalCompleted?.Invoke();
     }
 
     private void RaiseFlag(string flag)
@@ -736,16 +763,46 @@ public class TerminalHackingManager : MonoBehaviour
         }
 
         // Broadly assign the video texture to cover HDRP, URP, and Standard shader pipelines
-        videoMaterial.SetTexture("_BaseColorMap", videoRenderTexture); // HDRP
-        videoMaterial.SetTexture("_BaseMap", videoRenderTexture);      // URP
-        videoMaterial.SetTexture("_MainTex", videoRenderTexture);      // Standard
+        if (videoMaterial.HasProperty("_BaseColorMap"))
+            videoMaterial.SetTexture("_BaseColorMap", videoRenderTexture); // HDRP Lit
+        if (videoMaterial.HasProperty("_UnlitColorMap"))
+            videoMaterial.SetTexture("_UnlitColorMap", videoRenderTexture); // HDRP Unlit
+        if (videoMaterial.HasProperty("_BaseMap"))
+            videoMaterial.SetTexture("_BaseMap", videoRenderTexture);      // URP
+        if (videoMaterial.HasProperty("_MainTex"))
+            videoMaterial.SetTexture("_MainTex", videoRenderTexture);      // Standard
         videoMaterial.mainTexture = videoRenderTexture;
 
-        // Make the screen glow organically if the shader supports emission
+        // Drive self-illumination from the video texture so the monitor stays clearly visible during blackouts
+        Color hdrEmission = new Color(videoEmissionIntensity, videoEmissionIntensity, videoEmissionIntensity, 1f);
+
+        // HDRP (Lit / Unlit)
+        if (videoMaterial.HasProperty("_EmissiveColorMap"))
+        {
+            videoMaterial.SetTexture("_EmissiveColorMap", videoRenderTexture);
+            if (videoMaterial.HasProperty("_BaseColorMap"))
+            {
+                videoMaterial.SetTextureScale("_EmissiveColorMap", videoMaterial.GetTextureScale("_BaseColorMap"));
+                videoMaterial.SetTextureOffset("_EmissiveColorMap", videoMaterial.GetTextureOffset("_BaseColorMap"));
+            }
+            videoMaterial.EnableKeyword("_EMISSIVE_COLOR_MAP");
+        }
+        if (videoMaterial.HasProperty("_UseEmissiveIntensity"))
+            videoMaterial.SetFloat("_UseEmissiveIntensity", 1f);
+        if (videoMaterial.HasProperty("_EmissiveColorLDR"))
+            videoMaterial.SetColor("_EmissiveColorLDR", Color.white);
+        if (videoMaterial.HasProperty("_EmissiveIntensity"))
+            videoMaterial.SetFloat("_EmissiveIntensity", videoEmissionIntensity);
+        if (videoMaterial.HasProperty("_EmissiveColor"))
+            videoMaterial.SetColor("_EmissiveColor", hdrEmission);
+
+        // Standard / URP fallback
+        if (videoMaterial.HasProperty("_EmissionMap"))
+            videoMaterial.SetTexture("_EmissionMap", videoRenderTexture);
         if (videoMaterial.HasProperty("_EmissionColor"))
         {
             videoMaterial.EnableKeyword("_EMISSION");
-            videoMaterial.SetColor("_EmissionColor", Color.white);
+            videoMaterial.SetColor("_EmissionColor", hdrEmission);
         }
 
         // Apply the newly generated video material to the specified slot
@@ -776,6 +833,8 @@ public class TerminalHackingManager : MonoBehaviour
                 statusText.text = "MINIGAME COMPLETE\n\nYou can now exit this room :)\n\n<size=40>[Right Click] or [T] to disconnect</size>";
                 statusText.gameObject.SetActive(true);
             }
+
+            NotifyTerminalCompleted();
         }
     }
 
