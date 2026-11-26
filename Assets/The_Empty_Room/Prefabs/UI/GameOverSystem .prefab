@@ -635,6 +635,10 @@ MonoBehaviour:
   saveInventoryOnRespawn: 1
   resetObungaOnRespawn: 1
   respawnSafeDuration: 10
+  loseAudioSource: {fileID: 0}
+  loseUiClip: {fileID: 8300000, guid: aa26f5bc846dee1408daa50b7bbce57f, type: 3}
+  loseUiVolume: 1
+  stopLoseAudioOnRespawn: 1
   OnPlayerDied:
     m_PersistentCalls:
       m_Calls: []

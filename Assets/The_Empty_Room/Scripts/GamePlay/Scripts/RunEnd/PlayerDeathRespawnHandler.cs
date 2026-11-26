@@ -52,6 +52,20 @@ namespace TER.RunEnd
         [Min(0f)]
         [SerializeField] private float respawnSafeDuration = 6f;
 
+        [Header("Lose UI Audio (Optional)")]
+        [Tooltip("Optional 2D AudioSource used to play the Game Over sound. Auto-created on this GameObject if left unassigned.")]
+        [SerializeField] private AudioSource loseAudioSource;
+
+        [Tooltip("Optional 2D sound or jingle played when the Lose UI appears on player death.")]
+        [SerializeField] private AudioClip loseUiClip;
+
+        [Tooltip("Playback volume for Lose UI Clip.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float loseUiVolume = 1f;
+
+        [Tooltip("Stop Lose UI Clip immediately when the player clicks Retry and respawns.")]
+        [SerializeField] private bool stopLoseAudioOnRespawn = true;
+
         [Header("Optional Events")]
         public UnityEvent OnPlayerDied;
         public UnityEvent OnPlayerRespawned;
@@ -85,6 +99,7 @@ namespace TER.RunEnd
             PlayerInputReader.OnLocalPlayerReady -= HandleLocalPlayerReady;
             UnsubscribeRetryHandler();
             UnsubscribeHealth();
+            StopLoseUiSound();
         }
 
         private void HandleLocalPlayerReady(PlayerInputReader reader)
@@ -108,6 +123,7 @@ namespace TER.RunEnd
                 return;
 
             OnPlayerDied?.Invoke();
+            PlayLoseUiSound();
 
             if (RunSession.Instance != null)
             {
@@ -140,7 +156,10 @@ namespace TER.RunEnd
             BindPlayerHealthIfNeeded();
             ResolveOptionalSceneReferencesOnce();
 
-            // 1. Reset RunSession and lose flags so future deaths can trigger the lose screen again
+            // 1. Reset RunSession, stop lose UI audio, and clear lose flags so future deaths can trigger again
+            if (stopLoseAudioOnRespawn)
+                StopLoseUiSound();
+
             if (RunSession.Instance != null)
                 RunSession.Instance.ResetSession();
             LoseFlags.ClearFromPlayer();
@@ -362,6 +381,46 @@ namespace TER.RunEnd
                 if (watchers[i] != null && watchers[i].gameObject.scene.IsValid())
                     watchers[i].ResetPhaseToInitial();
             }
+        }
+
+        private void PlayLoseUiSound()
+        {
+            if (loseUiClip == null)
+                return;
+
+            EnsureLoseAudioSource();
+            if (loseAudioSource == null)
+                return;
+
+            loseAudioSource.Stop();
+            loseAudioSource.clip = loseUiClip;
+            loseAudioSource.volume = Mathf.Clamp01(loseUiVolume);
+            loseAudioSource.loop = false;
+            loseAudioSource.Play();
+        }
+
+        private void StopLoseUiSound()
+        {
+            if (loseAudioSource != null && loseAudioSource.isPlaying && loseAudioSource.clip == loseUiClip)
+            {
+                loseAudioSource.Stop();
+            }
+        }
+
+        private void EnsureLoseAudioSource()
+        {
+            if (loseAudioSource != null)
+                return;
+
+            loseAudioSource = GetComponent<AudioSource>();
+            if (loseAudioSource == null)
+            {
+                loseAudioSource = gameObject.AddComponent<AudioSource>();
+            }
+
+            loseAudioSource.spatialBlend = 0f;
+            loseAudioSource.playOnAwake = false;
+            loseAudioSource.loop = false;
         }
 
         private static bool IsMultiplayerActive()
