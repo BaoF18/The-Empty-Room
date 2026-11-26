@@ -333,6 +333,17 @@ namespace TER.Items
             }
         }
 
+        /// <summary>
+        /// Turns the local radar off without marking this instance as a remote copy.
+        /// </summary>
+        public void DeactivateLocal()
+        {
+            if (!isActive)
+                return;
+
+            ApplyRadarState(false);
+        }
+
         public void SetRemoteRadar(bool active)
         {
             isRemote = true;

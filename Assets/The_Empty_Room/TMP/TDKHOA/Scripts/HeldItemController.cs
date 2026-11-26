@@ -52,6 +52,18 @@ namespace TER.TDKHOA.Items
             remoteItemId = itemId ?? string.Empty;
         }
 
+        /// <summary>
+        /// Drops the in-hand mesh immediately. Does not wait for the next Update.
+        /// </summary>
+        public void ClearHeldImmediate()
+        {
+            pickupPending = false;
+            remoteItemId = string.Empty;
+            Show(string.Empty);
+            if (holdAnimator != null && holdLayerIndex >= 0)
+                holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
+        }
+
         public Transform HoldPoint => holdPoint;
         public Transform GripTarget => gripTarget;
         public Transform ArmTarget => armTarget;
