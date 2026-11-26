@@ -159,6 +159,7 @@ namespace TER.EnemyAI
         protected override void HandleStateMachine()
         {
             if (playerTransform == null || currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (IsPlayerDead()) return;
 
             if (attackCooldownTimer > 0f)
             {
@@ -207,6 +208,66 @@ namespace TER.EnemyAI
                 TransitionToPhase(ThatThingPhase.DormantStare);
                 Debug.Log("[ThatThing] Chase Phase Initiated. 2D Dormant Stare active.");
             }
+        }
+
+        /// <summary>
+        /// Stops all Phase 2/3 combat, audio, light flicker, and camera effects and resets ThatThing to its hidden initial state.
+        /// </summary>
+        public void ResetPhaseToHidden()
+        {
+            StopAllCoroutines();
+            activeAttackCoroutine = null;
+            activeTrackingCoroutine = null;
+
+            if (activeDisabledPlayerComponents != null)
+            {
+                RestorePlayerComponents(activeDisabledPlayerComponents);
+                activeDisabledPlayerComponents = null;
+            }
+
+            if (TER.PlayerSystems.CameraShakeController.Instance != null)
+            {
+                TER.PlayerSystems.CameraShakeController.Instance.RestoreCameraToPlayer();
+            }
+
+            if (mainCam != null && originalFOV > 1f)
+            {
+                mainCam.fieldOfView = originalFOV;
+                mainCam.transform.localRotation = Quaternion.identity;
+            }
+
+            IgnorePlayerCollision(false);
+            StopChaseAudio();
+            if (mainAudioSource != null && mainAudioSource.isPlaying)
+                mainAudioSource.Stop();
+            RestoreMapLights();
+
+            if (agent != null)
+            {
+                if (agent.isActiveAndEnabled && agent.isOnNavMesh)
+                    agent.isStopped = true;
+                agent.enabled = false;
+            }
+
+            if (old2DModel != null) old2DModel.SetActive(false);
+            if (new3DModel != null) new3DModel.SetActive(false);
+            if (blindingEyeLight != null)
+            {
+                blindingEyeLight.intensity = 0f;
+                blindingEyeLight.gameObject.SetActive(false);
+            }
+
+            SetAllCollidersEnabled(false);
+            ReviveHealthComponent();
+
+            currentRespawnCount = 0;
+            isHandlingDeath = false;
+            attackCooldownTimer = 0f;
+            dormantGraceTimer = 0f;
+            knockedObjectsCooldown.Clear();
+
+            ChangeState(EnemyState.Idle);
+            TransitionToPhase(ThatThingPhase.Hidden);
         }
 
         #region Phase Behaviors
@@ -404,6 +465,16 @@ namespace TER.EnemyAI
             RestorePlayerComponents(activeDisabledPlayerComponents);
             activeDisabledPlayerComponents = null;
             activeAttackCoroutine = null;
+
+            // If this strike killed the player, halt chase effects cleanly while the Game Over screen is shown
+            if (IsPlayerDead())
+            {
+                StopChaseAudio();
+                RestoreMapLights();
+                IgnorePlayerCollision(false);
+                TransitionToPhase(ThatThingPhase.Hidden);
+                yield break;
+            }
 
             // Do NOT disappear: immediately resume chasing & attacking the player
             if (currentState != EnemyState.Dead && !isHandlingDeath)

@@ -141,7 +141,9 @@ namespace TER.TDKHOA.SaveSystem
             AutoFindPlayerIfNeeded();
             if (playerTransform == null || playerInventory == null) return;
 
-            int currentSeed = worldGenerator != null ? worldGenerator.World.Seed : PlayerPrefs.GetInt("GameSeed", 123456);
+            int currentSeed = (worldGenerator != null && worldGenerator.World != null)
+                ? worldGenerator.World.Seed
+                : PlayerPrefs.GetInt("GameSeed", 123456);
 
             LocalSaveData data = new LocalSaveData
             {

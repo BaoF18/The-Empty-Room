@@ -13,6 +13,12 @@ namespace TER.RunEnd
 
         public event Action<string> Ended;
 
+        /// <summary>
+        /// Optional handler for in-place respawn when the player clicks Retry on GameOverScreen.
+        /// Return true if in-place respawn was handled so GameOverScreen skips reloading the scene.
+        /// </summary>
+        public event Func<bool> InPlaceRetryRequested;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -41,6 +47,32 @@ namespace TER.RunEnd
                 message = "Bạn đã thua.";
 
             Ended?.Invoke(message);
+        }
+
+        /// <summary>
+        /// Resets the ended flag so subsequent deaths in the same scene can trigger the Game Over flow again.
+        /// </summary>
+        public void ResetSession()
+        {
+            HasEnded = false;
+        }
+
+        /// <summary>
+        /// Invokes any registered in-place retry handler. Returns true if a handler consumed the retry.
+        /// </summary>
+        public bool TryRequestInPlaceRetry()
+        {
+            if (InPlaceRetryRequested == null)
+                return false;
+
+            Delegate[] handlers = InPlaceRetryRequested.GetInvocationList();
+            for (int i = 0; i < handlers.Length; i++)
+            {
+                if (handlers[i] is Func<bool> handler && handler())
+                    return true;
+            }
+
+            return false;
         }
     }
 }
