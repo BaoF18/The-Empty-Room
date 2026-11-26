@@ -104,6 +104,7 @@ GameObject:
   - component: {fileID: 4385146102483965595}
   - component: {fileID: 1963530320660537937}
   - component: {fileID: 2009363347482518165}
+  - component: {fileID: 6233831171161272561}
   m_Layer: 10
   m_Name: WoodFloor
   m_TagString: Wood
@@ -204,6 +205,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.049999997, y: 0.05000001, z: 0}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &6233831171161272561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 17768229539775364}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 296450535, guid: 1f2b620dbc4eaf847a4b93492c0eeba2, type: 3}
+  iconSize: 10
 --- !u!1 &19343712957846231
 GameObject:
   m_ObjectHideFlags: 0
@@ -26454,6 +26471,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &4628505187890336989
 BoxCollider:
   m_ObjectHideFlags: 0
