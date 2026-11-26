@@ -22,6 +22,7 @@ namespace TER.EnemyAI
         public enum ParadePhase
         {
             Booting,
+            WaitingForTrigger,
             Cooldown,
             Warning,
             BlackoutActive,
@@ -42,6 +43,12 @@ namespace TER.EnemyAI
             public Vector4 originalEmissiveLinear;
         }
 
+        private struct VocalCandidate
+        {
+            public NightParadeEnemy enemy;
+            public float sqrDist;
+        }
+
         private static readonly int EmissiveColorId = Shader.PropertyToID("_EmissiveColor");
 
         [Header("System References")]
@@ -60,6 +67,19 @@ namespace TER.EnemyAI
 
         [Tooltip("Signal ID / GameFlag that permanently disables the Night Parade blackout event (e.g., after completing the terminal PC video). Leave empty to never auto-disable.")]
         [SerializeField] private string stopEventSignalId = "t05_computer_hacked";
+
+        [Header("Trigger Zone Activation")]
+        [Tooltip("ON: Wait until the player touches a trigger collider on this object or its children (e.g. a U-shaped compound trigger) before starting the Night Parade cycle. OFF: Start counting Initial Delay automatically after boot.")]
+        [SerializeField] private bool waitForTriggerZone = false;
+
+        [Tooltip("ON: Start the first warning and blackout immediately when the player enters the trigger zone. OFF: Start counting Initial Delay from the moment the player enters the trigger zone.")]
+        [SerializeField] private bool triggerImmediatelyOnEnter = true;
+
+        [Tooltip("Player tag checked by OnTriggerEnter when Wait For Trigger Zone is enabled.")]
+        [SerializeField] private string playerTag = "Player";
+
+        [Tooltip("Disable all trigger colliders under this object once activated so repeated crossings do not re-fire.")]
+        [SerializeField] private bool disableTriggerCollidersAfterActivation = true;
 
         [Header("Event Timing (Seconds)")]
         [Tooltip("Delay (seconds) before the first blackout event starts.")]
@@ -115,6 +135,14 @@ namespace TER.EnemyAI
         [Min(0.2f)]
         [SerializeField] private float navSampleRadius = 2.5f;
 
+        [Header("Swarm Roles (Hunters vs Parade Roamers)")]
+        [Tooltip("ON: Only Hunter Count enemies auto-track globally toward the player; the rest become Parade Roamers marching through nearby corridors and chasing only on direct line of sight.")]
+        [SerializeField] private bool splitSwarmIntoHuntersAndRoamers = true;
+
+        [Tooltip("Number of enemies assigned as direct Hunters when Split Swarm is enabled (recommended: 2-3 to avoid crowding outside wardrobes).")]
+        [Min(0)]
+        [SerializeField] private int hunterCount = 2;
+
         [Header("NavMesh Readiness (Read-Only, Pre-Baked)")]
         [Tooltip("Maximum time (seconds) to wait for the externally baked NavMesh before aborting and logging an error.")]
         [Min(1f)]
@@ -163,6 +191,50 @@ namespace TER.EnemyAI
         [Tooltip("Sound played when map lights turn back on at the end of the event.")]
         [SerializeField] private AudioClip lightsRestoreClip;
 
+        [Header("Chase Music (2D Shared, Sightline-Driven)")]
+        [Tooltip("Optional 2D AudioSource dedicated to chase music. Auto-created if unassigned.")]
+        [SerializeField] private AudioSource chaseMusicSource;
+
+        [Tooltip("Optional looping 2D chase music played smoothly while at least one enemy is within range and directly sees the player.")]
+        [SerializeField] private AudioClip chaseMusicLoopClip;
+
+        [Tooltip("Target volume of the shared 2D chase music when actively pursued.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float chaseMusicVolume = 0.75f;
+
+        [Tooltip("Fade-in duration (seconds) when an enemy establishes direct line of sight.")]
+        [Min(0.05f)]
+        [SerializeField] private float chaseMusicFadeInDuration = 0.35f;
+
+        [Tooltip("Fade-out duration (seconds) after all enemies lose sight of the player.")]
+        [Min(0.1f)]
+        [SerializeField] private float chaseMusicFadeOutDuration = 1.6f;
+
+        [Tooltip("Grace hold duration (seconds) after losing sight before fading out (prevents choppy fade around corners).")]
+        [Min(0f)]
+        [SerializeField] private float chaseMusicHoldAfterLostSight = 1.75f;
+
+        [Header("3D Swarm Vocal Budget (Anti-Spam)")]
+        [Tooltip("Maximum number of NightParadeEnemy instances allowed to play 3D roaming vocalizations at the same time.")]
+        [Min(0)]
+        [SerializeField] private int maxSimultaneousVocals = 2;
+
+        [Tooltip("Minimum delay (seconds) between global 3D vocalization triggers across the swarm.")]
+        [Min(0.3f)]
+        [SerializeField] private float globalVocalIntervalMin = 2.2f;
+
+        [Tooltip("Maximum delay (seconds) between global 3D vocalization triggers across the swarm.")]
+        [Min(0.5f)]
+        [SerializeField] private float globalVocalIntervalMax = 4.5f;
+
+        [Tooltip("Only enemies within this horizontal distance from the player are prioritized for 3D roaming vocalizations (0 = no distance limit).")]
+        [Min(0f)]
+        [SerializeField] private float maxVocalDistanceFromPlayer = 28f;
+
+        [Tooltip("Randomly select among this many closest eligible enemies so 3D vocals come from varied corridors around the player.")]
+        [Min(1)]
+        [SerializeField] private int vocalCandidatePoolSize = 3;
+
         public ParadePhase CurrentPhase => currentPhase;
         public int ActiveSwarmCount => activeEnemies.Count;
 
@@ -170,10 +242,13 @@ namespace TER.EnemyAI
         private float phaseTimer;
         private float warningAudioGraceTimer;
         private float enforceBlackoutTimer;
+        private float nextGlobalVocalTimer;
+        private float chaseMusicHoldTimer;
         private bool lightsCurrentlyModified;
         private bool suspendedStoryDirector;
         private bool hasLoggedNavMeshError;
         private bool waitingForWarningAudio;
+        private bool hasActivatedByTrigger;
         private NavMeshQueryFilter enemyNavQueryFilter;
 
         private Transform playerTransform;
@@ -187,6 +262,7 @@ namespace TER.EnemyAI
         private readonly List<Vector3> candidateBuffer = new List<Vector3>(256);
         private readonly List<Vector3> chosenSpawnPositions = new List<Vector3>(32);
         private readonly List<NightParadeEnemy> activeEnemies = new List<NightParadeEnemy>(32);
+        private readonly List<VocalCandidate> vocalCandidates = new List<VocalCandidate>(32);
 
         private MaterialPropertyBlock propBlock;
 
@@ -209,6 +285,7 @@ namespace TER.EnemyAI
             }
 
             EnsureAudioSources();
+            EnsureTriggerZoneRigidbody();
         }
 
         private void OnEnable()
@@ -239,7 +316,9 @@ namespace TER.EnemyAI
 
         private void Update()
         {
-            if (currentPhase == ParadePhase.Booting || currentPhase == ParadePhase.Disabled)
+            if (currentPhase == ParadePhase.Booting ||
+                currentPhase == ParadePhase.WaitingForTrigger ||
+                currentPhase == ParadePhase.Disabled)
                 return;
 
             EnsurePlayerBound();
@@ -330,9 +409,24 @@ namespace TER.EnemyAI
                 yield break;
             }
 
+            bootCoroutine = null;
+
+            if (waitForTriggerZone && !hasActivatedByTrigger)
+            {
+                currentPhase = ParadePhase.WaitingForTrigger;
+                phaseTimer = 0f;
+                Debug.Log($"[NightParadeDirector] Ready. Cached {cachedLights.Count} lights, {cachedEmissives.Count} emissive slots, and {allWalkableCells.Count} walkable cells. Waiting for player to enter trigger zone.");
+                yield break;
+            }
+
+            if (waitForTriggerZone && hasActivatedByTrigger)
+            {
+                StartFromActivatedTrigger();
+                yield break;
+            }
+
             currentPhase = ParadePhase.Cooldown;
             phaseTimer = initialDelay;
-            bootCoroutine = null;
 
             Debug.Log($"[NightParadeDirector] Ready. Cached {cachedLights.Count} lights, {cachedEmissives.Count} emissive slots, and {allWalkableCells.Count} walkable cells. First event in {initialDelay:0.0}s.");
         }
@@ -451,6 +545,119 @@ namespace TER.EnemyAI
                 blackoutAmbienceSource.playOnAwake = false;
                 blackoutAmbienceSource.loop = true;
             }
+
+            if (chaseMusicSource == null)
+            {
+                chaseMusicSource = gameObject.AddComponent<AudioSource>();
+                chaseMusicSource.spatialBlend = 0f;
+                chaseMusicSource.playOnAwake = false;
+                chaseMusicSource.loop = true;
+                chaseMusicSource.volume = 0f;
+            }
+        }
+
+        private void EnsureTriggerZoneRigidbody()
+        {
+            if (!waitForTriggerZone)
+                return;
+
+            // A kinematic Rigidbody merges child trigger colliders (e.g. a 3-box U-shape) into one compound trigger on this object.
+            Rigidbody rb = GetComponent<Rigidbody>();
+            if (rb == null)
+            {
+                rb = gameObject.AddComponent<Rigidbody>();
+                rb.isKinematic = true;
+                rb.useGravity = false;
+            }
+        }
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (!waitForTriggerZone || hasActivatedByTrigger)
+                return;
+
+            if (currentPhase == ParadePhase.Disabled || IsMultiplayerActive())
+                return;
+
+            if (other == null || !IsPlayerCollider(other))
+                return;
+
+            ActivateFromTrigger();
+        }
+
+        /// <summary>
+        /// Activates the Night Parade cycle when Wait For Trigger Zone is enabled.
+        /// Safe to call during boot; activation runs automatically as soon as initialization completes.
+        /// </summary>
+        public void ActivateFromTrigger()
+        {
+            if (!Application.isPlaying || hasActivatedByTrigger)
+                return;
+
+            if (currentPhase == ParadePhase.Disabled || IsMultiplayerActive())
+                return;
+
+            hasActivatedByTrigger = true;
+            EnsurePlayerBound();
+
+            if (currentPhase == ParadePhase.Booting)
+            {
+                if (disableTriggerCollidersAfterActivation)
+                    DisableTriggerColliders();
+
+                Debug.Log("[NightParadeDirector] Trigger zone entered during boot -> will activate once initialization finishes.");
+                return;
+            }
+
+            if (currentPhase == ParadePhase.WaitingForTrigger)
+            {
+                StartFromActivatedTrigger();
+            }
+        }
+
+        private void StartFromActivatedTrigger()
+        {
+            if (disableTriggerCollidersAfterActivation)
+                DisableTriggerColliders();
+
+            if (triggerImmediatelyOnEnter)
+            {
+                currentPhase = ParadePhase.Cooldown;
+                phaseTimer = 0f;
+
+                if (!pauseTriggerWhenPlayerBusyOrDead || !IsPlayerBusyOrDead())
+                {
+                    BeginWarningPhase();
+                }
+            }
+            else
+            {
+                currentPhase = ParadePhase.Cooldown;
+                phaseTimer = initialDelay;
+                Debug.Log($"[NightParadeDirector] Trigger zone activated. First event in {initialDelay:0.0}s.");
+            }
+        }
+
+        private bool IsPlayerCollider(Collider other)
+        {
+            if (string.IsNullOrEmpty(playerTag))
+                return false;
+
+            if (other.CompareTag(playerTag))
+                return true;
+
+            Transform root = other.transform.root;
+            return root != null && root.CompareTag(playerTag);
+        }
+
+        private void DisableTriggerColliders()
+        {
+            Collider[] colliders = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null && colliders[i].isTrigger)
+                    colliders[i].enabled = false;
+            }
         }
 
         #endregion
@@ -542,7 +749,11 @@ namespace TER.EnemyAI
             currentPhase = ParadePhase.BlackoutActive;
             phaseTimer = blackoutDuration;
             enforceBlackoutTimer = enforceBlackoutInterval;
+            nextGlobalVocalTimer = Random.Range(0.8f, 2f);
+            chaseMusicHoldTimer = 0f;
             lightsCurrentlyModified = true;
+            StopChaseMusicImmediate();
+            NightParadeEnemy.ResetGlobalSpotAudioCooldown();
 
             SetAllMapLightsOff();
             int spawnedCount = SpawnSwarmOnMap();
@@ -555,7 +766,9 @@ namespace TER.EnemyAI
             PlayGlobalSfx(blackoutSnapClip);
             StartBlackoutAmbience();
 
-            Debug.Log($"[NightParadeDirector] BLACKOUT ACTIVE: Spawned {spawnedCount}/{spawnCount} enemies for {blackoutDuration:0.0}s.");
+            int hunters = splitSwarmIntoHuntersAndRoamers ? Mathf.Min(hunterCount, spawnedCount) : spawnedCount;
+            int roamers = Mathf.Max(0, spawnedCount - hunters);
+            Debug.Log($"[NightParadeDirector] BLACKOUT ACTIVE: Spawned {spawnedCount}/{spawnCount} enemies (Hunters={hunters}, ParadeRoamers={roamers}) for {blackoutDuration:0.0}s.");
         }
 
         private void UpdateBlackoutPhase()
@@ -569,6 +782,9 @@ namespace TER.EnemyAI
                 EnforceBlackoutLightsOff();
             }
 
+            UpdateSwarmVocalBudget();
+            UpdateChaseMusic();
+
             if (phaseTimer <= 0f)
             {
                 EndBlackoutAndRestore();
@@ -579,6 +795,7 @@ namespace TER.EnemyAI
         {
             StopWarningAudioIfPlaying();
             StopBlackoutAmbience();
+            StopChaseMusicImmediate();
             RestoreAllMapLights();
             PlayGlobalSfx(lightsRestoreClip);
             DespawnAllActiveEnemies();
@@ -611,6 +828,7 @@ namespace TER.EnemyAI
             waitingForWarningAudio = false;
             StopWarningAudioIfPlaying();
             StopBlackoutAmbience();
+            StopChaseMusicImmediate();
 
             if (lightsCurrentlyModified)
             {
@@ -644,8 +862,11 @@ namespace TER.EnemyAI
                 return;
             }
 
-            if (currentPhase == ParadePhase.Cooldown)
+            if (currentPhase == ParadePhase.Cooldown || currentPhase == ParadePhase.WaitingForTrigger)
             {
+                hasActivatedByTrigger = true;
+                if (disableTriggerCollidersAfterActivation)
+                    DisableTriggerColliders();
                 BeginWarningPhase();
             }
         }
@@ -697,6 +918,8 @@ namespace TER.EnemyAI
 
             currentPhase = ParadePhase.Disabled;
             phaseTimer = 0f;
+            if (waitForTriggerZone)
+                DisableTriggerColliders();
 
             Debug.Log($"[NightParadeDirector] Permanently disabled (signal '{stopEventSignalId}'). Lights restored and future blackout events cancelled.");
         }
@@ -1088,11 +1311,108 @@ namespace TER.EnemyAI
                     continue;
                 }
 
+                NightParadeEnemy.SwarmRole role = (!splitSwarmIntoHuntersAndRoamers || activeEnemies.Count < hunterCount)
+                    ? NightParadeEnemy.SwarmRole.Hunter
+                    : NightParadeEnemy.SwarmRole.ParadeRoamer;
+                enemy.ConfigureFromDirector(role);
+
                 enemy.OnRemovedFromWorld += HandleEnemyRemoved;
                 activeEnemies.Add(enemy);
             }
 
             return activeEnemies.Count;
+        }
+
+        private void UpdateSwarmVocalBudget()
+        {
+            if (maxSimultaneousVocals <= 0 || activeEnemies.Count == 0)
+                return;
+
+            nextGlobalVocalTimer -= Time.deltaTime;
+            if (nextGlobalVocalTimer > 0f)
+                return;
+
+            float minInterval = Mathf.Min(globalVocalIntervalMin, globalVocalIntervalMax);
+            float maxInterval = Mathf.Max(globalVocalIntervalMin, globalVocalIntervalMax);
+            float now = Time.time;
+
+            int activeVocalCount = 0;
+            vocalCandidates.Clear();
+
+            bool hasPlayer = playerTransform != null;
+            Vector3 playerPos = hasPlayer ? playerTransform.position : Vector3.zero;
+            float maxVocalDistSqr = maxVocalDistanceFromPlayer > 0f
+                ? maxVocalDistanceFromPlayer * maxVocalDistanceFromPlayer
+                : float.MaxValue;
+
+            for (int i = 0; i < activeEnemies.Count; i++)
+            {
+                NightParadeEnemy enemy = activeEnemies[i];
+                if (enemy == null) continue;
+
+                if (enemy.IsPlayingRoamVocal)
+                {
+                    activeVocalCount++;
+                    continue;
+                }
+
+                if (!enemy.CanPlayRoamVocal(now))
+                    continue;
+
+                float sqrDist = 0f;
+                if (hasPlayer)
+                {
+                    Vector3 delta = enemy.transform.position - playerPos;
+                    delta.y = 0f;
+                    sqrDist = delta.sqrMagnitude;
+                    if (sqrDist > maxVocalDistSqr)
+                        continue;
+                }
+
+                // Slightly prioritize actively chasing enemies (e.g. approaching Hunters) so players hear incoming threats
+                float prioritySqrDist = enemy.IsChasing ? sqrDist * 0.5f : sqrDist;
+
+                vocalCandidates.Add(new VocalCandidate
+                {
+                    enemy = enemy,
+                    sqrDist = prioritySqrDist
+                });
+            }
+
+            if (activeVocalCount >= maxSimultaneousVocals || vocalCandidates.Count == 0)
+            {
+                nextGlobalVocalTimer = Mathf.Min(0.75f, minInterval);
+                return;
+            }
+
+            // Pick randomly among the closest eligible enemies so vocals come from varied nearby corridors
+            int poolSize = Mathf.Min(Mathf.Max(1, vocalCandidatePoolSize), vocalCandidates.Count);
+            for (int i = 0; i < poolSize; i++)
+            {
+                int minIdx = i;
+                for (int j = i + 1; j < vocalCandidates.Count; j++)
+                {
+                    if (vocalCandidates[j].sqrDist < vocalCandidates[minIdx].sqrDist)
+                        minIdx = j;
+                }
+
+                if (minIdx != i)
+                {
+                    VocalCandidate tmp = vocalCandidates[i];
+                    vocalCandidates[i] = vocalCandidates[minIdx];
+                    vocalCandidates[minIdx] = tmp;
+                }
+            }
+
+            NightParadeEnemy chosen = vocalCandidates[Random.Range(0, poolSize)].enemy;
+            if (chosen != null && chosen.TryPlayRoamVocal(now))
+            {
+                nextGlobalVocalTimer = Random.Range(minInterval, maxInterval);
+            }
+            else
+            {
+                nextGlobalVocalTimer = Mathf.Min(0.75f, minInterval);
+            }
         }
 
         private List<Vector3> ResolveSpawnCellPool()
@@ -1263,6 +1583,74 @@ namespace TER.EnemyAI
         {
             if (blackoutAmbienceSource != null && blackoutAmbienceSource.isPlaying)
                 blackoutAmbienceSource.Stop();
+        }
+
+        private void UpdateChaseMusic()
+        {
+            if (chaseMusicSource == null || chaseMusicLoopClip == null)
+                return;
+
+            bool anySeeingPlayer = false;
+            if (!IsPlayerDead())
+            {
+                for (int i = 0; i < activeEnemies.Count; i++)
+                {
+                    NightParadeEnemy enemy = activeEnemies[i];
+                    if (enemy != null && enemy.IsActivelySeeingPlayer)
+                    {
+                        anySeeingPlayer = true;
+                        break;
+                    }
+                }
+            }
+
+            float targetVol = Mathf.Clamp01(chaseMusicVolume);
+
+            if (anySeeingPlayer)
+            {
+                chaseMusicHoldTimer = chaseMusicHoldAfterLostSight;
+
+                if (!chaseMusicSource.isPlaying || chaseMusicSource.clip != chaseMusicLoopClip)
+                {
+                    chaseMusicSource.clip = chaseMusicLoopClip;
+                    chaseMusicSource.loop = true;
+                    chaseMusicSource.volume = 0f;
+                    chaseMusicSource.Play();
+                }
+
+                float fadeInRate = targetVol / Mathf.Max(0.05f, chaseMusicFadeInDuration);
+                chaseMusicSource.volume = Mathf.MoveTowards(chaseMusicSource.volume, targetVol, fadeInRate * Time.deltaTime);
+                return;
+            }
+
+            if (chaseMusicHoldTimer > 0f && !IsPlayerDead())
+            {
+                chaseMusicHoldTimer -= Time.deltaTime;
+                return;
+            }
+
+            if (chaseMusicSource.isPlaying)
+            {
+                float fadeOutRate = Mathf.Max(0.05f, targetVol) / Mathf.Max(0.1f, chaseMusicFadeOutDuration);
+                chaseMusicSource.volume = Mathf.MoveTowards(chaseMusicSource.volume, 0f, fadeOutRate * Time.deltaTime);
+
+                if (chaseMusicSource.volume <= 0.001f)
+                {
+                    chaseMusicSource.volume = 0f;
+                    chaseMusicSource.Stop();
+                }
+            }
+        }
+
+        private void StopChaseMusicImmediate()
+        {
+            chaseMusicHoldTimer = 0f;
+            if (chaseMusicSource != null)
+            {
+                if (chaseMusicSource.isPlaying)
+                    chaseMusicSource.Stop();
+                chaseMusicSource.volume = 0f;
+            }
         }
 
         private static bool IsMultiplayerActive()

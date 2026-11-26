@@ -343,6 +343,7 @@ MonoBehaviour:
   isNetworkControlled: 0
   isServerAuthority: 1
   interceptDeathWithDowned: 0
+  ignoreFurtherDamage: 0
 --- !u!114 &1706884685899862349
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -367,6 +368,10 @@ MonoBehaviour:
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  swarmRole: 0
+  paradePassByMinRadius: 6
+  paradePassByMaxRadius: 18
+  paradePassByChance: 0.75
   patrolSpeed: 2.6
   chaseSpeed: 5.4
   wanderRadius: 18
@@ -407,11 +412,27 @@ MonoBehaviour:
   deathDespawnDelay: 2.2
   eventDespawnVfxPrefab: {fileID: 0}
   audioSource: {fileID: 0}
-  spotPlayerClip: {fileID: 0}
-  attackClip: {fileID: 0}
-  gotHitClip: {fileID: 0}
-  deathClip: {fileID: 0}
+  spotPlayerClip: {fileID: 8300000, guid: c38cbeb900685e44296f6409ced2b7fe, type: 3}
+  attackClip: {fileID: 8300000, guid: fd92412c4f41a8f418d73082cbb156f7, type: 3}
+  gotHitClip: {fileID: 8300000, guid: 78f111cc8f810fc49a53ee678adb79ed, type: 3}
+  deathClip: {fileID: 8300000, guid: e5217537446180942a1328a94bf79ff4, type: 3}
   eventDespawnClip: {fileID: 0}
+  spotPlayerGlobalCooldown: 1.5
+  footstepClips:
+  - {fileID: 8300000, guid: f574cd8b0f517c24593bef53cc635f0d, type: 3}
+  footstepVolume: 0.65
+  walkStepInterval: 0.58
+  runStepInterval: 0.34
+  footstepMaxDistance: 24
+  roamVocalClips:
+  - {fileID: 8300000, guid: c28b8d200b9486b40a449cb263043355, type: 3}
+  - {fileID: 8300000, guid: 2ca1e8bd874a45e4588003a3e7af93b3, type: 3}
+  - {fileID: 8300000, guid: e1fca29c71f966947bfb647cdd327f80, type: 3}
+  roamVocalVolume: 0.85
+  roamVocalPitchMin: 0.9
+  roamVocalPitchMax: 1.12
+  roamVocalCooldownMin: 7
+  roamVocalCooldownMax: 14
 --- !u!82 &7240553235286250606
 AudioSource:
   m_ObjectHideFlags: 0
@@ -433,8 +454,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 3
+  MaxDistance: 7
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0
