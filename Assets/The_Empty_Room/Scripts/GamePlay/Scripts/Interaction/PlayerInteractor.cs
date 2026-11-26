@@ -88,15 +88,6 @@ namespace TER.Interaction
                 return;
             }
 
-            if (subtitleUi != null && subtitleUi.IsSequencePlaying)
-            {
-                current = null;
-                ReleaseReviveHold();
-                promptUi?.Hide();
-                lootGlance?.Hide();
-                return;
-            }
-
             current = FindInteractable(out Vector3 glancePoint);
             TickReviveHold();
 
@@ -119,9 +110,6 @@ namespace TER.Interaction
         private void HandleInteract()
         {
             if (PlayerInteractionLock.IsBusy)
-                return;
-
-            if (subtitleUi != null && subtitleUi.TryAdvance())
                 return;
 
             if (current is PlayerSurvivalState)
@@ -148,6 +136,9 @@ namespace TER.Interaction
                 current.Interact(context);
                 return;
             }
+
+            if (subtitleUi != null && subtitleUi.TryAdvance())
+                return;
 
             // 3. XỬ LÝ DÙNG HOẶC KÍCH HOẠT ITEM TRÊN TAY KHI BẤM E
             var hotbarComponent = GetComponent<TER.TDKHOA.Items.Inventory>();

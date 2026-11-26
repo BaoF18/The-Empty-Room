@@ -54,6 +54,9 @@ namespace TER.Combat
 
         void HandleAttack()
         {
+            if (!isActiveAndEnabled)
+                return;
+
             if (IsNetworkSession())
             {
                 if (!IsSpawned || !IsOwner)

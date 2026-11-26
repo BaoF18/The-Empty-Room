@@ -6,6 +6,7 @@ using UnityEngine;
 using TER.Combat;
 using TER.Player.Core;
 using TER.Player.Input;
+using TER.Player.Survival;
 using TER.Player.Visibility;
 using TER.TDKHOA.Items;
 using TER.Flashlight;
@@ -92,6 +93,7 @@ namespace TER.Player.Networking
         private HealthComponent playerHealth;
 
         private float syncTimer;
+        private bool standUntilLobby;
         private readonly int speedHash = Animator.StringToHash("Speed");
         private readonly int groundedHash = Animator.StringToHash("IsGrounded");
         private readonly int crouchHash = Animator.StringToHash("IsCrouching");
@@ -192,8 +194,12 @@ namespace TER.Player.Networking
         {
             if (!IsSpawned) return;
 
-            // Khi đang đứng ở Sảnh chờ thì giữ nguyên vị trí xếp hàng
-            if (visibility != null && visibility.isInLobby) return;
+            // Khi đang đứng ở Sảnh chờ thì giữ nguyên vị trí xếp hàng.
+            if (visibility != null && visibility.isInLobby)
+            {
+                standUntilLobby = false;
+                return;
+            }
 
             if (IsOwner)
             {
@@ -294,13 +300,13 @@ namespace TER.Player.Networking
             // Đồng bộ Animator
             if (animator != null)
             {
-                float targetSpeed = state.AnimSpeedTier;
+                float targetSpeed = standUntilLobby ? 0f : state.AnimSpeedTier;
                 float currentAnimSpeed = animator.GetFloat(speedHash);
                 animator.SetFloat(speedHash, Mathf.Lerp(currentAnimSpeed, targetSpeed, Time.deltaTime * 10f));
 
                 bool isGrounded = (state.StateFlags & (1 << 0)) != 0;
-                bool isCrouching = (state.StateFlags & (1 << 1)) != 0;
-                bool isBackward = (state.StateFlags & (1 << 2)) != 0;
+                bool isCrouching = !standUntilLobby && (state.StateFlags & (1 << 1)) != 0;
+                bool isBackward = !standUntilLobby && (state.StateFlags & (1 << 2)) != 0;
 
                 animator.SetBool(groundedHash, isGrounded);
                 animator.SetBool(crouchHash, isCrouching);
@@ -329,6 +335,105 @@ namespace TER.Player.Networking
             {
                 radarSystem.SetRemoteRadar(data.RadarOn);
             }
+        }
+
+        /// <summary>
+        /// Clears every active player's lost-run presentation on this machine.
+        /// Owner writes the empty equipment snapshot. Remotes clear the mesh immediately.
+        /// </summary>
+        public static void ApplyLobbyCleanToActivePlayers()
+        {
+            List<PlayerVisibilityController> players = PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i] == null)
+                    continue;
+
+                PlayerNetworkSync sync = players[i].GetComponent<PlayerNetworkSync>();
+                if (sync != null)
+                    sync.ApplyLobbyClean();
+            }
+        }
+
+        public void ApplyLobbyClean()
+        {
+            standUntilLobby = true;
+
+            PlayerSurvivalState survival = GetComponent<PlayerSurvivalState>();
+            if (survival != null)
+                survival.PresentAliveForLobby();
+            else if (movement != null)
+                movement.SetDowned(false);
+
+            if (IsOwner)
+            {
+                TER.TDKHOA.Items.Inventory inventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+                if (inventory != null)
+                    inventory.ClearInventory();
+
+                if (flashlightController != null && flashlightController.IsOn)
+                    flashlightController.SetOn(false);
+
+                if (radarSystem != null)
+                    radarSystem.DeactivateLocal();
+
+                if (heldItemController != null)
+                    heldItemController.ClearHeldImmediate();
+
+                WriteEmptyEquipment();
+                WriteStandingMovement();
+            }
+            else
+            {
+                if (heldItemController != null)
+                {
+                    heldItemController.SetRemoteHeldItem(string.Empty);
+                    heldItemController.ClearHeldImmediate();
+                }
+
+                if (flashlightController != null)
+                    flashlightController.SetRemoteFlashlight(false);
+
+                if (radarSystem != null)
+                    radarSystem.SetRemoteRadar(false);
+            }
+
+            if (animator != null)
+            {
+                animator.SetBool(crouchHash, false);
+                animator.SetBool(backwardHash, false);
+                animator.SetFloat(speedHash, 0f);
+            }
+        }
+
+        void WriteEmptyEquipment()
+        {
+            if (!IsOwner || !IsSpawned)
+                return;
+
+            EquipmentSyncData empty = new EquipmentSyncData
+            {
+                HeldItemId = default,
+                FlashlightOn = false,
+                RadarOn = false
+            };
+
+            if (!empty.Equals(netEquipment.Value))
+                netEquipment.Value = empty;
+        }
+
+        void WriteStandingMovement()
+        {
+            if (!IsOwner || !IsSpawned)
+                return;
+
+            MovementSyncData standing = netMovement.Value;
+            standing.AnimSpeedTier = 0;
+            standing.StateFlags = (byte)(standing.StateFlags & ~(1 << 1) & ~(1 << 2));
+            standing.StateFlags |= 1;
+
+            if (!standing.Equals(netMovement.Value))
+                netMovement.Value = standing;
         }
 
         // ==========================================

@@ -31,6 +31,13 @@ namespace TER.TDKHOA.UI
         private bool quitLockedPlayer;
         private float timeScaleBeforeQuit = 1f;
 
+        // One gameplay lock for Settings, Audio, Control, and the quit dialog.
+        private bool branchOpen;
+        private bool branchAcquiredLock;
+        private bool lookLockedBeforeBranch;
+        private CursorLockMode cursorLockBeforeBranch;
+        private bool cursorVisibleBeforeBranch;
+
         private void Start()
         {
             if (settingPanel != null) settingPanel.SetActive(false);
@@ -77,8 +84,7 @@ namespace TER.TDKHOA.UI
                 inputReader.OnMenuPressed -= ToggleSettingPanel;
             }
 
-            if (!PlayerInteractionLock.IsBusy)
-                PlayerCameraController.LookLocked = false;
+            EndSettingsBranch();
         }
 
         // 3. Hàm gán sự kiện bấm nút Esc vào UI
@@ -100,28 +106,22 @@ namespace TER.TDKHOA.UI
         {
             if (settingPanel == null) return;
 
+            BeginSettingsBranch();
             settingPanel.SetActive(true);
-            PlayerCameraController.LookLocked = true;
-
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
         }
 
         public void CloseSettingPanel()
         {
-            if (settingPanel == null) return;
+            if (branchOpen)
+            {
+                EndSettingsBranch();
+                return;
+            }
 
             HideQuitConfirm();
-            settingPanel.SetActive(false);
+            if (settingPanel != null) settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);
-
-            if (PlayerInteractionLock.IsBusy)
-                return;
-
-            PlayerCameraController.LookLocked = false;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
         }
 
         public void ToggleSettingPanel()
@@ -148,11 +148,6 @@ namespace TER.TDKHOA.UI
                 return;
             }
 
-            if (PlayerInteractionLock.IsBusy)
-            {
-                return;
-            }
-
             OpenSettingPanel();
         }
 
@@ -160,6 +155,7 @@ namespace TER.TDKHOA.UI
         {
             if (AudioPanel == null) return;
 
+            BeginSettingsBranch();
             AudioPanel.SetActive(true);
         }
 
@@ -176,6 +172,7 @@ namespace TER.TDKHOA.UI
         {
             if (controlPanel == null) return;
 
+            BeginSettingsBranch();
             if (AudioPanel != null) AudioPanel.SetActive(false);
             controlPanel.SetActive(true);
         }
@@ -239,6 +236,7 @@ namespace TER.TDKHOA.UI
                 return;
             }
 
+            EndSettingsBranch();
             HideQuitConfirm();
             Time.timeScale = 1f;
             RunRestart.Begin(lockCursorAfterRestart: false);
@@ -260,6 +258,7 @@ namespace TER.TDKHOA.UI
 
         public void QuitGame()
         {
+            EndSettingsBranch();
             HideQuitConfirm();
             Time.timeScale = 1f;
             ShutdownNetwork();
@@ -269,6 +268,57 @@ namespace TER.TDKHOA.UI
 #else
             Application.Quit();
 #endif
+        }
+
+        private void BeginSettingsBranch()
+        {
+            if (branchOpen)
+                return;
+
+            lookLockedBeforeBranch = PlayerCameraController.LookLocked;
+            cursorLockBeforeBranch = Cursor.lockState;
+            cursorVisibleBeforeBranch = Cursor.visible;
+
+            if (!PlayerInteractionLock.IsBusy)
+            {
+                PlayerInteractionLock.SetBusy(true);
+                branchAcquiredLock = true;
+            }
+            else
+            {
+                branchAcquiredLock = false;
+            }
+
+            branchOpen = true;
+            PlayerCameraController.LookLocked = true;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void EndSettingsBranch()
+        {
+            if (!branchOpen)
+                return;
+
+            bool releaseOwnedLock = branchAcquiredLock;
+            bool restoreLookLocked = lookLockedBeforeBranch;
+            CursorLockMode restoreCursorLock = cursorLockBeforeBranch;
+            bool restoreCursorVisible = cursorVisibleBeforeBranch;
+
+            branchOpen = false;
+            branchAcquiredLock = false;
+
+            HideQuitConfirm();
+            if (settingPanel != null) settingPanel.SetActive(false);
+            if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (controlPanel != null) controlPanel.SetActive(false);
+
+            if (releaseOwnedLock)
+                PlayerInteractionLock.SetBusy(false);
+
+            PlayerCameraController.LookLocked = restoreLookLocked;
+            Cursor.lockState = restoreCursorLock;
+            Cursor.visible = restoreCursorVisible;
         }
 
         private static void ShutdownNetwork()

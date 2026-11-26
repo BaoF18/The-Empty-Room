@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using TER.Interaction;
 using TER.Player.Input;
-using TER.Story;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,7 +24,6 @@ namespace TER.Player.Core
         private readonly List<LookFocusZone> ranked = new List<LookFocusZone>();
 
         private PlayerInputReader inputReader;
-        private StorySubtitleUI subtitleUi;
         private TER.Player.Networking.PlayerNetworkSync netSync;
         private Text label;
         private Transform view;
@@ -48,7 +46,6 @@ namespace TER.Player.Core
         private void Awake()
         {
             inputReader = GetComponent<PlayerInputReader>();
-            subtitleUi = GetComponent<StorySubtitleUI>();
             netSync = GetComponent<TER.Player.Networking.PlayerNetworkSync>();
         }
 
@@ -175,10 +172,6 @@ namespace TER.Player.Core
             if (PlayerInteractionLock.IsBusy || PlayerCameraController.LookLocked)
                 return false;
             if (inputReader != null && inputReader.IsSensoryHolding)
-                return false;
-            if (subtitleUi == null)
-                subtitleUi = GetComponent<StorySubtitleUI>();
-            if (subtitleUi != null && subtitleUi.IsSequencePlaying)
                 return false;
 
             PlayerCameraController camera = GetComponent<PlayerCameraController>();
