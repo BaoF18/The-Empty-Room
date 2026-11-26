@@ -485,7 +485,9 @@ namespace TER.EnemyAI
             isJumpscaring = true;
             agent.isStopped = true;
 
-            if (audioSource != null)
+            bool victimIsLocal = IsTargetLocalPlayer(playerTransform);
+
+            if (victimIsLocal && audioSource != null)
             {
                 if (jumpscareClips != null && jumpscareClips.Length > 0)
                     PlayJumpscareClip(jumpscareClips[Random.Range(0, jumpscareClips.Length)]);
@@ -496,9 +498,9 @@ namespace TER.EnemyAI
                 }
             }
 
-            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(true);
+            if (victimIsLocal && cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(true);
             yield return new WaitForSeconds(0.5f);
-            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
+            if (victimIsLocal && cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
 
             VanishAndRelocate();
         }
@@ -634,13 +636,20 @@ namespace TER.EnemyAI
             isJumpscaring = true;
             agent.isStopped = true;
 
+            bool victimIsLocal = IsTargetLocalPlayer(playerTransform);
+
             if (reachParticles != null) reachParticles.Play();
-            var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
+
+            // Only lock local movement and play 2D jumpscare UI/audio when this machine owns the targeted victim.
+            // Remote victims receive their own synchronized cinematic via EnemyNetworkSync.TriggerShadowReachClientRpc.
+            var playerMovement = victimIsLocal && playerTransform != null
+                ? playerTransform.GetComponent<PlayerMovementController>()
+                : null;
             if (playerMovement != null) playerMovement.enabled = false;
 
-            if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
+            if (victimIsLocal && cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
 
-            if (audioSource != null && corruptionClip != null)
+            if (victimIsLocal && audioSource != null && corruptionClip != null)
                 audioSource.PlayOneShot(corruptionClip, 1f);
 
             float targetDistance = 1.2f;
@@ -661,31 +670,31 @@ namespace TER.EnemyAI
                 timer += Time.deltaTime;
                 yield return null;
             }
-            if (audioSource != null && approachingClip != null)
+            if (victimIsLocal && audioSource != null && approachingClip != null)
                 audioSource.PlayOneShot(approachingClip, 1f);
 
             while (timer < 6f)
             {
-                if (agent.isOnNavMesh) agent.SetDestination(playerTransform.position);
+                if (agent.isOnNavMesh && playerTransform != null) agent.SetDestination(playerTransform.position);
                 timer += Time.deltaTime;
                 yield return null;
             }
 
             agent.isStopped = true;
-            if (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
+            if (victimIsLocal && attackJumpscareClips != null && attackJumpscareClips.Length > 0)
                 PlayJumpscareClip(attackJumpscareClips[Random.Range(0, attackJumpscareClips.Length)]);
 
-            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
+            if (victimIsLocal && cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
 
             yield return new WaitForSeconds(2f);
 
-            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
+            if (victimIsLocal && cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
             if (reachParticles != null) reachParticles.Stop();
 
-            if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
-            if (playerTransform != null && damageDealer != null)
+            if (victimIsLocal && cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
+            if (IsServerOrOffline && playerTransform != null && damageDealer != null)
             {
-                // Deal damage without collider interaction
+                // Deal damage strictly on Server (or local in single-player) via OOP DamageDealer.
                 damageDealer.DealDamageTo(playerTransform.gameObject);
                 Debug.Log("[ShadowDiverEnemy] Jumpscare finished. Insta-Kill triggered via OOP DamageDealer!");
             }
@@ -984,15 +993,20 @@ namespace TER.EnemyAI
             ReleaseReachLock(applyGraceCooldown: true);
 
             if (reachParticles != null) reachParticles.Stop();
-            if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
-            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
-            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
-            if (audioSource != null) audioSource.Stop();
 
-            if (playerTransform != null)
+            bool victimIsLocal = IsTargetLocalPlayer(playerTransform);
+            if (victimIsLocal)
             {
-                var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
-                if (playerMovement != null) playerMovement.enabled = true;
+                if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
+                if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
+                if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
+                if (audioSource != null) audioSource.Stop();
+
+                if (playerTransform != null)
+                {
+                    var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
+                    if (playerMovement != null) playerMovement.enabled = true;
+                }
             }
 
             // IMPORTANT: Restore nominal agent state and pathfinding behavior after a stun interruption.
@@ -1052,6 +1066,10 @@ namespace TER.EnemyAI
 
         private void CheckFlashlightExposure()
         {
+            // In multiplayer, EnemyNetworkSync.UpdateLocalPlayerInteractions() handles flashlight checks
+            // uniformly for both Host and Client so vanish/rescue synchronization stays consistent.
+            if (IsMultiplayerActive) return;
+
             if (Time.time < lightCheckTimer) return;
             lightCheckTimer = Time.time + lightCheckInterval;
 

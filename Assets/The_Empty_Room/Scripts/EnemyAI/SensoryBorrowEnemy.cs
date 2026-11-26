@@ -153,12 +153,16 @@ namespace TER.EnemyAI
                 return;
             }
 
-            if (Time.time >= nextStareCheckTime)
+            bool isStaredDirectly = false;
+            if (!IsMultiplayerActive)
             {
-                nextStareCheckTime = Time.time + 0.1f;
-                cachedDirectStare = CheckDirectStare();
+                if (Time.time >= nextStareCheckTime)
+                {
+                    nextStareCheckTime = Time.time + 0.1f;
+                    cachedDirectStare = CheckDirectStare();
+                }
+                isStaredDirectly = cachedDirectStare;
             }
-            bool isStaredDirectly = cachedDirectStare;
 
             if (isStaredDirectly)
             {
@@ -467,8 +471,26 @@ namespace TER.EnemyAI
         /// Handles continuous Area of Effect (AoE) damage using the standard OOP DamageDealer pipeline.
         /// Requires a SphereCollider with 'Is Trigger' enabled on the enemy.
         /// </summary>
+        /// <summary>
+        /// Server-only hook called by EnemyNetworkSync when any connected player (Host or Client)
+        /// stares at this enemy or observes it via SensoryDevice. Keeps exact 1.0x single-player anger pacing.
+        /// </summary>
+        public void NotifyNetworkStare(Transform starrer)
+        {
+            if (!IsServerOrOffline) return;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun ||
+                (healthComponent != null && healthComponent.IsDead)) return;
+
+            if (starrer != null)
+                playerTransform = starrer;
+
+            stareGraceTimer = 0.35f;
+        }
+
         private void OnTriggerStay(Collider other)
         {
+            if (!IsServerOrOffline) return;
+
             if (currentState == EnemyState.Dead || currentState == EnemyState.Stun ||
                 (healthComponent != null && healthComponent.IsDead) || IsPlayerDead()) return;
 

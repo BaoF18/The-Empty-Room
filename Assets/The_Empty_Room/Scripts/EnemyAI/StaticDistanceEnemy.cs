@@ -185,6 +185,9 @@ namespace TER.EnemyAI
 
         private void HandleIncomingSignal(bool isActive, Vector3 origin)
         {
+            // In multiplayer, EnemyNetworkSync aggregates Radar signals across all connected players on the Server.
+            if (IsMultiplayerActive) return;
+
             isReceivingSignal = isActive;
             if (isActive) signalOrigin = origin;
         }
@@ -449,6 +452,13 @@ namespace TER.EnemyAI
                 Debug.Log($"[StaticDistanceEnemy] Triggered Attack Animation");
             }
 
+            if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsSpawned)
+                    netSync.TriggerStaticAttackAnimClientRpc();
+            }
+
             // Failsafe: Nếu clip animation chưa gắn Animation Event thì tự động gây damage tại thời điểm vung tay (0.5s)
             Invoke(nameof(TriggerAttackImpact), 0.5f);
 
@@ -464,6 +474,9 @@ namespace TER.EnemyAI
         /// </summary>
         public void TriggerAttackImpact()
         {
+            // Animation Events fire on clients even when this behaviour is disabled; enforce Server authority.
+            if (!IsServerOrOffline) return;
+
             if (attackImpactTriggered) return;
             attackImpactTriggered = true;
 

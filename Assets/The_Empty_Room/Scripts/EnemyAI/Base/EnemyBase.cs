@@ -87,6 +87,33 @@ namespace TER.EnemyAI.Base
         /// </summary>
         protected virtual bool ParticipatesInPatrolSeparation => false;
 
+        /// <summary>
+        /// True only when Netcode for GameObjects is actively running a multiplayer session.
+        /// Always false in single-player mode.
+        /// </summary>
+        protected bool IsMultiplayerActive =>
+            Unity.Netcode.NetworkManager.Singleton != null &&
+            Unity.Netcode.NetworkManager.Singleton.IsListening;
+
+        /// <summary>
+        /// True on the authoritative Server in multiplayer, or always true in single-player.
+        /// Use this to guard damage execution and authoritative AI state transitions.
+        /// </summary>
+        protected bool IsServerOrOffline =>
+            !IsMultiplayerActive || Unity.Netcode.NetworkManager.Singleton.IsServer;
+
+        /// <summary>
+        /// True if the target transform belongs to the local player controlling this machine
+        /// (always true in single-player). Prevents host-side 2D UI/audio leaks when targeting remote clients.
+        /// </summary>
+        protected bool IsTargetLocalPlayer(Transform target)
+        {
+            if (!IsMultiplayerActive) return true;
+            if (target == null) return false;
+            var netObj = target.GetComponentInParent<Unity.Netcode.NetworkObject>();
+            return netObj != null && netObj.IsOwner;
+        }
+
         protected virtual void Awake()
         {
             agent = GetComponent<NavMeshAgent>();

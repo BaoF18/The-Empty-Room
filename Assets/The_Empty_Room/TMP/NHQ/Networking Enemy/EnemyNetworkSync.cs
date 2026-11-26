@@ -87,9 +87,14 @@ namespace TER.EnemyAI.Networking
 
         private static MethodInfo m_sensoryCheckStare;
         private static MethodInfo m_sensoryTriggerSuperChase;
+        private static MethodInfo m_sensoryStopChaseReset;
         private static MethodInfo m_shadowCancelAttack;
         private static MethodInfo m_shadowVanishRelocate;
         private static MethodInfo m_shadowInitiateFlee;
+        private static MethodInfo m_shadowTriggerChase;
+        private static MethodInfo m_shadowEndChase;
+
+        private float nextFlashlightReactTime = 0f;
 
         private void Awake()
         {
@@ -119,6 +124,7 @@ namespace TER.EnemyAI.Networking
             f_sensorySuperChasing = typeof(SensoryBorrowEnemy).GetField("isSuperChasing", flags);
             m_sensoryCheckStare = typeof(SensoryBorrowEnemy).GetMethod("CheckDirectStare", flags);
             m_sensoryTriggerSuperChase = typeof(SensoryBorrowEnemy).GetMethod("TriggerSuperChase", flags);
+            m_sensoryStopChaseReset = typeof(SensoryBorrowEnemy).GetMethod("StopChaseAndResetAudio", flags);
 
             f_shadowHunting = typeof(ShadowDiverEnemy).GetField("isHuntingMode", flags);
             f_shadowReaching = typeof(ShadowDiverEnemy).GetField("isReaching", flags);
@@ -127,6 +133,8 @@ namespace TER.EnemyAI.Networking
             m_shadowCancelAttack = typeof(ShadowDiverEnemy).GetMethod("CancelCinematicAttack", flags);
             m_shadowVanishRelocate = typeof(ShadowDiverEnemy).GetMethod("VanishAndRelocate", flags);
             m_shadowInitiateFlee = typeof(ShadowDiverEnemy).GetMethod("InitiateFleeSequence", flags);
+            m_shadowTriggerChase = typeof(ShadowDiverEnemy).GetMethod("TriggerChaseState", flags);
+            m_shadowEndChase = typeof(ShadowDiverEnemy).GetMethod("EndChaseState", flags);
         }
 
         private void Start()
@@ -207,9 +215,18 @@ namespace TER.EnemyAI.Networking
                     enemyHealth.OnServerHealthModified -= HandleServerEnemyHealthModified;
                 netEnemyHealth.OnValueChanged -= HandleClientEnemyHealthChanged;
                 netState.OnValueChanged -= OnNetStateChanged;
-                if (sensoryEnemy != null) SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
+                if (staticEnemy != null)
+                {
+                    staticEnemy.ChangeState(EnemyState.Idle);
+                }
+                if (sensoryEnemy != null)
+                {
+                    m_sensoryStopChaseReset?.Invoke(sensoryEnemy, new object[] { false });
+                    SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
+                }
                 if (shadowEnemy != null)
                 {
+                    m_shadowEndChase?.Invoke(shadowEnemy, null);
                     ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
                     if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
                         shadowEnemy.screamAudioSource.Stop();
@@ -487,10 +504,6 @@ namespace TER.EnemyAI.Networking
                 if (current.StateByte != previous.StateByte)
                 {
                     staticEnemy.ChangeState(newState);
-                    if (newState == EnemyState.Attacking && animator != null)
-                    {
-                        animator.SetTrigger("Attack");
-                    }
                 }
             }
 
@@ -505,11 +518,17 @@ namespace TER.EnemyAI.Networking
 
                 if (!isSuperChase)
                 {
+                    if (wasSuperChase)
+                    {
+                        m_sensoryStopChaseReset?.Invoke(sensoryEnemy, new object[] { false });
+                    }
+
                     if (syncedAnger > 0.05f && sensoryEnemy.buildUpSource != null && sensoryEnemy.lookClip != null)
                     {
                         if (!sensoryEnemy.buildUpSource.isPlaying)
                         {
                             sensoryEnemy.buildUpSource.clip = sensoryEnemy.lookClip;
+                            sensoryEnemy.buildUpSource.loop = true;
                             sensoryEnemy.buildUpSource.Play();
                         }
                         sensoryEnemy.buildUpSource.volume = sensoryEnemy.DangerPercentage;
@@ -526,7 +545,7 @@ namespace TER.EnemyAI.Networking
                 }
             }
 
-            // 3. Đồng bộ Tiếng thét và Nhạc rượt đuổi mới cho ShadowDiverEnemy (AAA Chase Audio)
+            // 3. Đồng bộ Tiếng thét và Nhạc rượt đuổi mới cho ShadowDiverEnemy (dùng chung hệ thống sharedChaseMusic)
             if (shadowEnemy != null)
             {
                 bool isChasing = (current.SpecialFlags & (1 << 4)) != 0;
@@ -534,24 +553,11 @@ namespace TER.EnemyAI.Networking
 
                 if (isChasing && !wasChasing)
                 {
-                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.spotScreamClip != null)
-                    {
-                        shadowEnemy.screamAudioSource.clip = shadowEnemy.spotScreamClip;
-                        shadowEnemy.screamAudioSource.Play();
-                    }
-                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseMusicClip != null)
-                    {
-                        shadowEnemy.chaseAudioSource.clip = shadowEnemy.chaseMusicClip;
-                        shadowEnemy.chaseAudioSource.loop = true;
-                        shadowEnemy.chaseAudioSource.Play();
-                    }
+                    m_shadowTriggerChase?.Invoke(shadowEnemy, null);
                 }
                 else if (!isChasing && wasChasing)
                 {
-                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
-                        shadowEnemy.screamAudioSource.Stop();
-                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
-                        shadowEnemy.chaseAudioSource.Stop();
+                    m_shadowEndChase?.Invoke(shadowEnemy, null);
                 }
             }
         }
@@ -612,25 +618,20 @@ namespace TER.EnemyAI.Networking
 
         private void ExecutePlayerStareOnServer(bool isStaring, ulong starrerClientId)
         {
-            if (sensoryEnemy == null || f_sensoryAnger == null) return;
+            if (sensoryEnemy == null) return;
 
             if (isStaring)
             {
-                // Đổi mục tiêu sang người chơi đang dám nhìn chằm chằm vào quái
-                if (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClients.TryGetValue(starrerClientId, out var client) && client.PlayerObject != null)
+                Transform starrerTransform = null;
+                if (NetworkManager.Singleton != null &&
+                    NetworkManager.Singleton.ConnectedClients.TryGetValue(starrerClientId, out var client) &&
+                    client.PlayerObject != null)
                 {
-                    f_playerTransform?.SetValue(baseEnemy, client.PlayerObject.transform);
+                    starrerTransform = client.PlayerObject.transform;
                 }
 
-                float anger = (float)f_sensoryAnger.GetValue(sensoryEnemy);
-                anger = Mathf.Min(sensoryEnemy.maxToleranceTime, anger + 0.25f);
-                f_sensoryAnger.SetValue(sensoryEnemy, anger);
-
-                bool isSuper = f_sensorySuperChasing != null && (bool)f_sensorySuperChasing.GetValue(sensoryEnemy);
-                if (!isSuper && anger >= sensoryEnemy.maxToleranceTime)
-                {
-                    m_sensoryTriggerSuperChase?.Invoke(sensoryEnemy, null);
-                }
+                // Feed the unified grace timer so anger builds at exact 1.0x single-player speed for both Host and Clients.
+                sensoryEnemy.NotifyNetworkStare(starrerTransform);
             }
         }
 
@@ -638,6 +639,13 @@ namespace TER.EnemyAI.Networking
         private void ReportPlayerStareServerRpc(bool isStaring, ulong starrerClientId)
         {
             ExecutePlayerStareOnServer(isStaring, starrerClientId);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        public void TriggerStaticAttackAnimClientRpc()
+        {
+            if (IsServer || animator == null) return;
+            animator.SetTrigger("Attack");
         }
 
         public void TriggerFlashlightOnDiver()
@@ -655,7 +663,10 @@ namespace TER.EnemyAI.Networking
         public void ExecuteFlashlightOnDiverOnServer()
         {
             if (shadowEnemy == null) return;
+            if (Time.time < nextFlashlightReactTime) return;
+            nextFlashlightReactTime = Time.time + 0.5f;
 
+            Vector3 vanishPos = transform.position;
             bool wasAttackingSomeone = wasReachingOnServer;
             ulong rescuedVictimId = lockedVictimClientId;
 
@@ -666,7 +677,7 @@ namespace TER.EnemyAI.Networking
             wasStalkJumpscaringOnServer = false;
             lockedVictimClientId = ulong.MaxValue;
 
-            BroadcastDiverVanishedClientRpc(wasAttackingSomeone, rescuedVictimId, transform.position);
+            BroadcastDiverVanishedClientRpc(wasAttackingSomeone, rescuedVictimId, vanishPos);
         }
 
         [Rpc(SendTo.Server)]
