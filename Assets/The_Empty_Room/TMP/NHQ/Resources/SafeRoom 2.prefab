@@ -14640,6 +14640,7 @@ GameObject:
   - component: {fileID: 6470343726776049231}
   - component: {fileID: 6188604753230254144}
   - component: {fileID: 8212201265634803665}
+  - component: {fileID: 5192680053086849457}
   m_Layer: 0
   m_Name: WoodDoor
   m_TagString: Untagged
@@ -14744,6 +14745,52 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016782882, y: 0.0042761816, z: 0.030627765}
   m_Center: {x: -0.008365107, y: 0.00027221904, z: -9.3132246e-10}
+--- !u!114 &5192680053086849457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3223455517252630488}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4237fdfeee30f364fbc8c8c8b64c8e44, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemInteractableMover
+  movingParts: []
+  duration: 0.8
+  easeProfile: 0
+  customCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  canToggle: 1
+  startOpened: 0
+  openPrompt: "Nh\u1EA5n E \u2014 M\u1EDF"
+  closePrompt: "Nh\u1EA5n E \u2014 \u0110\xF3ng"
+  openSound: {fileID: 0}
+  closeSound: {fileID: 0}
+  audioSource: {fileID: 0}
 --- !u!1 &3225614552108254284
 GameObject:
   m_ObjectHideFlags: 0
