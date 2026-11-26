@@ -130,11 +130,13 @@ namespace TER.MiniGame.Casino
         private void OnEnable()
         {
             CoinPickup.OnCurrencyPickedUp += HandleCurrencyPickedUp;
+            TER.Items.ItemPickup.OnItemPickedUp += HandleCurrencyPickedUp;
         }
 
         private void OnDisable()
         {
             CoinPickup.OnCurrencyPickedUp -= HandleCurrencyPickedUp;
+            TER.Items.ItemPickup.OnItemPickedUp -= HandleCurrencyPickedUp;
         }
 
         private void HandleCurrencyPickedUp(string key, int amount, Sprite icon, string displayName)

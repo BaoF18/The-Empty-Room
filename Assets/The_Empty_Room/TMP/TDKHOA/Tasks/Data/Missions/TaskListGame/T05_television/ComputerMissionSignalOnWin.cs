@@ -1,5 +1,3 @@
-using System;
-using TMPro;
 using UnityEngine;
 
 public class ComputerMissionSignalOnWin : MonoBehaviour
@@ -8,7 +6,6 @@ public class ComputerMissionSignalOnWin : MonoBehaviour
     [SerializeField] private MissionEventChannel eventChannel;
     [SerializeField] private string signalId = "lv4_computer_hacked";
 
-    private TextMeshProUGUI passwordText;
     private bool signalSent;
 
     private void Awake()
@@ -17,18 +14,36 @@ public class ComputerMissionSignalOnWin : MonoBehaviour
             hackingManager = GetComponentInChildren<TerminalHackingManager>(true);
     }
 
-    private void Update()
+    private void OnEnable()
     {
-        if (signalSent || passwordText == null || eventChannel == null)
+        if (hackingManager == null)
+            hackingManager = GetComponentInChildren<TerminalHackingManager>(true);
+
+        if (hackingManager != null)
+        {
+            hackingManager.OnTerminalCompleted += HandleTerminalCompleted;
+
+            if (hackingManager.IsTerminalCompleted)
+                HandleTerminalCompleted();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (hackingManager != null)
+            hackingManager.OnTerminalCompleted -= HandleTerminalCompleted;
+    }
+
+    private void HandleTerminalCompleted()
+    {
+        if (signalSent || string.IsNullOrEmpty(signalId))
             return;
 
-        if (passwordText.text.StartsWith("ACCESS GRANTED", StringComparison.Ordinal))
-        {
-            if (eventChannel != null)
-                eventChannel.Raise(signalId);
+        signalSent = true;
 
-            TER.Flags.GameFlagStore.FindActiveStore()?.Set(signalId);
-            signalSent = true;
-        }
+        if (eventChannel != null)
+            eventChannel.Raise(signalId);
+
+        TER.Flags.GameFlagStore.FindActiveStore()?.Set(signalId);
     }
 }

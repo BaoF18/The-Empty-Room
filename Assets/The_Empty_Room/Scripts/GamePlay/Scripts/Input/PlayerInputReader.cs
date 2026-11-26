@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using TER.Radar;
 using UnityEngine;
@@ -52,6 +52,9 @@ namespace TER.Player.Input
         public event Action OnMenuPressed;
 
         public event Action<int> OnSlotSelected;
+
+        // --- SINGLEPLAYER UI / TAB EVENT ---
+        public event Action OnTabPressed;
 
         public static event Action<PlayerInputReader> OnLocalPlayerReady;
 
@@ -160,6 +163,12 @@ namespace TER.Player.Input
                 MouseX = lookData.x;
                 MouseY = lookData.y;
                 IsLookFocusHolding = ReadLookFocusHeld();
+
+                // Singleplayer Tab input
+                if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+                {
+                    OnTabPressed?.Invoke();
+                }
             }
             else
             {
@@ -221,6 +230,16 @@ namespace TER.Player.Input
                 SceneManager.GetActiveScene().name != "Multiplayer" &&
                 inputActions.Player.Attack.enabled &&
                 inputActions.Player.Attack.WasPressedThisFrame();
+        }
+
+        /// <summary>
+        /// Checks if Tab key was pressed this frame in Singleplayer mode.
+        /// </summary>
+        public bool WasTabPressedThisFrame()
+        {
+            if (!IsLocalPlayer || SceneManager.GetActiveScene().name == "Multiplayer") return false;
+            Keyboard keyboard = Keyboard.current;
+            return keyboard != null && keyboard.tabKey.wasPressedThisFrame;
         }
 
         public void OnAttack(InputAction.CallbackContext context)
