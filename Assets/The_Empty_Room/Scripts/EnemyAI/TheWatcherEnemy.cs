@@ -107,9 +107,24 @@ namespace TER.EnemyAI
         protected override void OnEnable()
         {
             base.OnEnable();
+            ResetPhaseToInitial();
+        }
+
+        /// <summary>
+        /// Stops any in-flight jumpscare/audio routines and resets Phase 1 back to its initial waiting state.
+        /// </summary>
+        public void ResetPhaseToInitial()
+        {
+            StopAllCoroutines();
+            activeAudioCoroutine = null;
+
+            if (audioSource != null && audioSource.isPlaying)
+                audioSource.Stop();
+
             VanishEntity();
             totalSurvivalTime = 0f;
             spawnTimer = initialSpawnDelay;
+            hasPlayedStareAudio = false;
             TransitionToPhase(WatcherPhase.WaitingToSpawn);
         }
 
@@ -117,6 +132,7 @@ namespace TER.EnemyAI
         {
             if (playerTransform == null) return;
             if (currentPhase == WatcherPhase.Transitioned) return;
+            if (IsPlayerDead()) return;
 
             // Count Phase 1 timer while not mid-kill
             if (currentPhase != WatcherPhase.VanishBeforeKill && currentPhase != WatcherPhase.JumpscareKilling)

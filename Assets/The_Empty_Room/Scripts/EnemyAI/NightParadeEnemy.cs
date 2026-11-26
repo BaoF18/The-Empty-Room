@@ -1128,7 +1128,8 @@ namespace TER.EnemyAI
 
         private bool IsPlayerAlive()
         {
-            return playerTransform != null && (playerHealth == null || !playerHealth.IsDead);
+            return playerTransform != null
+                && (playerHealth == null || (!playerHealth.IsDead && !playerHealth.IsRespawnProtected));
         }
 
         private bool IsDeadOrStunned()
