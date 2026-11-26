@@ -38,11 +38,7 @@ namespace TER.RunEnd
         [Tooltip("ObungaPhaseManager to reset back to Phase 1 on respawn (e.g. Level 29). Leave empty on scenes without Obunga.")]
         [SerializeField] private ObungaPhaseManager obungaPhaseManager;
 
-        [Header("Lose Panel & Respawn Settings")]
-        [Tooltip("Message displayed on Kiet's GameOverScreen when the player dies.")]
-        [TextArea(1, 3)]
-        [SerializeField] private string deathLoseMessage = "Bạn đã tử vong.";
-
+        [Header("Respawn Settings")]
         [Tooltip("ON: Intercept GameOverScreen's Retry button to respawn in-place without reloading the scene. OFF: Keep default scene reload on Retry.")]
         [SerializeField] private bool respawnInPlaceOnRetry = true;
 
@@ -115,7 +111,7 @@ namespace TER.RunEnd
 
             if (RunSession.Instance != null)
             {
-                RunSession.Instance.RequestEnd(deathLoseMessage);
+                RunSession.Instance.RequestEnd(string.Empty);
             }
             else
             {
