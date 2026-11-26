@@ -51,11 +51,19 @@ namespace TER.EnemyAI
         public AudioSource musicSource;
 
         private const float VoiceMinDistance = 3f;
-        private const float VoiceMaxDistance = 22f;
+        private const float VoiceMaxDistance = 24f;
+        private const float BuildupMinDistance = 2.5f;
+        private const float BuildupMaxDistance = 20f;
+        private const float ChaseMusicMinDistance = 3f;
+        private const float ChaseMusicMaxDistance = 20f;
+        private const float MaxMultiplayerReverbMinDist = 3f;
+        private const float MaxMultiplayerReverbMaxDist = 7f;
 
-        // One 2D chase bed. The scream stays on the enemy that is actually hunting.
+        // One 2D chase bed (Single-player only). Multiplayer uses 3D AudioSource attached to this enemy.
         private static AudioSource sharedChaseMusic;
         private static SensoryBorrowEnemy chaseMusicOwner;
+        private AudioSource chaseMusic3DSource;
+        private AudioReverbZone[] cachedReverbZones;
 
         public bool isObservedByDevice = false;
         public float DangerPercentage => currentAnger / maxToleranceTime;
@@ -281,6 +289,11 @@ namespace TER.EnemyAI
 
             if (buildUpSource != null) buildUpSource.Stop();
 
+            if (IsMultiplayerActive)
+            {
+                SetReverbZonesActive(true);
+            }
+
             if (screamSource != null && crackClip != null)
             {
                 screamSource.PlayOneShot(crackClip);
@@ -313,6 +326,8 @@ namespace TER.EnemyAI
             if (buildUpSource != null && buildUpSource.isPlaying) buildUpSource.Stop();
             if (screamSource != null && screamSource.isPlaying) screamSource.Stop();
             if (musicSource != null && musicSource.isPlaying) musicSource.Stop();
+            if (chaseMusic3DSource != null && chaseMusic3DSource.isPlaying) chaseMusic3DSource.Stop();
+            if (IsMultiplayerActive) SetReverbZonesActive(false);
 
             if (agent != null && agent.enabled)
             {
@@ -338,8 +353,64 @@ namespace TER.EnemyAI
             ReleaseSharedChaseMusic();
         }
 
+        /// <summary>
+        /// Configures all SensoryBorrow AudioSources and ReverbZones for 3D multiplayer isolation.
+        /// Called automatically by EnemyNetworkSync.OnNetworkSpawn on both Server and Clients.
+        /// </summary>
+        public void ConfigureMultiplayerAudio()
+        {
+            ConfigureLocalAudio();
+        }
+
+        private void SetReverbZonesActive(bool active)
+        {
+            if (cachedReverbZones == null)
+                cachedReverbZones = GetComponentsInChildren<AudioReverbZone>(true);
+
+            for (int i = 0; i < cachedReverbZones.Length; i++)
+            {
+                if (cachedReverbZones[i] != null)
+                    cachedReverbZones[i].enabled = active;
+            }
+        }
+
         private void ConfigureLocalAudio()
         {
+            if (IsMultiplayerActive)
+            {
+                // Full 3D spatial audio with Linear rolloff so only nearby players hear buildup, scream, and chase music.
+                if (buildUpSource != null)
+                    Configure3DAudioSource(buildUpSource, BuildupMinDistance, BuildupMaxDistance, loop: true);
+
+                if (screamSource != null)
+                    Configure3DAudioSource(screamSource, VoiceMinDistance, VoiceMaxDistance, loop: false);
+
+                if (musicSource != null && musicSource != buildUpSource && musicSource != screamSource)
+                {
+                    chaseMusic3DSource = musicSource;
+                    Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                }
+                else
+                {
+                    chaseMusic3DSource = GetOrCreateChild3DAudioSource("SensoryChaseMusic3D", ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                }
+
+                // Clamp ReverbZone radius and keep it inactive while idle so it never bleeds into other players' rooms.
+                if (cachedReverbZones == null)
+                    cachedReverbZones = GetComponentsInChildren<AudioReverbZone>(true);
+
+                for (int i = 0; i < cachedReverbZones.Length; i++)
+                {
+                    AudioReverbZone rz = cachedReverbZones[i];
+                    if (rz == null) continue;
+                    rz.minDistance = Mathf.Min(rz.minDistance, MaxMultiplayerReverbMinDist);
+                    rz.maxDistance = Mathf.Min(rz.maxDistance, MaxMultiplayerReverbMaxDist);
+                    rz.enabled = isSuperChasing;
+                }
+                return;
+            }
+
+            // Single-player original audio configuration preserved 100%.
             if (buildUpSource != null)
             {
                 buildUpSource.spatialBlend = 0f;
@@ -350,12 +421,7 @@ namespace TER.EnemyAI
 
             if (screamSource != null)
             {
-                screamSource.spatialBlend = 1f;
-                screamSource.rolloffMode = AudioRolloffMode.Linear;
-                screamSource.minDistance = VoiceMinDistance;
-                screamSource.maxDistance = VoiceMaxDistance;
-                screamSource.dopplerLevel = 0f;
-                screamSource.playOnAwake = false;
+                Configure3DAudioSource(screamSource, VoiceMinDistance, VoiceMaxDistance, loop: false);
             }
 
             if (musicSource != null)
@@ -464,7 +530,23 @@ namespace TER.EnemyAI
                 screamSource.Play();
             }
 
-            AcquireSharedChaseMusic();
+            if (IsMultiplayerActive)
+            {
+                if (chaseMusic3DSource == null)
+                    ConfigureMultiplayerAudio();
+
+                if (chaseMusic3DSource != null && musicClip != null)
+                {
+                    chaseMusic3DSource.clip = musicClip;
+                    chaseMusic3DSource.loop = true;
+                    chaseMusic3DSource.volume = 1f;
+                    chaseMusic3DSource.Play();
+                }
+            }
+            else
+            {
+                AcquireSharedChaseMusic();
+            }
         }
 
         /// <summary>

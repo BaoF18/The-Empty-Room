@@ -153,6 +153,11 @@ namespace TER.EnemyAI.Networking
             if (enemyHealth == null)
                 enemyHealth = GetComponent<HealthComponent>();
 
+            // Enforce 3D spatial audio with Linear rolloff on BOTH Server and Clients for all 3 enemy types.
+            staticEnemy?.ConfigureMultiplayerAudio();
+            sensoryEnemy?.ConfigureMultiplayerAudio();
+            shadowEnemy?.ConfigureMultiplayerAudio();
+
             if (IsServer)
             {
                 // MÁY CHỦ: Bật NavMeshAgent và gắn vào NavMesh trước, rồi mới bật AI gốc
@@ -687,13 +692,19 @@ namespace TER.EnemyAI.Networking
         }
 
         [Rpc(SendTo.ClientsAndHost)]
+        public void PlayShadowAmbient3DClientRpc(int clipIndex)
+        {
+            shadowEnemy?.PlayAmbientClip3D(clipIndex);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
         private void BroadcastDiverVanishedClientRpc(bool rescuedSomeone, ulong rescuedClientId, Vector3 vanishPos)
         {
             if (shadowEnemy == null) return;
 
             if (shadowEnemy.vanishClip != null)
             {
-                AudioSource.PlayClipAtPoint(shadowEnemy.vanishClip, vanishPos);
+                EnemyBase.PlayClipAtPoint3D(shadowEnemy.vanishClip, vanishPos + Vector3.up * 1.5f, 1f, 3f, 24f);
             }
 
             if (shadowEnemy.reachParticles != null)

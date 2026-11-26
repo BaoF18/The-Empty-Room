@@ -98,13 +98,16 @@ namespace TER.EnemyAI
         public AudioClip spotScreamClip;
 
         private const float VoiceMinDistance = 3f;
-        private const float VoiceMaxDistance = 22f;
-        private const float AmbientMinDistance = 3f;
-        private const float AmbientMaxDistance = 25f;
+        private const float VoiceMaxDistance = 24f;
+        private const float AmbientMinDistance = 1.5f;
+        private const float AmbientMaxDistance = 16f;
+        private const float ChaseMusicMinDistance = 3f;
+        private const float ChaseMusicMaxDistance = 20f;
 
-        // One 2D chase bed for every diver. Voice stays on the enemy.
+        // One 2D chase bed (Single-player only). Multiplayer uses 3D AudioSource attached to this enemy.
         private static AudioSource sharedChaseMusic;
         private static ShadowDiverEnemy chaseMusicOwner;
+        private AudioSource chaseMusic3DSource;
 
         // Encapsulates the active chase state to prevent redundant audio triggers
         private bool isActivelyChasing = false;
@@ -421,9 +424,33 @@ namespace TER.EnemyAI
                 if (Mathf.Abs(otherDistance - myDistance) <= 0.05f && other.GetInstanceID() < GetInstanceID()) return;
             }
 
-            AudioClip clip = ambientClips[Random.Range(0, ambientClips.Length)];
-            ambientSource.PlayOneShot(clip, 1f);
+            int clipIndex = Random.Range(0, ambientClips.Length);
             globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
+
+            if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsSpawned)
+                {
+                    netSync.PlayShadowAmbient3DClientRpc(clipIndex);
+                    return;
+                }
+            }
+
+            PlayAmbientClip3D(clipIndex);
+        }
+
+        /// <summary>
+        /// Plays a 3D ambient whisper clip directly on this enemy's spatialized ambientSource.
+        /// </summary>
+        public void PlayAmbientClip3D(int clipIndex)
+        {
+            if (ambientSource == null || ambientClips == null || clipIndex < 0 || clipIndex >= ambientClips.Length)
+                return;
+
+            AudioClip clip = ambientClips[clipIndex];
+            if (clip != null)
+                ambientSource.PlayOneShot(clip, 1f);
         }
 
         private void ProcessStalking(float distance)
@@ -707,11 +734,21 @@ namespace TER.EnemyAI
             RelocateToFarPoint(allowHuntingAfterRelocate: false);
         }
 
+        /// <summary>
+        /// Configures all ShadowDiver AudioSources for 3D multiplayer spatial audio.
+        /// Called by EnemyNetworkSync.OnNetworkSpawn on both Server and Clients.
+        /// </summary>
+        public void ConfigureMultiplayerAudio()
+        {
+            EnsureAudioSources();
+        }
+
         private void EnsureAudioSources()
         {
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
             if (audioSource != null)
             {
+                // Kept 2D strictly for targeted local-victim jumpscare stingers.
                 audioSource.spatialBlend = 0f;
                 audioSource.loop = false;
                 audioSource.playOnAwake = false;
@@ -723,17 +760,30 @@ namespace TER.EnemyAI
                 || screamAudioSource == chaseAudioSource
                 || screamAudioSource == ambientSource;
             if (screamIsShared)
-                screamAudioSource = GetOrCreateChildSource("VoiceAudio3D");
-
-            Configure3D(screamAudioSource, VoiceMinDistance, VoiceMaxDistance);
-            screamAudioSource.loop = true;
+                screamAudioSource = GetOrCreateChild3DAudioSource("VoiceAudio3D", VoiceMinDistance, VoiceMaxDistance, loop: true);
+            else
+                Configure3DAudioSource(screamAudioSource, VoiceMinDistance, VoiceMaxDistance, loop: true);
 
             bool ambientIsShared = ambientSource == null || ambientSource == audioSource || ambientSource == screamAudioSource;
             if (ambientIsShared)
-                ambientSource = GetOrCreateChildSource("AmbientAudio3D");
+                ambientSource = GetOrCreateChild3DAudioSource("AmbientAudio3D", AmbientMinDistance, AmbientMaxDistance, loop: false);
+            else
+                Configure3DAudioSource(ambientSource, AmbientMinDistance, AmbientMaxDistance, loop: false);
 
-            Configure3D(ambientSource, AmbientMinDistance, AmbientMaxDistance);
-            ambientSource.loop = false;
+            if (IsMultiplayerActive)
+            {
+                bool chaseIsShared = chaseAudioSource == null
+                    || chaseAudioSource == audioSource
+                    || chaseAudioSource == screamAudioSource
+                    || chaseAudioSource == ambientSource;
+                if (chaseIsShared)
+                    chaseMusic3DSource = GetOrCreateChild3DAudioSource("ChaseMusic3D", ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                else
+                {
+                    chaseMusic3DSource = chaseAudioSource;
+                    Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                }
+            }
         }
 
         private AudioSource GetOrCreateChildSource(string childName)
@@ -772,10 +822,7 @@ namespace TER.EnemyAI
         private void PlayVanishSound()
         {
             if (vanishClip == null) return;
-            if (ambientSource != null)
-                ambientSource.PlayOneShot(vanishClip, 1f);
-            else
-                AudioSource.PlayClipAtPoint(vanishClip, transform.position + Vector3.up * 1.5f);
+            PlayClipAtPoint3D(vanishClip, transform.position + Vector3.up * 1.5f, 1f, VoiceMinDistance, VoiceMaxDistance);
         }
 
         private void AcquireSharedChaseMusic()
@@ -856,7 +903,7 @@ namespace TER.EnemyAI
 
             isActivelyChasing = true;
 
-            // 3D scream follows this diver. 2D music is shared so several hunters do not stack the bed.
+            // 3D scream follows this diver.
             if (screamAudioSource != null && spotScreamClip != null)
             {
                 screamAudioSource.clip = spotScreamClip;
@@ -865,7 +912,23 @@ namespace TER.EnemyAI
                 screamAudioSource.Play();
             }
 
-            AcquireSharedChaseMusic();
+            if (IsMultiplayerActive)
+            {
+                if (chaseMusic3DSource == null)
+                    EnsureAudioSources();
+
+                if (chaseMusic3DSource != null && chaseMusicClip != null)
+                {
+                    chaseMusic3DSource.clip = chaseMusicClip;
+                    chaseMusic3DSource.loop = true;
+                    chaseMusic3DSource.volume = 1f;
+                    chaseMusic3DSource.Play();
+                }
+            }
+            else
+            {
+                AcquireSharedChaseMusic();
+            }
 
             Debug.Log("[ShadowDiverEnemy] Chase State TRIGGERED. Playing looping scream and chase music.");
         }
@@ -882,7 +945,11 @@ namespace TER.EnemyAI
             if (screamAudioSource != null && screamAudioSource != audioSource)
                 screamAudioSource.Stop();
 
-            ReleaseSharedChaseMusic();
+            if (chaseMusic3DSource != null && chaseMusic3DSource.isPlaying)
+                chaseMusic3DSource.Stop();
+
+            if (!IsMultiplayerActive)
+                ReleaseSharedChaseMusic();
 
             Debug.Log("[ShadowDiverEnemy] Chase State ENDED. Halting all chase audio.");
         }

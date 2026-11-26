@@ -45,11 +45,19 @@ namespace TER.EnemyAI
         public Material[] originalMaterial;
         public Material[] transparentMaterial;
 
-        [Header("Audio (2D Chase Sounds)")]
+        [Header("Audio (2D Chase Sounds in Single-player)")]
         public AudioClip voiceClip;
         public AudioClip musicClip;
 
-        // Global Audio Management
+        [Header("3D Multiplayer Audio (Auto-created if unassigned)")]
+        public AudioSource voice3DSource;
+        public AudioSource chase3DSource;
+        [SerializeField, Min(0.5f)] private float voiceMinDistance = 2.5f;
+        [SerializeField, Min(1f)] private float voiceMaxDistance = 24f;
+        [SerializeField, Min(0.5f)] private float chaseMinDistance = 3f;
+        [SerializeField, Min(1f)] private float chaseMaxDistance = 20f;
+
+        // Global Audio Management (Single-player only)
         private static AudioSource globalVoiceSource;
         private static AudioSource globalMusicSource;
         private static int activeAttackers = 0;
@@ -95,11 +103,55 @@ namespace TER.EnemyAI
             hasActiveSearchPoint = false;
             nextRepathTime = 0f;
 
+            if (voice3DSource != null && voice3DSource.isPlaying) voice3DSource.Stop();
+            if (chase3DSource != null && chase3DSource.isPlaying) chase3DSource.Stop();
+
             if (isContributingToAudio)
             {
                 activeAttackers--;
                 isContributingToAudio = false;
                 EvaluateGlobalAudio();
+            }
+        }
+
+        /// <summary>
+        /// Ensures dedicated 3D AudioSources exist on this enemy for multiplayer spatial audio.
+        /// </summary>
+        public void ConfigureMultiplayerAudio()
+        {
+            if (voice3DSource == null)
+                voice3DSource = GetOrCreateChild3DAudioSource("StaticVoice3D", voiceMinDistance, voiceMaxDistance, loop: false);
+            else
+                Configure3DAudioSource(voice3DSource, voiceMinDistance, voiceMaxDistance, loop: false);
+
+            if (chase3DSource == null)
+                chase3DSource = GetOrCreateChild3DAudioSource("StaticChase3D", chaseMinDistance, chaseMaxDistance, loop: true);
+            else
+                Configure3DAudioSource(chase3DSource, chaseMinDistance, chaseMaxDistance, loop: true);
+        }
+
+        private void UpdateMultiplayer3DAudio(bool isAttacking)
+        {
+            ConfigureMultiplayerAudio();
+
+            if (isAttacking)
+            {
+                if (voiceClip != null && !voice3DSource.isPlaying)
+                {
+                    voice3DSource.clip = voiceClip;
+                    voice3DSource.Play();
+                }
+
+                if (musicClip != null && !chase3DSource.isPlaying)
+                {
+                    chase3DSource.clip = musicClip;
+                    chase3DSource.Play();
+                }
+            }
+            else
+            {
+                if (voice3DSource != null && voice3DSource.isPlaying) voice3DSource.Stop();
+                if (chase3DSource != null && chase3DSource.isPlaying) chase3DSource.Stop();
             }
         }
 
@@ -125,6 +177,12 @@ namespace TER.EnemyAI
                 nextRepathTime = 0f;
                 hasActiveSearchPoint = false;
                 ResetSmartPatrolState();
+            }
+
+            if (IsMultiplayerActive)
+            {
+                UpdateMultiplayer3DAudio(newState == EnemyState.Attacking);
+                return;
             }
 
             if (newState == EnemyState.Attacking)
