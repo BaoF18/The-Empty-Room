@@ -1957,18 +1957,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 882dff1e91201214ea0c553f18919825, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Spawning.MapItemSpawner
-  cellSize: 5
-  floorHeight: 5
-  itemSpawnHeightOffset: 0.05
   itemsToSpawn:
   - itemPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
     minCount: 5
     maxCount: 10
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 416906068534311926, guid: cbf90b58477b21f409b041e6a374458b, type: 3}
     minCount: 5
     maxCount: 10
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 415606095600835299, guid: 565ee60d2c612714f816988db0d1279a, type: 3}
     minCount: 20
     maxCount: 25
@@ -5820,6 +5819,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1303570760540422462, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      propertyPath: m_SortingOrder
+      value: 100
+      objectReference: {fileID: 0}
     - target: {fileID: 2511867300875216481, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_Pivot.x
       value: 0
