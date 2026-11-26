@@ -24,6 +24,7 @@ public class ElevatorMenuController : MonoBehaviour
     [SerializeField] private GameObject settingsPanel;
     [SerializeField] private GameObject loadingPannel;
     [SerializeField] private GameObject playSettings;
+    [SerializeField] private GameObject backButton;
 
     private void Awake()
     {
@@ -49,6 +50,8 @@ public class ElevatorMenuController : MonoBehaviour
         playPanel.SetActive(true);
         quitPanel.SetActive(true);
         settingsPanel.SetActive(true);
+        //Back button
+        backButton.SetActive(false);
     }
 
     public void ShowPlayPanel()
@@ -62,6 +65,8 @@ public class ElevatorMenuController : MonoBehaviour
         playPanel.SetActive(true);
         quitPanel.SetActive(false);
         settingsPanel.SetActive(false);
+        //Back button
+        backButton.SetActive(true);
     }
 
     public void ShowQuitPanel()

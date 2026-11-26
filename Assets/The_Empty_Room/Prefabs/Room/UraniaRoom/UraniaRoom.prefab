@@ -7803,8 +7803,7 @@ Transform:
   m_LocalPosition: {x: 0.00015324116, y: -0.00006351471, z: 0.00025247812}
   m_LocalScale: {x: 0.69855267, y: 0.69855267, z: 0.69855267}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 6050205949186590294}
+  m_Children: []
   m_Father: {fileID: 4789413413070401628}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &6470343726776049231
@@ -9850,6 +9849,7 @@ Transform:
   m_LocalScale: {x: 100, y: 100, z: 100}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 6050205949186590294}
   - {fileID: 6421913222288258858}
   - {fileID: 3991721689007720111}
   m_Father: {fileID: 2382485510781481240}
@@ -10729,12 +10729,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4728907961712582741}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.00867, y: -0.02001, z: -0.0053}
-  m_LocalScale: {x: 0.02, y: 0.02, z: 0.02}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.0059032105, y: -0.014041556, z: -0.00344985}
+  m_LocalScale: {x: 0.013971053, y: 0.013971053, z: 0.013971053}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3991721689007720111}
+  m_Father: {fileID: 4789413413070401628}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &2413748090536243435
 BoxCollider:
@@ -13158,6 +13158,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &4628505187890336989
 BoxCollider:
   m_ObjectHideFlags: 0

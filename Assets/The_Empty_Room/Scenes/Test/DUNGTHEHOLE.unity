@@ -4994,6 +4994,33 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d39a53abf775d79428a41493199bb920, type: 3}
+--- !u!114 &745388545 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2053853807104104995, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 745388544}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36c1227b778372746ba2b231f54aca63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InventoryCatalog
+--- !u!114 &745388546 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8314399361073663402, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 745388544}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7af361f5839e4b91b21f51c8fce83bb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.Inventory
+--- !u!4 &745388547 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 745388544}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &754060008
 GameObject:
   m_ObjectHideFlags: 0
@@ -5498,6 +5525,10 @@ MonoBehaviour:
   pauseTriggerWhenPlayerBusyOrDead: 1
   missionEventChannel: {fileID: 0}
   stopEventSignalId: t05_computer_hacked
+  waitForTriggerZone: 0
+  triggerImmediatelyOnEnter: 1
+  playerTag: Player
+  disableTriggerCollidersAfterActivation: 1
   initialDelay: 90
   eventInterval: 90
   matchWarningToAudioClip: 1
@@ -5513,6 +5544,8 @@ MonoBehaviour:
   maxDistanceFromPlayer: 0
   minSpacingBetweenEnemies: 8
   navSampleRadius: 2.5
+  splitSwarmIntoHuntersAndRoamers: 1
+  hunterCount: 2
   navMeshReadyTimeout: 10
   navMeshCheckInterval: 0.25
   navMeshProbeCount: 12
@@ -5529,6 +5562,17 @@ MonoBehaviour:
   blackoutSnapClip: {fileID: 8300000, guid: 01c1e0498fe0642468c05d0704b68a93, type: 3}
   blackoutAmbienceLoopClip: {fileID: 0}
   lightsRestoreClip: {fileID: 8300000, guid: 01c1e0498fe0642468c05d0704b68a93, type: 3}
+  chaseMusicSource: {fileID: 0}
+  chaseMusicLoopClip: {fileID: 0}
+  chaseMusicVolume: 0.75
+  chaseMusicFadeInDuration: 0.35
+  chaseMusicFadeOutDuration: 1.6
+  chaseMusicHoldAfterLostSight: 1.75
+  maxSimultaneousVocals: 2
+  globalVocalIntervalMin: 2.2
+  globalVocalIntervalMax: 4.5
+  maxVocalDistanceFromPlayer: 28
+  vocalCandidatePoolSize: 3
 --- !u!4 &816637672
 Transform:
   m_ObjectHideFlags: 0
@@ -10275,9 +10319,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.SaveSystem.LocalSaveSystem
   saveFileName: gamesave.ter
-  playerTransform: {fileID: 0}
-  playerInventory: {fileID: 0}
-  inventoryCatalog: {fileID: 0}
+  playerTransform: {fileID: 745388547}
+  playerInventory: {fileID: 745388546}
+  inventoryCatalog: {fileID: 745388545}
   worldGenerator: {fileID: 322203107}
 --- !u!4 &1766983426
 Transform:
