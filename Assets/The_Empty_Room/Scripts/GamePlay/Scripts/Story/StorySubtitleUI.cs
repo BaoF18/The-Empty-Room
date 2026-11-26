@@ -24,10 +24,10 @@ namespace TER.Story
         private AudioSource voiceSource;
         private AudioSource playbackSource;
         private Coroutine playRoutine;
-        private bool sequencePlaying;
+        private bool sequenceActive;
         private bool advanceRequested;
 
-        public bool IsSequencePlaying => sequencePlaying;
+        public bool IsSequencePlaying => sequenceActive && playRoutine != null;
 
         private void Awake()
         {
@@ -53,11 +53,13 @@ namespace TER.Story
         {
             if (inputReader != null)
                 inputReader.OnCancelPressed -= HandleCancel;
+
+            Stop();
         }
 
         public bool TryAdvance()
         {
-            if (!sequencePlaying)
+            if (!sequenceActive || playRoutine == null)
                 return false;
 
             advanceRequested = true;
@@ -91,13 +93,13 @@ namespace TER.Story
 
         private void HandleCancel()
         {
-            if (sequencePlaying)
-                TryAdvance();
+            TryAdvance();
         }
 
         private IEnumerator PlayRoutine(SubtitleSequenceDefinition sequence)
         {
-            sequencePlaying = true;
+            sequenceActive = true;
+            yield return null;
 
             for (int i = 0; i < sequence.lines.Length; i++)
             {
@@ -125,6 +127,8 @@ namespace TER.Story
                             yield return null;
                         }
                     }
+
+                    SetVisible(false);
                 }
                 else
                 {
@@ -134,21 +138,15 @@ namespace TER.Story
                 }
 
                 if (sequence.waitForVoice && hasVoice && !advanceRequested)
-                {
-                    while (playbackSource != null && playbackSource.isPlaying && !advanceRequested)
-                        yield return null;
-                }
+                    yield return WaitForVoice(line.voice);
             }
 
-            sequencePlaying = false;
-            playRoutine = null;
-            StopVoice();
-            SetVisible(false);
+            EndSequence();
         }
 
         private IEnumerator NoticeRoutine(string text)
         {
-            sequencePlaying = false;
+            sequenceActive = false;
             SetText(text);
             SetVisible(true);
 
@@ -167,13 +165,14 @@ namespace TER.Story
         {
             advanceRequested = false;
             SetVisible(true);
-
             PlayVoice(voice);
 
             float delay = 1f / Mathf.Max(8f, charsPerSecond);
             int length = text.Length;
+            float elapsed = 0f;
+            int shown = 0;
 
-            for (int i = 1; i <= length; i++)
+            while (shown < length)
             {
                 if (advanceRequested)
                 {
@@ -181,11 +180,47 @@ namespace TER.Story
                     yield break;
                 }
 
-                SetText(text.Substring(0, i));
-                yield return new WaitForSeconds(delay);
+                int next = Mathf.Clamp(Mathf.FloorToInt(elapsed / delay) + 1, 0, length);
+                if (next > shown)
+                {
+                    shown = next;
+                    SetText(text.Substring(0, shown));
+                }
+
+                if (shown >= length)
+                    break;
+
+                yield return null;
+                elapsed += Time.deltaTime;
             }
 
             SetText(text);
+        }
+
+        private IEnumerator WaitForVoice(AudioClip voice)
+        {
+            if (voice == null)
+                yield break;
+
+            float limit = Mathf.Max(0f, voice.length);
+            float elapsed = 0f;
+            while (elapsed < limit && !advanceRequested)
+            {
+                if (playbackSource == null || !playbackSource.isPlaying)
+                    yield break;
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        private void EndSequence()
+        {
+            sequenceActive = false;
+            advanceRequested = false;
+            StopVoice();
+            SetVisible(false);
+            playRoutine = null;
         }
 
         private void PlayVoice(AudioClip voice)
@@ -216,15 +251,19 @@ namespace TER.Story
 
         private void StopPlayback()
         {
+            bool active = playRoutine != null;
             if (playRoutine != null)
             {
                 StopCoroutine(playRoutine);
                 playRoutine = null;
             }
 
-            sequencePlaying = false;
+            sequenceActive = false;
             advanceRequested = false;
-            StopVoice();
+            if (active)
+                StopVoice();
+
+            SetVisible(false);
         }
 
         private bool HasAssignedLabel()

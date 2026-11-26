@@ -20,6 +20,8 @@ namespace TER.Generator
         [SerializeField] private WorldGenerator worldGenerator;
 
         [Header("Tọa độ xuất phát trong Map")]
+        [Tooltip("Four standing slots. Index is OwnerClientId % 4. An empty slot uses the center and spacing below.")]
+        [SerializeField] private Transform[] playerSpawnPoints = new Transform[4];
         [SerializeField] private Vector3 mapSpawnCenter = new Vector3(5f, 0.1f, 5f);
         [SerializeField] private float spawnSpacing = 1.5f;
 
@@ -151,22 +153,38 @@ namespace TER.Generator
                 var playerVis = allPlayers[i];
                 if (playerVis == null) continue;
 
-                // Đưa tất cả nhân vật vào điểm xuất phát của Map (xếp cạnh nhau quanh tọa độ 5, 0.1, 5)
                 int playerIndex = (int)(playerVis.OwnerClientId % 4);
-                float offsetX = (playerIndex - 1.5f) * spawnSpacing;
-                Vector3 spawnPos = mapSpawnCenter + new Vector3(offsetX, 0f, 0f);
+                ResolveSpawn(playerIndex, out Vector3 spawnPos, out Quaternion spawnRot);
 
                 var cc = playerVis.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
 
                 playerVis.transform.position = spawnPos;
-                playerVis.transform.rotation = Quaternion.identity;
+                playerVis.transform.rotation = spawnRot;
 
                 // Tắt trạng thái Lobby cho TẤT CẢ nhân vật -> Bật Camera cho mình & Hiện Body cho đồng đội
                 playerVis.SetLobbyState(false);
             }
 
             Debug.Log($"<color=green>[MapSyncManager] Đã kích hoạt và đồng bộ điểm xuất phát cho {allPlayers.Count} người chơi!</color>");
+        }
+
+        void ResolveSpawn(int slot, out Vector3 position, out Quaternion rotation)
+        {
+            if (playerSpawnPoints != null && slot >= 0 && slot < playerSpawnPoints.Length)
+            {
+                Transform point = playerSpawnPoints[slot];
+                if (point != null)
+                {
+                    position = point.position;
+                    rotation = point.rotation;
+                    return;
+                }
+            }
+
+            float offsetX = (slot - 1.5f) * spawnSpacing;
+            position = mapSpawnCenter + new Vector3(offsetX, 0f, 0f);
+            rotation = Quaternion.identity;
         }
     }
 }

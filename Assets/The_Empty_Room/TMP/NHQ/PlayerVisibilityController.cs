@@ -178,14 +178,15 @@ namespace TER.Player.Visibility
                     else
                     {
                         // Khi vào trận (isLocal && !isInLobby):
-                        // Tuyệt đối KHÔNG tự ý bật các Canvas dạng popup/giải đố/jumpscare
-                        // (Ví dụ: Khóa số CombinationLockCanvas, StoryInspectCanvas, Jumpscare_Screen...)
+                        // Tuyệt đối KHÔNG tự ý bật các Canvas dạng popup/giải đố/jumpscare/phụ đề
+                        // (Ví dụ: Khóa số CombinationLockCanvas, StoryInspectCanvas, StorySubtitleCanvas, Jumpscare_Screen...)
                         string canvasName = c.gameObject.name;
                         if (canvasName.Contains("CombinationLock") || 
                             canvasName.Contains("Lock") || 
                             canvasName.Contains("Inspect") || 
                             canvasName.Contains("Puzzle") ||
-                            canvasName.Contains("Jumpscare"))
+                            canvasName.Contains("Jumpscare") ||
+                            canvasName.Contains("Subtitle"))
                         {
                             c.gameObject.SetActive(false);
                             continue;

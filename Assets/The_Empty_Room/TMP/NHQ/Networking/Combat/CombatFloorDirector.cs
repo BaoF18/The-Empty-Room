@@ -5,6 +5,7 @@ using System.Text;
 using TER.EnemyAI.Networking;
 using TER.MiniGame.Casino;
 using TER.Player.Core;
+using TER.Player.Networking;
 using TER.Player.Survival;
 using TER.Player.Visibility;
 using TER.Services;
@@ -516,10 +517,37 @@ namespace TER.Combat
 
             lobbyRequested = true;
 
+            if (phase.Value == CombatPhase.GameOver)
+                CleanLostPlayers();
+
             ReleaseLocalLocksClientRpc();
             ClearLocalLocks();
             SessionManager.ResetRun();
             NetworkManager.SceneManager.LoadScene("Multiplayer", LoadSceneMode.Single);
+        }
+
+        void CleanLostPlayers()
+        {
+            if (NetworkManager == null)
+                return;
+
+            foreach (NetworkClient client in NetworkManager.ConnectedClientsList)
+            {
+                if (client == null || client.PlayerObject == null)
+                    continue;
+
+                PlayerSurvivalState survival = client.PlayerObject.GetComponent<PlayerSurvivalState>();
+                if (survival != null)
+                    survival.ResetSurvivalOnServer();
+            }
+
+            CleanLostPlayersClientRpc();
+        }
+
+        [ClientRpc]
+        void CleanLostPlayersClientRpc()
+        {
+            PlayerNetworkSync.ApplyLobbyCleanToActivePlayers();
         }
 
         void InitializeServer()

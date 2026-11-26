@@ -292,6 +292,24 @@ namespace TER.Player.Survival
                 ApplyStatusLocally(SurvivalStatus.Alive);
         }
 
+        /// <summary>
+        /// Standing presentation for the lobby. Does not change the networked status by itself.
+        /// </summary>
+        public void PresentAliveForLobby()
+        {
+            if (healthComponent != null)
+                healthComponent.ignoreFurtherDamage = false;
+
+            movementController?.SetDowned(false);
+            RestoreHiddenRenderers();
+
+            if (characterController != null && !characterController.enabled)
+                characterController.enabled = true;
+
+            if (IsOwner && spectatorController != null)
+                spectatorController.ExitSpectatorMode();
+        }
+
         public bool CanInteract(InteractionContext context)
         {
             if (!IsSpawned || Status.Value != SurvivalStatus.Downed)

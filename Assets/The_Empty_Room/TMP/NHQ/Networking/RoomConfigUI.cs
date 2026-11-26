@@ -129,8 +129,8 @@ namespace TER.Networking.UI
                 int loopPercent = Mathf.RoundToInt(opening.LoopChance * 100f);
                 txtConfigSummary.text =
                     $"Độ khó: <b>{diff}</b> | <b>{rounds}</b> vòng (vòng {rounds} là màn cuối)\n" +
-                    $"Vòng 1: chunk <b>{opening.ChunkSize}</b>, đục tường <b>{loopPercent}%</b>, <b>{opening.KillQuota}</b> kill, sống cùng lúc <b>{opening.AliveCap}</b> | Máu x{mult:0.0}\n" +
-                    "Vòng sau to hơn, thủng hơn và nhiều quái hơn. Mỗi vòng 800 giây.";
+                    $"Vòng 1: chunk <b>{opening.ChunkSize}</b>, đục tường <b>{loopPercent}%</b>, <b>{opening.KillQuota}</b> kill, Quái có thể tồn tại<b>{opening.AliveCap}</b> | Máu x{mult:0.0}\n" +
+                    "Sau mỗi vòng map sẽ to hơn, mê cung phức tạp hơn và nhiều quái hơn. Mỗi vòng 800 giây.";
             }
         }
 
