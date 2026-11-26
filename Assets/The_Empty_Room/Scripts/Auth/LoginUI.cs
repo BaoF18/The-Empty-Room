@@ -22,6 +22,12 @@ namespace TER.Auth
         [Header("Panel Navigation")]
         [SerializeField] private GameObject registerPanel;
         [SerializeField] private GameObject homePanel;
+        [Tooltip("OTP Verification panel for unverified accounts")]
+        [SerializeField] private OtpUI otpPanel;
+
+        [Header("External Links")]
+        [Tooltip("Direct URL to the game's website forgot password page. If left blank, defaults to {AuthConfig.WebsiteUrl}/login?forgot=true")]
+        [SerializeField] private string customForgotPasswordUrl = "";
 
         [Header("Unity Events")]
         public UnityEvent<string> OnLoginSuccessEvent;
@@ -70,6 +76,16 @@ namespace TER.Auth
                 {
                     SetMessage("Error: " + errorMessage);
                     OnErrorEvent?.Invoke(errorMessage);
+
+                    // If account is unverified, seamlessly route to OTP panel
+                    if (otpPanel != null && (errorMessage.ToLower().Contains("kích hoạt") || errorMessage.ToLower().Contains("verifi")))
+                    {
+                        string input = usernameOrEmail.Trim();
+                        if (input.Contains("@"))
+                        {
+                            otpPanel.OpenWithEmail(input);
+                        }
+                    }
                 }
             );
         }
@@ -89,6 +105,22 @@ namespace TER.Auth
             {
                 Debug.LogWarning("[LoginUI] registerPanel reference is null!");
             }
+        }
+
+        /// <summary>
+        /// Action triggered when clicking "Forgot Password" button.
+        /// Opens the website reset password page in the player's default web browser.
+        /// </summary>
+        public void OnForgotPasswordButtonClicked()
+        {
+            Debug.Log("[LoginUI] OnForgotPasswordButtonClicked pressed.");
+
+            string targetUrl = !string.IsNullOrWhiteSpace(customForgotPasswordUrl)
+                ? customForgotPasswordUrl.Trim()
+                : $"{AuthConfig.WebsiteUrl}/login?forgot=true";
+
+            Debug.Log($"[LoginUI] Opening browser to: {targetUrl}");
+            Application.OpenURL(targetUrl);
         }
 
         private void SetMessage(string message)
