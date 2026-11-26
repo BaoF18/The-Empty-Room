@@ -246,6 +246,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: aaf91e5d50539df4e98ff746342ccd8d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7240553235286250606}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: aaf91e5d50539df4e98ff746342ccd8d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8524113296569965185}
   m_SourcePrefab: {fileID: 100100000, guid: aaf91e5d50539df4e98ff746342ccd8d, type: 3}
 --- !u!1 &2377636472019138444 stripped
 GameObject:
@@ -530,6 +533,27 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &8524113296569965185
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2377636472019138444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccbb75a92459c97479c7e162f4c23912, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.HealthBars.HealthBarTarget
+  healthComponent: {fileID: 8917701144470716368}
+  headAnchor: {fileID: 0}
+  extraVerticalOffset: 0.28
+  fallbackAnchorOffset: {x: 0, y: 2.2, z: 0}
+  fallbackLosHeight: 1.15
+  style: 0
+  displayName: 
+  maxVisibilityDistanceOverride: 0
+  disableLegacyWorldHealthBars: 1
 --- !u!95 &9031111151101622092 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: aaf91e5d50539df4e98ff746342ccd8d, type: 3}
