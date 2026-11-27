@@ -29,7 +29,10 @@ public class HealthComponent : MonoBehaviour, IDamageable
     public UnityEvent OnDie;
 
     private bool isDead = false;
+    private float respawnSafeUntilTime = 0f;
     public bool IsDead => isDead;
+    public bool IsRespawnProtected => Time.time < respawnSafeUntilTime;
+    public float RemainingRespawnSafety => Mathf.Max(0f, respawnSafeUntilTime - Time.time);
     public float CurrentHealth => currentHealth;
     public float MaxHealth => maxHealth;
 
@@ -74,7 +77,7 @@ public class HealthComponent : MonoBehaviour, IDamageable
     /// </summary>
     public void TakeDamage(float amount, GameObject damageSource = null)
     {
-        if (isDead || ignoreFurtherDamage || amount <= 0f) return;
+        if (isDead || ignoreFurtherDamage || IsRespawnProtected || amount <= 0f) return;
 
         // Trong chế độ mạng, chỉ Host (Server) mới tính sát thương rồi đồng bộ về Client
         if (isNetworkControlled && !isServerAuthority)
@@ -133,7 +136,31 @@ public class HealthComponent : MonoBehaviour, IDamageable
     {
         if (isDead) return;
         isDead = true;
+        respawnSafeUntilTime = 0f;
         OnDie?.Invoke();
+    }
+
+    /// <summary>
+    /// Grants a temporary post-respawn safety window during which damage is ignored
+    /// and enemies treat this entity as untargetable/unseen.
+    /// </summary>
+    public void GrantRespawnSafety(float duration)
+    {
+        if (duration <= 0f)
+        {
+            respawnSafeUntilTime = 0f;
+            return;
+        }
+
+        respawnSafeUntilTime = Mathf.Max(respawnSafeUntilTime, Time.time + duration);
+    }
+
+    /// <summary>
+    /// Immediately clears any active post-respawn safety window.
+    /// </summary>
+    public void ClearRespawnSafety()
+    {
+        respawnSafeUntilTime = 0f;
     }
 
     /// <summary>

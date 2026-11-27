@@ -98,7 +98,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5015038554956553458, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7514743783229024069, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_LocalScale.x
@@ -202,8 +202,28 @@ PrefabInstance:
       propertyPath: respawnDelay
       value: 240
       objectReference: {fileID: 0}
+    - target: {fileID: 4128544123543513707, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5003341940937526253, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5481842329832967885, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7056169774396560788, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: m_Intensity
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7268938964291807915, guid: a74e6d9660a84984880808855395f038, type: 3}
       propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7531158815710633362, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7696400715677928895, guid: a74e6d9660a84984880808855395f038, type: 3}
@@ -244,6 +264,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7696400715677928895, guid: a74e6d9660a84984880808855395f038, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8644924237194855802, guid: a74e6d9660a84984880808855395f038, type: 3}
+      propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents:
@@ -287,19 +311,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5015038554956553458, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7514743783229024069, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -88.11935
       objectReference: {fileID: 0}
     - target: {fileID: 7514743783229024069, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -502.12424
       objectReference: {fileID: 0}
     - target: {fileID: 7514743783229024069, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -13.00862
       objectReference: {fileID: 0}
     - target: {fileID: 7514743783229024069, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_LocalRotation.w
@@ -327,6 +351,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7514743783229024069, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8321581992449714526, guid: eef009d9b8c99ce448e74b6f2664976c, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
