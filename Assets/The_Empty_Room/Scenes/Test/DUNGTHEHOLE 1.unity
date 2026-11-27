@@ -5119,6 +5119,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3531582589352855770, guid: d39a53abf775d79428a41493199bb920, type: 3}
   m_PrefabInstance: {fileID: 745388544}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &745388548 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7853656289777809615, guid: d39a53abf775d79428a41493199bb920, type: 3}
+  m_PrefabInstance: {fileID: 745388544}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a2b3db7925a17d4ab720c75b897996d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Flags.GameFlagStore
 --- !u!114 &745388553 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
@@ -5776,11 +5787,11 @@ PrefabInstance:
     - target: {fileID: 1948285522488703015, guid: 1f03b9f718e7a3e48af8dad049db480f, type: 3}
       propertyPath: catalog
       value: 
-      objectReference: {fileID: 11400000, guid: a60753cb8b5aa1344a2304b09046c6b6, type: 2}
+      objectReference: {fileID: 11400000, guid: ae1e39604706d734e9479aa3cc569fac, type: 2}
     - target: {fileID: 1948285522488703015, guid: 1f03b9f718e7a3e48af8dad049db480f, type: 3}
       propertyPath: flagStore
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 745388548}
     - target: {fileID: 3623690412650606817, guid: 1f03b9f718e7a3e48af8dad049db480f, type: 3}
       propertyPath: m_LocalPosition.x
       value: 55.17044
@@ -5828,7 +5839,7 @@ PrefabInstance:
     - target: {fileID: 4986813224417695819, guid: 1f03b9f718e7a3e48af8dad049db480f, type: 3}
       propertyPath: flagStore
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 745388548}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

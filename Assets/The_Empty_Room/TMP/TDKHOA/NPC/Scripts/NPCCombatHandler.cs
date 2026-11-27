@@ -2,18 +2,15 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
-using TER.TDKHOA.NPC;
 
-namespace TER.TDKHOA.PangeaTrade
+namespace TER.TDKHOA.NPC
 {
     /// <summary>
-    /// Component quản lý Combat, Trừng phạt khi thua Quiz và Reset khi Player chết.
-    /// Gắn trên GameObject NPC Pangea.
+    /// Component dùng chung cho NPC xử lý Combat, rượt đuổi tấn công và quay về vị trí gốc.
     /// </summary>
-    public class PangeaCombatHandler : MonoBehaviour
+    public class NPCCombatHandler : MonoBehaviour
     {
         [Header("References (Kéo thả từ Inspector)")]
-        [SerializeField] private PangeaTraderController controller;
         [SerializeField] private NavMeshAgent agent;
         [SerializeField] private NPCMovement movement;
         [SerializeField] private NPCStateAnimation stateAnimation;

@@ -1,24 +1,20 @@
 using System;
-using System.Text;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace TER.Auth
 {
     /// <summary>
     /// Singleton manager for REST-based authentication against the TheEmptyRoom API.
-    /// Handles Login, Register, and client-side Logout.
-    /// Free of UI references for clean architecture and reusability.
-    ///
-    /// Base URL: https://localhost:5001 (HTTP fallback: http://localhost:5000)
-    ///   POST /api/Auth/login    → { usernameOrEmail, password }
-    ///   POST /api/Auth/register → { username, email, password }
+    /// Manages session state (Token, UserID, Username) and delegates HTTP network
+    /// operations to AuthHttpClient and configuration to AuthConfig.
     /// </summary>
     public class AuthManager : MonoBehaviour
     {
-        // ── Configuration ────────────────────────────────────────────────────
-        //public const string ApiBaseUrl = "https://localhost:5001";
-        public const string ApiBaseUrl = "https://be-the-empty-room.onrender.com";
+        // ── Configuration Proxy ──────────────────────────────────────────────
+        /// <summary>
+        /// Base URL của Backend API. Tự động đọc từ file .env qua AuthConfig.
+        /// </summary>
+        public static string ApiBaseUrl => AuthConfig.ApiBaseUrl;
 
         // ── Singleton ────────────────────────────────────────────────────────
         public static AuthManager Instance { get; private set; }
@@ -32,7 +28,7 @@ namespace TER.Auth
 
         // ── Events ───────────────────────────────────────────────────────────
         public event Action<AuthResponse> OnLoginSuccess;
-        public event Action<AuthResponse> OnRegisterSuccess;
+        public event Action<string>       OnRegisterSuccess;
         public event Action<string>       OnAuthError;
         public event Action               OnLoggedOut;
 
@@ -49,18 +45,18 @@ namespace TER.Auth
             DontDestroyOnLoad(gameObject);
         }
 
-        // ── Public API ───────────────────────────────────────────────────────
+        // ── Public Authentication APIs ───────────────────────────────────────
 
         /// <summary>
         /// Registers a new user via POST /api/Auth/register.
-        /// On success the session is automatically populated (user is logged in).
+        /// On success, the backend sends an OTP verification code to the registered email.
         /// </summary>
         public void Register(
             string username,
             string email,
             string password,
-            Action<AuthResponse> onSuccess = null,
-            Action<string>       onError   = null)
+            Action<string> onSuccess = null,
+            Action<string> onError   = null)
         {
             var body = new RegisterRequest
             {
@@ -69,7 +65,7 @@ namespace TER.Auth
                 password = password
             };
 
-            StartCoroutine(PostRequest<AuthApiResponse>(
+            StartCoroutine(AuthHttpClient.PostJson<SimpleApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/register",
                 body,
                 response =>
@@ -83,11 +79,13 @@ namespace TER.Auth
                         return;
                     }
 
-                    ApplySession(response.data);
-                    Debug.Log($"[AuthManager] Register successful. Username: {Username}, Id: {UserId}");
-                    _ = TER.Services.UnityServicesManager.Instance.InitializeAndSignInAsync(Username);
-                    onSuccess?.Invoke(response.data);
-                    OnRegisterSuccess?.Invoke(response.data);
+                    string successMsg = !string.IsNullOrEmpty(response.message)
+                        ? response.message
+                        : "Registration successful. Please check your email for the verification code.";
+
+                    Debug.Log($"[AuthManager] Register successful for {email}: {successMsg}");
+                    onSuccess?.Invoke(successMsg);
+                    OnRegisterSuccess?.Invoke(successMsg);
                 },
                 errorMsg =>
                 {
@@ -95,6 +93,94 @@ namespace TER.Auth
                     onError?.Invoke(errorMsg);
                     OnAuthError?.Invoke(errorMsg);
                 }
+            ));
+        }
+
+        /// <summary>
+        /// Verifies OTP code for account activation via POST /api/Auth/verify-otp.
+        /// On success, receives JWT Token and automatically logs the player into the game.
+        /// </summary>
+        public void VerifyOtp(
+            string email,
+            string otpCode,
+            Action<AuthResponse> onSuccess = null,
+            Action<string> onError = null)
+        {
+            var body = new VerifyOtpRequest
+            {
+                email   = email,
+                otpCode = otpCode,
+                purpose = "register"
+            };
+
+            StartCoroutine(AuthHttpClient.PostJson<VerifyOtpApiResponse>(
+                $"{ApiBaseUrl}/api/Auth/verify-otp",
+                body,
+                response =>
+                {
+                    if (!response.success || response.data == null)
+                    {
+                        string msg = response.GetErrorMessage();
+                        Debug.LogError($"[AuthManager] Verify OTP failed: {msg}");
+                        onError?.Invoke(msg);
+                        OnAuthError?.Invoke(msg);
+                        return;
+                    }
+
+                    var authResponse = new AuthResponse
+                    {
+                        id        = response.data.user != null ? response.data.user.id : string.Empty,
+                        username  = response.data.user != null ? response.data.user.username : string.Empty,
+                        email     = response.data.user != null ? response.data.user.email : email,
+                        token     = response.data.token,
+                        createdAt = DateTime.UtcNow.ToString("o")
+                    };
+
+                    ApplySession(authResponse);
+                    Debug.Log($"[AuthManager] OTP verified successfully. User: {Username}, Id: {UserId}");
+
+                    InitializeGameServices(Username);
+
+                    onSuccess?.Invoke(authResponse);
+                    OnLoginSuccess?.Invoke(authResponse);
+                },
+                errorMsg =>
+                {
+                    Debug.LogError($"[AuthManager] Verify OTP HTTP error: {errorMsg}");
+                    onError?.Invoke(errorMsg);
+                    OnAuthError?.Invoke(errorMsg);
+                }
+            ));
+        }
+
+        /// <summary>
+        /// Resends a verification OTP code to the specified email.
+        /// </summary>
+        public void ResendVerificationOtp(
+            string email,
+            Action<string> onSuccess = null,
+            Action<string> onError = null)
+        {
+            var body = new ResendOtpRequest { email = email };
+
+            StartCoroutine(AuthHttpClient.PostJson<SimpleApiResponse>(
+                $"{ApiBaseUrl}/api/Auth/resend-verification-otp",
+                body,
+                response =>
+                {
+                    if (!response.success)
+                    {
+                        string msg = response.GetErrorMessage();
+                        onError?.Invoke(msg);
+                        return;
+                    }
+
+                    string successMsg = !string.IsNullOrEmpty(response.message)
+                        ? response.message
+                        : "Verification code resent successfully!";
+                    onSuccess?.Invoke(successMsg);
+                },
+                errorMsg => onError?.Invoke(errorMsg)
             ));
         }
 
@@ -114,7 +200,7 @@ namespace TER.Auth
                 password        = password
             };
 
-            StartCoroutine(PostRequest<AuthApiResponse>(
+            StartCoroutine(AuthHttpClient.PostJson<AuthApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/login",
                 body,
                 response =>
@@ -130,8 +216,9 @@ namespace TER.Auth
 
                     ApplySession(response.data);
                     Debug.Log($"[AuthManager] Login successful. Username: {Username}, Id: {UserId}");
-                    TER.Voice.VivoxManager.Instance.InitializeAndLogin(Username);
-                    _ = TER.Services.UnityServicesManager.Instance.InitializeAndSignInAsync(Username);
+
+                    InitializeGameServices(Username);
+
                     onSuccess?.Invoke(response.data);
                     OnLoginSuccess?.Invoke(response.data);
                 },
@@ -145,8 +232,7 @@ namespace TER.Auth
         }
 
         /// <summary>
-        /// Logs out the current user. Clears the JWT token and session data from memory.
-        /// There is no server-side logout endpoint; the token simply stops being sent.
+        /// Logs out the current user and clears session data.
         /// </summary>
         public void Logout()
         {
@@ -171,56 +257,24 @@ namespace TER.Auth
             Token      = data.token;
         }
 
-        /// <summary>
-        /// Generic coroutine that POSTs a JSON body and deserializes the response.
-        /// </summary>
-        private System.Collections.IEnumerator PostRequest<TResponse>(
-            string url,
-            object body,
-            Action<TResponse> onSuccess,
-            Action<string>    onError)
+        private void InitializeGameServices(string playerName)
         {
-            string json    = JsonUtility.ToJson(body);
-            byte[] payload = Encoding.UTF8.GetBytes(json);
-
-            using var request = new UnityWebRequest(url, "POST");
-            request.uploadHandler   = new UploadHandlerRaw(payload);
-            request.downloadHandler = new DownloadHandlerBuffer();
-            request.SetRequestHeader("Content-Type", "application/json");
-            request.SetRequestHeader("Accept",       "application/json");
-
-            yield return request.SendWebRequest();
-
-            string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
-            Debug.Log($"[AuthManager] POST {url} response code {request.responseCode}. Response: {responseText}");
-
-            if (request.result == UnityWebRequest.Result.ConnectionError ||
-                request.result == UnityWebRequest.Result.DataProcessingError)
+            try
             {
-                string connErr = $"Network Connection Error: {request.error}";
-                Debug.LogError($"[AuthManager] {connErr}");
-                onError?.Invoke(connErr);
-                yield break;
+                TER.Voice.VivoxManager.Instance?.InitializeAndLogin(playerName);
             }
-
-            if (string.IsNullOrEmpty(responseText))
+            catch (Exception ex)
             {
-                string httpErr = $"HTTP {request.responseCode} {request.error}";
-                Debug.LogError($"[AuthManager] Empty response body: {httpErr}");
-                onError?.Invoke(httpErr);
-                yield break;
+                Debug.LogWarning($"[AuthManager] Vivox initialization warning: {ex.Message}");
             }
 
             try
             {
-                TResponse parsed = JsonUtility.FromJson<TResponse>(responseText);
-                onSuccess?.Invoke(parsed);
+                _ = TER.Services.UnityServicesManager.Instance?.InitializeAndSignInAsync(playerName);
             }
             catch (Exception ex)
             {
-                string parseErr = $"Failed to parse response: {ex.Message} (HTTP {request.responseCode})";
-                Debug.LogError($"[AuthManager] {parseErr}");
-                onError?.Invoke(parseErr);
+                Debug.LogWarning($"[AuthManager] UGS initialization warning: {ex.Message}");
             }
         }
     }
