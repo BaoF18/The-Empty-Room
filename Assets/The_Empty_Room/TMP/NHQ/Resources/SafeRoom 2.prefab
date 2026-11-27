@@ -104,6 +104,7 @@ GameObject:
   - component: {fileID: 4385146102483965595}
   - component: {fileID: 1963530320660537937}
   - component: {fileID: 2009363347482518165}
+  - component: {fileID: 2988446275276061922}
   m_Layer: 10
   m_Name: WoodFloor
   m_TagString: Wood
@@ -204,6 +205,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.049999997, y: 0.05000001, z: 0}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2988446275276061922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 17768229539775364}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 1
+  label: 
+  icon: {fileID: 296450535, guid: 1f2b620dbc4eaf847a4b93492c0eeba2, type: 3}
+  iconSize: 10
 --- !u!1 &19343712957846231
 GameObject:
   m_ObjectHideFlags: 0
@@ -3776,7 +3793,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4237fdfeee30f364fbc8c8c8b64c8e44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemInteractableMover
-  movingParts: []
+  movingParts:
+  - partTransform: {fileID: 8701413507025420026}
+    motionType: 0
+    openOffset: {x: 0, y: 0, z: 90}
+    initialLocalPos: {x: 0, y: 0, z: 0}
+    initialLocalRot: {x: 0, y: 0, z: 0, w: 0}
+    targetLocalPos: {x: 0, y: 0, z: 0}
+    targetLocalRot: {x: 0, y: 0, z: 0, w: 0}
   duration: 0.8
   easeProfile: 0
   customCurve:
@@ -14777,7 +14801,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4237fdfeee30f364fbc8c8c8b64c8e44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemInteractableMover
-  movingParts: []
+  movingParts:
+  - partTransform: {fileID: 3991721689007720111}
+    motionType: 0
+    openOffset: {x: 0, y: 90, z: 0}
+    initialLocalPos: {x: 0, y: 0, z: 0}
+    initialLocalRot: {x: 0, y: 0, z: 0, w: 0}
+    targetLocalPos: {x: 0, y: 0, z: 0}
+    targetLocalRot: {x: 0, y: 0, z: 0, w: 0}
   duration: 0.8
   easeProfile: 0
   customCurve:
@@ -26454,6 +26485,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &4628505187890336989
 BoxCollider:
   m_ObjectHideFlags: 0

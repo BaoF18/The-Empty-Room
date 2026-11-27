@@ -118,18 +118,18 @@ namespace TER.Generator
                 Debug.Log("[MapSync] Scene dựng sẵn, bỏ qua generate và đồ trên sàn.");
             }
 
-            yield return new WaitForSeconds(2.0f);
-
-            var itemSpawner = GetComponent<TER.Items.Spawning.MapItemSpawner>();
-            if (procedural && itemSpawner != null && worldGenerator != null)
+            // Map build finishes in one frame after the generator coroutine starts.
+            // Spawn as soon as that geometry exists. The original two-second pause stays
+            // in front of the player teleport below.
+            float elapsed = 0f;
+            const float mapWait = 2f;
+            if (procedural && worldGenerator != null)
             {
-                itemSpawner.SpawnItems(worldGenerator.World, syncedSeed);
-            }
-
-            var baseItemSpawner = FindFirstObjectByType<TER.Environment.BaseItemSpawner>();
-            if (baseItemSpawner != null)
-            {
-                baseItemSpawner.SpawnAtBaseDeterministic(syncedSeed);
+                while (!worldGenerator.IsReady && elapsed < 10f)
+                {
+                    elapsed += Time.deltaTime;
+                    yield return null;
+                }
             }
 
             // Đảm bảo luôn có vùng Base an toàn tuyệt đối quanh mapSpawnCenter (GDD Mục 2)
@@ -142,6 +142,27 @@ namespace TER.Generator
                 box.size = new Vector3(10f, 4f, 10f);
                 safeObj.AddComponent<TER.Combat.BaseSafeZone>();
             }
+
+            var itemSpawner = GetComponent<TER.Items.Spawning.MapItemSpawner>();
+            if (procedural && itemSpawner != null && worldGenerator != null && worldGenerator.IsReady)
+            {
+                Physics.SyncTransforms();
+                itemSpawner.SpawnItems(worldGenerator, syncedSeed);
+            }
+            else if (procedural && worldGenerator != null && !worldGenerator.IsReady)
+            {
+                Debug.LogWarning("[MapSync] Map chưa sẵn sàng sau 10 giây, bỏ qua rải đồ trên sàn.");
+            }
+
+            var baseItemSpawner = FindFirstObjectByType<TER.Environment.BaseItemSpawner>();
+            if (baseItemSpawner != null)
+            {
+                baseItemSpawner.SpawnAtBaseDeterministic(syncedSeed);
+            }
+
+            float remainingMapWait = mapWait - elapsed;
+            if (remainingMapWait > 0f)
+                yield return new WaitForSeconds(remainingMapWait);
 
             // 3. Chờ 1 giây cho Map xây xong sàn nhà và mạng đồng bộ hết Player(Clone)
             yield return new WaitForSeconds(1.0f);
