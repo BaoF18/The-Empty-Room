@@ -76,6 +76,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c5e35885c74c19b4886bc70d690c2899, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2799762623434532013}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c5e35885c74c19b4886bc70d690c2899, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2890247710270038029}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c5e35885c74c19b4886bc70d690c2899, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 473563530482864414}
   m_SourcePrefab: {fileID: 100100000, guid: c5e35885c74c19b4886bc70d690c2899, type: 3}
 --- !u!1 &1038555301631716960 stripped
 GameObject:
@@ -167,6 +173,54 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
+--- !u!114 &2890247710270038029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1038555301631716960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &473563530482864414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1038555301631716960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  activeSyncInterval: 0.05
+  clientLerpSpeed: 18
+  snapDistanceThreshold: 4
+  genericImpactVfxPrefab: {fileID: 0}
+  genericImpactClip: {fileID: 0}
+  vfxDestroyDelay: 3
 --- !u!23 &4451750369594717520 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 4570891960784414305, guid: c5e35885c74c19b4886bc70d690c2899, type: 3}

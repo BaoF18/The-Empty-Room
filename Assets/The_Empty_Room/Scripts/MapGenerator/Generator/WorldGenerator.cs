@@ -131,6 +131,14 @@ namespace TER.Generator
 
         public bool GenerationStarted => hasGenerated;
 
+        public float CellSize => cellSize;
+
+        public float FloorHeight => floorHeight;
+
+        // Floor tiles are parented here. Item placement uses this space so it matches the built floor.
+        public Transform FloorSpace =>
+            floorBuilder != null ? floorBuilder.transform : transform;
+
         //==================================================
         // Unity
         //==================================================
