@@ -1,10 +1,7 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using TER.Interaction;
 using TER.Player.Core;
-using TER.Items;
 using TER.TDKHOA.NPC;
 
 namespace TER.TDKHOA.PangeaTrade
@@ -25,12 +22,12 @@ namespace TER.TDKHOA.PangeaTrade
 
     /// <summary>
     /// Bộ não điều phối chính của Thương Nhân Pangea:
-    /// - Quản lý tương tác phím [E] và Menu phân nhánh hội thoại.
+    /// - Kết nối với NPCInteraction (hội thoại node-based) qua các NPCDialogueOption trigger.
     /// - Điều phối các Sub-Handlers: PangeaQuizHandler, PangeaCombatHandler, PangeaCompanionHandler.
     /// - Quản lý trạng thái State Machine tổng thể.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public class PangeaTraderController : MonoBehaviour, IInteractable
+    public class PangeaTraderController : MonoBehaviour
     {
         // Cờ đánh dấu đã hoàn thành quiz
         public static bool hasCompletedTradeQuiz => PangeaQuizHandler.hasCompletedTradeQuiz;
@@ -38,10 +35,12 @@ namespace TER.TDKHOA.PangeaTrade
 
         [Header("Sub-Handlers (Kéo thả từ Inspector)")]
         [SerializeField] private PangeaQuizHandler quizHandler;
-        [SerializeField] private PangeaCombatHandler combatHandler;
-        [SerializeField] private PangeaCompanionHandler companionHandler;
+        [SerializeField] private NPCCombatHandler combatHandler;
+        [SerializeField] private NPCCompanionHandler companionHandler;
+        [SerializeField] private PangeaElevatorHandler elevatorHandler;
 
         [Header("Core NPC Components (Kéo thả Inspector)")]
+        [SerializeField] private NPCInteraction npcInteraction;
         [SerializeField] private NPCDialogueUI dialogueUI;
         [SerializeField] private NPCMovement movement;
         [SerializeField] private NPCStateAnimation stateAnimation;
@@ -49,19 +48,21 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private NavMeshAgent agent;
         [SerializeField] private string speakerName = "Pangea";
 
-        [Header("Camera & Focus Settings")]
-        [Tooltip("Điểm nhìn vào mặt/đầu của Pangea (TargetPoint) khi camera khóa hội thoại")]
-        [SerializeField] private Transform faceTarget;
+        [Header("NPCInteraction Companion Override (Con2)")]
+        [Tooltip("Conversation mở khi Pangea đang ở trạng thái đồng hành (sau khi pick Option 3)")]
+        [SerializeField] private NPCConversationDefinition companionConversation;
 
-        [Header("Dialogue Script Lines")]
-        [TextArea(2, 4)]
-        [SerializeField] private string greetingNormal = "Ngươi muốn đổi chác sao? Hãy cẩn thận với những gì ngươi mong ước...";
+        [Header("Dialogue Option Triggers (Kéo thả Inspector)")]
+        [Tooltip("Option trên Node luật chơi để bắt đầu ngay Minigame Đố Vui")]
+        [SerializeField] private NPCDialogueOptionDefinition startQuizOption;
+        [Tooltip("Option chấp nhận nhiệm vụ tìm 3 linh kiện sửa thang máy")]
+        [SerializeField] private NPCDialogueOptionDefinition acceptRepairQuestOption;
+        [Tooltip("Option đón Pangea đi theo sửa thang máy (khi đủ 3 linh kiện)")]
+        [SerializeField] private NPCDialogueOptionDefinition startCompanionFollowOption;
 
-        [TextArea(2, 4)]
-        [SerializeField] private string greetingElevatorBroken = "Thang máy đã bị hỏng rồi sao? Ngươi cần sự giúp đỡ của ta, hay vẫn muốn thử vận may đổi chác?";
-
-        [TextArea(2, 4)]
-        [SerializeField] private string elevatorQuestLine = "Thang máy đó cần 3 linh kiện điều khiển phụ. Hãy đi tìm và gom đủ 3 món về đây, ta sẽ đi cùng ngươi để sửa nó!";
+        [Header("Flag / Signal Names (Dùng cho điều kiện ẩn/hiện Option)")]
+        [SerializeField] private string quizWonFlag = "pangea_quiz_won";
+        [SerializeField] private string elevatorPartsReadyFlag = "elevator_parts_collected";
 
         // Trạng thái hiện tại
         private TraderState currentState = TraderState.IdleAtDesk;
@@ -75,62 +76,10 @@ namespace TER.TDKHOA.PangeaTrade
         private Transform playerTransform;
         private TER.Items.Inventory playerInventory;
 
-        // Camera & Cursor Lock
-        private Camera conversationCamera;
-        private Quaternion savedCameraRotation;
+        // Cursor & Player Lock cho giai đoạn Quiz
         private CursorLockMode savedCursorLock;
         private bool savedCursorVisible;
         private bool ownsLock;
-
-        #region IInteractable Implementation
-
-        public string Prompt
-        {
-            get
-            {
-                if (currentState == TraderState.QuizPlaying) return "Đang trả lời câu đố...";
-                if (currentState == TraderState.ChasingPlayer || currentState == TraderState.Attacking) return "Pangea đang giận dữ!";
-                if (currentState == TraderState.CompanionFollow) return "[E] Nói chuyện với Pangea";
-                return "[E] Giao dịch / Nói chuyện";
-            }
-        }
-
-        public bool CanInteract(InteractionContext context)
-        {
-            if (currentState == TraderState.QuizPlaying ||
-                currentState == TraderState.ChasingPlayer ||
-                currentState == TraderState.Attacking ||
-                currentState == TraderState.RepairingElevator)
-            {
-                return false;
-            }
-            return true;
-        }
-
-        public void Interact(InteractionContext context)
-        {
-            if (!CanInteract(context)) return;
-
-            if (context?.Player != null)
-            {
-                playerTransform = context.Player.transform;
-            }
-
-            if (playerTransform == null)
-            {
-                playerTransform = GameObject.FindGameObjectWithTag("Player")?.transform;
-            }
-
-            playerInventory = context?.Inventory ??
-                              context?.Player?.GetComponent<TER.Items.Inventory>() ??
-                              context?.Player?.GetComponentInChildren<TER.Items.Inventory>() ??
-                              context?.Player?.GetComponentInParent<TER.Items.Inventory>() ??
-                              PangeaCompanionHandler.FindPlayerInventory();
-
-            StartConversation();
-        }
-
-        #endregion
 
         private void Awake()
         {
@@ -143,24 +92,56 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (agent == null)
                 agent = GetComponent<NavMeshAgent>();
+
+            if (npcInteraction == null)
+                npcInteraction = GetComponent<NPCInteraction>();
+
+            if (elevatorHandler == null)
+                elevatorHandler = GetComponent<PangeaElevatorHandler>();
         }
 
         private void Start()
         {
             if (dialogueUI != null)
             {
-                dialogueUI.ExitRequested += HandleDialogueClosed;
-                dialogueUI.Closed += HandleDialogueClosed;
+                dialogueUI.ChoiceSelected += HandleDialogueChoiceSelected;
             }
+
+            if (companionHandler != null)
+            {
+                companionHandler.CompanionFollowStateChanged += HandleCompanionFollowStateChanged;
+            }
+
+            SyncNpcInteractionState();
         }
 
         private void OnDestroy()
         {
             if (dialogueUI != null)
             {
-                dialogueUI.ExitRequested -= HandleDialogueClosed;
-                dialogueUI.Closed -= HandleDialogueClosed;
+                dialogueUI.ChoiceSelected -= HandleDialogueChoiceSelected;
             }
+
+            if (companionHandler != null)
+            {
+                companionHandler.CompanionFollowStateChanged -= HandleCompanionFollowStateChanged;
+            }
+
+            ReleasePlayerInteractionLock();
+        }
+
+        private void HandleCompanionFollowStateChanged(bool isFollowing)
+        {
+            if (currentState == TraderState.QuizPlaying ||
+                currentState == TraderState.ChasingPlayer ||
+                currentState == TraderState.Attacking ||
+                currentState == TraderState.RepairingElevator)
+            {
+                return;
+            }
+
+            currentState = isFollowing ? TraderState.CompanionFollow : TraderState.CompanionWaiting;
+            SyncNpcInteractionState();
         }
 
         private void Update()
@@ -176,163 +157,121 @@ namespace TER.TDKHOA.PangeaTrade
                 companionHandler.UpdateCompanionBehavior();
             }
 
-            // Xoay mặt khi đang nói chuyện
-            if (currentState == TraderState.Talking && playerTransform != null)
+            SyncNpcInteractionState();
+        }
+
+        #region NPCINTERACTION BRIDGE
+
+        private void SyncNpcInteractionState()
+        {
+            var flagStore = TER.Flags.GameFlagStore.FindActiveStore();
+            if (flagStore != null)
             {
-                FacePlayer();
+                if (hasCompletedTradeQuiz && !string.IsNullOrWhiteSpace(quizWonFlag))
+                {
+                    flagStore.Set(quizWonFlag);
+                }
+
+                if (!string.IsNullOrWhiteSpace(elevatorPartsReadyFlag) && HasAllElevatorParts())
+                {
+                    flagStore.Set(elevatorPartsReadyFlag);
+                }
+            }
+
+            if (npcInteraction == null) return;
+
+            bool canTalk = currentState != TraderState.QuizPlaying &&
+                           currentState != TraderState.ChasingPlayer &&
+                           currentState != TraderState.Attacking &&
+                           currentState != TraderState.RepairingElevator &&
+                           !ElevatorBrokenTrigger.isElevatorRepaired;
+
+            npcInteraction.CanInteractFlag = canTalk;
+
+            bool isCompanionMode = currentState == TraderState.CompanionFollow ||
+                                   currentState == TraderState.CompanionWaiting;
+
+            if (isCompanionMode && companionConversation != null)
+            {
+                if (npcInteraction.OverrideConversation != companionConversation)
+                    npcInteraction.SetOverrideConversation(companionConversation);
+            }
+            else if (npcInteraction.OverrideConversation == companionConversation && companionConversation != null)
+            {
+                npcInteraction.ClearOverrideConversation();
             }
         }
 
-        #region DIALOGUE & INTERACTION SYSTEM
-
-        private void StartConversation()
+        private void HandleDialogueChoiceSelected(NPCDialogueChoice choice)
         {
-            currentState = TraderState.Talking;
+            if (choice == null || choice.Option == null) return;
 
-            if (stateAnimation != null)
-                stateAnimation.PlayTalking();
-
-            FacePlayer();
-
-            // Khóa di chuyển & chuột của Player
-            PlayerInteractionLock.SetBusy(true);
-            ownsLock = true;
-
-            conversationCamera = FindPlayerCamera(playerTransform != null ? playerTransform.gameObject : null);
-            if (conversationCamera != null)
+            if (currentState == TraderState.QuizPlaying ||
+                currentState == TraderState.ChasingPlayer ||
+                currentState == TraderState.Attacking ||
+                currentState == TraderState.RepairingElevator)
             {
-                savedCameraRotation = conversationCamera.transform.localRotation;
+                return;
             }
 
-            savedCursorLock = Cursor.lockState;
-            savedCursorVisible = Cursor.visible;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            NPCDialogueOptionDefinition selectedOption = choice.Option;
 
-            OpenMainMenuDialogue();
+            if (startQuizOption != null && selectedOption == startQuizOption)
+            {
+                ResolvePlayerReferences();
+                BeginQuizFromDialogueNode();
+                return;
+            }
+
+            if (acceptRepairQuestOption != null && selectedOption == acceptRepairQuestOption)
+            {
+                if (elevatorHandler != null)
+                {
+                    elevatorHandler.AcceptRepairQuest();
+                }
+
+                if (choice.NextNode == null && npcInteraction != null)
+                {
+                    npcInteraction.EndInteraction();
+                }
+                return;
+            }
+
+            if (startCompanionFollowOption != null && selectedOption == startCompanionFollowOption)
+            {
+                ResolvePlayerReferences();
+                if (elevatorHandler != null)
+                {
+                    elevatorHandler.enabled = true;
+                    elevatorHandler.AcceptRepairQuest();
+                }
+
+                if (npcInteraction != null)
+                {
+                    npcInteraction.EndInteraction();
+                }
+
+                StartCompanionFollow(snapNearPlayer: true);
+            }
         }
 
-        private void OpenMainMenuDialogue()
+        private void ResolvePlayerReferences()
         {
-            if (dialogueUI == null) return;
-
-            dialogueUI.AllowExit = true;
-
-            bool isElevatorBroken = IsElevatorCurrentlyBroken();
-            bool isQuestAccepted = PangeaCompanionHandler.IsRepairQuestAccepted;
+            if (playerTransform == null)
+            {
+                playerTransform = GameObject.FindGameObjectWithTag("Player")?.transform;
+            }
 
             if (playerInventory == null)
             {
-                playerInventory = PangeaCompanionHandler.FindPlayerInventory();
+                playerInventory = playerTransform?.GetComponent<TER.Items.Inventory>() ??
+                                  playerTransform?.GetComponentInChildren<TER.Items.Inventory>() ??
+                                  playerTransform?.GetComponentInParent<TER.Items.Inventory>() ??
+                                  PangeaElevatorHandler.FindPlayerInventory();
             }
-
-            bool hasParts = companionHandler != null && companionHandler.HasAllElevatorParts(playerInventory);
-            int partsCount = companionHandler != null ? companionHandler.GetElevatorPartsCount(playerInventory) : 0;
-
-            // TRƯỜNG HỢP 1: ĐANG TRONG TRẠNG THÁI ĐỒNG HÀNH (ĐANG ĐI THEO)
-            if (companionHandler != null && companionHandler.IsCompanionFollowActive)
-            {
-                string greeting = "Chúng ta đang trên đường tới thang máy. Đừng để lũ quái vật tiếp cận ta nhé!";
-                List<string> followOptions = new List<string>
-                {
-                    "Tiếp tục đi nào!",
-                    "Đứng đợi tôi ở đây một chút"
-                };
-
-                dialogueUI.Open(speakerName, greeting, () =>
-                {
-                    dialogueUI.ShowOptions(followOptions, (choice) =>
-                    {
-                        if (choice == 0)
-                        {
-                            dialogueUI.Close();
-                            ReleasePlayerInteractionLock();
-                        }
-                        else if (choice == 1)
-                        {
-                            companionHandler.StopCompanionFollow();
-                            dialogueUI.Close();
-                            ReleasePlayerInteractionLock();
-                        }
-                    }, "Đóng");
-                });
-                return;
-            }
-
-            // TRƯỜNG HỢP 2: ĐÃ GOM ĐỦ 3 LINH KIỆN (BẤT KỂ TRƯỚC ĐÓ ĐÃ NHẬN QUEST HAY CHƯA)
-            // Khi đủ 3 linh kiện: PANGEA LUÔN LUÔN HIỆN TÙY CHỌN BẮT ĐẦU HỘ TỐNG
-            if (hasParts)
-            {
-                string greeting = "Ngươi đã gom đủ cả 3 linh kiện thang máy rồi sao? Giỏi lắm! Hãy dẫn đường tới thang máy, ta sẽ đi cùng ngươi để sửa nó.";
-                List<string> options = new List<string> { "Đón Pangea đi sửa thang máy (Bắt đầu hộ tống)" };
-
-                dialogueUI.Open(speakerName, greeting, () =>
-                {
-                    dialogueUI.ShowOptions(options, (choice) =>
-                    {
-                        dialogueUI.Close();
-                        if (companionHandler != null)
-                        {
-                            companionHandler.AcceptRepairQuest();
-                        }
-                        StartCompanionFollow();
-                    }, "Tạm biệt (Rời đi)");
-                });
-                return;
-            }
-
-            // TRƯỜNG HỢP 3: ĐÃ NHẬN QUEST NHƯNG CHƯA ĐỦ 3 LINH KIỆN
-            if (isQuestAccepted)
-            {
-                string greeting = $"Ngươi hiện mới tìm được {partsCount}/3 linh kiện điều khiển thang máy. Hãy lần theo tín hiệu radar và tìm đủ các món còn lại nhé!";
-                List<string> options = new List<string>();
-                if (!hasCompletedTradeQuiz)
-                    options.Add("Trong lúc này, tôi muốn trade đố vui với cậu");
-
-                dialogueUI.Open(speakerName, greeting, () =>
-                {
-                    dialogueUI.ShowOptions(options, (choice) =>
-                    {
-                        if (choice == 0 && !hasCompletedTradeQuiz)
-                            StartQuizSession();
-                    }, "Tôi sẽ tiếp tục đi tìm (Rời đi)");
-                });
-                return;
-            }
-
-            // TRƯỜNG HỢP 4: THOẠI BAN ĐẦU (CHƯA NHẬN QUEST)
-            string currentGreeting = isElevatorBroken ? greetingElevatorBroken : greetingNormal;
-            List<string> menuOptions = new List<string>();
-
-            if (!hasCompletedTradeQuiz)
-            {
-                menuOptions.Add("Trade đồ với tôi (Minigame Đố vui)");
-            }
-
-            if (isElevatorBroken)
-            {
-                menuOptions.Add("Thang máy bị hỏng rồi, cậu sửa được không? (Nhận nhiệm vụ)");
-            }
-
-            dialogueUI.Open(speakerName, currentGreeting, () =>
-            {
-                dialogueUI.ShowOptions(menuOptions, (choiceIndex) =>
-                {
-                    string chosenOption = menuOptions[choiceIndex];
-
-                    if (chosenOption.StartsWith("Trade đồ"))
-                    {
-                        StartQuizSession();
-                    }
-                    else if (chosenOption.StartsWith("Thang máy bị hỏng"))
-                    {
-                        StartRepairQuest();
-                    }
-                }, "Tạm biệt (Rời đi)");
-            });
         }
 
-        private void StartQuizSession()
+        private void BeginQuizFromDialogueNode()
         {
             if (quizHandler == null)
             {
@@ -340,15 +279,40 @@ namespace TER.TDKHOA.PangeaTrade
                 return;
             }
 
+            // Kết thúc phiên NPCInteraction sạch sẽ trước khi QuizHandler tiếp quản NPCDialogueUI
+            if (npcInteraction != null)
+            {
+                npcInteraction.EndInteraction();
+            }
+
+            AcquirePlayerInteractionLock();
+            StartQuizSession(skipRulesNode: true);
+        }
+
+        private void StartQuizSession(bool skipRulesNode)
+        {
+            if (quizHandler == null)
+            {
+                Debug.LogWarning("[PANGEA] Chưa gán PangeaQuizHandler!");
+                ReleasePlayerInteractionLock();
+                return;
+            }
+
             currentState = TraderState.QuizPlaying;
+            SyncNpcInteractionState();
+
             var khoaInventory = playerInventory as TER.TDKHOA.Items.Inventory ??
                                 playerTransform?.GetComponent<TER.TDKHOA.Items.Inventory>() ??
                                 FindFirstObjectByType<TER.TDKHOA.Items.Inventory>();
-            quizHandler.StartQuizMode(playerTransform, khoaInventory, (isWin) =>
+
+            Action<bool> onComplete = (isWin) =>
             {
+                ReleasePlayerInteractionLock();
+
                 if (isWin)
                 {
                     currentState = TraderState.RewardSelection;
+                    SyncNpcInteractionState();
                     Debug.Log("[PANGEA] Người chơi chiến thắng Quiz!");
                 }
                 else
@@ -357,6 +321,7 @@ namespace TER.TDKHOA.PangeaTrade
                     if (combatHandler != null)
                     {
                         currentState = TraderState.ChasingPlayer;
+                        SyncNpcInteractionState();
                         combatHandler.StartPunishmentAttack(playerTransform, initialDeskPosition, initialDeskRotation, () =>
                         {
                             ResetToDesk();
@@ -367,69 +332,54 @@ namespace TER.TDKHOA.PangeaTrade
                         ResetToDesk();
                     }
                 }
-            });
+            };
+
+            if (skipRulesNode)
+            {
+                quizHandler.StartQuizAfterRulesNode(playerTransform, khoaInventory, onComplete, speakerName);
+            }
+            else
+            {
+                quizHandler.StartQuizMode(playerTransform, khoaInventory, onComplete);
+            }
         }
 
-        private void StartRepairQuest()
+        private void StartCompanionFollow(bool snapNearPlayer = true)
         {
-            if (companionHandler != null)
-            {
-                companionHandler.AcceptRepairQuest();
-            }
-
-            string replyLine = !string.IsNullOrEmpty(elevatorQuestLine)
-                ? elevatorQuestLine
-                : "Thang máy đó cần 3 linh kiện điều khiển phụ. Ta đã bật tín hiệu radar định vị cho ngươi. Hãy gom đủ 3 món về đây, ta sẽ đi cùng ngươi để sửa nó!";
-
-            dialogueUI.SetLine(replyLine, () =>
-            {
-                dialogueUI.ShowOptions(new string[] { "Được, tôi sẽ đi gom linh kiện ngay!" }, (c) =>
-                {
-                    dialogueUI.Close();
-                    ReleasePlayerInteractionLock();
-                }, "");
-            });
-        }
-
-        private void StartCompanionFollow()
-        {
-            if (playerTransform == null)
-            {
-                playerTransform = GameObject.FindGameObjectWithTag("Player")?.transform;
-            }
+            ResolvePlayerReferences();
 
             if (companionHandler != null && playerTransform != null)
             {
                 currentState = TraderState.CompanionFollow;
-                companionHandler.StartCompanionFollow(playerTransform);
+                companionHandler.StartCompanionFollow(playerTransform, snapNearPlayer);
+
+                if (snapNearPlayer)
+                {
+                    elevatorHandler?.ConsumeAllElevatorParts(playerInventory);
+                    TER.Flags.GameFlagStore.FindActiveStore()?.Set("pangea_companion_started");
+                    FindFirstObjectByType<MissionManager>()?.ReceiveSignal("pangea_companion_started");
+                }
             }
 
-            if (dialogueUI != null)
+            if (dialogueUI != null && dialogueUI.IsOpen)
                 dialogueUI.Close();
 
             ReleasePlayerInteractionLock();
+            SyncNpcInteractionState();
         }
 
-        private void HandleDialogueClosed()
+        private void AcquirePlayerInteractionLock()
         {
-            ReleasePlayerInteractionLock();
-
-            if (currentState == TraderState.QuizPlaying) return;
-
-            if (currentState == TraderState.Talking)
+            if (!ownsLock)
             {
-                if (stateAnimation != null)
-                    stateAnimation.ReturnToIdle();
-
-                if (companionHandler != null && companionHandler.IsCompanionFollowActive)
-                {
-                    currentState = TraderState.CompanionFollow;
-                }
-                else
-                {
-                    ResetToDesk();
-                }
+                savedCursorLock = Cursor.lockState;
+                savedCursorVisible = Cursor.visible;
+                PlayerInteractionLock.SetBusy(true);
+                ownsLock = true;
             }
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         private void ReleasePlayerInteractionLock()
@@ -438,16 +388,9 @@ namespace TER.TDKHOA.PangeaTrade
             {
                 PlayerInteractionLock.SetBusy(false);
                 ownsLock = false;
+                Cursor.lockState = savedCursorLock;
+                Cursor.visible = savedCursorVisible;
             }
-
-            if (conversationCamera != null)
-            {
-                conversationCamera.transform.localRotation = savedCameraRotation;
-                conversationCamera = null;
-            }
-
-            Cursor.lockState = savedCursorLock;
-            Cursor.visible = savedCursorVisible;
         }
 
         public void ResetToDesk()
@@ -476,39 +419,19 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (stateAnimation != null)
                 stateAnimation.ReturnToIdle();
-        }
 
-        private void FacePlayer()
-        {
-            if (playerTransform == null) return;
-            Vector3 direction = playerTransform.position - transform.position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude > 0.001f)
-            {
-                transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
-            }
-        }
-
-        private static Camera FindPlayerCamera(GameObject playerObject)
-        {
-            if (playerObject == null) return Camera.main;
-            foreach (Camera camera in playerObject.GetComponentsInChildren<Camera>())
-            {
-                if (camera.isActiveAndEnabled)
-                    return camera;
-            }
-            return Camera.main;
+            SyncNpcInteractionState();
         }
 
         public bool IsElevatorCurrentlyBroken()
         {
-            return PangeaCompanionHandler.IsElevatorBrokenFound;
+            return PangeaElevatorHandler.IsElevatorBrokenFound;
         }
 
         public bool HasAllElevatorParts()
         {
-            if (companionHandler != null)
-                return companionHandler.HasAllElevatorParts(playerInventory);
+            if (elevatorHandler != null)
+                return elevatorHandler.HasAllElevatorParts(playerInventory);
             return false;
         }
 
