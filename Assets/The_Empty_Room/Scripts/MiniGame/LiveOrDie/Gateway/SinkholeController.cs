@@ -1,6 +1,7 @@
 using UnityEngine;
 using TER.Items;
 using TER.Flags;
+using TER.TDKHOA.SaveSystem;
 using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(AudioSource))]
@@ -119,10 +120,10 @@ public class SinkholeController : MonoBehaviour
 
     private bool CheckPlayerHasKeys()
     {
-        // LAZY INITIALIZATION: Safely locate the inventory only when needed, accommodating late player spawns.
+        // Prefer the Player-tagged object's Inventory so stray Inventory components on other objects cannot shadow it.
         if (playerInventory == null)
         {
-            playerInventory = Object.FindFirstObjectByType<Inventory>();
+            playerInventory = FindPlayerInventory();
             if (playerInventory == null) return false;
         }
 
@@ -130,6 +131,22 @@ public class SinkholeController : MonoBehaviour
             return false;
 
         return playerInventory.Has(requiredKey1) && playerInventory.Has(requiredKey2);
+    }
+
+    private static Inventory FindPlayerInventory()
+    {
+        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        if (playerObject != null)
+        {
+            Inventory taggedInventory = playerObject.GetComponent<Inventory>()
+                ?? playerObject.GetComponentInChildren<Inventory>()
+                ?? playerObject.GetComponentInParent<Inventory>();
+
+            if (taggedInventory != null)
+                return taggedInventory;
+        }
+
+        return Object.FindFirstObjectByType<Inventory>();
     }
 
     private void ActivateSinkhole()
@@ -193,6 +210,10 @@ public class SinkholeController : MonoBehaviour
                     Object.FindFirstObjectByType<MissionManager>();
                 missionManager?.SaveProgressForSceneReturn();
             }
+
+            // Save current inventory before clearing it for the minigame so it can be restored on return
+            LocalSaveSystem localSaveSystem = Object.FindFirstObjectByType<LocalSaveSystem>();
+            localSaveSystem?.UIButton_SaveGame();
 
             ClearInventoryBeforeMinigame();
 

@@ -1730,6 +1730,7 @@ GameObject:
   - component: {fileID: 810041}
   - component: {fileID: 6922657491065869526}
   - component: {fileID: 6887246192869388930}
+  - component: {fileID: 1725154130575619371}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -2417,6 +2418,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d80c717e93ef8014f93f2a74977415ea, type: 2}
   - {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
   - {fileID: 11400000, guid: ce702c01003c2c745aa3fc3bc16cfac3, type: 2}
+  - {fileID: 11400000, guid: c1f280104aa02474788b7576bd3185b3, type: 2}
+  - {fileID: 11400000, guid: 989167bac88968845b236d03ff076edd, type: 2}
+  - {fileID: 11400000, guid: 87ed9133080886349942a40fedf21d53, type: 2}
 --- !u!114 &440892264867783055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2624,6 +2628,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Survival.PlayerSpectatorController
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &1725154130575619371
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45f9a892355b8674facd29eb52642977, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerReturnHandler
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0
