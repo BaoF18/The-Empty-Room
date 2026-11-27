@@ -136,6 +136,75 @@ namespace TER.UI.Effects
             text.text = prefix + targetFormatted;
             onTick?.Invoke();
         }
+
+        /// <summary>
+        /// Smoothly scales a Transform from its current localScale to targetScale over duration.
+        /// </summary>
+        public static IEnumerator ScaleTransform(Transform target, Vector3 targetScale, float duration, bool useUnscaledTime = true)
+        {
+            if (target == null) yield break;
+
+            Vector3 startScale = target.localScale;
+            if (duration <= 0f)
+            {
+                target.localScale = targetScale;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+                target.localScale = Vector3.LerpUnclamped(startScale, targetScale, t);
+                yield return null;
+            }
+
+            target.localScale = targetScale;
+        }
+
+        /// <summary>
+        /// Smoothly transitions a TMP_Text color from its current color to targetColor over duration.
+        /// </summary>
+        public static IEnumerator TransitionTextColor(TMP_Text text, Color targetColor, float duration, bool useUnscaledTime = true)
+        {
+            if (text == null) yield break;
+
+            Color startColor = text.color;
+            if (duration <= 0f)
+            {
+                text.color = targetColor;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                text.color = Color.Lerp(startColor, targetColor, t);
+                yield return null;
+            }
+
+            text.color = targetColor;
+        }
+
+        /// <summary>
+        /// Enables or disables the underline style on a TMP_Text component.
+        /// </summary>
+        public static void SetTextUnderline(TMP_Text text, bool underline)
+        {
+            if (text == null) return;
+
+            if (underline)
+            {
+                text.fontStyle |= FontStyles.Underline;
+            }
+            else
+            {
+                text.fontStyle &= ~FontStyles.Underline;
+            }
+        }
     }
 }
 
