@@ -144,6 +144,7 @@ GameObject:
   - component: {fileID: 3439753504655739502}
   - component: {fileID: 7531158815710633362}
   - component: {fileID: -31562478671696304}
+  - component: {fileID: 4185394935395077461}
   m_Layer: 0
   m_Name: ThatThing
   m_TagString: Untagged
@@ -317,6 +318,7 @@ MonoBehaviour:
   isNetworkControlled: 0
   isServerAuthority: 1
   interceptDeathWithDowned: 0
+  ignoreFurtherDamage: 0
 --- !u!114 &3439753504655739502
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -334,6 +336,13 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
   spawnPoint: {fileID: 0}
   respawnDelay: 120
   maxRespawns: 2
@@ -426,6 +435,27 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   damageOnTriggerEnter: 0
+--- !u!114 &4185394935395077461
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 862374249571852700}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccbb75a92459c97479c7e162f4c23912, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.HealthBars.HealthBarTarget
+  healthComponent: {fileID: 0}
+  headAnchor: {fileID: 0}
+  extraVerticalOffset: 0.28
+  fallbackAnchorOffset: {x: 0, y: 2.2, z: 0}
+  fallbackLosHeight: 1.15
+  style: 2
+  displayName: Obunga (ThatThing)
+  maxVisibilityDistanceOverride: 0
+  disableLegacyWorldHealthBars: 1
 --- !u!1 &2896985118671900310
 GameObject:
   m_ObjectHideFlags: 0

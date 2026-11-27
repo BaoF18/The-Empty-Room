@@ -181,7 +181,7 @@ namespace TER.EnemyAI.Base
         }
 
         /// <summary>
-        /// Returns true when the currently targeted player has a HealthComponent marked as dead.
+        /// Returns true when the currently targeted player is dead or temporarily protected after respawning.
         /// Caches the HealthComponent per playerTransform to avoid repeated hierarchy lookups.
         /// </summary>
         protected bool IsPlayerDead()
@@ -199,7 +199,7 @@ namespace TER.EnemyAI.Base
                 cachedPlayerHealth = playerTransform.GetComponentInParent<HealthComponent>();
             }
 
-            return cachedPlayerHealth != null && cachedPlayerHealth.IsDead;
+            return cachedPlayerHealth != null && (cachedPlayerHealth.IsDead || cachedPlayerHealth.IsRespawnProtected);
         }
 
         /// <summary>

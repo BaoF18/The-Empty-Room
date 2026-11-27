@@ -1591,7 +1591,8 @@ namespace TER.EnemyAI
                 return;
 
             bool anySeeingPlayer = false;
-            if (!IsPlayerDead())
+            bool playerSafeOrDead = IsPlayerDead() || (playerHealth != null && playerHealth.IsRespawnProtected);
+            if (!playerSafeOrDead)
             {
                 for (int i = 0; i < activeEnemies.Count; i++)
                 {
