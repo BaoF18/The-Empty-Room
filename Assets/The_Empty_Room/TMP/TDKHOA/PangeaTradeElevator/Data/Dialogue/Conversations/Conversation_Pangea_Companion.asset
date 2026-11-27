@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 331f349051d243d494434495f258c33c, type: 3}
-  m_Name: Conversation_Pangea_ElevatorBroken
+  m_Name: Conversation_Pangea_Companion
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCConversationDefinition
-  conversationId: pangea_elevator_broken
+  conversationId: pangea_companion
   missionId: pangea_elevator_quest
-  openingNode: {fileID: 11400000, guid: 83aac9d032cc4f3f890dff1ce85f5d37, type: 2}
-  revisitNode: {fileID: 11400000, guid: 83aac9d032cc4f3f890dff1ce85f5d37, type: 2}
+  openingNode: {fileID: 11400000, guid: a2c4e6f80123456789abcdef00000005, type: 2}
+  revisitNode: {fileID: 11400000, guid: a2c4e6f80123456789abcdef00000005, type: 2}
   missionEventChannel: {fileID: 0}
   triggers: []
   useCompletionSignal: 0

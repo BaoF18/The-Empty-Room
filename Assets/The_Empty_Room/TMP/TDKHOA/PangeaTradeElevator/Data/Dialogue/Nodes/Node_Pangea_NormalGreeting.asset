@@ -13,7 +13,20 @@ MonoBehaviour:
   m_Name: Node_Pangea_NormalGreeting
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
   response: {fileID: 11400000, guid: a9712243fca0422f8fea620d5238c037, type: 2}
+  addExitOption: 1
   choices:
   - option: {fileID: 11400000, guid: cf41a36e65ff4f7f88ab145df65fdc0c, type: 2}
     nextNode: {fileID: 11400000, guid: 3a0798ccbfd744ef98e2ee50f67534ef, type: 2}
     action: 0
+    requiredFlag: 
+    blockedByFlag: pangea_quiz_won
+  - option: {fileID: 11400000, guid: baa60209e06b4fd4a4079d78a9df6438, type: 2}
+    nextNode: {fileID: 11400000, guid: ccf8d7d52d8846b5be727332214e719c, type: 2}
+    action: 0
+    requiredFlag: 
+    blockedByFlag: elevator_parts_collected
+  - option: {fileID: 11400000, guid: d2405d739c5b48bf91da27b937a1cadd, type: 2}
+    nextNode: {fileID: 0}
+    action: 0
+    requiredFlag: elevator_parts_collected
+    blockedByFlag: 

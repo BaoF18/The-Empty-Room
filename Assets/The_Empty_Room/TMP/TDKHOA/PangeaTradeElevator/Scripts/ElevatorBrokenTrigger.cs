@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using TER.Interaction;
 using TER.Story;
+using TER.TDKHOA.NPC;
 
 namespace TER.TDKHOA.PangeaTrade
 {
@@ -40,7 +41,8 @@ namespace TER.TDKHOA.PangeaTrade
         [Tooltip("Điểm đứng của Pangea trước bảng điện thang máy")]
         [SerializeField] private Transform pangeaRepairPoint;
         [Tooltip("Pangea Companion Handler (nếu để trống sẽ tự tìm Pangea trong scene)")]
-        [SerializeField] private PangeaCompanionHandler companionHandler;
+        [SerializeField] private NPCCompanionHandler companionHandler;
+        [SerializeField] private PangeaElevatorHandler elevatorHandler;
         [Tooltip("Đèn xanh bật sáng khi sửa xong")]
         [SerializeField] private GameObject greenLight;
         [Tooltip("Script ElevatorTransition trên ElevatorOpen (nếu có sẽ bị khóa khi hỏng)")]
@@ -99,7 +101,7 @@ namespace TER.TDKHOA.PangeaTrade
                     return string.Empty;
 
                 // Kiểm tra Mốc 5: Đã gom đủ 3 linh kiện
-                if (PangeaCompanionHandler.IsRepairQuestAccepted)
+                if (PangeaElevatorHandler.IsRepairQuestAccepted)
                 {
                     var pangea = GetCompanionHandler();
                     if (pangea != null && pangea.IsCompanionFollowActive)
@@ -133,7 +135,7 @@ namespace TER.TDKHOA.PangeaTrade
             if (!isFirstCheckCompleted) return false;
 
             if (isRepairing || isEscaping || isCheckingBroken) return false;
-            if (hasTriggeredBroken && !PangeaCompanionHandler.IsRepairQuestAccepted && !isElevatorRepaired) return false;
+            if (hasTriggeredBroken && !PangeaElevatorHandler.IsRepairQuestAccepted && !isElevatorRepaired) return false;
             return true;
         }
 
@@ -147,7 +149,10 @@ namespace TER.TDKHOA.PangeaTrade
                 audioSource = GetComponent<AudioSource>();
 
             if (pangeaRepairer == null)
-                pangeaRepairer = GetComponent<PangeaElevatorRepairer>();
+                pangeaRepairer = GetComponent<PangeaElevatorRepairer>() ??
+                                 GetComponentInParent<PangeaElevatorRepairer>() ??
+                                 GetComponentInChildren<PangeaElevatorRepairer>() ??
+                                 FindFirstObjectByType<PangeaElevatorRepairer>();
 
             // Nếu Green Light bị kéo trùng với Elevator Point Light, không tắt GameObject để đèn còn chớp nháy được
             if (greenLight != null)
@@ -185,8 +190,9 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void Update()
         {
-            // Kiểm tra an toàn: Nếu cửa thang máy đã mở (leftDoor di chuyển lùi ra phía ngoài <= -0.6m) mà chưa bật cờ
-            if (!isFirstCheckCompleted && leftDoor != null && leftDoor.localPosition.x < -0.6f)
+            // Kiểm tra an toàn: Nếu cửa thang máy đã dịch chuyển sau Lần 1 (dù trượt ra hay vào) mà chưa bật cờ
+            if (!isFirstCheckCompleted && leftDoor != null &&
+                Mathf.Abs(leftDoor.localPosition.x - closedLeftPos.x) > 0.2f)
             {
                 NotifyFirstCheckCompleted();
             }
@@ -240,14 +246,20 @@ namespace TER.TDKHOA.PangeaTrade
             }
 
             // Xử lý Mốc 5: Bắt đầu sửa thang máy
-            if (PangeaCompanionHandler.IsRepairQuestAccepted && !isElevatorRepaired && !isRepairing)
+            if (PangeaElevatorHandler.IsRepairQuestAccepted && !isElevatorRepaired && !isRepairing)
             {
-                var pangea = GetCompanionHandler();
+                var pangea = GetElevatorHandler();
                 if (pangea != null)
                 {
                     float dist = Vector3.Distance(transform.position, pangea.transform.position);
                     if (dist <= 5.0f)
                     {
+                        if (pangeaRepairer == null)
+                            pangeaRepairer = GetComponent<PangeaElevatorRepairer>() ??
+                                             GetComponentInParent<PangeaElevatorRepairer>() ??
+                                             GetComponentInChildren<PangeaElevatorRepairer>() ??
+                                             FindFirstObjectByType<PangeaElevatorRepairer>();
+
                         if (pangeaRepairer != null)
                         {
                             pangeaRepairer.StartRepairProcess(pangea);
@@ -354,7 +366,7 @@ namespace TER.TDKHOA.PangeaTrade
             }
         }
 
-        private void StartRepairSequence(PangeaCompanionHandler pangea)
+        private void StartRepairSequence(PangeaElevatorHandler pangea)
         {
             CutPowerForRepair();
 
@@ -418,6 +430,7 @@ namespace TER.TDKHOA.PangeaTrade
         private System.Collections.IEnumerator EscapeSequenceRoutine()
         {
             isEscaping = true;
+            FindFirstObjectByType<MissionManager>()?.ReceiveSignal("elevator_escaped");
             Debug.Log("<color=yellow>[ELEVATOR]</color> Bắt đầu quy trình thoát hiểm! Đang đóng cửa thang máy...");
 
             // 1. Âm thanh đóng cửa
@@ -477,11 +490,18 @@ namespace TER.TDKHOA.PangeaTrade
             }
         }
 
-        private PangeaCompanionHandler GetCompanionHandler()
+        private NPCCompanionHandler GetCompanionHandler()
         {
             if (companionHandler != null) return companionHandler;
-            companionHandler = FindFirstObjectByType<PangeaCompanionHandler>();
+            companionHandler = FindFirstObjectByType<NPCCompanionHandler>();
             return companionHandler;
+        }
+
+        private PangeaElevatorHandler GetElevatorHandler()
+        {
+            if (elevatorHandler != null) return elevatorHandler;
+            elevatorHandler = FindFirstObjectByType<PangeaElevatorHandler>();
+            return elevatorHandler;
         }
     }
 }

@@ -59,6 +59,46 @@ namespace TER.TDKHOA.PangeaTrade
         /// </summary>
         public void StartQuizMode(Transform player, TER.TDKHOA.Items.Inventory inventory, Action<bool> onComplete)
         {
+            InitializeQuizSession(player, inventory, onComplete);
+
+            string intro = !string.IsNullOrEmpty(quizRulesLine) ? quizRulesLine : "Luật chơi rất đơn giản: Trả lời đúng 2 trên 3 câu hỏi của ta thì ngươi được quyền chọn 1 món đồ. Còn nếu sai... ta sẽ lấy mạng ngươi để đổi lại!";
+
+            if (dialogueUI != null)
+            {
+                dialogueUI.SetLine(intro, () =>
+                {
+                    FetchQuizPackageAndStart();
+                });
+            }
+        }
+
+        /// <summary>
+        /// Bắt đầu thẳng phần nạp câu hỏi và đố vui sau khi NPCInteraction đã hiển thị node luật chơi.
+        /// </summary>
+        public void StartQuizAfterRulesNode(
+            Transform player,
+            TER.TDKHOA.Items.Inventory inventory,
+            Action<bool> onComplete,
+            string speakerName = "Pangea")
+        {
+            InitializeQuizSession(player, inventory, onComplete);
+
+            if (dialogueUI == null) return;
+
+            if (!dialogueUI.IsOpen)
+            {
+                dialogueUI.Open(speakerName, "Đang tập trung suy nghĩ câu đố...", null);
+            }
+            else
+            {
+                dialogueUI.SetLine("Đang tập trung suy nghĩ câu đố...", null);
+            }
+
+            BeginQuizPackageFetch();
+        }
+
+        private void InitializeQuizSession(Transform player, TER.TDKHOA.Items.Inventory inventory, Action<bool> onComplete)
+        {
             playerTransform = player;
             playerInventory = inventory;
             onQuizCompletedCallback = onComplete;
@@ -72,16 +112,6 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (dialogueUI != null)
                 dialogueUI.AllowExit = false; // Khóa không cho thoát giữa chừng
-
-            string intro = !string.IsNullOrEmpty(quizRulesLine) ? quizRulesLine : "Luật chơi rất đơn giản: Trả lời đúng 2 trên 3 câu hỏi của ta thì ngươi được quyền chọn 1 món đồ. Còn nếu sai... ta sẽ lấy mạng ngươi để đổi lại!";
-            
-            if (dialogueUI != null)
-            {
-                dialogueUI.SetLine(intro, () =>
-                {
-                    FetchQuizPackageAndStart();
-                });
-            }
         }
 
         private void FetchQuizPackageAndStart()
@@ -91,23 +121,27 @@ namespace TER.TDKHOA.PangeaTrade
             dialogueUI.ShowOptions(new string[] { "Tôi đã sẵn sàng, ra câu đố đi!" }, (choice) =>
             {
                 dialogueUI.SetLine("Đang tập trung suy nghĩ câu đố...", null);
-
-                // Ủy thác cho PangeaAIManager gọi Gemini AI
-                if (PangeaAIManager.Instance != null)
-                {
-                    PangeaAIManager.Instance.GenerateTradeQuiz((questions) =>
-                    {
-                        activeQuizQuestions = questions;
-                        AskCurrentQuestion();
-                    });
-                }
-                else
-                {
-                    // Fallback Offline
-                    activeQuizQuestions = PangeaOfflineQuizBank.GetRandomQuestions(3);
-                    AskCurrentQuestion();
-                }
+                BeginQuizPackageFetch();
             }, "");
+        }
+
+        private void BeginQuizPackageFetch()
+        {
+            // Ủy thác cho PangeaAIManager gọi Gemini AI
+            if (PangeaAIManager.Instance != null)
+            {
+                PangeaAIManager.Instance.GenerateTradeQuiz((questions) =>
+                {
+                    activeQuizQuestions = questions;
+                    AskCurrentQuestion();
+                });
+            }
+            else
+            {
+                // Fallback Offline
+                activeQuizQuestions = PangeaOfflineQuizBank.GetRandomQuestions(3);
+                AskCurrentQuestion();
+            }
         }
 
         private void AskCurrentQuestion()
