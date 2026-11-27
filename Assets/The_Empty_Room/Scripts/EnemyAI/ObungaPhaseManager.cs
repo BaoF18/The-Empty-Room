@@ -53,5 +53,49 @@ namespace TER.EnemyAI
                 }
             }
         }
+
+        /// <summary>
+        /// Resets Obunga back to Phase 1/2 (TheWatcher) and cleans up any active Phase 3 (ThatThing) state.
+        /// </summary>
+        public void ResetToInitialPhase()
+        {
+            Debug.Log("[ObungaPhaseManager] Resetting Obunga back to initial Phase 1.");
+
+            if (!gameObject.activeSelf)
+            {
+                gameObject.SetActive(true);
+            }
+
+            if (phase3Object != null)
+            {
+                ThatThingEnemy finalPhaseScript = phase3Object.GetComponent<ThatThingEnemy>();
+                if (finalPhaseScript == null)
+                    finalPhaseScript = phase3Object.GetComponentInChildren<ThatThingEnemy>(true);
+
+                if (finalPhaseScript != null)
+                {
+                    finalPhaseScript.ResetPhaseToHidden();
+                }
+
+                phase3Object.SetActive(false);
+            }
+
+            if (phase1And2Object != null)
+            {
+                if (!phase1And2Object.activeSelf)
+                {
+                    phase1And2Object.SetActive(true);
+                }
+
+                TheWatcherEnemy watcherScript = phase1And2Object.GetComponent<TheWatcherEnemy>();
+                if (watcherScript == null)
+                    watcherScript = phase1And2Object.GetComponentInChildren<TheWatcherEnemy>(true);
+
+                if (watcherScript != null)
+                {
+                    watcherScript.ResetPhaseToInitial();
+                }
+            }
+        }
     }
 }

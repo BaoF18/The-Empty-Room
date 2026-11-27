@@ -13,7 +13,29 @@ namespace TER.EnemyAI
     /// </summary>
     public class NightParadeEnemy : EnemyBase
     {
+        public enum SwarmRole
+        {
+            Hunter,
+            ParadeRoamer
+        }
+
         public event Action<NightParadeEnemy> OnRemovedFromWorld;
+
+        [Header("Swarm Role & Corridor Pass-By")]
+        [Tooltip("Hunter: Converges globally toward the player until within Stop Auto Track Distance. ParadeRoamer: Marches through nearby corridors and only chases on direct line of sight (prevents crowding outside wardrobes).")]
+        public SwarmRole swarmRole = SwarmRole.Hunter;
+
+        [Tooltip("Minimum horizontal distance from the player for ParadeRoamer pass-by waypoints (keeps roamers from stopping directly on top of a hidden wardrobe).")]
+        [Min(2f)]
+        public float paradePassByMinRadius = 6f;
+
+        [Tooltip("Maximum horizontal distance from the player for ParadeRoamer pass-by waypoints.")]
+        [Min(4f)]
+        public float paradePassByMaxRadius = 18f;
+
+        [Tooltip("Probability that a ParadeRoamer chooses a pass-by waypoint across the player's vicinity instead of random wandering.")]
+        [Range(0f, 1f)]
+        public float paradePassByChance = 0.75f;
 
         [Header("Movement & Roaming")]
         [Tooltip("Movement speed while patrolling or wandering when not actively chasing.")]
@@ -126,6 +148,78 @@ namespace TER.EnemyAI
         public AudioClip deathClip;
         public AudioClip eventDespawnClip;
 
+        [Tooltip("Shared cooldown (seconds) across all NightParadeEnemy instances to prevent multiple enemies from playing Spot Player Clip simultaneously.")]
+        [Min(0f)]
+        public float spotPlayerGlobalCooldown = 1.5f;
+
+        [Header("3D Footsteps (Optional)")]
+        [Tooltip("Optional 3D footstep clips played while walking or running so players can hear approaching Hunters and passing Roamers.")]
+        public AudioClip[] footstepClips;
+
+        [Tooltip("Volume multiplier for 3D footstep audio.")]
+        [Range(0f, 1f)]
+        public float footstepVolume = 0.65f;
+
+        [Tooltip("Seconds between footsteps while walking/patrolling.")]
+        [Min(0.15f)]
+        public float walkStepInterval = 0.58f;
+
+        [Tooltip("Seconds between footsteps while running/chasing.")]
+        [Min(0.1f)]
+        public float runStepInterval = 0.34f;
+
+        [Tooltip("Skip playing footsteps beyond this horizontal distance from the player to save audio voices in large swarms (0 = unlimited).")]
+        [Min(0f)]
+        public float footstepMaxDistance = 24f;
+
+        [Header("3D Roaming Vocalizations (Pass-By Howls)")]
+        [Tooltip("Optional array of 3D howls, groans, or whispers played randomly while roaming/searching (coordinated by NightParadeDirector's global vocal budget).")]
+        public AudioClip[] roamVocalClips;
+
+        [Tooltip("Volume multiplier for 3D roaming vocalizations.")]
+        [Range(0f, 1f)]
+        public float roamVocalVolume = 0.85f;
+
+        [Tooltip("Minimum randomized pitch for roaming vocalizations to give each enemy a distinct voice.")]
+        [Range(0.5f, 1.5f)]
+        public float roamVocalPitchMin = 0.9f;
+
+        [Tooltip("Maximum randomized pitch for roaming vocalizations.")]
+        [Range(0.5f, 1.5f)]
+        public float roamVocalPitchMax = 1.12f;
+
+        [Tooltip("Minimum cooldown (seconds) before this same enemy can vocalize again.")]
+        [Min(1f)]
+        public float roamVocalCooldownMin = 7f;
+
+        [Tooltip("Maximum cooldown (seconds) before this same enemy can vocalize again.")]
+        [Min(1f)]
+        public float roamVocalCooldownMax = 14f;
+
+        public bool IsPlayingRoamVocal => Time.time < vocalPlayingUntilTime;
+        public bool IsChasing => currentState == EnemyState.Chasing;
+        public bool IsActivelySeeingPlayer =>
+            !isDespawning
+            && !IsDeadOrStunned()
+            && (currentState == EnemyState.Chasing || currentState == EnemyState.Attacking)
+            && cachedCanSeePlayer;
+
+        private static float nextGlobalSpotAudioTime;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticAudioState()
+        {
+            nextGlobalSpotAudioTime = 0f;
+        }
+
+        /// <summary>
+        /// Resets the shared Spot Player Clip anti-overlap cooldown (called when a new blackout starts).
+        /// </summary>
+        public static void ResetGlobalSpotAudioCooldown()
+        {
+            nextGlobalSpotAudioTime = 0f;
+        }
+
         // Cached references
         private DamageDealer damageDealer;
         private HealthComponent playerHealth;
@@ -148,6 +242,7 @@ namespace TER.EnemyAI
         private float searchAroundTimer;
         private bool cachedCanSeePlayer;
         private bool hasEvadedPlayer;
+        private bool needsWalkAwayFromLastKnown;
         private float evadeWanderTimer;
         private float lineOfSightTimer;
         private float repathTimer;
@@ -159,9 +254,77 @@ namespace TER.EnemyAI
         private bool isAttacking;
         private bool isDespawning;
         private bool notifiedRemoval;
+        private bool managedByDirector;
+        private bool hasPlayedInitialChaseSpot;
+        private float vocalPlayingUntilTime;
+        private float nextSelfVocalAllowedTime;
+        private int lastRoamVocalIndex = -1;
+        private float footstepTimer;
+        private int lastFootstepIndex = -1;
 
         private Coroutine attackCoroutine;
         private Coroutine deathCoroutine;
+
+        /// <summary>
+        /// Configures this enemy's swarm role when spawned by NightParadeDirector.
+        /// Called right after Instantiate before Start executes.
+        /// </summary>
+        public void ConfigureFromDirector(SwarmRole assignedRole)
+        {
+            swarmRole = assignedRole;
+            managedByDirector = true;
+        }
+
+        /// <summary>
+        /// Returns true if this enemy is eligible to emit a 3D roaming vocalization right now.
+        /// </summary>
+        public bool CanPlayRoamVocal(float now)
+        {
+            if (isDespawning || isAttacking || IsDeadOrStunned())
+                return false;
+
+            if (audioSource == null || !audioSource.isActiveAndEnabled)
+                return false;
+
+            if (!HasValidRoamVocalClips())
+                return false;
+
+            if (now < vocalPlayingUntilTime || now < nextSelfVocalAllowedTime)
+                return false;
+
+            return currentState == EnemyState.Patrol
+                || currentState == EnemyState.Searching
+                || currentState == EnemyState.Chasing;
+        }
+
+        /// <summary>
+        /// Plays a randomized 3D roaming vocalization clip with slight pitch variation.
+        /// </summary>
+        public bool TryPlayRoamVocal(float now)
+        {
+            if (!CanPlayRoamVocal(now))
+                return false;
+
+            AudioClip clip = PickRandomRoamVocalClip();
+            if (clip == null)
+                return false;
+
+            float minPitch = Mathf.Min(roamVocalPitchMin, roamVocalPitchMax);
+            float maxPitch = Mathf.Max(roamVocalPitchMin, roamVocalPitchMax);
+            float chosenPitch = UnityEngine.Random.Range(minPitch, maxPitch);
+
+            audioSource.pitch = chosenPitch;
+            audioSource.PlayOneShot(clip, roamVocalVolume);
+
+            float effectiveLength = clip.length / Mathf.Max(0.1f, chosenPitch);
+            vocalPlayingUntilTime = now + effectiveLength;
+
+            float minCooldown = Mathf.Min(roamVocalCooldownMin, roamVocalCooldownMax);
+            float maxCooldown = Mathf.Max(roamVocalCooldownMin, roamVocalCooldownMax);
+            nextSelfVocalAllowedTime = vocalPlayingUntilTime + UnityEngine.Random.Range(minCooldown, maxCooldown);
+
+            return true;
+        }
 
         protected override void Awake()
         {
@@ -207,6 +370,7 @@ namespace TER.EnemyAI
             if (audioSource != null && audioSource.isPlaying)
                 audioSource.Stop();
 
+            vocalPlayingUntilTime = 0f;
             StopActiveCombatCoroutines();
         }
 
@@ -220,13 +384,21 @@ namespace TER.EnemyAI
             repathTimer = UnityEngine.Random.Range(0f, repathInterval);
             wanderPauseTimer = 0f;
             hasEvadedPlayer = false;
+            needsWalkAwayFromLastKnown = false;
             hasLastKnownPlayerPos = false;
+            hasPlayedInitialChaseSpot = false;
+            vocalPlayingUntilTime = 0f;
+            footstepTimer = UnityEngine.Random.Range(0.05f, Mathf.Max(0.15f, runStepInterval));
+            nextSelfVocalAllowedTime = managedByDirector
+                ? 0f
+                : Time.time + UnityEngine.Random.Range(1.5f, Mathf.Max(2f, roamVocalCooldownMin));
 
             if (patrolSpeed <= 0.1f) patrolSpeed = moveSpeed;
             if (chaseSpeed <= 0.1f) chaseSpeed = Mathf.Max(patrolSpeed, moveSpeed);
 
-            // Immediately converge on the player from all directions when spawned during blackout
-            ChangeState(IsPlayerAlive() ? EnemyState.Chasing : EnemyState.Patrol);
+            // Hunters converge immediately from all directions; ParadeRoamers march through corridors and chase on sight
+            bool shouldStartHunting = swarmRole == SwarmRole.Hunter && IsPlayerAlive();
+            ChangeState(shouldStartHunting ? EnemyState.Chasing : EnemyState.Patrol);
         }
 
         public override void SetGddSpeed(float speed)
@@ -252,6 +424,7 @@ namespace TER.EnemyAI
                 case EnemyState.Patrol:
                     hasWanderTarget = false;
                     wanderPauseTimer = 0f;
+                    hasPlayedInitialChaseSpot = false;
                     SetAgentSpeed(patrolSpeed);
                     SetAgentStopped(false);
                     break;
@@ -259,6 +432,7 @@ namespace TER.EnemyAI
                 case EnemyState.Searching:
                     reachedLastKnownPos = false;
                     searchAroundTimer = 0f;
+                    hasPlayedInitialChaseSpot = false;
                     SetAgentSpeed(chaseSpeed);
                     SetAgentStopped(false);
                     if (hasLastKnownPlayerPos)
@@ -272,7 +446,14 @@ namespace TER.EnemyAI
                     SetAgentStopped(false);
                     repathTimer = 0f;
                     if (previousState == EnemyState.Patrol || previousState == EnemyState.Searching)
-                        PlayOneShot(spotPlayerClip);
+                    {
+                        hasPlayedInitialChaseSpot = true;
+                        TryPlaySpotPlayerSfx();
+                    }
+                    else
+                    {
+                        hasPlayedInitialChaseSpot = false;
+                    }
                     PlayAnimState(runHash);
                     break;
 
@@ -308,10 +489,17 @@ namespace TER.EnemyAI
                 EvaluateLineOfSightAndTransitions();
             }
 
+            if (!managedByDirector && Time.time >= nextSelfVocalAllowedTime)
+            {
+                TryPlayRoamVocal(Time.time);
+            }
+
+            UpdateFootstepAudio();
+
             switch (currentState)
             {
                 case EnemyState.Idle:
-                    if (IsPlayerAlive() && !hasEvadedPlayer)
+                    if (swarmRole == SwarmRole.Hunter && IsPlayerAlive() && !hasEvadedPlayer)
                         ChangeState(EnemyState.Chasing);
                     else
                         ChangeState(EnemyState.Patrol);
@@ -342,7 +530,7 @@ namespace TER.EnemyAI
         {
             if (!IsAgentReady()) return;
 
-            if (hasEvadedPlayer && resumeGlobalHuntAfterEvade && IsPlayerAlive())
+            if (hasEvadedPlayer && resumeGlobalHuntAfterEvade && swarmRole == SwarmRole.Hunter && IsPlayerAlive())
             {
                 evadeWanderTimer -= Time.deltaTime;
                 if (evadeWanderTimer <= 0f)
@@ -362,9 +550,22 @@ namespace TER.EnemyAI
                     return;
                 }
 
-                bool picked = hasEvadedPlayer && hasLastKnownPlayerPos
-                    ? TryPickWanderDestinationAwayFrom(lastKnownPlayerPos, out Vector3 dest)
-                    : TryPickWanderDestination(out dest);
+                Vector3 dest;
+                bool picked;
+                if (needsWalkAwayFromLastKnown && hasLastKnownPlayerPos)
+                {
+                    picked = TryPickWanderDestinationAwayFrom(lastKnownPlayerPos, out dest);
+                    if (picked)
+                        needsWalkAwayFromLastKnown = false;
+                }
+                else if (swarmRole == SwarmRole.ParadeRoamer && IsPlayerAlive() && UnityEngine.Random.value <= paradePassByChance)
+                {
+                    picked = TryPickParadePassByDestination(out dest) || TryPickWanderDestination(out dest);
+                }
+                else
+                {
+                    picked = TryPickWanderDestination(out dest);
+                }
 
                 if (picked)
                 {
@@ -424,6 +625,7 @@ namespace TER.EnemyAI
             {
                 // Local search finished without sighting the player; evade succeeded, wander away
                 hasEvadedPlayer = true;
+                needsWalkAwayFromLastKnown = true;
                 evadeWanderTimer = evadeWanderDuration;
                 ChangeState(EnemyState.Patrol);
                 return;
@@ -517,6 +719,12 @@ namespace TER.EnemyAI
                 cachedCanSeePlayer = HasLineOfSightToPlayer();
                 if (cachedCanSeePlayer)
                 {
+                    if (!hasPlayedInitialChaseSpot)
+                    {
+                        hasPlayedInitialChaseSpot = true;
+                        TryPlaySpotPlayerSfx();
+                    }
+
                     lastKnownPlayerPos = playerTransform.position;
                     hasLastKnownPlayerPos = true;
                 }
@@ -719,6 +927,7 @@ namespace TER.EnemyAI
 
             if (audioSource != null && audioSource.isPlaying)
                 audioSource.Stop();
+            vocalPlayingUntilTime = 0f;
 
             base.ApplyStun(duration);
         }
@@ -736,6 +945,7 @@ namespace TER.EnemyAI
 
             if (audioSource != null && audioSource.isPlaying)
                 audioSource.Stop();
+            vocalPlayingUntilTime = 0f;
             PlayOneShot(deathClip);
 
             PlayDeathAnimation();
@@ -769,6 +979,7 @@ namespace TER.EnemyAI
 
             if (audioSource != null && audioSource.isPlaying)
                 audioSource.Stop();
+            vocalPlayingUntilTime = 0f;
 
             if (eventDespawnClip != null)
                 AudioSource.PlayClipAtPoint(eventDespawnClip, transform.position);
@@ -917,7 +1128,8 @@ namespace TER.EnemyAI
 
         private bool IsPlayerAlive()
         {
-            return playerTransform != null && (playerHealth == null || !playerHealth.IsDead);
+            return playerTransform != null
+                && (playerHealth == null || (!playerHealth.IsDead && !playerHealth.IsRespawnProtected));
         }
 
         private bool IsDeadOrStunned()
@@ -953,6 +1165,54 @@ namespace TER.EnemyAI
         private bool TryPickWanderDestination(out Vector3 result)
         {
             return TrySampleNearbyPoint(transform.position, wanderRadius, out result);
+        }
+
+        private bool TryPickParadePassByDestination(out Vector3 result)
+        {
+            result = transform.position;
+            if (playerTransform == null)
+                return false;
+
+            float minR = Mathf.Max(2f, Mathf.Min(paradePassByMinRadius, paradePassByMaxRadius));
+            float maxR = Mathf.Max(minR + 2f, Mathf.Max(paradePassByMinRadius, paradePassByMaxRadius));
+            float minPlayerSqr = minR * minR;
+            const float minMoveDistSqr = 36f; // At least 6m travel per pass-by leg
+
+            Vector3 playerPos = playerTransform.position;
+            Vector3 toPlayer = playerPos - transform.position;
+            toPlayer.y = 0f;
+
+            // Aim toward the opposite hemisphere relative to the player so the NavMesh path marches past their area
+            float baseAngle = toPlayer.sqrMagnitude > 0.25f
+                ? Mathf.Atan2(toPlayer.z, toPlayer.x) * Mathf.Rad2Deg
+                : UnityEngine.Random.Range(0f, 360f);
+
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                float angleDeg = baseAngle + UnityEngine.Random.Range(-65f, 65f);
+                float angleRad = angleDeg * Mathf.Deg2Rad;
+                float dist = UnityEngine.Random.Range(minR, maxR);
+
+                Vector3 candidate = new Vector3(
+                    playerPos.x + Mathf.Cos(angleRad) * dist,
+                    transform.position.y,
+                    playerPos.z + Mathf.Sin(angleRad) * dist
+                );
+
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 6f, NavMesh.AllAreas))
+                    continue;
+
+                if (GetFlatSqrDistance(hit.position, playerPos) < minPlayerSqr)
+                    continue;
+
+                if (GetFlatSqrDistance(hit.position, transform.position) < minMoveDistSqr)
+                    continue;
+
+                result = hit.position;
+                return true;
+            }
+
+            return false;
         }
 
         private bool TryPickWanderDestinationAwayFrom(Vector3 avoidPos, out Vector3 result)
@@ -1022,7 +1282,138 @@ namespace TER.EnemyAI
         private void PlayOneShot(AudioClip clip)
         {
             if (clip != null && audioSource != null)
+            {
+                audioSource.pitch = 1f;
+                vocalPlayingUntilTime = 0f;
                 audioSource.PlayOneShot(clip);
+            }
+        }
+
+        private void TryPlaySpotPlayerSfx()
+        {
+            if (spotPlayerClip == null || audioSource == null)
+                return;
+
+            float now = Time.time;
+            if (now < nextGlobalSpotAudioTime)
+                return;
+
+            nextGlobalSpotAudioTime = now + Mathf.Max(0f, spotPlayerGlobalCooldown);
+            PlayOneShot(spotPlayerClip);
+        }
+
+        private void UpdateFootstepAudio()
+        {
+            if (footstepClips == null || footstepClips.Length == 0)
+                return;
+
+            if (audioSource == null || !audioSource.isActiveAndEnabled || !IsAgentReady() || IsDeadOrStunned())
+                return;
+
+            float speedSqr = agent.velocity.sqrMagnitude;
+            if (speedSqr < 0.25f)
+            {
+                footstepTimer = Mathf.Min(footstepTimer, 0.12f);
+                return;
+            }
+
+            if (playerTransform != null && footstepMaxDistance > 0f)
+            {
+                float maxDistSqr = footstepMaxDistance * footstepMaxDistance;
+                if (GetFlatSqrDistance(transform.position, playerTransform.position) > maxDistSqr)
+                    return;
+            }
+
+            bool isRunning = currentState == EnemyState.Chasing
+                || (currentState == EnemyState.Searching && !reachedLastKnownPos);
+
+            float interval = isRunning
+                ? Mathf.Max(0.1f, runStepInterval)
+                : Mathf.Max(0.15f, walkStepInterval);
+
+            footstepTimer -= Time.deltaTime;
+            if (footstepTimer > 0f)
+                return;
+
+            footstepTimer = interval * UnityEngine.Random.Range(0.92f, 1.08f);
+
+            AudioClip clip = PickRandomClipNoRepeat(footstepClips, ref lastFootstepIndex);
+            if (clip == null)
+                return;
+
+            // Avoid altering pitch while a roaming vocalization is playing on the shared AudioSource
+            if (!IsPlayingRoamVocal)
+                audioSource.pitch = UnityEngine.Random.Range(0.94f, 1.06f);
+
+            audioSource.PlayOneShot(clip, footstepVolume);
+        }
+
+        private static AudioClip PickRandomClipNoRepeat(AudioClip[] clips, ref int lastIndex)
+        {
+            if (clips == null || clips.Length == 0)
+                return null;
+
+            int validCount = 0;
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null)
+                    validCount++;
+            }
+
+            if (validCount == 0)
+                return null;
+
+            if (validCount == 1)
+            {
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    if (clips[i] != null)
+                    {
+                        lastIndex = i;
+                        return clips[i];
+                    }
+                }
+            }
+
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                int index = UnityEngine.Random.Range(0, clips.Length);
+                if (index != lastIndex && clips[index] != null)
+                {
+                    lastIndex = index;
+                    return clips[index];
+                }
+            }
+
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null && i != lastIndex)
+                {
+                    lastIndex = i;
+                    return clips[i];
+                }
+            }
+
+            return null;
+        }
+
+        private bool HasValidRoamVocalClips()
+        {
+            if (roamVocalClips == null || roamVocalClips.Length == 0)
+                return false;
+
+            for (int i = 0; i < roamVocalClips.Length; i++)
+            {
+                if (roamVocalClips[i] != null)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private AudioClip PickRandomRoamVocalClip()
+        {
+            return PickRandomClipNoRepeat(roamVocalClips, ref lastRoamVocalIndex);
         }
 
         private void StopActiveCombatCoroutines()

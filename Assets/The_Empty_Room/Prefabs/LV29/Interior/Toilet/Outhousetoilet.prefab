@@ -440,7 +440,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.012730311, y: 0.012730311, z: 0.012730311}
+  m_LocalScale: {x: 0.012730311, y: 0.015179622, z: 0.018680457}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4839143487676746554}
@@ -690,7 +690,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 73.8609, y: 168.8906, z: 12.120686}
+  m_Size: {x: 104.7, y: 198.5, z: 12.120686}
   m_Center: {x: -0.35084534, y: 99.92998, z: 56.636406}
 --- !u!114 &5656436404496798412
 MonoBehaviour:
@@ -909,6 +909,7 @@ GameObject:
   - component: {fileID: 5596254072379943956}
   - component: {fileID: 1989069091730111061}
   - component: {fileID: 3413163792084429378}
+  - component: {fileID: 308424821105081164}
   m_Layer: 13
   m_Name: Sitting_shelf
   m_TagString: Things
@@ -989,6 +990,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &308424821105081164
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6897326222146776818}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 99.049034, y: 52.772068, z: 55.810226}
+  m_Center: {x: -0.8676567, y: 26.386034, z: -15.391777}
 --- !u!1 &6986771633980840122
 GameObject:
   m_ObjectHideFlags: 0

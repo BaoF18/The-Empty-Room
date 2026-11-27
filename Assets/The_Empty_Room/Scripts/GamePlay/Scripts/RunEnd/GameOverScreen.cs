@@ -47,6 +47,10 @@ namespace TER.RunEnd
         public void OnRetry()
         {
             HidePanel();
+
+            if (RunSession.Instance != null && RunSession.Instance.TryRequestInPlaceRetry())
+                return;
+
             RunRestart.Begin(lockCursorAfterRestart: true);
             Load(SceneManager.GetActiveScene().name);
         }
