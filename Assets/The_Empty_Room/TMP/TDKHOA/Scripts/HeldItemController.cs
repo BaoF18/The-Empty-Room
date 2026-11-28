@@ -40,6 +40,12 @@ namespace TER.TDKHOA.Items
         private Transform armAnchor;
         private Transform cameraTransform;
         private string displayedItemId;
+        private bool holdPoseSaved;
+        private Vector3 savedHoldPosition;
+        private Quaternion savedHoldRotation;
+        private bool radarPoseSaved;
+        private Vector3 savedRadarPosition;
+        private Quaternion savedRadarRotation;
 
         private bool isRemoteControlled = false;
         private string remoteItemId = string.Empty;
@@ -325,6 +331,7 @@ namespace TER.TDKHOA.Items
             cameraTransform = playerCamera != null ? playerCamera.transform : null;
 
             if (armAnchor == null || cameraTransform == null) return;
+            if (armTarget != null) return;
 
             GameObject target = new GameObject("RightArmTarget");
             armTarget = target.transform;
@@ -434,6 +441,65 @@ namespace TER.TDKHOA.Items
             ItemPickup[] pickups = visual.GetComponentsInChildren<ItemPickup>(true);
             for (int i = 0; i < pickups.Length; i++)
                 pickups[i].enabled = false;
+        }
+
+        /// <summary>
+        /// Moves the hand sockets off the current skeleton so a mesh swap does not destroy them.
+        /// The first call remembers the local pose authored on the original hand bone.
+        /// </summary>
+        public void ParkHoldPoints(Transform parkingParent)
+        {
+            ParkPoint(holdPoint, parkingParent, ref holdPoseSaved, ref savedHoldPosition, ref savedHoldRotation);
+            ParkPoint(radarHoldPoint, parkingParent, ref radarPoseSaved, ref savedRadarPosition, ref savedRadarRotation);
+        }
+
+        /// <summary>
+        /// Parents the hand sockets onto the new skeleton and refreshes the arm aim bone.
+        /// </summary>
+        public void AttachHoldPoints(Animator animator)
+        {
+            if (animator == null)
+                return;
+
+            Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (hand == null)
+            {
+                Debug.LogError("Character swap could not find the right hand bone.", this);
+                return;
+            }
+
+            PlacePoint(holdPoint, hand, holdPoseSaved, savedHoldPosition, savedHoldRotation);
+            PlacePoint(radarHoldPoint, hand, radarPoseSaved, savedRadarPosition, savedRadarRotation);
+            armAnchor = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+        }
+
+        private static void ParkPoint(Transform point, Transform parkingParent, ref bool saved, ref Vector3 position, ref Quaternion rotation)
+        {
+            if (point == null || parkingParent == null)
+                return;
+
+            if (!saved)
+            {
+                position = point.localPosition;
+                rotation = point.localRotation;
+                saved = true;
+            }
+
+            if (point.parent != parkingParent)
+                point.SetParent(parkingParent, true);
+        }
+
+        private static void PlacePoint(Transform point, Transform hand, bool saved, Vector3 position, Quaternion rotation)
+        {
+            if (point == null || hand == null)
+                return;
+
+            point.SetParent(hand, false);
+            if (saved)
+            {
+                point.localPosition = position;
+                point.localRotation = rotation;
+            }
         }
 
         private static Transform FindChild(Transform root, string childName)

@@ -1727,7 +1727,6 @@ GameObject:
   - component: {fileID: 5902585028628590854}
   - component: {fileID: -2681739903188469059}
   - component: {fileID: -4756388849643949280}
-  - component: {fileID: 810041}
   - component: {fileID: 6922657491065869526}
   - component: {fileID: 6887246192869388930}
   m_Layer: 6
@@ -2561,23 +2560,6 @@ MonoBehaviour:
   onConsumeInterrupt:
     m_PersistentCalls:
       m_Calls: []
---- !u!114 &810041
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7775170450674405404}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: af714d2e501c4b9d2f3e405162738495, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.PlayerMeleeAttack
-  ShowTopMostFoldoutHeaderGroup: 1
-  range: 2.2
-  damage: 100
-  radius: 0.6
-  attackCooldown: 0.25
 --- !u!114 &6922657491065869526
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3016,6 +2998,14 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 23556abba88e6b045838b28ef7f42c79, type: 3}
       propertyPath: m_Name
       value: Kane1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4101161180453605438, guid: 23556abba88e6b045838b28ef7f42c79, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7036213049465896255, guid: 23556abba88e6b045838b28ef7f42c79, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

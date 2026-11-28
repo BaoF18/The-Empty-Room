@@ -129,6 +129,8 @@ namespace TER.Radar
 
             if (iconSize > 0.01f)
                 ping.IconSize = iconSize;
+
+            ping.PinWhenOffscreen = true;
         }
 
         private void Refresh()

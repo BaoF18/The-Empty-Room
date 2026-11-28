@@ -243,6 +243,24 @@ namespace TER.Player.Core
             motionPivot.localRotation = Quaternion.Euler(xRotation, 0f, roll);
         }
 
+        /// <summary>
+        /// Stores the pivot position again after it is moved out of the character mesh.
+        /// </summary>
+        public void RecacheMotionPivot()
+        {
+            if (motionPivot != null)
+                baseLocalPosition = motionPivot.localPosition;
+        }
+
+        /// <summary>
+        /// Forgets the cached head height so the next frame measures the new skeleton.
+        /// </summary>
+        public void InvalidateHeadCache()
+        {
+            headBone = null;
+            hasStandingHeadHeight = false;
+        }
+
         private void CacheHeadBone()
         {
             if (headBone != null) return;

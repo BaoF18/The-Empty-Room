@@ -28,7 +28,17 @@ namespace TER.TDKHOA.Items
         private void Awake()
         {
             heldItems = GetComponent<HeldItemController>();
-            Animator animator = GetComponentInChildren<Animator>();
+            RebindRig(GetComponent<Animator>());
+        }
+
+        /// <summary>
+        /// Recaches the right-arm bones after the character mesh is replaced.
+        /// </summary>
+        public void RebindRig(Animator animator)
+        {
+            if (animator == null)
+                animator = GetComponent<Animator>();
+
             if (animator == null || !animator.isHuman)
             {
                 Debug.LogError("FirstPersonArmRig requires a Humanoid Animator.", this);
@@ -43,8 +53,18 @@ namespace TER.TDKHOA.Items
             if (middleFinger == null)
                 middleFinger = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal);
 
+            if (upperArm == null || forearm == null || hand == null)
+            {
+                Debug.LogError("FirstPersonArmRig could not find the right arm bones.", this);
+                enabled = false;
+                return;
+            }
+
             upperLength = Vector3.Distance(upperArm.position, forearm.position);
             lowerLength = Vector3.Distance(forearm.position, hand.position);
+            currentWeight = 0f;
+            targetInitialized = false;
+            enabled = true;
         }
 
         private void LateUpdate()

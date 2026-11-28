@@ -77,6 +77,38 @@ namespace TER.Player.Visibility
             if (cc != null) cc.enabled = true;
         }
 
+        /// <summary>
+        /// Replaces the first-person hide list after a character mesh swap.
+        /// </summary>
+        public void SetBodyPartsToHide(IReadOnlyList<Renderer> parts)
+        {
+            var copy = new List<Renderer>(parts != null ? parts.Count : 0);
+            if (parts != null)
+            {
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    if (parts[i] != null)
+                        copy.Add(parts[i]);
+                }
+            }
+
+            bodyPartsToHide.Clear();
+            bodyPartsToHide.AddRange(copy);
+        }
+
+        public void CopyHiddenPartNames(List<string> destination)
+        {
+            if (destination == null)
+                return;
+
+            destination.Clear();
+            for (int i = 0; i < bodyPartsToHide.Count; i++)
+            {
+                if (bodyPartsToHide[i] != null)
+                    destination.Add(bodyPartsToHide[i].name);
+            }
+        }
+
         public void ApplyVisibility()
         {
             bool isLocal = true;

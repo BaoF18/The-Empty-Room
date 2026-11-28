@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TER.Generator;
 using TER.Player.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -36,13 +37,27 @@ namespace TER.Radar
         [SerializeField] private Vector2 autoMapPosition = Vector2.zero;
         [SerializeField] private Color mapBackground = new Color(0.04f, 0.14f, 0.08f, 0.9f);
 
+        [Header("Generated map")]
+        [SerializeField] private Color floorColor = new Color(0.12f, 0.35f, 0.18f, 0.95f);
+        [SerializeField] private Color wallColor = new Color(0.75f, 0.95f, 0.8f, 1f);
+        [SerializeField] private float wallThickness = 0.35f;
+
         [Header("Hold requirement")]
         [SerializeField] private string requiredItemId = RadarHoldGate.DefaultItemId;
         [SerializeField] private bool requireHeldItem = true;
 
         private readonly List<Image> dots = new List<Image>();
+        private readonly List<Image> floorTiles = new List<Image>();
+        private readonly List<Image> wallTiles = new List<Image>();
+        private readonly RadarMapSnapshot mapSnapshot = new RadarMapSnapshot();
         private Image playerDot;
         private Sprite circleSprite;
+        private Sprite squareSprite;
+        private RectTransform geometryRoot;
+        private WorldGenerator worldSource;
+        private int builtCellX = int.MinValue;
+        private int builtCellZ = int.MinValue;
+        private int builtFloor = int.MinValue;
 
         public RectTransform MapRoot => mapRoot;
 
@@ -50,6 +65,29 @@ namespace TER.Radar
         {
             ResolvePlayer();
             EnsureMap();
+        }
+
+        private void OnEnable()
+        {
+            WorldGenerator.Generated -= HandleWorldGenerated;
+            WorldGenerator.Generated += HandleWorldGenerated;
+            if (worldSource == null)
+            {
+                WorldGenerator existing = FindFirstObjectByType<WorldGenerator>();
+                if (existing != null && existing.IsReady)
+                    HandleWorldGenerated(existing);
+            }
+        }
+
+        private void OnDisable()
+        {
+            WorldGenerator.Generated -= HandleWorldGenerated;
+        }
+
+        private void HandleWorldGenerated(WorldGenerator generator)
+        {
+            worldSource = generator;
+            builtCellX = int.MinValue;
         }
 
         [ContextMenu("Create Radar Map")]
@@ -84,14 +122,16 @@ namespace TER.Radar
             if (player == null || mapRoot == null)
                 return;
 
-            IReadOnlyList<RadarPing> pings = RadarRegistry.Pings;
-            EnsureDotCount(pings.Count);
-
             float mapRadius = GetMapRadius();
             float scale = mapRadius / Mathf.Max(0.01f, range);
-
             Vector3 playerPos = player.position;
             Quaternion inverseYaw = Quaternion.Euler(0f, -player.eulerAngles.y, 0f);
+
+            RefreshMapSnapshot(playerPos);
+            DrawMap(playerPos, inverseYaw, scale);
+
+            IReadOnlyList<RadarPing> pings = RadarRegistry.Pings;
+            EnsureDotCount(pings.Count);
 
             int used = 0;
             for (int i = 0; i < pings.Count; i++)
@@ -102,18 +142,30 @@ namespace TER.Radar
 
                 Vector3 local = inverseYaw * (ping.WorldPosition - playerPos);
                 Vector2 radar = new Vector2(local.x, local.z);
-                if (radar.magnitude > range)
-                    radar = radar.normalized * range;
+                bool outside = radar.magnitude > range;
+                if (outside && !ping.PinWhenOffscreen)
+                    continue;
 
-                Vector2 anchored = radar * scale;
-                if (anchored.sqrMagnitude > mapRadius * mapRadius)
-                    anchored = anchored.normalized * mapRadius;
+                float size = ping.IconSize > 0.01f ? ping.IconSize : dotSize;
+                Vector2 anchored;
+                float spin = 0f;
+                if (outside)
+                {
+                    Vector2 direction = radar.sqrMagnitude > 0.0001f ? radar.normalized : Vector2.up;
+                    float rim = Mathf.Max(0f, mapRadius - size * 0.5f);
+                    anchored = direction * rim;
+                    spin = -Mathf.Atan2(direction.x, direction.y) * Mathf.Rad2Deg;
+                }
+                else
+                {
+                    anchored = radar * scale;
+                }
 
                 Image dot = dots[used];
                 dot.gameObject.SetActive(true);
                 dot.rectTransform.anchoredPosition = anchored;
-                float size = ping.IconSize > 0.01f ? ping.IconSize : dotSize;
                 dot.rectTransform.sizeDelta = new Vector2(size, size);
+                dot.rectTransform.localEulerAngles = new Vector3(0f, 0f, spin);
                 ApplyMarker(dot, SpriteFor(ping), ColorFor(ping));
                 used++;
             }
@@ -124,9 +176,133 @@ namespace TER.Radar
             if (playerDot != null)
             {
                 playerDot.rectTransform.anchoredPosition = Vector2.zero;
+                playerDot.rectTransform.localEulerAngles = Vector3.zero;
                 playerDot.rectTransform.sizeDelta = new Vector2(playerDotSize, playerDotSize);
                 ApplyMarker(playerDot, playerIcon != null ? playerIcon : GetCircleSprite(), playerColor);
+                playerDot.transform.SetAsLastSibling();
             }
+        }
+
+        private void RefreshMapSnapshot(Vector3 playerPos)
+        {
+            if (worldSource == null || !worldSource.IsReady || worldSource.World == null)
+                return;
+
+            float cellSize = Mathf.Max(0.01f, worldSource.CellSize);
+            float floorHeight = Mathf.Max(0.01f, worldSource.FloorHeight);
+            int cellX = Mathf.FloorToInt(playerPos.x / cellSize);
+            int cellZ = Mathf.FloorToInt(playerPos.z / cellSize);
+            int floor = Mathf.RoundToInt(playerPos.y / floorHeight);
+            if (cellX == builtCellX && cellZ == builtCellZ && floor == builtFloor)
+                return;
+
+            builtCellX = cellX;
+            builtCellZ = cellZ;
+            builtFloor = floor;
+            RadarMapBuilder.Collect(
+                worldSource.World,
+                cellSize,
+                floorHeight,
+                playerPos,
+                range,
+                mapSnapshot);
+        }
+
+        private void DrawMap(Vector3 playerPos, Quaternion inverseYaw, float scale)
+        {
+            EnsureGeometryRoot();
+            if (geometryRoot == null)
+                return;
+
+            float cellSize = mapSnapshot.CellSize > 0.01f ? mapSnapshot.CellSize : 1f;
+            Vector3 worldX = inverseYaw * new Vector3(cellSize, 0f, 0f);
+            float floorSpin = Mathf.Atan2(worldX.z, worldX.x) * Mathf.Rad2Deg;
+            float tileSize = cellSize * scale;
+
+            EnsureTileCount(floorTiles, mapSnapshot.FloorCenters.Count, "FloorTile");
+            for (int i = 0; i < floorTiles.Count; i++)
+            {
+                Image tile = floorTiles[i];
+                bool visible = i < mapSnapshot.FloorCenters.Count;
+                tile.gameObject.SetActive(visible);
+                if (!visible)
+                    continue;
+
+                Vector2 anchored = Project(mapSnapshot.FloorCenters[i], playerPos, inverseYaw, scale);
+                tile.rectTransform.anchoredPosition = anchored;
+                tile.rectTransform.sizeDelta = new Vector2(tileSize, tileSize);
+                tile.rectTransform.localEulerAngles = new Vector3(0f, 0f, floorSpin);
+                ApplyMarker(tile, GetSquareSprite(), floorColor);
+            }
+
+            float thickness = Mathf.Max(2f, wallThickness * scale);
+            EnsureTileCount(wallTiles, mapSnapshot.WallStarts.Count, "WallTile");
+            for (int i = 0; i < wallTiles.Count; i++)
+            {
+                Image tile = wallTiles[i];
+                bool visible = i < mapSnapshot.WallStarts.Count;
+                tile.gameObject.SetActive(visible);
+                if (!visible)
+                    continue;
+
+                Vector2 start = Project(mapSnapshot.WallStarts[i], playerPos, inverseYaw, scale);
+                Vector2 end = Project(mapSnapshot.WallEnds[i], playerPos, inverseYaw, scale);
+                Vector2 delta = end - start;
+                tile.rectTransform.anchoredPosition = (start + end) * 0.5f;
+                tile.rectTransform.sizeDelta = new Vector2(Mathf.Max(2f, delta.magnitude), thickness);
+                tile.rectTransform.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+                ApplyMarker(tile, GetSquareSprite(), wallColor);
+            }
+        }
+
+        private static Vector2 Project(Vector2 world, Vector3 playerPos, Quaternion inverseYaw, float scale)
+        {
+            Vector3 local = inverseYaw * (new Vector3(world.x, playerPos.y, world.y) - playerPos);
+            return new Vector2(local.x, local.z) * scale;
+        }
+
+        private void EnsureGeometryRoot()
+        {
+            if (mapRoot == null || geometryRoot != null)
+                return;
+
+            GameObject root = new GameObject("RadarGeometry", typeof(RectTransform));
+            root.transform.SetParent(mapRoot, false);
+            geometryRoot = root.GetComponent<RectTransform>();
+            geometryRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            geometryRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            geometryRoot.pivot = new Vector2(0.5f, 0.5f);
+            geometryRoot.anchoredPosition = Vector2.zero;
+            geometryRoot.sizeDelta = Vector2.zero;
+            geometryRoot.SetAsFirstSibling();
+        }
+
+        private void EnsureTileCount(List<Image> tiles, int count, string name)
+        {
+            EnsureGeometryRoot();
+            while (tiles.Count < count)
+                tiles.Add(CreateTile(name));
+        }
+
+        private Image CreateTile(string name)
+        {
+            GameObject go = new GameObject(
+                name,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            go.transform.SetParent(geometryRoot, false);
+
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+
+            Image image = go.GetComponent<Image>();
+            image.sprite = GetSquareSprite();
+            image.type = Image.Type.Simple;
+            image.raycastTarget = false;
+            return image;
         }
 
         private float GetMapRadius()
@@ -309,6 +485,25 @@ namespace TER.Radar
                 100f);
             circleSprite.hideFlags = HideFlags.HideAndDontSave;
             return circleSprite;
+        }
+
+        private Sprite GetSquareSprite()
+        {
+            if (squareSprite != null)
+                return squareSprite;
+
+            Texture2D texture = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Point;
+            Color[] pixels = new Color[16];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = Color.white;
+            texture.SetPixels(pixels);
+            texture.Apply();
+            texture.hideFlags = HideFlags.HideAndDontSave;
+            squareSprite = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 4f);
+            squareSprite.hideFlags = HideFlags.HideAndDontSave;
+            return squareSprite;
         }
     }
 }

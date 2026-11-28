@@ -16,6 +16,9 @@ namespace TER.Items
         [Tooltip("Bật thì vật phẩm này hiện trên radar khi còn nằm dưới đất.")]
         public bool ShowOnRadar = false;
 
+        [Tooltip("Bật thì ra khỏi tầm radar vẫn hiện ở mép và xoay về phía vật phẩm.")]
+        public bool ImportantOnRadar = false;
+
         [Header("Pickup")]
         public Sprite Icon;
         public SubtitleSequenceDefinition PickupSubtitle;

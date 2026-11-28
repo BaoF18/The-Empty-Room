@@ -10,6 +10,8 @@ namespace TER.Radar
         [SerializeField] private Sprite icon;
         [Tooltip("0 = dùng Dot Size của RadarDisplay.")]
         [SerializeField] private float iconSize;
+        [Tooltip("Ra khỏi tầm radar thì bám mép và xoay về phía mục tiêu.")]
+        [SerializeField] private bool pinWhenOffscreen;
 
         public RadarCategory Category
         {
@@ -33,6 +35,12 @@ namespace TER.Radar
         {
             get => iconSize;
             set => iconSize = value;
+        }
+
+        public bool PinWhenOffscreen
+        {
+            get => pinWhenOffscreen;
+            set => pinWhenOffscreen = value;
         }
 
         public Vector3 WorldPosition => transform.position;

@@ -1,4 +1,5 @@
 
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TER.Builder;
@@ -129,11 +130,13 @@ namespace TER.Generator
 
         public bool IsReady { get; private set; }
 
-        public bool GenerationStarted => hasGenerated;
-
         public float CellSize => cellSize;
 
         public float FloorHeight => floorHeight;
+
+        public static event Action<WorldGenerator> Generated;
+
+        public bool GenerationStarted => hasGenerated;
 
         // Floor tiles are parented here. Item placement uses this space so it matches the built floor.
         public Transform FloorSpace =>
@@ -821,7 +824,8 @@ namespace TER.Generator
 
             GenerateWorld();
             IsReady = true;
-             EnablePlayers();
+            Generated?.Invoke(this);
+            EnablePlayers();
         }
     }
 }
