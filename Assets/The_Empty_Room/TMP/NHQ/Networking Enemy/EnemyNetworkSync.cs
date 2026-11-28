@@ -73,9 +73,9 @@ namespace TER.EnemyAI.Networking
         private float targetScanTimer;
         private float clientCheckTimer;
         private bool clientWasStaring;
-        private bool wasReachingOnServer;
-        private bool wasStalkJumpscaringOnServer;
+        private bool isLockingVictimOnServer;
         private ulong lockedVictimClientId = ulong.MaxValue;
+        private bool localVictimLockedByThisEnemy;
 
         // Cached Reflection Fields (Để không phải sửa file gốc của nhóm)
         private static FieldInfo f_playerTransform;
@@ -91,9 +91,14 @@ namespace TER.EnemyAI.Networking
 
         private static MethodInfo m_sensoryCheckStare;
         private static MethodInfo m_sensoryTriggerSuperChase;
+        private static MethodInfo m_sensoryStopChaseReset;
         private static MethodInfo m_shadowCancelAttack;
         private static MethodInfo m_shadowVanishRelocate;
         private static MethodInfo m_shadowInitiateFlee;
+        private static MethodInfo m_shadowTriggerChase;
+        private static MethodInfo m_shadowEndChase;
+
+        private float nextFlashlightReactTime = 0f;
 
         private void Awake()
         {
@@ -123,6 +128,7 @@ namespace TER.EnemyAI.Networking
             f_sensorySuperChasing = typeof(SensoryBorrowEnemy).GetField("isSuperChasing", flags);
             m_sensoryCheckStare = typeof(SensoryBorrowEnemy).GetMethod("CheckDirectStare", flags);
             m_sensoryTriggerSuperChase = typeof(SensoryBorrowEnemy).GetMethod("TriggerSuperChase", flags);
+            m_sensoryStopChaseReset = typeof(SensoryBorrowEnemy).GetMethod("StopChaseAndResetAudio", flags);
 
             f_shadowHunting = typeof(ShadowDiverEnemy).GetField("isHuntingMode", flags);
             f_shadowReaching = typeof(ShadowDiverEnemy).GetField("isReaching", flags);
@@ -131,6 +137,8 @@ namespace TER.EnemyAI.Networking
             m_shadowCancelAttack = typeof(ShadowDiverEnemy).GetMethod("CancelCinematicAttack", flags);
             m_shadowVanishRelocate = typeof(ShadowDiverEnemy).GetMethod("VanishAndRelocate", flags);
             m_shadowInitiateFlee = typeof(ShadowDiverEnemy).GetMethod("InitiateFleeSequence", flags);
+            m_shadowTriggerChase = typeof(ShadowDiverEnemy).GetMethod("TriggerChaseState", flags);
+            m_shadowEndChase = typeof(ShadowDiverEnemy).GetMethod("EndChaseState", flags);
         }
 
         private void Start()
@@ -149,8 +157,15 @@ namespace TER.EnemyAI.Networking
             if (enemyHealth == null)
                 enemyHealth = GetComponent<HealthComponent>();
 
+            // Enforce 3D spatial audio with Linear rolloff on BOTH Server and Clients for all 3 enemy types.
+            staticEnemy?.ConfigureMultiplayerAudio();
+            sensoryEnemy?.ConfigureMultiplayerAudio();
+            shadowEnemy?.ConfigureMultiplayerAudio();
+
             if (IsServer)
             {
+                TER.Combat.EnemyDeathReporter.Ensure(gameObject);
+
                 // MÁY CHỦ: Bật NavMeshAgent và gắn vào NavMesh trước, rồi mới bật AI gốc
                 if (agent != null)
                 {
@@ -220,20 +235,36 @@ namespace TER.EnemyAI.Networking
 
         public override void OnNetworkDespawn()
         {
+            if (localVictimLockedByThisEnemy)
+            {
+                UnlockLocalVictimFromJumpscare();
+            }
+
             if (IsServer)
             {
+                if (isLockingVictimOnServer)
+                {
+                    ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
                 if (enemyHealth != null)
                     enemyHealth.OnServerHealthModified -= HandleServerEnemyHealthModified;
             }
             else
             {
-                if (enemyHealth != null)
-                    enemyHealth.OnServerHealthModified -= HandleServerEnemyHealthModified;
                 netEnemyHealth.OnValueChanged -= HandleClientEnemyHealthChanged;
                 netState.OnValueChanged -= OnNetStateChanged;
-                if (sensoryEnemy != null) SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
+                if (staticEnemy != null)
+                {
+                    staticEnemy.ChangeState(EnemyState.Idle);
+                }
+                if (sensoryEnemy != null)
+                {
+                    m_sensoryStopChaseReset?.Invoke(sensoryEnemy, new object[] { false });
+                    SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
+                }
                 if (shadowEnemy != null)
                 {
+                    m_shadowEndChase?.Invoke(shadowEnemy, null);
                     ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
                     if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
                         shadowEnemy.screamAudioSource.Stop();
@@ -241,6 +272,17 @@ namespace TER.EnemyAI.Networking
                         shadowEnemy.chaseAudioSource.Stop();
                 }
             }
+        }
+
+        public override void OnDestroy()
+        {
+            if (localVictimLockedByThisEnemy)
+            {
+                UnlockLocalVictimFromJumpscare();
+            }
+            if (sensoryEnemy != null) SensoryBorrowEnemy.AllEnemies.Remove(sensoryEnemy);
+            if (shadowEnemy != null) ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+            base.OnDestroy();
         }
 
         private void HandleServerEnemyHealthModified(float currentHp)
@@ -284,56 +326,14 @@ namespace TER.EnemyAI.Networking
                 targetScanTimer = 0f;
                 UpdateBestPlayerTargetOnServer();
             }
-
-            // Kiểm tra sự kiện vồ người của ShadowDiverEnemy để gửi Jumpscare đúng nạn nhân
-            if (shadowEnemy != null && f_shadowReaching != null && f_shadowJumpscaring != null)
-            {
-                bool isReaching = (bool)f_shadowReaching.GetValue(shadowEnemy);
-                bool isJumpscaring = (bool)f_shadowJumpscaring.GetValue(shadowEnemy);
-
-                // Bắt đầu kéo nạn nhân (Hunting Reach)
-                if (isReaching && !wasReachingOnServer)
-                {
-                    wasReachingOnServer = true;
-                    Transform victim = f_playerTransform?.GetValue(baseEnemy) as Transform;
-                    NetworkObject victimNetObj = victim != null ? victim.GetComponent<NetworkObject>() : null;
-                    if (victimNetObj != null)
-                    {
-                        lockedVictimClientId = victimNetObj.OwnerClientId;
-                        TriggerShadowReachClientRpc(lockedVictimClientId);
-                    }
-                }
-                else if (!isReaching && wasReachingOnServer)
-                {
-                    wasReachingOnServer = false;
-                    lockedVictimClientId = ulong.MaxValue;
-                }
-
-                // Hù dọa nhẹ rồi biến mất (Stalking Jumpscare)
-                bool isStalkScare = isJumpscaring && !isReaching;
-                if (isStalkScare && !wasStalkJumpscaringOnServer)
-                {
-                    wasStalkJumpscaringOnServer = true;
-                    Transform victim = f_playerTransform?.GetValue(baseEnemy) as Transform;
-                    NetworkObject victimNetObj = victim != null ? victim.GetComponent<NetworkObject>() : null;
-                    if (victimNetObj != null)
-                    {
-                        TriggerStalkJumpscareClientRpc(victimNetObj.OwnerClientId);
-                    }
-                }
-                else if (!isStalkScare && wasStalkJumpscaringOnServer)
-                {
-                    wasStalkJumpscaringOnServer = false;
-                }
-            }
         }
 
         private void UpdateBestPlayerTargetOnServer()
         {
             if (baseEnemy == null || f_playerTransform == null) return;
 
-            // Nếu ShadowDiver đang khóa cứng 1 nạn nhân thì giữ nguyên mục tiêu đó
-            if (wasReachingOnServer) return;
+            // Keep locked onto the active Jumpscare victim until ServerEndJumpscare releases the state.
+            if (isLockingVictimOnServer) return;
 
             var allPlayers = PlayerVisibilityController.ActivePlayers;
             Transform closestAlivePlayer = null;
@@ -511,10 +511,6 @@ namespace TER.EnemyAI.Networking
                 if (current.StateByte != previous.StateByte)
                 {
                     staticEnemy.ChangeState(newState);
-                    if (newState == EnemyState.Attacking && animator != null)
-                    {
-                        animator.SetTrigger("Attack");
-                    }
                 }
             }
 
@@ -529,11 +525,17 @@ namespace TER.EnemyAI.Networking
 
                 if (!isSuperChase)
                 {
+                    if (wasSuperChase)
+                    {
+                        m_sensoryStopChaseReset?.Invoke(sensoryEnemy, new object[] { false });
+                    }
+
                     if (syncedAnger > 0.05f && sensoryEnemy.buildUpSource != null && sensoryEnemy.lookClip != null)
                     {
                         if (!sensoryEnemy.buildUpSource.isPlaying)
                         {
                             sensoryEnemy.buildUpSource.clip = sensoryEnemy.lookClip;
+                            sensoryEnemy.buildUpSource.loop = true;
                             sensoryEnemy.buildUpSource.Play();
                         }
                         sensoryEnemy.buildUpSource.volume = sensoryEnemy.DangerPercentage;
@@ -550,7 +552,7 @@ namespace TER.EnemyAI.Networking
                 }
             }
 
-            // 3. Đồng bộ Tiếng thét và Nhạc rượt đuổi mới cho ShadowDiverEnemy (AAA Chase Audio)
+            // 3. Đồng bộ Tiếng thét và Nhạc rượt đuổi mới cho ShadowDiverEnemy (dùng chung hệ thống sharedChaseMusic)
             if (shadowEnemy != null)
             {
                 bool isChasing = (current.SpecialFlags & (1 << 4)) != 0;
@@ -558,24 +560,11 @@ namespace TER.EnemyAI.Networking
 
                 if (isChasing && !wasChasing)
                 {
-                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.spotScreamClip != null)
-                    {
-                        shadowEnemy.screamAudioSource.clip = shadowEnemy.spotScreamClip;
-                        shadowEnemy.screamAudioSource.Play();
-                    }
-                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseMusicClip != null)
-                    {
-                        shadowEnemy.chaseAudioSource.clip = shadowEnemy.chaseMusicClip;
-                        shadowEnemy.chaseAudioSource.loop = true;
-                        shadowEnemy.chaseAudioSource.Play();
-                    }
+                    m_shadowTriggerChase?.Invoke(shadowEnemy, null);
                 }
                 else if (!isChasing && wasChasing)
                 {
-                    if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
-                        shadowEnemy.screamAudioSource.Stop();
-                    if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
-                        shadowEnemy.chaseAudioSource.Stop();
+                    m_shadowEndChase?.Invoke(shadowEnemy, null);
                 }
             }
         }
@@ -590,22 +579,23 @@ namespace TER.EnemyAI.Networking
                 ? NetworkManager.Singleton.LocalClientId
                 : 0;
 
-            // A. NẾU LÀ SENSORY BORROW ENEMY: Kiểm tra xem người chơi tại máy này có đang nhìn vào quái hoặc dùng phím T không
+            // A. SENSORY BORROW: local hint sent to Server, where Server independently validates cone & LoS.
             if (sensoryEnemy != null && m_sensoryCheckStare != null)
             {
-                bool staringLocally = (bool)m_sensoryCheckStare.Invoke(sensoryEnemy, null) || sensoryEnemy.isObservedByDevice;
+                bool observedByDevice = sensoryEnemy.isObservedByDevice;
+                bool staringLocally = (bool)m_sensoryCheckStare.Invoke(sensoryEnemy, null) || observedByDevice;
                 if (staringLocally != clientWasStaring)
                 {
                     clientWasStaring = staringLocally;
-                    ReportPlayerStare(staringLocally, localId);
+                    ReportPlayerStare(staringLocally, localId, observedByDevice);
                 }
                 else if (staringLocally)
                 {
-                    ReportPlayerStare(true, localId);
+                    ReportPlayerStare(true, localId, observedByDevice);
                 }
             }
 
-            // B. NẾU LÀ SHADOW DIVER ENEMY: Kiểm tra xem người chơi ở máy này có đang rọi Đèn pin vào quái không!
+            // B. SHADOW DIVER: local flashlight hint sent to Server, where Server validates beam active, cone & LoS.
             if (shadowEnemy != null && FlashlightController.Local != null && FlashlightController.Local.IsOn)
             {
                 Vector3 targetPoint = transform.position + Vector3.up * 1.5f;
@@ -613,207 +603,440 @@ namespace TER.EnemyAI.Networking
 
                 if (FlashlightController.Local.IsIlluminating(targetPoint, transform, obstacleMask))
                 {
-                    TriggerFlashlightOnDiver();
+                    TriggerFlashlightOnDiver(localId);
                 }
             }
         }
 
         // =========================================================================
-        // 3. CÁC HÀM XỬ LÝ & RPC PHỐI HỢP ĐỒNG ĐỘI (CO-OP AAA MECHANICS)
+        // 3. SERVER-AUTHORITATIVE VALIDATION & AAA 4-STEP JUMPSCARE RPCs
         // =========================================================================
 
-        private void ReportPlayerStare(bool isStaring, ulong starrerClientId)
+        private bool ValidatePlayerConeAndLoSOnServer(
+            ulong clientId,
+            float maxRange,
+            float minDot,
+            LayerMask obstacleMask,
+            bool requireFlashlightOn,
+            out Transform validPlayerTransform)
+        {
+            validPlayerTransform = null;
+            if (!IsServer || NetworkManager.Singleton == null) return false;
+            if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var client) || client.PlayerObject == null)
+                return false;
+
+            GameObject playerObj = client.PlayerObject.gameObject;
+            var survival = playerObj.GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return false;
+
+            if (requireFlashlightOn)
+            {
+                FlashlightController fc = playerObj.GetComponent<FlashlightController>();
+                if (fc == null || !fc.IsBeamActiveForServer)
+                    return false;
+            }
+
+            Camera cam = playerObj.GetComponentInChildren<Camera>(true);
+            Transform eye = cam != null ? cam.transform : playerObj.transform;
+            Vector3 origin = eye.position;
+            Vector3 target = transform.position + Vector3.up * 1.5f;
+            Vector3 toEnemy = target - origin;
+
+            float distSq = toEnemy.sqrMagnitude;
+            if (distSq > maxRange * maxRange || distSq < 0.0001f)
+                return false;
+
+            float dist = Mathf.Sqrt(distSq);
+            Vector3 dir = toEnemy / dist;
+            if (Vector3.Dot(eye.forward, dir) < minDot)
+                return false;
+
+            if (obstacleMask.value != 0 &&
+                Physics.Raycast(origin, dir, out RaycastHit hit, dist, obstacleMask, QueryTriggerInteraction.Ignore))
+            {
+                if (!hit.collider.transform.IsChildOf(transform) && hit.collider.transform.root != playerObj.transform)
+                    return false;
+            }
+
+            validPlayerTransform = playerObj.transform;
+            return true;
+        }
+
+        private void ReportPlayerStare(bool isStaring, ulong starrerClientId, bool observedByDevice)
         {
             if (IsServer)
             {
-                ExecutePlayerStareOnServer(isStaring, starrerClientId);
+                ExecutePlayerStareOnServer(isStaring, starrerClientId, observedByDevice);
             }
             else
             {
-                ReportPlayerStareServerRpc(isStaring, starrerClientId);
+                ReportPlayerStareServerRpc(isStaring, starrerClientId, observedByDevice);
             }
         }
 
-        private void ExecutePlayerStareOnServer(bool isStaring, ulong starrerClientId)
+        private void ExecutePlayerStareOnServer(bool isStaring, ulong starrerClientId, bool observedByDevice)
         {
-            if (sensoryEnemy == null || f_sensoryAnger == null) return;
+            if (sensoryEnemy == null || !isStaring) return;
 
-            if (isStaring)
+            Transform starrerTransform = null;
+            if (observedByDevice)
             {
-                // Đổi mục tiêu sang người chơi đang dám nhìn chằm chằm vào quái
-                if (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClients.TryGetValue(starrerClientId, out var client) && client.PlayerObject != null)
+                if (NetworkManager.Singleton != null &&
+                    NetworkManager.Singleton.ConnectedClients.TryGetValue(starrerClientId, out var client) &&
+                    client.PlayerObject != null)
                 {
-                    f_playerTransform?.SetValue(baseEnemy, client.PlayerObject.transform);
-                }
-
-                float anger = (float)f_sensoryAnger.GetValue(sensoryEnemy);
-                anger = Mathf.Min(sensoryEnemy.maxToleranceTime, anger + 0.25f);
-                f_sensoryAnger.SetValue(sensoryEnemy, anger);
-
-                bool isSuper = f_sensorySuperChasing != null && (bool)f_sensorySuperChasing.GetValue(sensoryEnemy);
-                if (!isSuper && anger >= sensoryEnemy.maxToleranceTime)
-                {
-                    m_sensoryTriggerSuperChase?.Invoke(sensoryEnemy, null);
+                    starrerTransform = client.PlayerObject.transform;
                 }
             }
+            else
+            {
+                // Server-authoritative cone & obstacle validation (prevents latency/wall/spoofed stare triggers).
+                float allowedRange = sensoryEnemy.maxStareDistance + 2.5f;
+                if (!ValidatePlayerConeAndLoSOnServer(
+                        starrerClientId,
+                        allowedRange,
+                        minDot: 0.50f,
+                        obstacleMask: sensoryEnemy.obstacleMask,
+                        requireFlashlightOn: false,
+                        out starrerTransform))
+                {
+                    return;
+                }
+            }
+
+            // Feed the unified grace timer so anger builds at exact 1.0x single-player speed for both Host and Clients.
+            sensoryEnemy.NotifyNetworkStare(starrerTransform);
         }
 
         [Rpc(SendTo.Server)]
-        private void ReportPlayerStareServerRpc(bool isStaring, ulong starrerClientId)
+        private void ReportPlayerStareServerRpc(bool isStaring, ulong starrerClientId, bool observedByDevice)
         {
-            ExecutePlayerStareOnServer(isStaring, starrerClientId);
+            ExecutePlayerStareOnServer(isStaring, starrerClientId, observedByDevice);
         }
 
-        public void TriggerFlashlightOnDiver()
+        [Rpc(SendTo.ClientsAndHost)]
+        public void TriggerStaticAttackAnimClientRpc()
         {
+            if (IsServer || animator == null) return;
+            animator.SetTrigger("Attack");
+        }
+
+        public void TriggerFlashlightOnDiver(ulong shinerClientId = ulong.MaxValue)
+        {
+            if (shinerClientId == ulong.MaxValue && NetworkManager.Singleton != null)
+                shinerClientId = NetworkManager.Singleton.LocalClientId;
+
             if (IsServer)
             {
-                ExecuteFlashlightOnDiverOnServer();
+                ExecuteFlashlightOnDiverOnServer(shinerClientId);
             }
             else
             {
-                ShineFlashlightOnDiverServerRpc();
+                ShineFlashlightOnDiverServerRpc(shinerClientId);
             }
         }
 
-        public void ExecuteFlashlightOnDiverOnServer()
+        public void ExecuteFlashlightOnDiverOnServer(ulong shinerClientId)
         {
             if (shadowEnemy == null) return;
+            if (Time.time < nextFlashlightReactTime) return;
 
-            bool wasAttackingSomeone = wasReachingOnServer;
-            ulong rescuedVictimId = lockedVictimClientId;
+            // Server-authoritative flashlight beam, range, cone & obstacle verification.
+            float beamRange = 20.5f;
+            float minDot = 0.65f;
+            if (NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.ConnectedClients.TryGetValue(shinerClientId, out var client) &&
+                client.PlayerObject != null)
+            {
+                FlashlightController fc = client.PlayerObject.GetComponent<FlashlightController>();
+                if (fc != null)
+                {
+                    beamRange = fc.Range + 2.5f;
+                    minDot = Mathf.Cos((fc.SpotAngle * 0.5f + 12f) * Mathf.Deg2Rad);
+                }
+            }
+
+            LayerMask obstacleMask = LayerMask.GetMask("Default", "Wall", "Obstacle");
+            if (!ValidatePlayerConeAndLoSOnServer(
+                    shinerClientId,
+                    beamRange,
+                    minDot,
+                    obstacleMask,
+                    requireFlashlightOn: true,
+                    out _))
+            {
+                return;
+            }
+
+            nextFlashlightReactTime = Time.time + 0.5f;
+
+            Vector3 vanishPos = transform.position;
+            bool wasGrabbing = isLockingVictimOnServer;
+
+            if (wasGrabbing)
+            {
+                // Single RPC unlocks victim, stops particles, and plays 3D vanish SFX at the exact pre-warp spot.
+                ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos);
+            }
 
             if (m_shadowCancelAttack != null) m_shadowCancelAttack.Invoke(shadowEnemy, null);
             if (m_shadowVanishRelocate != null) m_shadowVanishRelocate.Invoke(shadowEnemy, null);
 
-            wasReachingOnServer = false;
-            wasStalkJumpscaringOnServer = false;
-            lockedVictimClientId = ulong.MaxValue;
-
-            BroadcastDiverVanishedClientRpc(wasAttackingSomeone, rescuedVictimId, transform.position);
+            if (!wasGrabbing)
+            {
+                PlayDiverVanish3DClientRpc(vanishPos);
+            }
         }
 
         [Rpc(SendTo.Server)]
-        private void ShineFlashlightOnDiverServerRpc()
+        private void ShineFlashlightOnDiverServerRpc(ulong shinerClientId)
         {
-            ExecuteFlashlightOnDiverOnServer();
+            ExecuteFlashlightOnDiverOnServer(shinerClientId);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void BroadcastDiverVanishedClientRpc(bool rescuedSomeone, ulong rescuedClientId, Vector3 vanishPos)
+        public void PlayShadowAmbient3DClientRpc(int clipIndex)
+        {
+            shadowEnemy?.PlayAmbientClip3D(clipIndex);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlayDiverVanish3DClientRpc(Vector3 vanishPos)
         {
             if (shadowEnemy == null) return;
 
             if (shadowEnemy.vanishClip != null)
             {
-                AudioSource.PlayClipAtPoint(shadowEnemy.vanishClip, vanishPos);
+                EnemyBase.PlayClipAtPoint3D(shadowEnemy.vanishClip, vanishPos + Vector3.up * 1.5f, 1f, 3f, 24f);
             }
 
             if (shadowEnemy.reachParticles != null)
             {
                 shadowEnemy.reachParticles.Stop();
             }
+        }
 
-            // Nếu đồng đội vừa rọi đèn pin giải cứu người đang bị trói -> Mở khóa di chuyển cho nạn nhân ngay lập tức!
-            if (rescuedSomeone && NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == rescuedClientId)
-            {
-                StopAllCoroutines();
-                ReleaseLocalPlayerFromShadowDiver();
-            }
+        // ---------------- AAA 4-STEP JUMPSCARE SYNCHRONIZATION ----------------
+
+        /// <summary>
+        /// Step 1 & 2 (Server): Locks target state on Server and broadcasts Jumpscare start to victim & teammates.
+        /// </summary>
+        public void ServerBeginJumpscare(ulong victimClientId, bool isLethalReach)
+        {
+            if (!IsServer || !IsSpawned) return;
+            isLockingVictimOnServer = true;
+            lockedVictimClientId = victimClientId;
+            BeginJumpscareClientRpc(victimClientId, isLethalReach);
+        }
+
+        /// <summary>
+        /// Step 2.2 (Server): Broadcasts the approaching cue during lethal reach so victim & teammates stay in sync.
+        /// </summary>
+        public void ServerTriggerJumpscareApproaching(ulong victimClientId)
+        {
+            if (!IsServer || !IsSpawned) return;
+            TriggerJumpscareApproachingClientRpc(victimClientId);
+        }
+
+        /// <summary>
+        /// Step 2.5 (Server): Broadcasts exact Jumpscare Apex (full-screen UI + max 2D SFX for victim, 3D scream for teammates).
+        /// </summary>
+        public void ServerTriggerJumpscareApex(ulong victimClientId, int clipIndex, bool isLethalReach)
+        {
+            if (!IsServer || !IsSpawned) return;
+            TriggerJumpscareApexClientRpc(victimClientId, clipIndex, isLethalReach);
+        }
+
+        /// <summary>
+        /// Step 4 (Server): Always called on resolution, stun, death, disconnect, or flashlight rescue to unlock victim cleanly.
+        /// </summary>
+        public void ServerEndJumpscare(bool playVanishAtCurrentPos, Vector3 vanishPos)
+        {
+            if (!IsServer || !IsSpawned) return;
+            if (!isLockingVictimOnServer && lockedVictimClientId == ulong.MaxValue) return;
+
+            ulong releasedVictim = lockedVictimClientId;
+            isLockingVictimOnServer = false;
+            lockedVictimClientId = ulong.MaxValue;
+            EndJumpscareClientRpc(releasedVictim, playVanishAtCurrentPos, vanishPos);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void TriggerStalkJumpscareClientRpc(ulong targetClientId)
+        private void BeginJumpscareClientRpc(ulong victimClientId, bool isLethalReach)
         {
-            if (IsServer) return; // Host đã tự chạy trong script gốc
-            if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClientId != targetClientId) return;
+            if (shadowEnemy == null) return;
 
-            StartCoroutine(ClientStalkJumpscareRoutine());
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        private void TriggerShadowReachClientRpc(ulong victimClientId)
-        {
-            if (shadowEnemy != null && shadowEnemy.reachParticles != null)
+            // Play 3D reach particles on ALL machines so teammates clearly see who is grabbed.
+            if (isLethalReach && shadowEnemy.reachParticles != null)
             {
                 shadowEnemy.reachParticles.Play();
             }
 
-            if (IsServer) return; // Nếu nạn nhân là Host thì Host đã chạy trong script gốc
+            bool amVictim = NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == victimClientId;
+            if (amVictim)
+            {
+                LockLocalVictimForJumpscare(faceEnemy: isLethalReach);
+
+                if (isLethalReach && shadowEnemy.audioSource != null && shadowEnemy.corruptionClip != null)
+                {
+                    shadowEnemy.audioSource.PlayOneShot(shadowEnemy.corruptionClip, 1f);
+                }
+            }
+            else if (isLethalReach && shadowEnemy.corruptionClip != null)
+            {
+                // Teammates hear directional 3D audio to locate and rescue the grabbed player.
+                EnemyBase.PlayClipAtPoint3D(shadowEnemy.corruptionClip, transform.position + Vector3.up * 1.5f, 1f, 3f, 26f);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void TriggerJumpscareApproachingClientRpc(ulong victimClientId)
+        {
+            if (shadowEnemy == null || shadowEnemy.approachingClip == null) return;
+
+            bool amVictim = NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == victimClientId;
+            if (amVictim)
+            {
+                if (shadowEnemy.audioSource != null)
+                    shadowEnemy.audioSource.PlayOneShot(shadowEnemy.approachingClip, 1f);
+            }
+            else
+            {
+                EnemyBase.PlayClipAtPoint3D(shadowEnemy.approachingClip, transform.position + Vector3.up * 1.5f, 0.9f, 3f, 26f);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void TriggerJumpscareApexClientRpc(ulong victimClientId, int clipIndex, bool isLethalReach)
+        {
+            if (shadowEnemy == null) return;
+
+            AudioClip[] pool = isLethalReach ? shadowEnemy.attackJumpscareClips : shadowEnemy.jumpscareClips;
+            AudioClip clip = (pool != null && pool.Length > 0)
+                ? pool[Mathf.Clamp(clipIndex, 0, pool.Length - 1)]
+                : null;
+
+            bool amVictim = NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == victimClientId;
+            if (amVictim)
+            {
+                GameObject localPlayer = NetworkManager.Singleton.LocalClient?.PlayerObject?.gameObject;
+                string uiName = isLethalReach ? "KillJumpscare_Screen" : "Jumpscare_Screen";
+                GameObject ui = FindChildByName(localPlayer, uiName);
+                if (ui != null) ui.SetActive(true);
+
+                if (clip != null && shadowEnemy.audioSource != null)
+                    shadowEnemy.audioSource.PlayOneShot(clip, 1f);
+
+                if (!isLethalReach && shadowEnemy.audioSource != null &&
+                    shadowEnemy.caveSoundClips != null && shadowEnemy.caveSoundClips.Length > 0)
+                {
+                    AudioClip caveClip = shadowEnemy.caveSoundClips[Random.Range(0, shadowEnemy.caveSoundClips.Length)];
+                    if (caveClip != null) shadowEnemy.audioSource.PlayOneShot(caveClip, shadowEnemy.caveSoundVolume);
+                }
+            }
+            else if (clip != null)
+            {
+                // Teammates hear directional 3D Jumpscare scream from the enemy's position.
+                EnemyBase.PlayClipAtPoint3D(clip, transform.position + Vector3.up * 1.5f, 0.9f, 3f, 28f);
+            }
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void EndJumpscareClientRpc(ulong victimClientId, bool playVanish, Vector3 vanishPos)
+        {
+            if (shadowEnemy != null && shadowEnemy.reachParticles != null)
+            {
+                shadowEnemy.reachParticles.Stop();
+            }
+
+            if (playVanish && shadowEnemy != null && shadowEnemy.vanishClip != null)
+            {
+                EnemyBase.PlayClipAtPoint3D(shadowEnemy.vanishClip, vanishPos + Vector3.up * 1.5f, 1f, 3f, 24f);
+            }
+
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == victimClientId)
             {
-                StartCoroutine(ClientVictimShadowReachRoutine());
+                UnlockLocalVictimFromJumpscare();
             }
         }
 
-        private IEnumerator ClientStalkJumpscareRoutine()
-        {
-            if (shadowEnemy == null) yield break;
-
-            GameObject localPlayer = NetworkManager.Singleton.LocalClient?.PlayerObject?.gameObject;
-            GameObject stalkUI = FindChildByName(localPlayer, "Jumpscare_Screen");
-
-            if (shadowEnemy.audioSource != null && shadowEnemy.jumpscareClips != null && shadowEnemy.jumpscareClips.Length > 0)
-            {
-                AudioClip clip = shadowEnemy.jumpscareClips[Random.Range(0, shadowEnemy.jumpscareClips.Length)];
-                shadowEnemy.audioSource.PlayOneShot(clip, 1f);
-            }
-
-            if (stalkUI != null) stalkUI.SetActive(true);
-            yield return new WaitForSeconds(0.5f);
-            if (stalkUI != null) stalkUI.SetActive(false);
-        }
-
-        private IEnumerator ClientVictimShadowReachRoutine()
-        {
-            if (shadowEnemy == null) yield break;
-
-            GameObject localPlayer = NetworkManager.Singleton.LocalClient?.PlayerObject?.gameObject;
-            if (localPlayer == null) yield break;
-
-            var movement = localPlayer.GetComponent<PlayerMovementController>();
-            var glitch = localPlayer.GetComponentInChildren<CameraGlitchEffect>(true);
-            GameObject killUI = FindChildByName(localPlayer, "KillJumpscare_Screen");
-
-            if (movement != null) movement.enabled = false;
-            if (glitch != null) glitch.StartCinematicGlitch();
-
-            if (shadowEnemy.audioSource != null && shadowEnemy.corruptionClip != null)
-                shadowEnemy.audioSource.PlayOneShot(shadowEnemy.corruptionClip, 1f);
-
-            yield return new WaitForSeconds(1f);
-
-            if (shadowEnemy.audioSource != null && shadowEnemy.approachingClip != null)
-                shadowEnemy.audioSource.PlayOneShot(shadowEnemy.approachingClip, 1f);
-
-            yield return new WaitForSeconds(5f);
-
-            if (shadowEnemy.audioSource != null && shadowEnemy.attackJumpscareClips != null && shadowEnemy.attackJumpscareClips.Length > 0)
-            {
-                AudioClip scareClip = shadowEnemy.attackJumpscareClips[Random.Range(0, shadowEnemy.attackJumpscareClips.Length)];
-                shadowEnemy.audioSource.PlayOneShot(scareClip, 1f);
-            }
-
-            if (killUI != null) killUI.SetActive(true);
-            yield return new WaitForSeconds(2f);
-
-            ReleaseLocalPlayerFromShadowDiver();
-        }
-
-        private void ReleaseLocalPlayerFromShadowDiver()
+        private void LockLocalVictimForJumpscare(bool faceEnemy)
         {
             GameObject localPlayer = NetworkManager.Singleton?.LocalClient?.PlayerObject?.gameObject;
             if (localPlayer == null) return;
 
-            var movement = localPlayer.GetComponent<PlayerMovementController>();
-            var glitch = localPlayer.GetComponentInChildren<CameraGlitchEffect>(true);
+            localVictimLockedByThisEnemy = true;
+
+            if (localPlayer.TryGetComponent<PlayerMovementController>(out var movement))
+                movement.enabled = false;
+
+            if (localPlayer.TryGetComponent<TER.TDKHOA.Items.ItemThrowController>(out var throwCtrl))
+            {
+                throwCtrl.CancelCharge();
+                throwCtrl.enabled = false;
+            }
+
+            if (localPlayer.TryGetComponent<TER.Interaction.PlayerInteractor>(out var interactor))
+                interactor.enabled = false;
+
+            if (localPlayer.TryGetComponent<TER.Combat.PlayerMeleeAttack>(out var melee))
+                melee.enabled = false;
+
+            if (faceEnemy && localPlayer.TryGetComponent<PlayerCameraController>(out var camCtrl))
+                camCtrl.StartForcedLookAt(transform, new Vector3(0f, 1.55f, 0f), 540f);
+
+            CameraGlitchEffect glitch = FindValidGlitchEffect(localPlayer);
+            if (glitch != null) glitch.StartCinematicGlitch();
+        }
+
+        private void UnlockLocalVictimFromJumpscare()
+        {
+            if (!localVictimLockedByThisEnemy) return;
+            localVictimLockedByThisEnemy = false;
+
+            GameObject localPlayer = NetworkManager.Singleton?.LocalClient?.PlayerObject?.gameObject;
+            if (localPlayer == null) return;
+
+            if (localPlayer.TryGetComponent<PlayerCameraController>(out var camCtrl))
+                camCtrl.StopForcedLookAt();
+
+            var survival = localPlayer.GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            bool canAct = survival == null || !survival.IsCompletelyDead;
+
+            if (localPlayer.TryGetComponent<PlayerMovementController>(out var movement))
+                movement.enabled = canAct;
+
+            if (localPlayer.TryGetComponent<TER.TDKHOA.Items.ItemThrowController>(out var throwCtrl))
+                throwCtrl.enabled = canAct && (survival == null || survival.IsAlive);
+
+            if (localPlayer.TryGetComponent<TER.Interaction.PlayerInteractor>(out var interactor))
+                interactor.enabled = canAct && (survival == null || survival.IsAlive);
+
+            if (localPlayer.TryGetComponent<TER.Combat.PlayerMeleeAttack>(out var melee))
+                melee.enabled = canAct && (survival == null || survival.IsAlive);
+
+            CameraGlitchEffect glitch = FindValidGlitchEffect(localPlayer);
+            if (glitch != null) glitch.StopCinematicGlitch();
+
             GameObject killUI = FindChildByName(localPlayer, "KillJumpscare_Screen");
             GameObject stalkUI = FindChildByName(localPlayer, "Jumpscare_Screen");
-
-            if (movement != null) movement.enabled = true;
-            if (glitch != null) glitch.StopCinematicGlitch();
             if (killUI != null) killUI.SetActive(false);
             if (stalkUI != null) stalkUI.SetActive(false);
+        }
+
+        private static CameraGlitchEffect FindValidGlitchEffect(GameObject playerRoot)
+        {
+            if (playerRoot == null) return null;
+            CameraGlitchEffect[] effects = playerRoot.GetComponentsInChildren<CameraGlitchEffect>(true);
+            CameraGlitchEffect fallback = null;
+            for (int i = 0; i < effects.Length; i++)
+            {
+                if (effects[i] == null) continue;
+                if (effects[i].glitchVolume != null) return effects[i];
+                if (fallback == null) fallback = effects[i];
+            }
+            return fallback;
         }
 
         private static GameObject FindChildByName(GameObject root, string targetName)

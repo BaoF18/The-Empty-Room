@@ -5980,15 +5980,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2663672211589068175, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7476881646570970103, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7688464529296418911, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_Name
       value: SettingCanvas (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7688464529296418911, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -6606,13 +6610,13 @@ MonoBehaviour:
   useGddDifficultyCount: 1
   enemiesToSpawn:
   - enemyName: Static Distant Guy
-    enemyPrefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
+    enemyPrefab: {fileID: 6675329951467434226, guid: 22e9488753ac1ad4c83cfe5920d1ba28, type: 3}
     spawnCount: 3
   - enemyName: Sensory Guy
-    enemyPrefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
+    enemyPrefab: {fileID: 2783604117114385829, guid: 2b802705644f81e4eb3f47a47b35c645, type: 3}
     spawnCount: 3
   - enemyName: Shadow Diver Guy
-    enemyPrefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
+    enemyPrefab: {fileID: 940531387050853915, guid: 971c70fb77a3d1947ab0e0e9eb03c6a2, type: 3}
     spawnCount: 3
   spawnSounds:
   - {fileID: 8300000, guid: 1a3a6ddd6602861479e932f195619e92, type: 3}

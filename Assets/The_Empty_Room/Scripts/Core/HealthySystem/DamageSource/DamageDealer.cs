@@ -41,6 +41,12 @@ public class DamageDealer : MonoBehaviour
     /// </summary>
     private void ProcessHit(GameObject target)
     {
+        // In multiplayer, only the authoritative Server evaluates damage and stun to prevent client double-damage.
+        if (Unity.Netcode.NetworkManager.Singleton != null &&
+            Unity.Netcode.NetworkManager.Singleton.IsListening &&
+            !Unity.Netcode.NetworkManager.Singleton.IsServer)
+            return;
+
         EnemyBase owner = GetComponentInParent<EnemyBase>();
         if (owner != null)
         {

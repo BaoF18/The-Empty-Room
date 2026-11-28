@@ -87,6 +87,103 @@ namespace TER.EnemyAI.Base
         /// </summary>
         protected virtual bool ParticipatesInPatrolSeparation => false;
 
+        /// <summary>
+        /// True only when Netcode for GameObjects is actively running a multiplayer session.
+        /// Always false in single-player mode.
+        /// </summary>
+        protected bool IsMultiplayerActive =>
+            Unity.Netcode.NetworkManager.Singleton != null &&
+            Unity.Netcode.NetworkManager.Singleton.IsListening;
+
+        /// <summary>
+        /// True on the authoritative Server in multiplayer, or always true in single-player.
+        /// Use this to guard damage execution and authoritative AI state transitions.
+        /// </summary>
+        protected bool IsServerOrOffline =>
+            !IsMultiplayerActive || Unity.Netcode.NetworkManager.Singleton.IsServer;
+
+        /// <summary>
+        /// True if the target transform belongs to the local player controlling this machine
+        /// (always true in single-player). Prevents host-side 2D UI/audio leaks when targeting remote clients.
+        /// </summary>
+        protected bool IsTargetLocalPlayer(Transform target)
+        {
+            if (!IsMultiplayerActive) return true;
+            if (target == null) return false;
+            var netObj = target.GetComponentInParent<Unity.Netcode.NetworkObject>();
+            return netObj != null && netObj.IsOwner;
+        }
+
+        /// <summary>
+        /// Configures an AudioSource for true 3D spatial audio with Linear rolloff
+        /// so distant players across the map hear 0% volume and nearby players get accurate stereo direction.
+        /// </summary>
+        public static void Configure3DAudioSource(
+            AudioSource source,
+            float minDistance = 2.5f,
+            float maxDistance = 22f,
+            bool loop = false,
+            float spread = 30f)
+        {
+            if (source == null) return;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = minDistance;
+            source.maxDistance = maxDistance;
+            source.dopplerLevel = 0f;
+            source.spread = spread;
+            source.loop = loop;
+            source.playOnAwake = false;
+        }
+
+        /// <summary>
+        /// Finds or creates a child GameObject at head height (Y = 1.5m) with a 3D-configured AudioSource.
+        /// </summary>
+        protected AudioSource GetOrCreateChild3DAudioSource(
+            string childName,
+            float minDistance = 2.5f,
+            float maxDistance = 22f,
+            bool loop = false,
+            float spread = 30f)
+        {
+            Transform child = transform.Find(childName);
+            if (child == null)
+            {
+                GameObject go = new GameObject(childName);
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                child = go.transform;
+            }
+
+            AudioSource source = child.GetComponent<AudioSource>();
+            if (source == null) source = child.gameObject.AddComponent<AudioSource>();
+            Configure3DAudioSource(source, minDistance, maxDistance, loop, spread);
+            return source;
+        }
+
+        /// <summary>
+        /// Plays a one-shot 3D audio clip at a fixed world position with strict Linear rolloff
+        /// (replaces AudioSource.PlayClipAtPoint which uses 500m Logarithmic rolloff).
+        /// </summary>
+        public static void PlayClipAtPoint3D(
+            AudioClip clip,
+            Vector3 worldPosition,
+            float volume = 1f,
+            float minDistance = 3f,
+            float maxDistance = 24f)
+        {
+            if (clip == null) return;
+
+            GameObject tempObj = new GameObject("Temp3DAudio_" + clip.name);
+            tempObj.transform.position = worldPosition;
+            AudioSource src = tempObj.AddComponent<AudioSource>();
+            Configure3DAudioSource(src, minDistance, maxDistance, loop: false);
+            src.clip = clip;
+            src.volume = Mathf.Clamp01(volume);
+            src.Play();
+            Object.Destroy(tempObj, clip.length + 0.1f);
+        }
+
         protected virtual void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
