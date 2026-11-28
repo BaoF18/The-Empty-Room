@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Serialization;
@@ -22,12 +23,9 @@ namespace TER.Auth
         [Header("Panel Navigation")]
         [SerializeField] private GameObject registerPanel;
         [SerializeField] private GameObject homePanel;
+        [SerializeField] private GameObject enterEmailPanel;
         [Tooltip("OTP Verification panel for unverified accounts")]
-        [SerializeField] private OtpUI otpPanel;
-
-        [Header("External Links")]
-        [Tooltip("Direct URL to the game's website forgot password page. If left blank, defaults to {AuthConfig.WebsiteUrl}/login?forgot=true")]
-        [SerializeField] private string customForgotPasswordUrl = "";
+        [SerializeField] private GameObject otpPanel;
 
         [Header("Unity Events")]
         public UnityEvent<string> OnLoginSuccessEvent;
@@ -77,17 +75,47 @@ namespace TER.Auth
                     SetMessage("Error: " + errorMessage);
                     OnErrorEvent?.Invoke(errorMessage);
 
-                    // If account is unverified, seamlessly route to OTP panel
-                    if (otpPanel != null && (errorMessage.ToLower().Contains("kích hoạt") || errorMessage.ToLower().Contains("verifi")))
+                    // Route unverified accounts to the OTP verification panel before entering Home
+                    if (IsUnverifiedAccountError(errorMessage))
                     {
-                        string input = usernameOrEmail.Trim();
-                        if (input.Contains("@"))
-                        {
-                            otpPanel.OpenWithEmail(input);
-                        }
+                        RouteToVerification(usernameOrEmail.Trim());
                     }
+                },
+                onRequiresVerification: (verifiedEmail, message) =>
+                {
+                    SetMessage(message);
+                    string targetEmail = !string.IsNullOrWhiteSpace(verifiedEmail)
+                        ? verifiedEmail.Trim()
+                        : usernameOrEmail.Trim();
+                    RouteToVerification(targetEmail);
                 }
             );
+        }
+
+        private void RouteToVerification(string emailCandidate)
+        {
+            if (otpPanel == null)
+            {
+                Debug.LogWarning("[LoginUI] otpPanel reference is null!");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(emailCandidate) && emailCandidate.Contains("@"))
+            {
+                if (otpPanel.TryGetComponent<OtpUI>(out var otpUI))
+                {
+                    otpUI.OpenWithEmail(emailCandidate);
+                }
+                else
+                {
+                    otpPanel.SetActive(true);
+                }
+                gameObject.SetActive(false);
+            }
+            else
+            {
+                SetMessage("Account is not verified. Please log in with your email address to verify.");
+            }
         }
 
         /// <summary>
@@ -109,18 +137,39 @@ namespace TER.Auth
 
         /// <summary>
         /// Action triggered when clicking "Forgot Password" button.
-        /// Opens the website reset password page in the player's default web browser.
+        /// Navigates to the EnterEmailPanel.
         /// </summary>
         public void OnForgotPasswordButtonClicked()
         {
             Debug.Log("[LoginUI] OnForgotPasswordButtonClicked pressed.");
+            if (enterEmailPanel != null)
+            {
+                enterEmailPanel.SetActive(true);
+                gameObject.SetActive(false);
+            }
+            else
+            {
+                Debug.LogWarning("[LoginUI] enterEmailPanel reference is null!");
+            }
+        }
 
-            string targetUrl = !string.IsNullOrWhiteSpace(customForgotPasswordUrl)
-                ? customForgotPasswordUrl.Trim()
-                : $"{AuthConfig.WebsiteUrl}/login?forgot=true";
+        private static bool IsUnverifiedAccountError(string errorMessage)
+        {
+            if (string.IsNullOrEmpty(errorMessage)) return false;
 
-            Debug.Log($"[LoginUI] Opening browser to: {targetUrl}");
-            Application.OpenURL(targetUrl);
+            return errorMessage.IndexOf("verify", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("verifi", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("kích hoạt", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("xác minh", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("xác thực", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Displays a status message on the Login panel (e.g., after password reset).
+        /// </summary>
+        public void ShowStatusMessage(string message)
+        {
+            SetMessage(message);
         }
 
         private void SetMessage(string message)
