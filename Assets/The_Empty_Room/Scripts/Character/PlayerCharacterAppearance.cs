@@ -202,9 +202,11 @@ namespace TER.Player.Character
                 return;
             }
 
+            if (currentVisual != null && HasPlayerCameraInside(currentVisual.transform))
+                return;
+
             HeldItemController heldItems = GetComponent<HeldItemController>();
             heldItems?.ParkHoldPoints(transform);
-            DetachCameraFromVisual();
             EnsureVisualRoot();
 
             if (currentVisual != null)
@@ -213,8 +215,11 @@ namespace TER.Player.Character
             GameObject instance = Instantiate(definition.visualPrefab, visualRoot);
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
+            float scaleMultiplier = definition.visualScale > 0f ? definition.visualScale : 1f;
+            instance.transform.localScale = definition.visualPrefab.transform.localScale * scaleMultiplier;
             SetLayerRecursively(instance.transform, gameObject.layer);
             DisableVisualAnimators(instance);
+            WarnIfVisualHasCameraObjects(instance, resolvedId);
 
             currentVisual = instance;
             appliedId = resolvedId;
@@ -296,17 +301,53 @@ namespace TER.Player.Character
             return found;
         }
 
-        void DetachCameraFromVisual()
+        bool HasPlayerCameraInside(Transform visualTransform)
         {
-            if (currentVisual == null)
-                return;
+            PlayerVisibilityController visibility = GetComponent<PlayerVisibilityController>();
+            Camera mainCamera = visibility != null ? visibility.ViewCamera : null;
+            if (mainCamera == null || !mainCamera.transform.IsChildOf(visualTransform))
+                return false;
 
-            Transform pivot = FindNamedChild(currentVisual.transform, "CameraMotionPivot");
-            if (pivot == null || !pivot.IsChildOf(currentVisual.transform))
-                return;
+            Debug.LogError(
+                $"[PlayerCharacterAppearance] Cannot swap visual: player Camera '{mainCamera.name}' is still a child of '{visualTransform.name}'. Move CameraMotionPivot directly under Player on the prefab.",
+                this);
+            return true;
+        }
 
-            pivot.SetParent(transform, true);
-            GetComponent<PlayerCameraController>()?.RecacheMotionPivot();
+        static void WarnIfVisualHasCameraObjects(GameObject visual, string characterId)
+        {
+            Camera[] cameras = visual.GetComponentsInChildren<Camera>(true);
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                if (cameras[i] != null)
+                {
+                    Debug.LogWarning(
+                        $"[PlayerCharacterAppearance] Visual '{characterId}' contains Camera on '{cameras[i].name}'. Remove it from the visual prefab.",
+                        cameras[i]);
+                }
+            }
+
+            AudioListener[] listeners = visual.GetComponentsInChildren<AudioListener>(true);
+            for (int i = 0; i < listeners.Length; i++)
+            {
+                if (listeners[i] != null)
+                {
+                    Debug.LogWarning(
+                        $"[PlayerCharacterAppearance] Visual '{characterId}' contains AudioListener on '{listeners[i].name}'. Remove it from the visual prefab.",
+                        listeners[i]);
+                }
+            }
+
+            Transform[] children = visual.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i] != null && children[i].name == "CameraMotionPivot")
+                {
+                    Debug.LogWarning(
+                        $"[PlayerCharacterAppearance] Visual '{characterId}' contains '{children[i].name}'. Remove it from the visual prefab.",
+                        children[i]);
+                }
+            }
         }
 
         void BindVisibility(GameObject visual)
@@ -357,18 +398,6 @@ namespace TER.Player.Character
             node.gameObject.layer = layer;
             for (int i = 0; i < node.childCount; i++)
                 SetLayerRecursively(node.GetChild(i), layer);
-        }
-
-        static Transform FindNamedChild(Transform root, string childName)
-        {
-            Transform[] children = root.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < children.Length; i++)
-            {
-                if (children[i].name == childName)
-                    return children[i];
-            }
-
-            return null;
         }
 
         static bool IsNetworkSession =>

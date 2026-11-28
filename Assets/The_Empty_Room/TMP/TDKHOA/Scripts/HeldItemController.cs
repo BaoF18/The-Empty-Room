@@ -43,9 +43,13 @@ namespace TER.TDKHOA.Items
         private bool holdPoseSaved;
         private Vector3 savedHoldPosition;
         private Quaternion savedHoldRotation;
+        private Vector3 savedHoldScale = Vector3.one;
+        private Vector3 savedHoldHandScale = Vector3.one;
         private bool radarPoseSaved;
         private Vector3 savedRadarPosition;
         private Quaternion savedRadarRotation;
+        private Vector3 savedRadarScale = Vector3.one;
+        private Vector3 savedRadarHandScale = Vector3.one;
 
         private bool isRemoteControlled = false;
         private string remoteItemId = string.Empty;
@@ -449,8 +453,8 @@ namespace TER.TDKHOA.Items
         /// </summary>
         public void ParkHoldPoints(Transform parkingParent)
         {
-            ParkPoint(holdPoint, parkingParent, ref holdPoseSaved, ref savedHoldPosition, ref savedHoldRotation);
-            ParkPoint(radarHoldPoint, parkingParent, ref radarPoseSaved, ref savedRadarPosition, ref savedRadarRotation);
+            ParkPoint(holdPoint, parkingParent, ref holdPoseSaved, ref savedHoldPosition, ref savedHoldRotation, ref savedHoldScale, ref savedHoldHandScale);
+            ParkPoint(radarHoldPoint, parkingParent, ref radarPoseSaved, ref savedRadarPosition, ref savedRadarRotation, ref savedRadarScale, ref savedRadarHandScale);
         }
 
         /// <summary>
@@ -468,12 +472,19 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            PlacePoint(holdPoint, hand, holdPoseSaved, savedHoldPosition, savedHoldRotation);
-            PlacePoint(radarHoldPoint, hand, radarPoseSaved, savedRadarPosition, savedRadarRotation);
+            PlacePoint(holdPoint, hand, holdPoseSaved, savedHoldPosition, savedHoldRotation, savedHoldScale, savedHoldHandScale);
+            PlacePoint(radarHoldPoint, hand, radarPoseSaved, savedRadarPosition, savedRadarRotation, savedRadarScale, savedRadarHandScale);
             armAnchor = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
         }
 
-        private static void ParkPoint(Transform point, Transform parkingParent, ref bool saved, ref Vector3 position, ref Quaternion rotation)
+        private static void ParkPoint(
+            Transform point,
+            Transform parkingParent,
+            ref bool saved,
+            ref Vector3 position,
+            ref Quaternion rotation,
+            ref Vector3 localScale,
+            ref Vector3 handScale)
         {
             if (point == null || parkingParent == null)
                 return;
@@ -482,14 +493,23 @@ namespace TER.TDKHOA.Items
             {
                 position = point.localPosition;
                 rotation = point.localRotation;
+                localScale = point.localScale;
+                handScale = point.parent != null ? point.parent.lossyScale : Vector3.one;
                 saved = true;
             }
 
             if (point.parent != parkingParent)
-                point.SetParent(parkingParent, true);
+                point.SetParent(parkingParent, false);
         }
 
-        private static void PlacePoint(Transform point, Transform hand, bool saved, Vector3 position, Quaternion rotation)
+        private static void PlacePoint(
+            Transform point,
+            Transform hand,
+            bool saved,
+            Vector3 position,
+            Quaternion rotation,
+            Vector3 localScale,
+            Vector3 originalHandScale)
         {
             if (point == null || hand == null)
                 return;
@@ -497,9 +517,21 @@ namespace TER.TDKHOA.Items
             point.SetParent(hand, false);
             if (saved)
             {
-                point.localPosition = position;
+                Vector3 currentHandScale = hand.lossyScale;
+                point.localPosition = new Vector3(
+                    CompensateOffsetAxis(position.x, originalHandScale.x, currentHandScale.x),
+                    CompensateOffsetAxis(position.y, originalHandScale.y, currentHandScale.y),
+                    CompensateOffsetAxis(position.z, originalHandScale.z, currentHandScale.z));
                 point.localRotation = rotation;
+                point.localScale = localScale;
             }
+        }
+
+        private static float CompensateOffsetAxis(float localOffset, float originalHandScale, float currentHandScale)
+        {
+            if (Mathf.Approximately(originalHandScale, 0f) || Mathf.Approximately(currentHandScale, 0f))
+                return localOffset;
+            return localOffset * (originalHandScale / currentHandScale);
         }
 
         private static Transform FindChild(Transform root, string childName)

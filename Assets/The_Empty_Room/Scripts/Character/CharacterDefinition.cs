@@ -13,5 +13,8 @@ namespace TER.Player.Character
         public string displayName = "Kane";
         public GameObject visualPrefab;
         public Avatar humanoidAvatar;
+        [Min(0.01f)]
+        [Tooltip("Multiplier applied to the visualPrefab's local scale when instantiated. Keep at 1 for the baked default character (Kane).")]
+        public float visualScale = 1f;
     }
 }
