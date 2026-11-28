@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Serialization;
@@ -22,6 +23,9 @@ namespace TER.Auth
         [Header("Panel Navigation")]
         [SerializeField] private GameObject registerPanel;
         [SerializeField] private GameObject homePanel;
+        [SerializeField] private GameObject enterEmailPanel;
+        [Tooltip("OTP Verification panel for unverified accounts")]
+        [SerializeField] private GameObject otpPanel;
 
         [Header("Unity Events")]
         public UnityEvent<string> OnLoginSuccessEvent;
@@ -70,8 +74,48 @@ namespace TER.Auth
                 {
                     SetMessage("Error: " + errorMessage);
                     OnErrorEvent?.Invoke(errorMessage);
+
+                    // Route unverified accounts to the OTP verification panel before entering Home
+                    if (IsUnverifiedAccountError(errorMessage))
+                    {
+                        RouteToVerification(usernameOrEmail.Trim());
+                    }
+                },
+                onRequiresVerification: (verifiedEmail, message) =>
+                {
+                    SetMessage(message);
+                    string targetEmail = !string.IsNullOrWhiteSpace(verifiedEmail)
+                        ? verifiedEmail.Trim()
+                        : usernameOrEmail.Trim();
+                    RouteToVerification(targetEmail);
                 }
             );
+        }
+
+        private void RouteToVerification(string emailCandidate)
+        {
+            if (otpPanel == null)
+            {
+                Debug.LogWarning("[LoginUI] otpPanel reference is null!");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(emailCandidate) && emailCandidate.Contains("@"))
+            {
+                if (otpPanel.TryGetComponent<OtpUI>(out var otpUI))
+                {
+                    otpUI.OpenWithEmail(emailCandidate);
+                }
+                else
+                {
+                    otpPanel.SetActive(true);
+                }
+                gameObject.SetActive(false);
+            }
+            else
+            {
+                SetMessage("Account is not verified. Please log in with your email address to verify.");
+            }
         }
 
         /// <summary>
@@ -89,6 +133,43 @@ namespace TER.Auth
             {
                 Debug.LogWarning("[LoginUI] registerPanel reference is null!");
             }
+        }
+
+        /// <summary>
+        /// Action triggered when clicking "Forgot Password" button.
+        /// Navigates to the EnterEmailPanel.
+        /// </summary>
+        public void OnForgotPasswordButtonClicked()
+        {
+            Debug.Log("[LoginUI] OnForgotPasswordButtonClicked pressed.");
+            if (enterEmailPanel != null)
+            {
+                enterEmailPanel.SetActive(true);
+                gameObject.SetActive(false);
+            }
+            else
+            {
+                Debug.LogWarning("[LoginUI] enterEmailPanel reference is null!");
+            }
+        }
+
+        private static bool IsUnverifiedAccountError(string errorMessage)
+        {
+            if (string.IsNullOrEmpty(errorMessage)) return false;
+
+            return errorMessage.IndexOf("verify", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("verifi", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("kích hoạt", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("xác minh", StringComparison.OrdinalIgnoreCase) >= 0
+                || errorMessage.IndexOf("xác thực", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Displays a status message on the Login panel (e.g., after password reset).
+        /// </summary>
+        public void ShowStatusMessage(string message)
+        {
+            SetMessage(message);
         }
 
         private void SetMessage(string message)

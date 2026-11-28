@@ -11,6 +11,9 @@ GameObject:
   - component: {fileID: 8484019604343472565}
   - component: {fileID: 4767154654994859380}
   - component: {fileID: 2856472786015100405}
+  - component: {fileID: 8071853608002252854}
+  - component: {fileID: 156847321296887412}
+  - component: {fileID: 8997344661319164546}
   m_Layer: 0
   m_Name: frame20 (1)
   m_TagString: Untagged
@@ -92,6 +95,73 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8071853608002252854
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 247735053719649164}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &156847321296887412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 247735053719649164}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 139f6e7ed21c6f445bfb08810671b6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CoinPickup
+  ShowTopMostFoldoutHeaderGroup: 1
+  itemDefinition: {fileID: 11400000, guid: 61ff4712bf183cc4ab168fae045f72cb, type: 2}
+  playerPrefsKey: Player_Coins
+  minAmount: 1
+  maxAmount: 1
+  pickupSound: {fileID: 8300000, guid: cbbca964cc50c8942b77f50ed8d2c382, type: 3}
+  destroyOnPickup: 1
+--- !u!65 &8997344661319164546
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 247735053719649164}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.45999998, y: 0.5999999, z: 0.050000023}
+  m_Center: {x: -0.06999999, y: -0.051107436, z: 0.025000008}
 --- !u!1 &3524420690827312002
 GameObject:
   m_ObjectHideFlags: 0
@@ -102,9 +172,6 @@ GameObject:
   m_Component:
   - component: {fileID: 4599162271379150458}
   - component: {fileID: 5398370855495321694}
-  - component: {fileID: 8149247369051269637}
-  - component: {fileID: 8534135612445101459}
-  - component: {fileID: 4575899396561292929}
   m_Layer: 0
   m_Name: Frame 1
   m_TagString: Untagged
@@ -147,70 +214,3 @@ LODGroup:
     renderers:
     - renderer: {fileID: 2856472786015100405}
   m_Enabled: 1
---- !u!114 &8149247369051269637
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3524420690827312002}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 693765381
-  InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
-  DeferredDespawnTick: 0
-  Ownership: 1
-  AlwaysReplicateAsRoot: 0
-  SynchronizeTransform: 1
-  m_InScenePlaced: 0
-  ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
-  SpawnWithObservers: 1
-  DontDestroyWithOwner: 0
-  AutoObjectParentSync: 1
-  SyncOwnerTransformWhenParented: 1
-  AllowOwnerToParent: 0
---- !u!114 &8534135612445101459
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3524420690827312002}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 139f6e7ed21c6f445bfb08810671b6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CoinPickup
-  ShowTopMostFoldoutHeaderGroup: 1
-  itemDefinition: {fileID: 11400000, guid: 61ff4712bf183cc4ab168fae045f72cb, type: 2}
-  playerPrefsKey: Player_Coins
-  minAmount: 1
-  maxAmount: 1
-  pickupSound: {fileID: 8300000, guid: cbbca964cc50c8942b77f50ed8d2c382, type: 3}
-  destroyOnPickup: 1
---- !u!65 &4575899396561292929
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3524420690827312002}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.047791634, y: 0.059335623, z: 0.0066642985}
-  m_Center: {x: -0.006415095, y: -0.0046745343, z: 0.0029369227}

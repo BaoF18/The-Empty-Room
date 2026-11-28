@@ -78,11 +78,13 @@ namespace TER.Flashlight
         private bool isRemote;
 
         public bool IsOn => isOn && HasCharge && IsAllowedToShine;
+        public bool IsBeamActiveForServer => isRemote ? isOn : IsOn;
         public bool HasCharge => charge > 0.01f;
         public float Charge => charge;
         public float MaxCharge => maxCharge;
         public float ChargeNormalized => maxCharge <= 0.01f ? 0f : Mathf.Clamp01(charge / maxCharge);
         public float Range => range;
+        public float SpotAngle => spotAngle;
         public Transform Origin => beamOrigin != null ? beamOrigin : transform;
 
         public bool IsAllowedToShine

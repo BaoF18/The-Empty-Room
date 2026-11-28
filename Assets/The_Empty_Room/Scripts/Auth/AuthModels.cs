@@ -22,6 +22,35 @@ namespace TER.Auth
         public string password;
     }
 
+    [Serializable]
+    public class VerifyOtpRequest
+    {
+        public string email;
+        public string otpCode;
+        public string purpose = "register";
+    }
+
+    [Serializable]
+    public class ResendOtpRequest
+    {
+        public string email;
+    }
+
+    [Serializable]
+    public class ForgotPasswordRequest
+    {
+        public string email;
+    }
+
+    [Serializable]
+    public class ResetPasswordRequest
+    {
+        public string email;
+        public string resetToken;
+        public string otpCode;
+        public string newPassword;
+    }
+
     // ─────────────────────────────────────────────
     // Response Models
     // ─────────────────────────────────────────────
@@ -70,5 +99,33 @@ namespace TER.Auth
     /// a closed version for the auth endpoints.
     /// </summary>
     [Serializable]
-    public class AuthApiResponse : ApiResponse<AuthResponse> { }
+    public class AuthApiResponse : ApiResponse<AuthResponse>
+    {
+        public bool requiresVerification;
+        public string email;
+    }
+
+    [Serializable]
+    public class UserDto
+    {
+        public string id;
+        public string username;
+        public string email;
+        public string displayName;
+    }
+
+    [Serializable]
+    public class VerifyOtpData
+    {
+        public string purpose;
+        public string token;
+        public string resetToken;
+        public UserDto user;
+    }
+
+    [Serializable]
+    public class VerifyOtpApiResponse : ApiResponse<VerifyOtpData> { }
+
+    [Serializable]
+    public class SimpleApiResponse : ApiResponse<string> { }
 }

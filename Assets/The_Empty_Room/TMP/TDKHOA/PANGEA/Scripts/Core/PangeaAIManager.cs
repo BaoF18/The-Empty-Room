@@ -33,137 +33,55 @@ namespace TER.TDKHOA.Pangea
         }
 
         /// <summary>
-        /// Gửi tin nhắn đến AI và nhận câu trả lời qua callback
+        /// Gửi tin nhắn đến Backend (/api/Pangea/chat) và nhận câu trả lời qua callback
         /// </summary>
         public void SendMessageToAI(string userMessage, IReadOnlyList<ChatMessage> history, Action<string> onResponse)
         {
-            if (config == null || string.IsNullOrWhiteSpace(config.ApiKey))
+            if (string.IsNullOrWhiteSpace(userMessage))
             {
-                // Chế độ Mock / Offline demo nếu chưa nhập API Key
-                StartCoroutine(MockResponseRoutine(userMessage, onResponse));
+                onResponse?.Invoke(GetOfflineFallbackReply(string.Empty));
                 return;
             }
 
-            StartCoroutine(CallGeminiAPIRoutine(userMessage, history, onResponse));
+            StartCoroutine(CallBackendPangeaRoutine(userMessage, history, onResponse));
         }
 
-        private IEnumerator CallGeminiAPIRoutine(string userMessage, IReadOnlyList<ChatMessage> history, Action<string> onResponse)
+        private IEnumerator CallBackendPangeaRoutine(string userMessage, IReadOnlyList<ChatMessage> history, Action<string> onResponse)
         {
-            // 1. Thử gửi đúng model theo cấu hình tài liệu SRS (ví dụ: gemini-1.5-flash)
-            string primaryModel = !string.IsNullOrWhiteSpace(config.ModelName) ? config.ModelName : "gemini-1.5-flash";
+            string url = $"{TER.Auth.AuthConfig.ApiBaseUrl}/api/Pangea/chat";
+            int timeout = config != null ? Mathf.RoundToInt(config.TimeoutSeconds) : 15;
 
-            yield return SendModelRequestRoutine(primaryModel, userMessage, history, (success, reply, is404) =>
-            {
-                if (success)
-                {
-                    onResponse?.Invoke(reply);
-                }
-                else if (is404 && primaryModel != "gemini-flash-lite-latest")
-                {
-                    // 2. Nếu server Google báo 404 (Google đã đóng định danh 1.5-flash trên tài khoản mới),
-                    // Tự động chuyển tiếp sang model Flash kế nhiệm để đảm bảo game vẫn trò chuyện online mượt mà.
-                    Debug.Log($"[PangeaAI] Model '{primaryModel}' báo 404 -> Tự động kích hoạt cơ chế tương thích sang Gemini Flash mới nhất...");
-
-                    StartCoroutine(SendModelRequestRoutine("gemini-flash-lite-latest", userMessage, history, (succ2, rep2, _) =>
-                    {
-                        if (succ2)
-                        {
-                            onResponse?.Invoke(rep2);
-                        }
-                        else
-                        {
-                            onResponse?.Invoke(GetOfflineFallbackReply(userMessage));
-                        }
-                    }));
-                }
-                else
-                {
-                    onResponse?.Invoke(GetOfflineFallbackReply(userMessage));
-                }
-            });
-        }
-
-        private IEnumerator SendModelRequestRoutine(string model, string userMessage, IReadOnlyList<ChatMessage> history, Action<bool, string, bool> onResult)
-        {
-            string url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={config.ApiKey}";
-
-            // Lọc và chuẩn bị danh sách tin nhắn đảm bảo quy tắc Gemini:
-            // 1. Phải bắt đầu bằng lượt của 'user'
-            // 2. Phải luân phiên giữa 'user' và 'model'
-            // 3. Lượt cuối cùng phải là 'user'
-            List<(string role, string text)> turns = new List<(string role, string text)>();
-
+            var historyList = new List<PangeaChatTurnPayload>();
             if (history != null && history.Count > 0)
             {
                 int startIdx = Mathf.Max(0, history.Count - 6);
                 for (int i = startIdx; i < history.Count; i++)
                 {
                     var msg = history[i];
-                    string role = msg.Role == ChatRole.User ? "user" : "model";
                     string content = msg.Content != null ? msg.Content.Trim() : string.Empty;
                     if (string.IsNullOrEmpty(content)) continue;
 
-                    if (turns.Count == 0)
+                    historyList.Add(new PangeaChatTurnPayload
                     {
-                        if (role != "user") continue;
-                        turns.Add((role, content));
-                    }
-                    else
-                    {
-                        var last = turns[turns.Count - 1];
-                        if (last.role == role)
-                        {
-                            turns[turns.Count - 1] = (role, last.text + "\n" + content);
-                        }
-                        else
-                        {
-                            turns.Add((role, content));
-                        }
-                    }
+                        role = msg.Role == ChatRole.User ? "user" : "model",
+                        content = content
+                    });
                 }
             }
 
-            // Đảm bảo tin nhắn user hiện tại nằm ở cuối danh sách
-            if (turns.Count == 0 || turns[turns.Count - 1].role != "user" || turns[turns.Count - 1].text != userMessage)
+            var requestPayload = new PangeaChatRequestPayload
             {
-                if (turns.Count > 0 && turns[turns.Count - 1].role == "user")
-                {
-                    turns[turns.Count - 1] = ("user", userMessage);
-                }
-                else
-                {
-                    turns.Add(("user", userMessage));
-                }
-            }
+                userMessage = userMessage,
+                systemPrompt = config != null ? config.SystemPrompt : string.Empty,
+                modelName = config != null && !string.IsNullOrWhiteSpace(config.ModelName)
+                    ? config.ModelName
+                    : "gemini-flash-lite-latest",
+                history = historyList,
+                temperature = 0.7f,
+                maxOutputTokens = 250
+            };
 
-            // Xây dựng JSON payload chuẩn REST API của Gemini v1beta
-            StringBuilder jsonBuilder = new StringBuilder();
-            jsonBuilder.Append("{");
-
-            // 1. System Instruction
-            if (!string.IsNullOrEmpty(config.SystemPrompt))
-            {
-                jsonBuilder.Append("\"system_instruction\":{\"parts\":[{\"text\":");
-                jsonBuilder.Append(EscapeJson(config.SystemPrompt));
-                jsonBuilder.Append("}]},");
-            }
-
-            // 2. Contents
-            jsonBuilder.Append("\"contents\":[");
-            for (int i = 0; i < turns.Count; i++)
-            {
-                if (i > 0) jsonBuilder.Append(",");
-                jsonBuilder.Append("{\"role\":\"").Append(turns[i].role).Append("\",\"parts\":[{\"text\":");
-                jsonBuilder.Append(EscapeJson(turns[i].text));
-                jsonBuilder.Append("}]}");
-            }
-            jsonBuilder.Append("],");
-
-            // 3. Generation Config
-            jsonBuilder.Append("\"generationConfig\":{\"temperature\":0.7,\"maxOutputTokens\":250}");
-            jsonBuilder.Append("}");
-
-            string requestJson = jsonBuilder.ToString();
+            string requestJson = JsonUtility.ToJson(requestPayload);
             byte[] bodyRaw = Encoding.UTF8.GetBytes(requestJson);
 
             using (UnityWebRequest webRequest = new UnityWebRequest(url, "POST"))
@@ -171,69 +89,75 @@ namespace TER.TDKHOA.Pangea
                 webRequest.uploadHandler = new UploadHandlerRaw(bodyRaw);
                 webRequest.downloadHandler = new DownloadHandlerBuffer();
                 webRequest.SetRequestHeader("Content-Type", "application/json");
-                webRequest.timeout = Mathf.RoundToInt(config.TimeoutSeconds);
+                webRequest.SetRequestHeader("Accept", "application/json");
+
+                if (TER.Auth.AuthManager.Instance != null && !string.IsNullOrEmpty(TER.Auth.AuthManager.Instance.Token))
+                {
+                    webRequest.SetRequestHeader("Authorization", $"Bearer {TER.Auth.AuthManager.Instance.Token}");
+                }
+
+                webRequest.timeout = timeout;
 
                 yield return webRequest.SendWebRequest();
 
-                if (webRequest.result == UnityWebRequest.Result.Success)
+                string responseText = webRequest.downloadHandler != null ? webRequest.downloadHandler.text : string.Empty;
+
+                if (webRequest.result == UnityWebRequest.Result.Success && !string.IsNullOrEmpty(responseText))
                 {
-                    string reply = ExtractGeminiResponse(webRequest.downloadHandler.text);
-                    if (string.IsNullOrWhiteSpace(reply))
+                    try
                     {
-                        reply = "...(Pangea chỉ mỉm cười lặng lẽ trong bóng tối)...";
+                        var parsed = JsonUtility.FromJson<PangeaChatApiResponse>(responseText);
+                        if (parsed != null && parsed.success && parsed.data != null && !string.IsNullOrWhiteSpace(parsed.data.reply))
+                        {
+                            onResponse?.Invoke(parsed.data.reply.Trim());
+                            yield break;
+                        }
                     }
-                    onResult?.Invoke(true, reply, false);
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[PangeaAI] Failed to parse backend response: {ex.Message}");
+                    }
                 }
                 else
                 {
-                    string errorDetail = webRequest.downloadHandler != null ? webRequest.downloadHandler.text : "";
-                    bool is404 = webRequest.responseCode == 404 || errorDetail.Contains("404") || errorDetail.Contains("not found");
-                    if (!is404)
-                    {
-                        Debug.LogWarning($"[PangeaAI] API Error ({model}): {webRequest.error} | Response: {errorDetail}");
-                    }
-                    onResult?.Invoke(false, string.Empty, is404);
+                    Debug.LogWarning($"[PangeaAI] Backend API error ({webRequest.responseCode}): {webRequest.error} | {responseText}");
                 }
+
+                onResponse?.Invoke(GetOfflineFallbackReply(userMessage));
             }
         }
 
-        private static string EscapeJson(string s)
+        [Serializable]
+        private class PangeaChatTurnPayload
         {
-            if (string.IsNullOrEmpty(s)) return "\"\"";
-            StringBuilder sb = new StringBuilder(s.Length + 16);
-            sb.Append('"');
-            foreach (char c in s)
-            {
-                switch (c)
-                {
-                    case '\\': sb.Append("\\\\"); break;
-                    case '"': sb.Append("\\\""); break;
-                    case '\n': sb.Append("\\n"); break;
-                    case '\r': sb.Append("\\r"); break;
-                    case '\t': sb.Append("\\t"); break;
-                    case '\b': sb.Append("\\b"); break;
-                    case '\f': sb.Append("\\f"); break;
-                    default:
-                        if (c < 32)
-                        {
-                            sb.AppendFormat("\\u{0:x4}", (int)c);
-                        }
-                        else
-                        {
-                            sb.Append(c);
-                        }
-                        break;
-                }
-            }
-            sb.Append('"');
-            return sb.ToString();
+            public string role;
+            public string content;
         }
 
-        private IEnumerator MockResponseRoutine(string userMessage, Action<string> onResponse)
+        [Serializable]
+        private class PangeaChatRequestPayload
         {
-            // Giả lập độ trễ suy nghĩ 1-1.5s
-            yield return new WaitForSeconds(1.2f);
-            onResponse?.Invoke(GetOfflineFallbackReply(userMessage));
+            public string userMessage;
+            public string systemPrompt;
+            public string modelName;
+            public List<PangeaChatTurnPayload> history;
+            public float temperature;
+            public int maxOutputTokens;
+        }
+
+        [Serializable]
+        private class PangeaChatDataPayload
+        {
+            public string reply;
+            public string modelUsed;
+        }
+
+        [Serializable]
+        private class PangeaChatApiResponse
+        {
+            public bool success;
+            public string message;
+            public PangeaChatDataPayload data;
         }
 
         private string GetOfflineFallbackReply(string userMessage)
@@ -290,73 +214,6 @@ namespace TER.TDKHOA.Pangea
             return "Không gian này không có lối rẽ ngẫu nhiên. Mọi thứ ngươi nhìn thấy đều là sự phản chiếu của chính tâm trí ngươi.";
         }
 
-        private string ExtractGeminiResponse(string json)
-        {
-            try
-            {
-                // Tìm trường "text": trong JSON phản hồi
-                int idx = json.IndexOf("\"text\":", StringComparison.Ordinal);
-                if (idx < 0) return string.Empty;
-
-                idx += "\"text\":".Length;
-                while (idx < json.Length && (json[idx] == ' ' || json[idx] == '\t' || json[idx] == '\r' || json[idx] == '\n'))
-                {
-                    idx++;
-                }
-
-                if (idx >= json.Length || json[idx] != '"') return string.Empty;
-                idx++; // Bỏ qua dấu " mở đầu
-
-                StringBuilder sb = new StringBuilder();
-                bool escaping = false;
-
-                for (int i = idx; i < json.Length; i++)
-                {
-                    char c = json[i];
-                    if (escaping)
-                    {
-                        if (c == 'n') sb.Append('\n');
-                        else if (c == 'r') sb.Append('\r');
-                        else if (c == 't') sb.Append('\t');
-                        else if (c == 'u' && i + 4 < json.Length)
-                        {
-                            string hex = json.Substring(i + 1, 4);
-                            if (int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out int codePoint))
-                            {
-                                sb.Append((char)codePoint);
-                                i += 4;
-                            }
-                            else
-                            {
-                                sb.Append(c);
-                            }
-                        }
-                        else sb.Append(c);
-                        escaping = false;
-                    }
-                    else if (c == '\\')
-                    {
-                        escaping = true;
-                    }
-                    else if (c == '"')
-                    {
-                        break;
-                    }
-                    else
-                    {
-                        sb.Append(c);
-                    }
-                }
-
-                return sb.ToString().Trim();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[PangeaAI] Parse JSON error: {ex.Message}");
-                return string.Empty;
-            }
-        }
-
         #region TRADE QUIZ GENERATION
 
         /// <summary>
@@ -364,12 +221,6 @@ namespace TER.TDKHOA.Pangea
         /// </summary>
         public void GenerateTradeQuiz(Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>> onReady)
         {
-            if (config == null || string.IsNullOrWhiteSpace(config.ApiKey))
-            {
-                onReady?.Invoke(TER.TDKHOA.PangeaTrade.PangeaOfflineQuizBank.GetRandomQuestions(3));
-                return;
-            }
-
             string prompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt) ? tradeQuizPrompt : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
 
             SendMessageToAI(prompt, null, (reply) =>

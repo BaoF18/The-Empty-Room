@@ -32,6 +32,12 @@ namespace TER.EnemyAI.Networking
         [Tooltip("Chỉ dùng khi tắt chế độ Round Rules. Trận mạng đang bật thì không đọc list này.")]
         [SerializeField] private List<EnemySpawnConfig> enemiesToSpawn = new List<EnemySpawnConfig>();
 
+        [Header("Spawn Sound")]
+        [Tooltip("Shared clips for every networked enemy. The server picks one index per spawn window.")]
+        [SerializeField] private List<AudioClip> spawnSounds = new List<AudioClip>();
+        [SerializeField] private float spawnSoundMinDistance = 12f;
+        [SerializeField] private float spawnSoundMaxDistance = 60f;
+
         sealed class SpawnedMark
         {
             public HealthComponent health;
@@ -48,6 +54,9 @@ namespace TER.EnemyAI.Networking
         private NavMeshSurface navMeshSurface;
         private bool hasSpawned = false;
         private bool loggedEmptyCatalog;
+        private bool loggedEmptySpawnSounds;
+        private bool spawnStingArmed;
+        private static EnemySpawnerNetwork instance;
         private readonly List<SpawnedMark> spawnedMarks = new List<SpawnedMark>();
         private readonly List<PlayerVisibilityController> livingPlayers = new List<PlayerVisibilityController>();
         private readonly List<SpotChoice> spotBuffer = new List<SpotChoice>();
@@ -56,6 +65,7 @@ namespace TER.EnemyAI.Networking
 
         private void Awake()
         {
+            instance = this;
             navMeshSurface = GetComponent<NavMeshSurface>();
 
             // Vô hiệu hóa triệt để các Spawner Singleplayer/Story để tránh đẻ quái trùng lặp
@@ -72,6 +82,12 @@ namespace TER.EnemyAI.Networking
                 storyDirector.enabled = false;
                 Debug.Log("<color=yellow>[EnemySpawnerNetwork] Đã vô hiệu hóa StoryEnemyDirector trên scene Multiplayer.</color>");
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+                instance = null;
         }
 
         private IEnumerator Start()
@@ -149,6 +165,7 @@ namespace TER.EnemyAI.Networking
 
         private void SpawnNetworkEnemies(WorldData world)
         {
+            spawnStingArmed = true;
             if (enemiesToSpawn == null || enemiesToSpawn.Count == 0)
             {
                 Debug.LogWarning("[EnemySpawnerNetwork] Chưa có cấu hình quái vật để spawn.");
@@ -209,7 +226,12 @@ namespace TER.EnemyAI.Networking
                         }
                         else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
                         {
+                            ArmSpawnSting(enemyObj);
                             netObj.Spawn(true);
+                        }
+                        else if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+                        {
+                            ArmSpawnSting(enemyObj);
                         }
                         spawned++;
                     }
@@ -258,7 +280,12 @@ namespace TER.EnemyAI.Networking
                     }
                     else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
                     {
+                        ArmSpawnSting(enemyObj);
                         netObj.Spawn(true);
+                    }
+                    else if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+                    {
+                        ArmSpawnSting(enemyObj);
                     }
                 }
             }
@@ -311,6 +338,7 @@ namespace TER.EnemyAI.Networking
                     inWindow = true;
                     windowLeft = recipe.WindowSeconds;
                     tickLeft = 0f;
+                    spawnStingArmed = true;
                     Debug.Log($"[EnemySpawnerNetwork] Mở cửa sổ spawn. Đã đẻ {spawned}/{recipe.KillQuota}.");
                 }
 
@@ -411,10 +439,124 @@ namespace TER.EnemyAI.Networking
                 return false;
             }
 
+            ArmSpawnSting(enemyObj);
             netObj.Spawn(true);
             HealthComponent health = enemyObj.GetComponent<HealthComponent>();
             spawnedMarks.Add(new SpawnedMark { health = health, entryIndex = entryIndex });
             return true;
+        }
+
+        // Arms the first enemy of this window. The clip index travels with the spawn.
+        private void ArmSpawnSting(GameObject enemyObj)
+        {
+            if (!spawnStingArmed || !TryPickSpawnClip(out byte index))
+                return;
+
+            bool listening = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+            if (!listening)
+            {
+                PlaySpawnSting(index, enemyObj.transform.position);
+                spawnStingArmed = false;
+                return;
+            }
+
+            EnemyNetworkSync sync = enemyObj.GetComponent<EnemyNetworkSync>();
+            if (sync == null)
+            {
+                Debug.LogWarning("[EnemySpawnerNetwork] " + enemyObj.name + " has no EnemyNetworkSync, so the spawn sound was skipped.");
+                return;
+            }
+
+            sync.ArmSpawnSound(index);
+            spawnStingArmed = false;
+        }
+
+        private bool TryPickSpawnClip(out byte index)
+        {
+            index = 0;
+            if (spawnSounds == null || spawnSounds.Count == 0)
+            {
+                WarnEmptySpawnSounds();
+                return false;
+            }
+
+            int usable = Mathf.Min(spawnSounds.Count, byte.MaxValue);
+            int valid = 0;
+            for (int i = 0; i < usable; i++)
+            {
+                if (spawnSounds[i] != null)
+                    valid++;
+            }
+
+            if (valid == 0)
+            {
+                WarnEmptySpawnSounds();
+                return false;
+            }
+
+            int pick = Random.Range(0, valid);
+            for (int i = 0; i < usable; i++)
+            {
+                if (spawnSounds[i] == null)
+                    continue;
+                if (pick == 0)
+                {
+                    index = (byte)i;
+                    return true;
+                }
+
+                pick--;
+            }
+
+            return false;
+        }
+
+        private void WarnEmptySpawnSounds()
+        {
+            if (loggedEmptySpawnSounds)
+                return;
+
+            loggedEmptySpawnSounds = true;
+            Debug.LogWarning("[EnemySpawnerNetwork] Spawn Sounds is empty, so no spawn sting will play.");
+        }
+
+        public static void PlaySpawnSting(byte clipIndex, Vector3 position)
+        {
+            if (instance == null)
+                return;
+
+            instance.PlaySpawnStingLocal(clipIndex, position);
+        }
+
+        private void PlaySpawnStingLocal(byte clipIndex, Vector3 position)
+        {
+            if (spawnSounds == null || clipIndex >= spawnSounds.Count)
+                return;
+
+            AudioClip clip = spawnSounds[clipIndex];
+            if (clip == null)
+                return;
+
+            float minDistance = Mathf.Max(0.1f, spawnSoundMinDistance);
+            float maxDistance = Mathf.Max(minDistance, spawnSoundMaxDistance);
+
+            var audioObject = new GameObject("EnemySpawnSfx");
+            audioObject.transform.position = position;
+            AudioSource source = audioObject.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = minDistance;
+            source.maxDistance = maxDistance;
+            source.dopplerLevel = 0f;
+            source.playOnAwake = false;
+            source.loop = false;
+            source.pitch = 1f;
+            source.volume = AudioManager.Instance != null
+                ? AudioManager.Instance.GetFinalVolume(AudioType.SFX)
+                : 1f;
+            source.Play();
+            Destroy(audioObject, clip.length + 0.15f);
         }
 
         private bool TryPickEntry(FloorRecipe recipe, out int entryIndex, out NetworkEnemyEntry entry)

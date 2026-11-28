@@ -98,13 +98,16 @@ namespace TER.EnemyAI
         public AudioClip spotScreamClip;
 
         private const float VoiceMinDistance = 3f;
-        private const float VoiceMaxDistance = 22f;
-        private const float AmbientMinDistance = 3f;
-        private const float AmbientMaxDistance = 25f;
+        private const float VoiceMaxDistance = 24f;
+        private const float AmbientMinDistance = 1.5f;
+        private const float AmbientMaxDistance = 16f;
+        private const float ChaseMusicMinDistance = 3f;
+        private const float ChaseMusicMaxDistance = 20f;
 
-        // One 2D chase bed for every diver. Voice stays on the enemy.
+        // One 2D chase bed (Single-player only). Multiplayer uses 3D AudioSource attached to this enemy.
         private static AudioSource sharedChaseMusic;
         private static ShadowDiverEnemy chaseMusicOwner;
+        private AudioSource chaseMusic3DSource;
 
         // Encapsulates the active chase state to prevent redundant audio triggers
         private bool isActivelyChasing = false;
@@ -421,9 +424,33 @@ namespace TER.EnemyAI
                 if (Mathf.Abs(otherDistance - myDistance) <= 0.05f && other.GetInstanceID() < GetInstanceID()) return;
             }
 
-            AudioClip clip = ambientClips[Random.Range(0, ambientClips.Length)];
-            ambientSource.PlayOneShot(clip, 1f);
+            int clipIndex = Random.Range(0, ambientClips.Length);
             globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
+
+            if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsSpawned)
+                {
+                    netSync.PlayShadowAmbient3DClientRpc(clipIndex);
+                    return;
+                }
+            }
+
+            PlayAmbientClip3D(clipIndex);
+        }
+
+        /// <summary>
+        /// Plays a 3D ambient whisper clip directly on this enemy's spatialized ambientSource.
+        /// </summary>
+        public void PlayAmbientClip3D(int clipIndex)
+        {
+            if (ambientSource == null || ambientClips == null || clipIndex < 0 || clipIndex >= ambientClips.Length)
+                return;
+
+            AudioClip clip = ambientClips[clipIndex];
+            if (clip != null)
+                ambientSource.PlayOneShot(clip, 1f);
         }
 
         private void ProcessStalking(float distance)
@@ -482,9 +509,34 @@ namespace TER.EnemyAI
 
         private IEnumerator StalkingJumpscareRoutine()
         {
+            if (playerTransform == null) yield break;
+
             isJumpscaring = true;
             agent.isStopped = true;
 
+            var netSync = IsMultiplayerActive ? GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>() : null;
+            bool useNetworkPipeline = netSync != null && netSync.IsSpawned && IsServerOrOffline;
+
+            if (useNetworkPipeline)
+            {
+                var victimNet = playerTransform.GetComponentInParent<Unity.Netcode.NetworkObject>();
+                ulong victimId = victimNet != null ? victimNet.OwnerClientId : ulong.MaxValue;
+                int clipIdx = (jumpscareClips != null && jumpscareClips.Length > 0)
+                    ? Random.Range(0, jumpscareClips.Length)
+                    : 0;
+
+                netSync.ServerBeginJumpscare(victimId, isLethalReach: false);
+                netSync.ServerTriggerJumpscareApex(victimId, clipIdx, isLethalReach: false);
+
+                yield return new WaitForSeconds(0.5f);
+
+                Vector3 vanishPos = transform.position;
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos);
+                VanishAndRelocate();
+                yield break;
+            }
+
+            // Single-player original stalking jumpscare preserved 100%.
             if (audioSource != null)
             {
                 if (jumpscareClips != null && jumpscareClips.Length > 0)
@@ -629,19 +681,48 @@ namespace TER.EnemyAI
 
         private IEnumerator ShadowReachRoutine()
         {
+            if (playerTransform == null)
+            {
+                ReleaseReachLock(applyGraceCooldown: false);
+                yield break;
+            }
+
+            var netSync = IsMultiplayerActive ? GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>() : null;
+            bool useNetworkPipeline = netSync != null && netSync.IsSpawned && IsServerOrOffline;
+            ulong victimId = ulong.MaxValue;
+
+            if (useNetworkPipeline)
+            {
+                var victimNet = playerTransform.GetComponentInParent<Unity.Netcode.NetworkObject>();
+                if (victimNet == null)
+                {
+                    ReleaseReachLock(applyGraceCooldown: false);
+                    yield break;
+                }
+                victimId = victimNet.OwnerClientId;
+            }
+
             activeReachDiver = this;
             isReaching = true;
             isJumpscaring = true;
             agent.isStopped = true;
 
-            if (reachParticles != null) reachParticles.Play();
-            var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
-            if (playerMovement != null) playerMovement.enabled = false;
-
-            if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
-
-            if (audioSource != null && corruptionClip != null)
-                audioSource.PlayOneShot(corruptionClip, 1f);
+            PlayerMovementController singlePlayerMovement = null;
+            if (useNetworkPipeline)
+            {
+                // Step 1 & 2 (Server): Lock victim movement/camera/interactions & broadcast 3D cues to teammates.
+                netSync.ServerBeginJumpscare(victimId, isLethalReach: true);
+            }
+            else
+            {
+                // Single-player original reach start preserved 100%.
+                if (reachParticles != null) reachParticles.Play();
+                singlePlayerMovement = playerTransform.GetComponent<PlayerMovementController>();
+                if (singlePlayerMovement != null) singlePlayerMovement.enabled = false;
+                if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
+                if (audioSource != null && corruptionClip != null)
+                    audioSource.PlayOneShot(corruptionClip, 1f);
+            }
 
             float targetDistance = 1.2f;
             float distanceToCover = GetFlatDistance(transform.position, playerTransform.position) - targetDistance;
@@ -658,44 +739,88 @@ namespace TER.EnemyAI
 
             while (timer < 1f)
             {
+                if (playerTransform == null)
+                {
+                    CancelCinematicAttack();
+                    yield break;
+                }
                 timer += Time.deltaTime;
                 yield return null;
             }
-            if (audioSource != null && approachingClip != null)
+
+            if (useNetworkPipeline)
+            {
+                netSync.ServerTriggerJumpscareApproaching(victimId);
+            }
+            else if (audioSource != null && approachingClip != null)
+            {
                 audioSource.PlayOneShot(approachingClip, 1f);
+            }
 
             while (timer < 6f)
             {
+                if (playerTransform == null)
+                {
+                    CancelCinematicAttack();
+                    yield break;
+                }
                 if (agent.isOnNavMesh) agent.SetDestination(playerTransform.position);
                 timer += Time.deltaTime;
                 yield return null;
             }
 
             agent.isStopped = true;
-            if (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
-                PlayJumpscareClip(attackJumpscareClips[Random.Range(0, attackJumpscareClips.Length)]);
+            int apexClipIdx = (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
+                ? Random.Range(0, attackJumpscareClips.Length)
+                : 0;
 
-            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
+            if (useNetworkPipeline)
+            {
+                // Step 2.5 (Server): Synchronized Jumpscare Apex (victim full-screen UI + 2D max SFX, teammates 3D scream).
+                netSync.ServerTriggerJumpscareApex(victimId, apexClipIdx, isLethalReach: true);
+            }
+            else
+            {
+                if (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
+                    PlayJumpscareClip(attackJumpscareClips[apexClipIdx]);
+                if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
+            }
 
             yield return new WaitForSeconds(2f);
 
-            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
-            if (reachParticles != null) reachParticles.Stop();
-
-            if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
-            if (playerTransform != null && damageDealer != null)
+            // Step 4 (Server Resolution): Apply damage strictly on Server, then unlock victim and relocate.
+            if (IsServerOrOffline && playerTransform != null && damageDealer != null)
             {
-                // Deal damage without collider interaction
                 damageDealer.DealDamageTo(playerTransform.gameObject);
-                Debug.Log("[ShadowDiverEnemy] Jumpscare finished. Insta-Kill triggered via OOP DamageDealer!");
+                Debug.Log("[ShadowDiverEnemy] Jumpscare finished. Damage triggered via OOP DamageDealer!");
+            }
+
+            if (useNetworkPipeline)
+            {
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+            }
+            else
+            {
+                if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
+                if (reachParticles != null) reachParticles.Stop();
+                if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
             }
 
             isReaching = false;
             isJumpscaring = false;
             nextAllowedHuntTime = Time.time + rehuntCooldown;
             ReleaseReachLock(applyGraceCooldown: true);
-            ResetAgentState(originalSpeed, originalStoppingDist, playerMovement);
+            ResetAgentState(originalSpeed, originalStoppingDist, singlePlayerMovement);
             RelocateToFarPoint(allowHuntingAfterRelocate: false);
+        }
+
+        /// <summary>
+        /// Configures all ShadowDiver AudioSources for 3D multiplayer spatial audio.
+        /// Called by EnemyNetworkSync.OnNetworkSpawn on both Server and Clients.
+        /// </summary>
+        public void ConfigureMultiplayerAudio()
+        {
+            EnsureAudioSources();
         }
 
         private void EnsureAudioSources()
@@ -703,6 +828,7 @@ namespace TER.EnemyAI
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
             if (audioSource != null)
             {
+                // Kept 2D strictly for targeted local-victim jumpscare stingers.
                 audioSource.spatialBlend = 0f;
                 audioSource.loop = false;
                 audioSource.playOnAwake = false;
@@ -714,17 +840,30 @@ namespace TER.EnemyAI
                 || screamAudioSource == chaseAudioSource
                 || screamAudioSource == ambientSource;
             if (screamIsShared)
-                screamAudioSource = GetOrCreateChildSource("VoiceAudio3D");
-
-            Configure3D(screamAudioSource, VoiceMinDistance, VoiceMaxDistance);
-            screamAudioSource.loop = true;
+                screamAudioSource = GetOrCreateChild3DAudioSource("VoiceAudio3D", VoiceMinDistance, VoiceMaxDistance, loop: true);
+            else
+                Configure3DAudioSource(screamAudioSource, VoiceMinDistance, VoiceMaxDistance, loop: true);
 
             bool ambientIsShared = ambientSource == null || ambientSource == audioSource || ambientSource == screamAudioSource;
             if (ambientIsShared)
-                ambientSource = GetOrCreateChildSource("AmbientAudio3D");
+                ambientSource = GetOrCreateChild3DAudioSource("AmbientAudio3D", AmbientMinDistance, AmbientMaxDistance, loop: false);
+            else
+                Configure3DAudioSource(ambientSource, AmbientMinDistance, AmbientMaxDistance, loop: false);
 
-            Configure3D(ambientSource, AmbientMinDistance, AmbientMaxDistance);
-            ambientSource.loop = false;
+            if (IsMultiplayerActive)
+            {
+                bool chaseIsShared = chaseAudioSource == null
+                    || chaseAudioSource == audioSource
+                    || chaseAudioSource == screamAudioSource
+                    || chaseAudioSource == ambientSource;
+                if (chaseIsShared)
+                    chaseMusic3DSource = GetOrCreateChild3DAudioSource("ChaseMusic3D", ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                else
+                {
+                    chaseMusic3DSource = chaseAudioSource;
+                    Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                }
+            }
         }
 
         private AudioSource GetOrCreateChildSource(string childName)
@@ -763,10 +902,7 @@ namespace TER.EnemyAI
         private void PlayVanishSound()
         {
             if (vanishClip == null) return;
-            if (ambientSource != null)
-                ambientSource.PlayOneShot(vanishClip, 1f);
-            else
-                AudioSource.PlayClipAtPoint(vanishClip, transform.position + Vector3.up * 1.5f);
+            PlayClipAtPoint3D(vanishClip, transform.position + Vector3.up * 1.5f, 1f, VoiceMinDistance, VoiceMaxDistance);
         }
 
         private void AcquireSharedChaseMusic()
@@ -847,7 +983,7 @@ namespace TER.EnemyAI
 
             isActivelyChasing = true;
 
-            // 3D scream follows this diver. 2D music is shared so several hunters do not stack the bed.
+            // 3D scream follows this diver.
             if (screamAudioSource != null && spotScreamClip != null)
             {
                 screamAudioSource.clip = spotScreamClip;
@@ -856,7 +992,23 @@ namespace TER.EnemyAI
                 screamAudioSource.Play();
             }
 
-            AcquireSharedChaseMusic();
+            if (IsMultiplayerActive)
+            {
+                if (chaseMusic3DSource == null)
+                    EnsureAudioSources();
+
+                if (chaseMusic3DSource != null && chaseMusicClip != null)
+                {
+                    chaseMusic3DSource.clip = chaseMusicClip;
+                    chaseMusic3DSource.loop = true;
+                    chaseMusic3DSource.volume = 1f;
+                    chaseMusic3DSource.Play();
+                }
+            }
+            else
+            {
+                AcquireSharedChaseMusic();
+            }
 
             Debug.Log("[ShadowDiverEnemy] Chase State TRIGGERED. Playing looping scream and chase music.");
         }
@@ -873,7 +1025,11 @@ namespace TER.EnemyAI
             if (screamAudioSource != null && screamAudioSource != audioSource)
                 screamAudioSource.Stop();
 
-            ReleaseSharedChaseMusic();
+            if (chaseMusic3DSource != null && chaseMusic3DSource.isPlaying)
+                chaseMusic3DSource.Stop();
+
+            if (!IsMultiplayerActive)
+                ReleaseSharedChaseMusic();
 
             Debug.Log("[ShadowDiverEnemy] Chase State ENDED. Halting all chase audio.");
         }
@@ -984,15 +1140,27 @@ namespace TER.EnemyAI
             ReleaseReachLock(applyGraceCooldown: true);
 
             if (reachParticles != null) reachParticles.Stop();
-            if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
-            if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
-            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
-            if (audioSource != null) audioSource.Stop();
 
-            if (playerTransform != null)
+            if (IsMultiplayerActive && IsServerOrOffline)
             {
-                var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
-                if (playerMovement != null) playerMovement.enabled = true;
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsSpawned)
+                {
+                    netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
+            }
+            else if (IsTargetLocalPlayer(playerTransform))
+            {
+                if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
+                if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
+                if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
+                if (audioSource != null) audioSource.Stop();
+
+                if (playerTransform != null)
+                {
+                    var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
+                    if (playerMovement != null) playerMovement.enabled = true;
+                }
             }
 
             // IMPORTANT: Restore nominal agent state and pathfinding behavior after a stun interruption.
@@ -1052,6 +1220,10 @@ namespace TER.EnemyAI
 
         private void CheckFlashlightExposure()
         {
+            // In multiplayer, EnemyNetworkSync.UpdateLocalPlayerInteractions() handles flashlight checks
+            // uniformly for both Host and Client so vanish/rescue synchronization stays consistent.
+            if (IsMultiplayerActive) return;
+
             if (Time.time < lightCheckTimer) return;
             lightCheckTimer = Time.time + lightCheckInterval;
 

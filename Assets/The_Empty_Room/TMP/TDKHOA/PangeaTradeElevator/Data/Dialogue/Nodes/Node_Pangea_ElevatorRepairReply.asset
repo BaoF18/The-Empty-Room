@@ -13,7 +13,5 @@ MonoBehaviour:
   m_Name: Node_Pangea_ElevatorRepairReply
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.NPC.NPCDialogueNode
   response: {fileID: 11400000, guid: 8be51554564342ec804d74c3dfae15b4, type: 2}
-  choices:
-  - option: {fileID: 11400000, guid: d2405d739c5b48bf91da27b937a1cadd, type: 2}
-    nextNode: {fileID: 0}
-    action: 1
+  addExitOption: 1
+  choices: []

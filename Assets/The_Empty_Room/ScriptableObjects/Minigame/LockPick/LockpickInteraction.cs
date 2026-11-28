@@ -30,6 +30,9 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     private bool solved;
     private int openedFrame = -1;
 
+    // Keeps the screen-space canvas just beyond the near clip so room meshes do not cover it.
+    private const float CanvasPlaneGap = 0.02f;
+
     public string Prompt
     {
         get
@@ -276,7 +279,12 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
             return;
 
         Camera playerCam = MinigameCanvas.Bind(minigameCanvas, player);
-        if (playerCam != null && lockPick != null)
+        if (playerCam == null)
+            return;
+
+        minigameCanvas.planeDistance = playerCam.nearClipPlane + CanvasPlaneGap;
+
+        if (lockPick != null)
             lockPick.cam = playerCam;
     }
 
