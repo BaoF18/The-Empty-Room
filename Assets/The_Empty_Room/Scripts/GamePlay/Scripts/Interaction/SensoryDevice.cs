@@ -27,8 +27,15 @@ namespace TER.PlayerSystems
         private bool wasDeadHandled = false;
         private float shakeReturnTimer = 0f;
 
-        // Define the camera offset used when borrowing vision
-        private readonly Vector3 borrowOffset = Vector3.up * 1.5f;
+        // Eye-level offset pushed slightly forward so the sightjack camera does not clip inside the 3D head mesh.
+        [SerializeField] private float borrowEyeHeight = 1.55f;
+        [SerializeField] private float borrowForwardOffset = 0.35f;
+
+        private Vector3 GetBorrowOffset(Transform enemyTransform)
+        {
+            if (enemyTransform == null) return Vector3.up * borrowEyeHeight;
+            return Vector3.up * borrowEyeHeight + enemyTransform.forward * borrowForwardOffset;
+        }
 
         private void Awake()
         {
@@ -109,7 +116,7 @@ namespace TER.PlayerSystems
             // Continuous camera tracking handled via controller
             if (isBorrowing && currentEnemy != null)
             {
-                CameraShakeController.Instance.AttachCameraToPoint(currentEnemy.transform, borrowOffset);
+                CameraShakeController.Instance.AttachCameraToPoint(currentEnemy.transform, GetBorrowOffset(currentEnemy.transform));
             }
 
             if (!isPenaltyActive)
@@ -172,7 +179,7 @@ namespace TER.PlayerSystems
             if (CameraShakeController.Instance != null)
             {
                 Transform targetTrans = currentEnemy != null ? currentEnemy.transform : null;
-                CameraShakeController.Instance.ApplyContinuousShake(dangerPct, maxShake, isBorrowing, targetTrans, borrowOffset);
+                CameraShakeController.Instance.ApplyContinuousShake(dangerPct, maxShake, isBorrowing, targetTrans, GetBorrowOffset(targetTrans));
             }
 
             // Handle UI text shake locally, as it pertains strictly to this specific device
