@@ -4909,7 +4909,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: maxHealth
-      value: 1000
+      value: 100000
       objectReference: {fileID: 0}
     - target: {fileID: 6996131738350352255, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: blindnessVolume
@@ -4938,6 +4938,10 @@ PrefabInstance:
     - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 2922974358
+      objectReference: {fileID: 0}
+    - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 2577873685
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_Name
@@ -9752,11 +9756,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 5
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 5
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
