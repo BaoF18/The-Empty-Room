@@ -56,9 +56,34 @@ namespace TER.EnemyAI.Base
         [Tooltip("Seconds of near-zero movement before a patrol leg is treated as stuck and repicked.")]
         [Min(0.5f)] public float patrolStuckTimeout = 1.5f;
 
+        [Header("Animation & Death Settings")]
+        [Tooltip("Optional controller automatically applied to the child Animator if unassigned on an FBX model.")]
+        [SerializeField] private RuntimeAnimatorController animatorControllerOverride;
+
+        [Tooltip("Delay (seconds) before removing the enemy body after death so the Dead animation can finish.")]
+        [Min(0f)] public float deathAnimationDespawnDelay = 4.0f;
+
+        [Tooltip("Minimum interval (seconds) between GotHit animation triggers to prevent flinch spam.")]
+        [Min(0f)] public float hitAnimCooldown = 0.4f;
+
+        [Header("Combat Reaction Audio (3D)")]
+        [Tooltip("3D sound clips played when this enemy takes damage (random if multiple are assigned).")]
+        public AudioClip[] hitClips;
+
+        [Tooltip("3D sound clips played once when this enemy dies (persists past despawn).")]
+        public AudioClip[] deathClips;
+
+        [Range(0f, 1f)] public float hitAudioVolume = 1f;
+        [Range(0f, 1f)] public float deathAudioVolume = 1f;
+        [Min(0.1f)] public float reactionAudioMinDistance = 2.5f;
+        [Min(1f)] public float reactionAudioMaxDistance = 22f;
+        [Tooltip("Minimum interval (seconds) between hit SFX plays to prevent audio stacking.")]
+        [Min(0f)] public float hitAudioCooldown = 0.25f;
+
         protected NavMeshAgent agent;
         protected HealthComponent healthComponent;
         protected Transform playerTransform;
+        protected Animator enemyAnimator;
 
         protected EnemyState currentState;
         protected EnemyState previousState;
@@ -80,6 +105,33 @@ namespace TER.EnemyAI.Base
         private bool hasPendingAvoidOrigin;
         private Vector3 pendingAvoidOrigin;
         private bool updateTerritoryOnNextPatrolPick;
+
+        private static readonly int AnimHashSpeed = Animator.StringToHash("Speed");
+        private static readonly int AnimHashIsMoving = Animator.StringToHash("IsMoving");
+        private static readonly int AnimHashIsChasing = Animator.StringToHash("IsChasing");
+        private static readonly int AnimHashAttackSpeed = Animator.StringToHash("AttackSpeed");
+        private static readonly int AnimHashGotHit = Animator.StringToHash("GotHit");
+        private static readonly int AnimHashDie = Animator.StringToHash("Die");
+        private static readonly int AnimHashIsDead = Animator.StringToHash("IsDead");
+
+        private bool animatorParamsCached;
+        private bool hasSpeedParam;
+        private bool hasIsMovingParam;
+        private bool hasIsChasingParam;
+        private bool hasAttackSpeedParam;
+        private bool hasGotHitParam;
+        private bool hasDieParam;
+        private bool hasIsDeadParam;
+        private float nextHitAnimTime;
+        private bool hasTriggeredDeathAnim;
+        private AudioSource reactionAudioSource;
+        private float nextHitAudioTime;
+        private bool hasPlayedDeathAudio;
+
+        /// <summary>
+        /// Whether this enemy can play the GotHit reaction without breaking an active cinematic or strike.
+        /// </summary>
+        protected virtual bool CanPlayHitReaction => currentState != EnemyState.Dead;
 
         /// <summary>
         /// Whether this enemy participates in passive patrol separation scoring.
@@ -192,6 +244,7 @@ namespace TER.EnemyAI.Base
             agent.stoppingDistance = stoppingDistance;
 
             healthComponent = GetComponent<HealthComponent>();
+            CacheAnimator();
 
             reusableNavPath = new NavMeshPath();
             navQueryFilter = new NavMeshQueryFilter
@@ -201,11 +254,75 @@ namespace TER.EnemyAI.Base
             };
         }
 
+        /// <summary>
+        /// Ensures the child Animator has the configured RuntimeAnimatorController assigned and caches parameters.
+        /// Safe to call from EnemyNetworkSync before reading Animator parameters on Clients.
+        /// </summary>
+        public void EnsureAnimatorSetup()
+        {
+            CacheAnimator();
+        }
+
+        protected void CacheAnimator()
+        {
+            if (enemyAnimator == null)
+            {
+                enemyAnimator = GetComponentInChildren<Animator>(true);
+            }
+
+            if (enemyAnimator == null)
+            {
+                return;
+            }
+
+            if (animatorControllerOverride != null && enemyAnimator.runtimeAnimatorController != animatorControllerOverride)
+            {
+                enemyAnimator.runtimeAnimatorController = animatorControllerOverride;
+                enemyAnimator.applyRootMotion = false;
+                animatorParamsCached = false;
+            }
+
+            if (animatorParamsCached || enemyAnimator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            animatorParamsCached = true;
+            hasSpeedParam = false;
+            hasIsMovingParam = false;
+            hasIsChasingParam = false;
+            hasAttackSpeedParam = false;
+            hasGotHitParam = false;
+            hasDieParam = false;
+            hasIsDeadParam = false;
+
+            AnimatorControllerParameter[] parameters = enemyAnimator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int hash = parameters[i].nameHash;
+                AnimatorControllerParameterType type = parameters[i].type;
+
+                if (hash == AnimHashSpeed && type == AnimatorControllerParameterType.Float) hasSpeedParam = true;
+                else if (hash == AnimHashIsMoving && type == AnimatorControllerParameterType.Bool) hasIsMovingParam = true;
+                else if (hash == AnimHashIsChasing && type == AnimatorControllerParameterType.Bool) hasIsChasingParam = true;
+                else if (hash == AnimHashAttackSpeed && type == AnimatorControllerParameterType.Float) hasAttackSpeedParam = true;
+                else if (hash == AnimHashGotHit && type == AnimatorControllerParameterType.Trigger) hasGotHitParam = true;
+                else if (hash == AnimHashDie && type == AnimatorControllerParameterType.Trigger) hasDieParam = true;
+                else if (hash == AnimHashIsDead && type == AnimatorControllerParameterType.Bool) hasIsDeadParam = true;
+            }
+        }
+
         protected virtual void OnEnable()
         {
-            // Subscribe to the death event automatically
+            hasTriggeredDeathAnim = false;
+            hasPlayedDeathAudio = false;
+            nextHitAnimTime = 0f;
+            nextHitAudioTime = 0f;
+
+            // Subscribe to health events automatically.
             if (healthComponent != null)
             {
+                healthComponent.OnTakeDamage.AddListener(HandleTakeDamage);
                 healthComponent.OnDie.AddListener(HandleDeath);
             }
 
@@ -219,6 +336,7 @@ namespace TER.EnemyAI.Base
         {
             if (healthComponent != null)
             {
+                healthComponent.OnTakeDamage.RemoveListener(HandleTakeDamage);
                 healthComponent.OnDie.RemoveListener(HandleDeath);
             }
 
@@ -245,9 +363,181 @@ namespace TER.EnemyAI.Base
             // [CRITICAL EXCEPTION]
             // Short-circuit the state machine if the enemy is dead or currently stunned.
             // This prevents subclasses from accidentally moving or attacking during these states.
-            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (currentState == EnemyState.Dead) return;
+
+            if (currentState == EnemyState.Stun)
+            {
+                UpdateLocomotionAnimation();
+                return;
+            }
 
             HandleStateMachine();
+            UpdateLocomotionAnimation();
+        }
+
+        /// <summary>
+        /// Updates shared locomotion parameters (Speed and IsMoving) from the active NavMeshAgent velocity.
+        /// </summary>
+        protected virtual void UpdateLocomotionAnimation()
+        {
+            if (enemyAnimator == null || !animatorParamsCached)
+            {
+                CacheAnimator();
+                if (enemyAnimator == null) return;
+            }
+
+            float currentSpeed = (agent != null && agent.enabled && agent.isOnNavMesh)
+                ? agent.velocity.magnitude
+                : 0f;
+
+            if (hasSpeedParam)
+            {
+                enemyAnimator.SetFloat(AnimHashSpeed, currentSpeed, 0.1f, Time.deltaTime);
+            }
+
+            if (hasIsMovingParam)
+            {
+                enemyAnimator.SetBool(AnimHashIsMoving, currentSpeed > 0.15f);
+            }
+        }
+
+        /// <summary>
+        /// Sets the IsChasing Animator bool when defined (switches Walking patrol to Running chase).
+        /// </summary>
+        public void SetChasingAnimation(bool isChasing)
+        {
+            if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
+            if (enemyAnimator != null && hasIsChasingParam)
+            {
+                enemyAnimator.SetBool(AnimHashIsChasing, isChasing);
+            }
+        }
+
+        /// <summary>
+        /// Applies an attack animation speed multiplier when the controller defines AttackSpeed.
+        /// </summary>
+        protected void SetAttackAnimationSpeed(float speedMultiplier)
+        {
+            if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
+            if (enemyAnimator != null && hasAttackSpeedParam)
+            {
+                enemyAnimator.SetFloat(AnimHashAttackSpeed, Mathf.Max(0.1f, speedMultiplier));
+            }
+        }
+
+        private void HandleTakeDamage()
+        {
+            TriggerHitFeedback();
+        }
+
+        /// <summary>
+        /// Plays hit audio feedback and triggers the GotHit animation when allowed.
+        /// Safe to call from both local HealthComponent events and remote network health callbacks.
+        /// </summary>
+        public void TriggerHitFeedback(bool ignoreCooldown = false)
+        {
+            PlayHitAudio(ignoreCooldown);
+            TriggerGotHitAnimation(ignoreCooldown);
+        }
+
+        /// <summary>
+        /// Plays a 3D hit reaction clip on a dedicated spatialized AudioSource with anti-spam cooldown.
+        /// Override in subclasses for custom hit audio behavior.
+        /// </summary>
+        protected virtual void PlayHitAudio(bool ignoreCooldown = false)
+        {
+            if (currentState == EnemyState.Dead || hasTriggeredDeathAnim) return;
+            if (healthComponent != null && (healthComponent.IsDead || healthComponent.CurrentHealth <= 0f)) return;
+            if (hitClips == null || hitClips.Length == 0) return;
+            if (!ignoreCooldown && Time.time < nextHitAudioTime) return;
+
+            AudioClip clip = PickRandomClip(hitClips);
+            if (clip == null) return;
+
+            if (reactionAudioSource == null)
+            {
+                reactionAudioSource = GetOrCreateChild3DAudioSource(
+                    "CombatReactionAudio3D",
+                    reactionAudioMinDistance,
+                    reactionAudioMaxDistance,
+                    loop: false);
+            }
+
+            nextHitAudioTime = Time.time + hitAudioCooldown;
+            reactionAudioSource.PlayOneShot(clip, hitAudioVolume);
+        }
+
+        /// <summary>
+        /// Plays a detached 3D death clip once so audio finishes cleanly even after Despawn/Destroy.
+        /// Override in subclasses for custom death audio behavior.
+        /// </summary>
+        protected virtual void PlayDeathAudio()
+        {
+            if (hasPlayedDeathAudio || deathClips == null || deathClips.Length == 0) return;
+            hasPlayedDeathAudio = true;
+
+            AudioClip clip = PickRandomClip(deathClips);
+            if (clip == null) return;
+
+            PlayClipAtPoint3D(
+                clip,
+                transform.position + Vector3.up * 1.5f,
+                deathAudioVolume,
+                reactionAudioMinDistance,
+                reactionAudioMaxDistance);
+        }
+
+        private static AudioClip PickRandomClip(AudioClip[] clips)
+        {
+            if (clips == null || clips.Length == 0) return null;
+            AudioClip chosen = clips[Random.Range(0, clips.Length)];
+            if (chosen != null) return chosen;
+
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null) return clips[i];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Triggers the GotHit flinch animation with cooldown throttling and death/state guards.
+        /// Safe to call from both local HealthComponent events and remote network health callbacks.
+        /// </summary>
+        public void TriggerGotHitAnimation(bool ignoreCooldown = false)
+        {
+            if (currentState == EnemyState.Dead || hasTriggeredDeathAnim) return;
+            if (healthComponent != null && (healthComponent.IsDead || healthComponent.CurrentHealth <= 0f)) return;
+            if (!CanPlayHitReaction) return;
+            if (!ignoreCooldown && Time.time < nextHitAnimTime) return;
+
+            if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
+            if (enemyAnimator == null || !hasGotHitParam) return;
+
+            nextHitAnimTime = Time.time + hitAnimCooldown;
+            enemyAnimator.SetTrigger(AnimHashGotHit);
+        }
+
+        /// <summary>
+        /// Triggers the Dead animation and 3D death audio once, locking locomotion parameters to zero.
+        /// Safe to call on both Server/Single-player and Clients.
+        /// </summary>
+        public void TriggerDeathAnimation()
+        {
+            if (hasTriggeredDeathAnim) return;
+            hasTriggeredDeathAnim = true;
+
+            PlayDeathAudio();
+
+            if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
+            if (enemyAnimator == null) return;
+
+            if (hasSpeedParam) enemyAnimator.SetFloat(AnimHashSpeed, 0f);
+            if (hasIsMovingParam) enemyAnimator.SetBool(AnimHashIsMoving, false);
+            if (hasIsChasingParam) enemyAnimator.SetBool(AnimHashIsChasing, false);
+            if (hasGotHitParam) enemyAnimator.ResetTrigger(AnimHashGotHit);
+            if (hasIsDeadParam) enemyAnimator.SetBool(AnimHashIsDead, true);
+            if (hasDieParam) enemyAnimator.SetTrigger(AnimHashDie);
         }
 
         /// <summary>
@@ -332,7 +622,7 @@ namespace TER.EnemyAI.Base
             // Halt any current NavMesh pathing
             if (agent.isOnNavMesh) agent.isStopped = true;
 
-            // TODO: Trigger Stun Animation/VFX here (e.g., Animator.SetTrigger("Stun"))
+            TriggerGotHitAnimation(ignoreCooldown: true);
             Debug.Log($"[EnemyBase] {enemyName} is STUNNED for {duration} seconds!");
 
             yield return new WaitForSeconds(duration);
@@ -377,9 +667,11 @@ namespace TER.EnemyAI.Base
                     colliders[i].enabled = false;
             }
 
-            // EnemyDeathReporter đăng kill rồi Despawn/Destroy. Không có reporter thì tự xóa.
+            TriggerDeathAnimation();
+
+            // EnemyDeathReporter registers the kill and handles delayed Despawn/Destroy.
             if (GetComponent<TER.Combat.EnemyDeathReporter>() == null)
-                Destroy(gameObject);
+                Destroy(gameObject, deathAnimationDespawnDelay);
 
             Debug.Log($"[EnemyBase] {enemyName} has DIED.");
         }

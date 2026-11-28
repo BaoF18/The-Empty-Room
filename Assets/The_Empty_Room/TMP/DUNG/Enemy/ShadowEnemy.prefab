@@ -10382,6 +10382,8 @@ MonoBehaviour:
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  deathAnimationDespawnDelay: 4
+  hitAnimCooldown: 0.4
   lightCheckInterval: 0.2
   forceHuntingMode: 0
   stopAutoTrackDistance: 15
@@ -10572,7 +10574,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2053643345
+  GlobalObjectIdHash: 1330378948
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0

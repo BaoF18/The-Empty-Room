@@ -68,6 +68,18 @@ namespace TER.EnemyAI.Networking
         private ShadowDiverEnemy shadowEnemy;
         private NavMeshAgent agent;
         private Animator animator;
+        private bool hasAnimSpeedParam;
+        private bool hasAnimIsMovingParam;
+        private bool hasAnimAttackSpeedParam;
+        private bool remoteDeathHandled;
+        private bool remoteHeadTwisting;
+        private Transform cachedRemoteLookTarget;
+        private float nextRemoteLookTargetScanTime;
+
+        private static readonly int AnimHashSpeed = Animator.StringToHash("Speed");
+        private static readonly int AnimHashIsMoving = Animator.StringToHash("IsMoving");
+        private static readonly int AnimHashAttack = Animator.StringToHash("Attack");
+        private static readonly int AnimHashAttackSpeed = Animator.StringToHash("AttackSpeed");
 
         private float syncTimer;
         private float targetScanTimer;
@@ -107,10 +119,28 @@ namespace TER.EnemyAI.Networking
             sensoryEnemy = GetComponent<SensoryBorrowEnemy>();
             shadowEnemy = GetComponent<ShadowDiverEnemy>();
             agent = GetComponent<NavMeshAgent>();
-            animator = GetComponentInChildren<Animator>();
+            baseEnemy?.EnsureAnimatorSetup();
+            animator = GetComponentInChildren<Animator>(true);
             enemyHealth = GetComponent<HealthComponent>();
 
+            CacheAnimatorParams();
             CacheReflectionInfos();
+        }
+
+        private void CacheAnimatorParams()
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+
+            AnimatorControllerParameter[] parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int hash = parameters[i].nameHash;
+                AnimatorControllerParameterType type = parameters[i].type;
+
+                if (hash == AnimHashSpeed && type == AnimatorControllerParameterType.Float) hasAnimSpeedParam = true;
+                else if (hash == AnimHashIsMoving && type == AnimatorControllerParameterType.Bool) hasAnimIsMovingParam = true;
+                else if (hash == AnimHashAttackSpeed && type == AnimatorControllerParameterType.Float) hasAnimAttackSpeedParam = true;
+            }
         }
 
         private static void CacheReflectionInfos()
@@ -266,6 +296,7 @@ namespace TER.EnemyAI.Networking
                 {
                     m_shadowEndChase?.Invoke(shadowEnemy, null);
                     ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+                    shadowEnemy.RestoreDarkenedLights();
                     if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
                         shadowEnemy.screamAudioSource.Stop();
                     if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
@@ -293,8 +324,59 @@ namespace TER.EnemyAI.Networking
 
         private void HandleClientEnemyHealthChanged(float prev, float current)
         {
-            if (!IsServer && enemyHealth != null)
-                enemyHealth.ApplyNetworkHealth(current);
+            if (IsServer || enemyHealth == null) return;
+
+            enemyHealth.ApplyNetworkHealth(current);
+
+            if (current <= 0f)
+            {
+                HandleRemoteDeathVisuals();
+            }
+            else if (current < prev - 0.01f)
+            {
+                baseEnemy?.TriggerHitFeedback();
+            }
+        }
+
+        private void HandleRemoteDeathVisuals()
+        {
+            if (remoteDeathHandled) return;
+            remoteDeathHandled = true;
+
+            Collider[] colliders = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null)
+                    colliders[i].enabled = false;
+            }
+
+            if (staticEnemy != null)
+            {
+                if (staticEnemy.enemyRenderer != null && staticEnemy.originalMaterial != null)
+                {
+                    staticEnemy.enemyRenderer.enabled = true;
+                    staticEnemy.enemyRenderer.materials = staticEnemy.originalMaterial;
+                }
+                staticEnemy.ChangeState(EnemyState.Dead);
+            }
+
+            if (sensoryEnemy != null)
+            {
+                m_sensoryStopChaseReset?.Invoke(sensoryEnemy, new object[] { false });
+            }
+
+            if (shadowEnemy != null)
+            {
+                m_shadowEndChase?.Invoke(shadowEnemy, null);
+                ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+                shadowEnemy.RestoreDarkenedLights();
+                if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
+                    shadowEnemy.screamAudioSource.Stop();
+                if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
+                    shadowEnemy.chaseAudioSource.Stop();
+            }
+
+            baseEnemy?.TriggerDeathAnimation();
         }
 
         private void Update()
@@ -313,6 +395,41 @@ namespace TER.EnemyAI.Networking
 
             // Chạy kiểm tra tương tác người chơi tại máy cục bộ (cả Host lẫn Client)
             UpdateLocalPlayerInteractions();
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsSpawned || IsServer || remoteDeathHandled || sensoryEnemy == null) return;
+
+            if (remoteHeadTwisting && Time.time >= nextRemoteLookTargetScanTime)
+            {
+                nextRemoteLookTargetScanTime = Time.time + 0.2f;
+                cachedRemoteLookTarget = FindClosestActivePlayerTransform();
+            }
+
+            sensoryEnemy.TickHeadTwist(cachedRemoteLookTarget, remoteHeadTwisting);
+        }
+
+        private Transform FindClosestActivePlayerTransform()
+        {
+            var allPlayers = PlayerVisibilityController.ActivePlayers;
+            Transform best = null;
+            float bestSqr = float.MaxValue;
+
+            for (int i = 0; i < allPlayers.Count; i++)
+            {
+                var p = allPlayers[i];
+                if (p == null || p.isInLobby || !p.gameObject.activeInHierarchy) continue;
+
+                float sqr = (p.transform.position - transform.position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = p.transform;
+                }
+            }
+
+            return best;
         }
 
         // =========================================================================
@@ -414,13 +531,16 @@ namespace TER.EnemyAI.Networking
                 : EnemyState.Idle;
 
             float animSpeed = 0f;
-            if (animator != null)
+            if (currentState != EnemyState.Dead)
             {
-                animSpeed = animator.GetFloat("Speed");
-            }
-            else if (agent != null && agent.enabled)
-            {
-                animSpeed = agent.velocity.magnitude > 0.1f ? 1f : 0f;
+                if (animator != null && hasAnimSpeedParam)
+                {
+                    animSpeed = animator.GetFloat(AnimHashSpeed);
+                }
+                else if (agent != null && agent.enabled)
+                {
+                    animSpeed = agent.velocity.magnitude;
+                }
             }
 
             byte angerByte = 0;
@@ -431,6 +551,8 @@ namespace TER.EnemyAI.Networking
                 angerByte = (byte)Mathf.RoundToInt(Mathf.Clamp01(sensoryEnemy.DangerPercentage) * 255f);
                 if (f_sensorySuperChasing != null && (bool)f_sensorySuperChasing.GetValue(sensoryEnemy))
                     flags |= (1 << 0);
+                if (sensoryEnemy.IsHeadTwisting)
+                    flags |= (1 << 5);
             }
 
             if (shadowEnemy != null)
@@ -464,6 +586,7 @@ namespace TER.EnemyAI.Networking
         {
             EnemySyncState state = netState.Value;
             if (state.Position == Vector3.zero && state.StateByte == 0) return;
+            if (remoteDeathHandled || (EnemyState)state.StateByte == EnemyState.Dead) return;
 
             // Nếu quái dịch chuyển tức thời (như ShadowDiver VanishAndRelocate > 6m) -> Warp ngay lập tức
             if (Vector3.Distance(transform.position, state.Position) > 6f)
@@ -481,7 +604,14 @@ namespace TER.EnemyAI.Networking
             if (animator != null)
             {
                 float targetSpeed = state.AnimSpeedByte / 127f;
-                animator.SetFloat("Speed", targetSpeed, 0.1f, Time.deltaTime);
+                if (hasAnimSpeedParam)
+                {
+                    animator.SetFloat(AnimHashSpeed, targetSpeed, 0.1f, Time.deltaTime);
+                }
+                if (hasAnimIsMovingParam)
+                {
+                    animator.SetBool(AnimHashIsMoving, targetSpeed > 0.15f);
+                }
             }
         }
 
@@ -498,13 +628,19 @@ namespace TER.EnemyAI.Networking
                 f_currentState.SetValue(baseEnemy, newState);
             }
 
+            if (newState == EnemyState.Dead)
+            {
+                HandleRemoteDeathVisuals();
+                return;
+            }
+
             // 1. Đồng bộ Tàng hình / Hiện hình và Nhạc rượt đuổi cho StaticDistanceEnemy
             if (staticEnemy != null)
             {
                 if (staticEnemy.enemyRenderer != null && staticEnemy.originalMaterial != null && staticEnemy.transparentMaterial != null)
                 {
                     staticEnemy.enemyRenderer.enabled = true;
-                    bool showTrueForm = (newState == EnemyState.Attacking);
+                    bool showTrueForm = (newState == EnemyState.Attacking || newState == EnemyState.Dead);
                     staticEnemy.enemyRenderer.materials = showTrueForm ? staticEnemy.originalMaterial : staticEnemy.transparentMaterial;
                 }
 
@@ -514,7 +650,7 @@ namespace TER.EnemyAI.Networking
                 }
             }
 
-            // 2. Đồng bộ độ giận dữ (DangerPercentage) và âm thanh cho SensoryBorrowEnemy
+            // 2. Đồng bộ độ giận dữ (DangerPercentage), animation Running/Walking, head-twist và âm thanh cho SensoryBorrowEnemy
             if (sensoryEnemy != null && f_sensoryAnger != null)
             {
                 float syncedAnger = (current.AngerByte / 255f) * sensoryEnemy.maxToleranceTime;
@@ -522,6 +658,8 @@ namespace TER.EnemyAI.Networking
 
                 bool isSuperChase = (current.SpecialFlags & (1 << 0)) != 0;
                 bool wasSuperChase = (previous.SpecialFlags & (1 << 0)) != 0;
+                remoteHeadTwisting = (current.SpecialFlags & (1 << 5)) != 0;
+                sensoryEnemy.SetChasingAnimation(isSuperChase);
 
                 if (!isSuperChase)
                 {
@@ -718,8 +856,23 @@ namespace TER.EnemyAI.Networking
         [Rpc(SendTo.ClientsAndHost)]
         public void TriggerStaticAttackAnimClientRpc()
         {
-            if (IsServer || animator == null) return;
-            animator.SetTrigger("Attack");
+            PlayRemoteAttackAnim(1f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        public void TriggerAttackAnimClientRpc(float attackSpeed = 1f)
+        {
+            PlayRemoteAttackAnim(attackSpeed);
+        }
+
+        private void PlayRemoteAttackAnim(float attackSpeed)
+        {
+            if (IsServer || animator == null || remoteDeathHandled) return;
+            if (hasAnimAttackSpeedParam)
+            {
+                animator.SetFloat(AnimHashAttackSpeed, Mathf.Max(0.1f, attackSpeed));
+            }
+            animator.SetTrigger(AnimHashAttack);
         }
 
         public void TriggerFlashlightOnDiver(ulong shinerClientId = ulong.MaxValue)
