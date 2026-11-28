@@ -51,6 +51,10 @@ namespace TER.EnemyAI.Networking
         private readonly NetworkVariable<float> netEnemyHealth = new NetworkVariable<float>(
             100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // byte.MaxValue means this spawn does not play a sting. Set before NetworkObject.Spawn.
+        private readonly NetworkVariable<byte> spawnClipIndex = new NetworkVariable<byte>(
+            byte.MaxValue, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         private HealthComponent enemyHealth;
 
         [Header("Cấu hình Đồng bộ AAA")]
@@ -192,6 +196,26 @@ namespace TER.EnemyAI.Networking
                 netState.OnValueChanged += OnNetStateChanged;
                 ApplyRemoteVisualState(netState.Value, default);
             }
+
+            PlayArmedSpawnSound();
+        }
+
+        // Called by the spawner before Spawn so the chosen clip arrives with the object.
+        public void ArmSpawnSound(byte clipIndex)
+        {
+            spawnClipIndex.Value = clipIndex;
+        }
+
+        private void PlayArmedSpawnSound()
+        {
+            if (!IsClient)
+                return;
+
+            byte index = spawnClipIndex.Value;
+            if (index == byte.MaxValue)
+                return;
+
+            EnemySpawnerNetwork.PlaySpawnSting(index, transform.position);
         }
 
         public override void OnNetworkDespawn()
