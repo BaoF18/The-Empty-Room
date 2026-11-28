@@ -53,10 +53,18 @@ namespace TER.EnemyAI
 
         private const float VoiceMinDistance = 3f;
         private const float VoiceMaxDistance = 22f;
+        private const float BuildUpMinDistance = 2f;
+        private const float BuildUpMaxDistance = 18f;
+        private const float ChaseMusicMinDistance = 3f;
+        private const float ChaseMusicMaxDistance = 20f;
+        private const float ReverbMinDistance = 3f;
+        private const float ReverbMaxDistance = 7f;
 
-        // One 2D chase bed. The scream stays on the enemy that is actually hunting.
+        // One 2D chase bed (Single-player only). Multiplayer uses a 3D AudioSource attached to this enemy.
         private static AudioSource sharedChaseMusic;
         private static SensoryBorrowEnemy chaseMusicOwner;
+        private AudioSource chaseMusic3DSource;
+        private AudioReverbZone cachedReverbZone;
 
         public bool isObservedByDevice = false;
         public float DangerPercentage => currentAnger / maxToleranceTime;
@@ -83,6 +91,7 @@ namespace TER.EnemyAI
             base.Awake();
             mainCam = Camera.main;
             damageDealer = GetComponent<DamageDealer>();
+            cachedReverbZone = GetComponentInChildren<AudioReverbZone>(true);
 
             // Ensure doors and wardrobes always block direct-stare line of sight.
             if (obstacleMask.value == 0)
@@ -155,12 +164,16 @@ namespace TER.EnemyAI
                 return;
             }
 
-            if (Time.time >= nextStareCheckTime)
+            bool isStaredDirectly = false;
+            if (!IsMultiplayerActive)
             {
-                nextStareCheckTime = Time.time + 0.1f;
-                cachedDirectStare = CheckDirectStare();
+                if (Time.time >= nextStareCheckTime)
+                {
+                    nextStareCheckTime = Time.time + 0.1f;
+                    cachedDirectStare = CheckDirectStare();
+                }
+                isStaredDirectly = cachedDirectStare;
             }
-            bool isStaredDirectly = cachedDirectStare;
 
             if (isStaredDirectly)
             {
@@ -270,14 +283,32 @@ namespace TER.EnemyAI
             return false;
         }
 
+        /// <summary>
+        /// Feeds a server-validated stare observation from any connected player (Host or Client)
+        /// into the unified stare grace timer so anger builds at exact 1.0x single-player speed.
+        /// </summary>
+        public void NotifyNetworkStare(Transform starrer)
+        {
+            if (!IsServerOrOffline) return;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (healthComponent != null && healthComponent.IsDead) return;
+
+            stareGraceTimer = 0.5f;
+            if (starrer != null && !isSuperChasing)
+            {
+                playerTransform = starrer;
+            }
+        }
+
         private void TriggerSuperChase()
         {
             isSuperChasing = true;
             nextRepathTime = 0f;
             ResetSmartPatrolState();
-            if (agent != null) agent.speed = moveSpeed * 2f;
+            if (agent != null && agent.enabled) agent.speed = moveSpeed * 2f;
 
             if (buildUpSource != null) buildUpSource.Stop();
+            if (cachedReverbZone != null) cachedReverbZone.enabled = true;
 
             if (screamSource != null && crackClip != null)
             {
@@ -311,6 +342,8 @@ namespace TER.EnemyAI
             if (buildUpSource != null && buildUpSource.isPlaying) buildUpSource.Stop();
             if (screamSource != null && screamSource.isPlaying) screamSource.Stop();
             if (musicSource != null && musicSource.isPlaying) musicSource.Stop();
+            if (chaseMusic3DSource != null && chaseMusic3DSource.isPlaying) chaseMusic3DSource.Stop();
+            if (cachedReverbZone != null) cachedReverbZone.enabled = false;
 
             if (agent != null && agent.enabled)
             {
@@ -333,11 +366,68 @@ namespace TER.EnemyAI
                 }
             }
 
-            ReleaseSharedChaseMusic();
+            if (!IsMultiplayerActive)
+            {
+                ReleaseSharedChaseMusic();
+            }
+        }
+
+        /// <summary>
+        /// Enforces 3D Linear spatial audio and clamped Reverb Zone bounds on both Server and Clients in multiplayer.
+        /// Called by EnemyNetworkSync.OnNetworkSpawn.
+        /// </summary>
+        public void ConfigureMultiplayerAudio()
+        {
+            if (buildUpSource != null)
+            {
+                Configure3DAudioSource(buildUpSource, BuildUpMinDistance, BuildUpMaxDistance, loop: true);
+            }
+
+            if (screamSource != null)
+            {
+                Configure3DAudioSource(screamSource, VoiceMinDistance, VoiceMaxDistance, loop: false);
+            }
+
+            bool musicIsDedicated = musicSource != null && musicSource != buildUpSource && musicSource != screamSource;
+            if (musicIsDedicated)
+            {
+                chaseMusic3DSource = musicSource;
+                Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+            }
+            else if (chaseMusic3DSource == null)
+            {
+                chaseMusic3DSource = GetOrCreateChild3DAudioSource(
+                    "SensoryChaseMusic3D",
+                    ChaseMusicMinDistance,
+                    ChaseMusicMaxDistance,
+                    loop: true);
+            }
+            else
+            {
+                Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+            }
+
+            if (cachedReverbZone == null)
+            {
+                cachedReverbZone = GetComponentInChildren<AudioReverbZone>(true);
+            }
+
+            if (cachedReverbZone != null)
+            {
+                cachedReverbZone.minDistance = Mathf.Clamp(cachedReverbZone.minDistance, 1f, ReverbMinDistance);
+                cachedReverbZone.maxDistance = Mathf.Clamp(cachedReverbZone.maxDistance, ReverbMinDistance + 1f, ReverbMaxDistance);
+                cachedReverbZone.enabled = isSuperChasing;
+            }
         }
 
         private void ConfigureLocalAudio()
         {
+            if (IsMultiplayerActive)
+            {
+                ConfigureMultiplayerAudio();
+                return;
+            }
+
             if (buildUpSource != null)
             {
                 buildUpSource.spatialBlend = 0f;
@@ -462,7 +552,23 @@ namespace TER.EnemyAI
                 screamSource.Play();
             }
 
-            AcquireSharedChaseMusic();
+            if (IsMultiplayerActive)
+            {
+                if (chaseMusic3DSource == null)
+                    ConfigureMultiplayerAudio();
+
+                if (chaseMusic3DSource != null && musicClip != null)
+                {
+                    chaseMusic3DSource.clip = musicClip;
+                    chaseMusic3DSource.loop = true;
+                    chaseMusic3DSource.volume = 1f;
+                    chaseMusic3DSource.Play();
+                }
+            }
+            else
+            {
+                AcquireSharedChaseMusic();
+            }
         }
 
         /// <summary>
