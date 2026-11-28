@@ -509,12 +509,35 @@ namespace TER.EnemyAI
 
         private IEnumerator StalkingJumpscareRoutine()
         {
+            if (playerTransform == null) yield break;
+
             isJumpscaring = true;
             agent.isStopped = true;
 
-            bool victimIsLocal = IsTargetLocalPlayer(playerTransform);
+            var netSync = IsMultiplayerActive ? GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>() : null;
+            bool useNetworkPipeline = netSync != null && netSync.IsSpawned && IsServerOrOffline;
 
-            if (victimIsLocal && audioSource != null)
+            if (useNetworkPipeline)
+            {
+                var victimNet = playerTransform.GetComponentInParent<Unity.Netcode.NetworkObject>();
+                ulong victimId = victimNet != null ? victimNet.OwnerClientId : ulong.MaxValue;
+                int clipIdx = (jumpscareClips != null && jumpscareClips.Length > 0)
+                    ? Random.Range(0, jumpscareClips.Length)
+                    : 0;
+
+                netSync.ServerBeginJumpscare(victimId, isLethalReach: false);
+                netSync.ServerTriggerJumpscareApex(victimId, clipIdx, isLethalReach: false);
+
+                yield return new WaitForSeconds(0.5f);
+
+                Vector3 vanishPos = transform.position;
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos);
+                VanishAndRelocate();
+                yield break;
+            }
+
+            // Single-player original stalking jumpscare preserved 100%.
+            if (audioSource != null)
             {
                 if (jumpscareClips != null && jumpscareClips.Length > 0)
                     PlayJumpscareClip(jumpscareClips[Random.Range(0, jumpscareClips.Length)]);
@@ -525,9 +548,9 @@ namespace TER.EnemyAI
                 }
             }
 
-            if (victimIsLocal && cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(true);
+            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(true);
             yield return new WaitForSeconds(0.5f);
-            if (victimIsLocal && cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
+            if (cachedStalkJumpscareUI != null) cachedStalkJumpscareUI.SetActive(false);
 
             VanishAndRelocate();
         }
@@ -658,26 +681,48 @@ namespace TER.EnemyAI
 
         private IEnumerator ShadowReachRoutine()
         {
+            if (playerTransform == null)
+            {
+                ReleaseReachLock(applyGraceCooldown: false);
+                yield break;
+            }
+
+            var netSync = IsMultiplayerActive ? GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>() : null;
+            bool useNetworkPipeline = netSync != null && netSync.IsSpawned && IsServerOrOffline;
+            ulong victimId = ulong.MaxValue;
+
+            if (useNetworkPipeline)
+            {
+                var victimNet = playerTransform.GetComponentInParent<Unity.Netcode.NetworkObject>();
+                if (victimNet == null)
+                {
+                    ReleaseReachLock(applyGraceCooldown: false);
+                    yield break;
+                }
+                victimId = victimNet.OwnerClientId;
+            }
+
             activeReachDiver = this;
             isReaching = true;
             isJumpscaring = true;
             agent.isStopped = true;
 
-            bool victimIsLocal = IsTargetLocalPlayer(playerTransform);
-
-            if (reachParticles != null) reachParticles.Play();
-
-            // Only lock local movement and play 2D jumpscare UI/audio when this machine owns the targeted victim.
-            // Remote victims receive their own synchronized cinematic via EnemyNetworkSync.TriggerShadowReachClientRpc.
-            var playerMovement = victimIsLocal && playerTransform != null
-                ? playerTransform.GetComponent<PlayerMovementController>()
-                : null;
-            if (playerMovement != null) playerMovement.enabled = false;
-
-            if (victimIsLocal && cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
-
-            if (victimIsLocal && audioSource != null && corruptionClip != null)
-                audioSource.PlayOneShot(corruptionClip, 1f);
+            PlayerMovementController singlePlayerMovement = null;
+            if (useNetworkPipeline)
+            {
+                // Step 1 & 2 (Server): Lock victim movement/camera/interactions & broadcast 3D cues to teammates.
+                netSync.ServerBeginJumpscare(victimId, isLethalReach: true);
+            }
+            else
+            {
+                // Single-player original reach start preserved 100%.
+                if (reachParticles != null) reachParticles.Play();
+                singlePlayerMovement = playerTransform.GetComponent<PlayerMovementController>();
+                if (singlePlayerMovement != null) singlePlayerMovement.enabled = false;
+                if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
+                if (audioSource != null && corruptionClip != null)
+                    audioSource.PlayOneShot(corruptionClip, 1f);
+            }
 
             float targetDistance = 1.2f;
             float distanceToCover = GetFlatDistance(transform.position, playerTransform.position) - targetDistance;
@@ -694,43 +739,78 @@ namespace TER.EnemyAI
 
             while (timer < 1f)
             {
+                if (playerTransform == null)
+                {
+                    CancelCinematicAttack();
+                    yield break;
+                }
                 timer += Time.deltaTime;
                 yield return null;
             }
-            if (victimIsLocal && audioSource != null && approachingClip != null)
+
+            if (useNetworkPipeline)
+            {
+                netSync.ServerTriggerJumpscareApproaching(victimId);
+            }
+            else if (audioSource != null && approachingClip != null)
+            {
                 audioSource.PlayOneShot(approachingClip, 1f);
+            }
 
             while (timer < 6f)
             {
-                if (agent.isOnNavMesh && playerTransform != null) agent.SetDestination(playerTransform.position);
+                if (playerTransform == null)
+                {
+                    CancelCinematicAttack();
+                    yield break;
+                }
+                if (agent.isOnNavMesh) agent.SetDestination(playerTransform.position);
                 timer += Time.deltaTime;
                 yield return null;
             }
 
             agent.isStopped = true;
-            if (victimIsLocal && attackJumpscareClips != null && attackJumpscareClips.Length > 0)
-                PlayJumpscareClip(attackJumpscareClips[Random.Range(0, attackJumpscareClips.Length)]);
+            int apexClipIdx = (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
+                ? Random.Range(0, attackJumpscareClips.Length)
+                : 0;
 
-            if (victimIsLocal && cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
+            if (useNetworkPipeline)
+            {
+                // Step 2.5 (Server): Synchronized Jumpscare Apex (victim full-screen UI + 2D max SFX, teammates 3D scream).
+                netSync.ServerTriggerJumpscareApex(victimId, apexClipIdx, isLethalReach: true);
+            }
+            else
+            {
+                if (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
+                    PlayJumpscareClip(attackJumpscareClips[apexClipIdx]);
+                if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
+            }
 
             yield return new WaitForSeconds(2f);
 
-            if (victimIsLocal && cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
-            if (reachParticles != null) reachParticles.Stop();
-
-            if (victimIsLocal && cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
+            // Step 4 (Server Resolution): Apply damage strictly on Server, then unlock victim and relocate.
             if (IsServerOrOffline && playerTransform != null && damageDealer != null)
             {
-                // Deal damage strictly on Server (or local in single-player) via OOP DamageDealer.
                 damageDealer.DealDamageTo(playerTransform.gameObject);
-                Debug.Log("[ShadowDiverEnemy] Jumpscare finished. Insta-Kill triggered via OOP DamageDealer!");
+                Debug.Log("[ShadowDiverEnemy] Jumpscare finished. Damage triggered via OOP DamageDealer!");
+            }
+
+            if (useNetworkPipeline)
+            {
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+            }
+            else
+            {
+                if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);
+                if (reachParticles != null) reachParticles.Stop();
+                if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
             }
 
             isReaching = false;
             isJumpscaring = false;
             nextAllowedHuntTime = Time.time + rehuntCooldown;
             ReleaseReachLock(applyGraceCooldown: true);
-            ResetAgentState(originalSpeed, originalStoppingDist, playerMovement);
+            ResetAgentState(originalSpeed, originalStoppingDist, singlePlayerMovement);
             RelocateToFarPoint(allowHuntingAfterRelocate: false);
         }
 
@@ -1061,8 +1141,15 @@ namespace TER.EnemyAI
 
             if (reachParticles != null) reachParticles.Stop();
 
-            bool victimIsLocal = IsTargetLocalPlayer(playerTransform);
-            if (victimIsLocal)
+            if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsSpawned)
+                {
+                    netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
+            }
+            else if (IsTargetLocalPlayer(playerTransform))
             {
                 if (cameraGlitch != null) cameraGlitch.StopCinematicGlitch();
                 if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(false);

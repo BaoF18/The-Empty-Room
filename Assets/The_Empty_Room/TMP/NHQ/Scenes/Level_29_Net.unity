@@ -694,26 +694,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 882dff1e91201214ea0c553f18919825, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Spawning.MapItemSpawner
-  cellSize: 5
-  floorHeight: 5
-  itemSpawnHeightOffset: 0.1
   itemsToSpawn:
   - itemPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
     minCount: 2
     maxCount: 10
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 416906068534311926, guid: cbf90b58477b21f409b041e6a374458b, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 6279605910727095451, guid: 56fdf93901009dd48bf382f13bee3dbc, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 3629393517929530804, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
     minCount: 40
     maxCount: 50
@@ -2678,13 +2679,13 @@ MonoBehaviour:
   useGddDifficultyCount: 1
   enemiesToSpawn:
   - enemyName: Static Distant Guy
-    enemyPrefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
+    enemyPrefab: {fileID: 6675329951467434226, guid: 22e9488753ac1ad4c83cfe5920d1ba28, type: 3}
     spawnCount: 3
   - enemyName: Sensory Guy
-    enemyPrefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
+    enemyPrefab: {fileID: 2783604117114385829, guid: 2b802705644f81e4eb3f47a47b35c645, type: 3}
     spawnCount: 3
   - enemyName: Shadow Diver Guy
-    enemyPrefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
+    enemyPrefab: {fileID: 940531387050853915, guid: 971c70fb77a3d1947ab0e0e9eb03c6a2, type: 3}
     spawnCount: 3
 --- !u!1 &1729386770
 GameObject:
@@ -2858,11 +2859,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2663672211589068175, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7476881646570970103, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7598233173490943715, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
@@ -2875,6 +2876,10 @@ PrefabInstance:
     - target: {fileID: 7688464529296418911, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: m_Name
       value: SettingCanvas (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7688464529296418911, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8779005760083031346, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
       propertyPath: inputReader
