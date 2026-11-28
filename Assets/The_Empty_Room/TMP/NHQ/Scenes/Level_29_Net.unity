@@ -539,6 +539,81 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
+--- !u!1 &254438580
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 254438581}
+  - component: {fileID: 254438583}
+  - component: {fileID: 254438582}
+  m_Layer: 5
+  m_Name: CenterPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &254438581
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 254438580}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.049999997, y: 0.049999997, z: 0.049999997}
+  m_ConstrainProportionsScale: 1
+  m_Children: []
+  m_Father: {fileID: 1806243002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &254438582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 254438580}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &254438583
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 254438580}
+  m_CullTransparentMesh: 1
 --- !u!1 &322203105
 GameObject:
   m_ObjectHideFlags: 0
@@ -694,26 +769,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 882dff1e91201214ea0c553f18919825, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Spawning.MapItemSpawner
-  cellSize: 5
-  floorHeight: 5
-  itemSpawnHeightOffset: 0.1
   itemsToSpawn:
   - itemPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
     minCount: 2
     maxCount: 10
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 416906068534311926, guid: cbf90b58477b21f409b041e6a374458b, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 6279605910727095451, guid: 56fdf93901009dd48bf382f13bee3dbc, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 3629393517929530804, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
     minCount: 1
     maxCount: 5
     spawnChance: 100
+    support: 0
   - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
     minCount: 40
     maxCount: 50
@@ -2686,6 +2762,12 @@ MonoBehaviour:
   - enemyName: Shadow Diver Guy
     enemyPrefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
     spawnCount: 3
+  spawnSounds:
+  - {fileID: 8300000, guid: 1a3a6ddd6602861479e932f195619e92, type: 3}
+  - {fileID: 8300000, guid: f1fb8c22c92996b4194587c42f11bfd6, type: 3}
+  - {fileID: 8300000, guid: 9e3b926a5cfa75542a5ded9e88fc4e8b, type: 3}
+  spawnSoundMinDistance: 12
+  spawnSoundMaxDistance: 60
 --- !u!1 &1729386770
 GameObject:
   m_ObjectHideFlags: 0
@@ -2882,9 +2964,17 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 2511867300875216481, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 254438581}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+--- !u!224 &1806243002 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 2511867300875216481, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+  m_PrefabInstance: {fileID: 1806243001}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1862240460
 GameObject:
   m_ObjectHideFlags: 0

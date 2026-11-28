@@ -5,6 +5,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using TER.EnemyAI.Base;
+using TER.Player.Survival;
 using TER.Player.Visibility;
 
 namespace TER.EnemyAI
@@ -70,9 +71,9 @@ namespace TER.EnemyAI
         private Coroutine chaseAudioCoroutine;
 
         [Header("AoE Damage Settings")]
-        [Tooltip("Time interval (in seconds) between each damage tick.")]
+        [Tooltip("Seconds between contact-aura ticks while this enemy is not super chasing. Each target keeps its own timer.")]
         public float aoeDamageTickRate = 1.0f;
-        private float nextAoEDamageTime = 0f;
+        private readonly Dictionary<int, float> auraNextTickByTarget = new Dictionary<int, float>(8);
         private DamageDealer damageDealer;
 
         protected override bool ParticipatesInPatrolSeparation => true;
@@ -107,6 +108,7 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             AllEnemies.Remove(this);
+            auraNextTickByTarget.Clear();
             StopChaseAndResetAudio(forceClearPenalty: false);
         }
 
@@ -464,29 +466,52 @@ namespace TER.EnemyAI
         }
 
         /// <summary>
-        /// Handles continuous Area of Effect (AoE) damage using the standard OOP DamageDealer pipeline.
-        /// Requires a SphereCollider with 'Is Trigger' enabled on the enemy.
+        /// Contact aura used while wandering. Super chase deals damage only through PerformAttack.
+        /// Each valid target has its own tick. Enemies, downed players, and dead players are ignored.
         /// </summary>
         private void OnTriggerStay(Collider other)
         {
-            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun ||
-                (healthComponent != null && healthComponent.IsDead) || IsPlayerDead()) return;
+            if (isSuperChasing) return;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (healthComponent != null && healthComponent.IsDead) return;
+            if (damageDealer == null) return;
 
-            // Enforce damage tick rate (cooldown)
-            if (Time.time >= nextAoEDamageTime)
-            {
-                if (other.transform.root == playerTransform)
-                {
-                    if (damageDealer != null)
-                    {
-                        // Delegate the actual damage calculation and execution to the OOP DamageDealer
-                        damageDealer.DealDamageTo(other.gameObject);
-                        Debug.Log("[SensoryBorrowEnemy] AoE Aura ticked via DamageDealer!");
-                    }
+            if (NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.IsListening &&
+                !NetworkManager.Singleton.IsServer)
+                return;
 
-                    nextAoEDamageTime = Time.time + aoeDamageTickRate;
-                }
-            }
+            if (!TryGetAuraTarget(other, out HealthComponent health)) return;
+
+            int targetId = health.GetInstanceID();
+            if (auraNextTickByTarget.TryGetValue(targetId, out float nextTick) && Time.time < nextTick)
+                return;
+
+            auraNextTickByTarget[targetId] = Time.time + aoeDamageTickRate;
+            damageDealer.DealDamageTo(health.gameObject);
+        }
+
+        /// <summary>
+        /// Resolves the health object behind a trigger contact.
+        /// Rejects enemies and players who are downed, dead, or respawn-protected.
+        /// </summary>
+        private static bool TryGetAuraTarget(Collider other, out HealthComponent health)
+        {
+            health = null;
+            if (other == null) return false;
+            if (other.GetComponentInParent<EnemyBase>() != null) return false;
+
+            health = other.GetComponentInParent<HealthComponent>();
+            if (health == null || health.IsDead || health.IsRespawnProtected)
+                return false;
+
+            PlayerSurvivalState survival = health.GetComponent<PlayerSurvivalState>();
+            if (survival == null)
+                survival = health.GetComponentInParent<PlayerSurvivalState>();
+            if (survival != null && (survival.IsDowned || survival.IsCompletelyDead))
+                return false;
+
+            return true;
         }
 
         /// <summary>
