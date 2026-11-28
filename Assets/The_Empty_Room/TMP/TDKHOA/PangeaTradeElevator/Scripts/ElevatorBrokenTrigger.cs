@@ -75,6 +75,8 @@ namespace TER.TDKHOA.PangeaTrade
         private bool isRepairing = false;
         private bool isEscaping = false;
         private Coroutine flickerCoroutine;
+        private Coroutine openDoorsCoroutine;
+        private ElevatorInteractRelay interactRelay;
         private Vector3 openLeftPos;
         private Vector3 openRightPos;
         private Vector3 closedLeftPos;
@@ -107,7 +109,7 @@ namespace TER.TDKHOA.PangeaTrade
                     if (pangea != null && pangea.IsCompanionFollowActive)
                     {
                         float dist = Vector3.Distance(transform.position, pangea.transform.position);
-                        if (dist <= 4.0f)
+                        if (dist <= 5.0f)
                         {
                             return "[E] Bắt đầu sửa thang máy";
                         }
@@ -167,30 +169,60 @@ namespace TER.TDKHOA.PangeaTrade
             if (elevatorTransition == null)
                 elevatorTransition = GetComponentInParent<ElevatorTransition>();
 
-            // Giữ elevatorTransition HOẠT ĐỘNG để thực hiện Lần 1: Kiểm tra tiếng động lạ trong thang máy khi đang đóng
+            // Keep ElevatorTransition active for the initial check until it completes or the repair quest is accepted
             if (elevatorTransition != null)
+            {
                 elevatorTransition.enabled = true;
 
-            // Reset cờ tĩnh khi load scene
+                // Attach a disabled relay on ElevatorOpen so cabin/door rays forward here once ElevatorTransition is disabled
+                interactRelay = elevatorTransition.GetComponent<ElevatorInteractRelay>();
+                if (interactRelay == null)
+                    interactRelay = elevatorTransition.gameObject.AddComponent<ElevatorInteractRelay>();
+                interactRelay.Bind(this);
+                interactRelay.enabled = false;
+            }
+
+            // Reset static flags on scene load
             isElevatorRepaired = false;
             isFirstCheckCompleted = false;
 
-            // Thiết lập vị trí cửa thang máy (giữ nguyên vị trí ban đầu của prefab, không tự động mở)
+            // Match ElevatorTransition door slide direction: prefab (-0.4, +0.4) is closed; (+distance, -distance) is open
             if (leftDoor != null && rightDoor != null)
             {
-                // Tọa độ gốc trong prefab (-0.4 và +0.4) chính là vị trí ĐÓNG cửa ban đầu
                 closedLeftPos = leftDoor.localPosition;
                 closedRightPos = rightDoor.localPosition;
 
-                // Vị trí MỞ cửa: trượt sang 2 bên (-X cho bên trái, +X cho bên phải)
-                openLeftPos = new Vector3(closedLeftPos.x - doorOpenDistance, closedLeftPos.y, closedLeftPos.z);
-                openRightPos = new Vector3(closedRightPos.x + doorOpenDistance, closedRightPos.y, closedRightPos.z);
+                openLeftPos = new Vector3(closedLeftPos.x + doorOpenDistance, closedLeftPos.y, closedLeftPos.z);
+                openRightPos = new Vector3(closedRightPos.x - doorOpenDistance, closedRightPos.y, closedRightPos.z);
+            }
+        }
+
+        private void OnEnable()
+        {
+            TER.Flags.GameFlagStore.FlagSet += HandleFlagSet;
+        }
+
+        private void OnDisable()
+        {
+            TER.Flags.GameFlagStore.FlagSet -= HandleFlagSet;
+        }
+
+        private void HandleFlagSet(string flag)
+        {
+            if (flag == "pangea_companion_started")
+            {
+                hasTriggeredBroken = true;
+                OnFirstCheckDone();
+            }
+            else if (flag == "elevator_quest_accepted")
+            {
+                OnFirstCheckDone();
             }
         }
 
         private void Update()
         {
-            // Kiểm tra an toàn: Nếu cửa thang máy đã dịch chuyển sau Lần 1 (dù trượt ra hay vào) mà chưa bật cờ
+            // Safety fallback: complete initial check if doors have already slid past the threshold
             if (!isFirstCheckCompleted && leftDoor != null &&
                 Mathf.Abs(leftDoor.localPosition.x - closedLeftPos.x) > 0.2f)
             {
@@ -204,22 +236,36 @@ namespace TER.TDKHOA.PangeaTrade
         /// </summary>
         public static void NotifyFirstCheckCompleted()
         {
-            isFirstCheckCompleted = true;
             var trigger = FindFirstObjectByType<ElevatorBrokenTrigger>();
             if (trigger != null)
             {
                 trigger.OnFirstCheckDone();
             }
+            else
+            {
+                isFirstCheckCompleted = true;
+            }
         }
 
         public void OnFirstCheckDone()
         {
+            bool wasCompleted = isFirstCheckCompleted;
             isFirstCheckCompleted = true;
+
             if (elevatorTransition != null)
             {
                 elevatorTransition.enabled = false;
             }
-            Debug.Log("<color=cyan>[ELEVATOR]</color> Lần 1 hoàn thành (thang máy đã mở). Chuyển sang Lần 2: Tương tác kiểm tra thang máy hỏng để hiện Subtitle!");
+
+            if (interactRelay != null)
+            {
+                interactRelay.enabled = true;
+            }
+
+            if (!wasCompleted)
+            {
+                Debug.Log("<color=cyan>[ELEVATOR]</color> Lần 1 hoàn thành (thang máy đã mở). Chuyển sang Lần 2: Tương tác kiểm tra thang máy hỏng để hiện Subtitle!");
+            }
         }
 
         private void Start()
@@ -227,6 +273,12 @@ namespace TER.TDKHOA.PangeaTrade
             if (elevatorPointLight == null)
             {
                 elevatorPointLight = GetComponentInChildren<Light>();
+            }
+
+            // Skip initial ElevatorTransition phase if the repair quest is already accepted
+            if (PangeaElevatorHandler.IsRepairQuestAccepted)
+            {
+                OnFirstCheckDone();
             }
 
             // Bắt đầu chớp nháy đèn khi thang máy đang bị hỏng
@@ -354,6 +406,14 @@ namespace TER.TDKHOA.PangeaTrade
 
         public void CutPowerForRepair()
         {
+            // Ensure ElevatorTransition cannot run or interfere once repair begins
+            hasTriggeredBroken = true;
+            OnFirstCheckDone();
+            if (elevatorTransition != null)
+            {
+                elevatorTransition.StopAllCoroutines();
+            }
+
             isRepairing = true;
             if (flickerCoroutine != null)
             {
@@ -397,11 +457,12 @@ namespace TER.TDKHOA.PangeaTrade
             if (greenLight != null)
                 greenLight.SetActive(true);
 
-            // Cửa mở ra khi đã sửa xong để người chơi bước vào
+            // Smoothly slide doors to the open position if they are not already open
             if (leftDoor != null && rightDoor != null)
             {
-                leftDoor.localPosition = openLeftPos;
-                rightDoor.localPosition = openRightPos;
+                if (openDoorsCoroutine != null)
+                    StopCoroutine(openDoorsCoroutine);
+                openDoorsCoroutine = StartCoroutine(OpenDoorsRoutine());
             }
 
             // Phát tín hiệu Signal hoàn thành sửa thang máy cho GameFlagStore và MissionManager (Mốc 5)
@@ -427,9 +488,29 @@ namespace TER.TDKHOA.PangeaTrade
             }
         }
 
+        private System.Collections.IEnumerator OpenDoorsRoutine()
+        {
+            while (Vector3.Distance(leftDoor.localPosition, openLeftPos) > 0.001f ||
+                   Vector3.Distance(rightDoor.localPosition, openRightPos) > 0.001f)
+            {
+                leftDoor.localPosition = Vector3.MoveTowards(leftDoor.localPosition, openLeftPos, doorCloseSpeed * Time.deltaTime);
+                rightDoor.localPosition = Vector3.MoveTowards(rightDoor.localPosition, openRightPos, doorCloseSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            leftDoor.localPosition = openLeftPos;
+            rightDoor.localPosition = openRightPos;
+            openDoorsCoroutine = null;
+        }
+
         private System.Collections.IEnumerator EscapeSequenceRoutine()
         {
             isEscaping = true;
+            if (openDoorsCoroutine != null)
+            {
+                StopCoroutine(openDoorsCoroutine);
+                openDoorsCoroutine = null;
+            }
             FindFirstObjectByType<MissionManager>()?.ReceiveSignal("elevator_escaped");
             Debug.Log("<color=yellow>[ELEVATOR]</color> Bắt đầu quy trình thoát hiểm! Đang đóng cửa thang máy...");
 
