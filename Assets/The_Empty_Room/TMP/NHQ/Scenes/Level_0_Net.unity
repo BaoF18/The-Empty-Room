@@ -5188,6 +5188,81 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 432dc03df19b9d14595ea46b04a5fe8b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.MiniGame.Casino.CasinoGame
+--- !u!1 &1228697332
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1228697333}
+  - component: {fileID: 1228697335}
+  - component: {fileID: 1228697334}
+  m_Layer: 5
+  m_Name: CenterPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1228697333
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1228697332}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.049999997, y: 0.049999997, z: 0.049999997}
+  m_ConstrainProportionsScale: 1
+  m_Children: []
+  m_Father: {fileID: 1411881948}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1228697334
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1228697332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &1228697335
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1228697332}
+  m_CullTransparentMesh: 1
 --- !u!1 &1256509639
 GameObject:
   m_ObjectHideFlags: 0
@@ -5915,11 +5990,23 @@ PrefabInstance:
       propertyPath: m_Name
       value: SettingCanvas (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 7688464529296418911, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 2511867300875216481, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1228697333}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+--- !u!224 &1411881948 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 2511867300875216481, guid: 9829686fbd08fc44fbf0a3c7be8f4256, type: 3}
+  m_PrefabInstance: {fileID: 1411881947}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1441115433
 GameObject:
   m_ObjectHideFlags: 0
@@ -6523,14 +6610,20 @@ MonoBehaviour:
   useGddDifficultyCount: 1
   enemiesToSpawn:
   - enemyName: Static Distant Guy
-    enemyPrefab: {fileID: 6675329951467434226, guid: 05c815a54ecaeaa46944cacf385cfb4a, type: 3}
+    enemyPrefab: {fileID: 6675329951467434226, guid: 22e9488753ac1ad4c83cfe5920d1ba28, type: 3}
     spawnCount: 3
   - enemyName: Sensory Guy
-    enemyPrefab: {fileID: 2783604117114385829, guid: a26381701300d654b96e012597c419bb, type: 3}
+    enemyPrefab: {fileID: 2783604117114385829, guid: 2b802705644f81e4eb3f47a47b35c645, type: 3}
     spawnCount: 3
   - enemyName: Shadow Diver Guy
-    enemyPrefab: {fileID: 940531387050853915, guid: 0d50d97f98860d449abb63f56dda2b92, type: 3}
+    enemyPrefab: {fileID: 940531387050853915, guid: 971c70fb77a3d1947ab0e0e9eb03c6a2, type: 3}
     spawnCount: 3
+  spawnSounds:
+  - {fileID: 8300000, guid: 1a3a6ddd6602861479e932f195619e92, type: 3}
+  - {fileID: 8300000, guid: f1fb8c22c92996b4194587c42f11bfd6, type: 3}
+  - {fileID: 8300000, guid: 9e3b926a5cfa75542a5ded9e88fc4e8b, type: 3}
+  spawnSoundMinDistance: 12
+  spawnSoundMaxDistance: 60
 --- !u!1 &1759228512
 GameObject:
   m_ObjectHideFlags: 0

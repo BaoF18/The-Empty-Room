@@ -30,16 +30,6 @@ namespace TER.PlayerSystems
 
         private void Awake()
         {
-            if (Instance == null)
-            {
-                Instance = this;
-            }
-            else
-            {
-                Destroy(gameObject);
-                return;
-            }
-
             if (mainCamera != null)
             {
                 camTransform = mainCamera.transform;
@@ -52,6 +42,38 @@ namespace TER.PlayerSystems
                 originalParent = camTransform.parent;
                 defaultFOV = mainCamera.fieldOfView;
             }
+
+            // In single-player (offline), bind Instance immediately; in multiplayer, Start() binds only the local owner.
+            bool isMultiplayer = Unity.Netcode.NetworkManager.Singleton != null
+                                 && Unity.Netcode.NetworkManager.Singleton.IsListening;
+            if (!isMultiplayer && Instance == null)
+            {
+                Instance = this;
+            }
+        }
+
+        private void Start()
+        {
+            bool isMultiplayer = Unity.Netcode.NetworkManager.Singleton != null
+                                 && Unity.Netcode.NetworkManager.Singleton.IsListening;
+            if (isMultiplayer)
+            {
+                var netObj = GetComponentInParent<Unity.Netcode.NetworkObject>();
+                if (netObj != null && !netObj.IsOwner)
+                {
+                    // Never hijack Instance or destroy child GameObjects on remote player clones.
+                    enabled = false;
+                    return;
+                }
+            }
+
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
         }
 
         #region Camera Positioning & Borrowing

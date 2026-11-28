@@ -5,6 +5,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using TER.EnemyAI.Base;
+using TER.Player.Survival;
 using TER.Player.Visibility;
 
 namespace TER.EnemyAI
@@ -52,10 +53,18 @@ namespace TER.EnemyAI
 
         private const float VoiceMinDistance = 3f;
         private const float VoiceMaxDistance = 22f;
+        private const float BuildUpMinDistance = 2f;
+        private const float BuildUpMaxDistance = 18f;
+        private const float ChaseMusicMinDistance = 3f;
+        private const float ChaseMusicMaxDistance = 20f;
+        private const float ReverbMinDistance = 3f;
+        private const float ReverbMaxDistance = 7f;
 
-        // One 2D chase bed. The scream stays on the enemy that is actually hunting.
+        // One 2D chase bed (Single-player only). Multiplayer uses a 3D AudioSource attached to this enemy.
         private static AudioSource sharedChaseMusic;
         private static SensoryBorrowEnemy chaseMusicOwner;
+        private AudioSource chaseMusic3DSource;
+        private AudioReverbZone cachedReverbZone;
 
         public bool isObservedByDevice = false;
         public float DangerPercentage => currentAnger / maxToleranceTime;
@@ -70,9 +79,9 @@ namespace TER.EnemyAI
         private Coroutine chaseAudioCoroutine;
 
         [Header("AoE Damage Settings")]
-        [Tooltip("Time interval (in seconds) between each damage tick.")]
+        [Tooltip("Seconds between contact-aura ticks while this enemy is not super chasing. Each target keeps its own timer.")]
         public float aoeDamageTickRate = 1.0f;
-        private float nextAoEDamageTime = 0f;
+        private readonly Dictionary<int, float> auraNextTickByTarget = new Dictionary<int, float>(8);
         private DamageDealer damageDealer;
 
         protected override bool ParticipatesInPatrolSeparation => true;
@@ -82,6 +91,7 @@ namespace TER.EnemyAI
             base.Awake();
             mainCam = Camera.main;
             damageDealer = GetComponent<DamageDealer>();
+            cachedReverbZone = GetComponentInChildren<AudioReverbZone>(true);
 
             // Ensure doors and wardrobes always block direct-stare line of sight.
             if (obstacleMask.value == 0)
@@ -107,6 +117,7 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             AllEnemies.Remove(this);
+            auraNextTickByTarget.Clear();
             StopChaseAndResetAudio(forceClearPenalty: false);
         }
 
@@ -153,12 +164,16 @@ namespace TER.EnemyAI
                 return;
             }
 
-            if (Time.time >= nextStareCheckTime)
+            bool isStaredDirectly = false;
+            if (!IsMultiplayerActive)
             {
-                nextStareCheckTime = Time.time + 0.1f;
-                cachedDirectStare = CheckDirectStare();
+                if (Time.time >= nextStareCheckTime)
+                {
+                    nextStareCheckTime = Time.time + 0.1f;
+                    cachedDirectStare = CheckDirectStare();
+                }
+                isStaredDirectly = cachedDirectStare;
             }
-            bool isStaredDirectly = cachedDirectStare;
 
             if (isStaredDirectly)
             {
@@ -268,14 +283,32 @@ namespace TER.EnemyAI
             return false;
         }
 
+        /// <summary>
+        /// Feeds a server-validated stare observation from any connected player (Host or Client)
+        /// into the unified stare grace timer so anger builds at exact 1.0x single-player speed.
+        /// </summary>
+        public void NotifyNetworkStare(Transform starrer)
+        {
+            if (!IsServerOrOffline) return;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (healthComponent != null && healthComponent.IsDead) return;
+
+            stareGraceTimer = 0.5f;
+            if (starrer != null && !isSuperChasing)
+            {
+                playerTransform = starrer;
+            }
+        }
+
         private void TriggerSuperChase()
         {
             isSuperChasing = true;
             nextRepathTime = 0f;
             ResetSmartPatrolState();
-            if (agent != null) agent.speed = moveSpeed * 2f;
+            if (agent != null && agent.enabled) agent.speed = moveSpeed * 2f;
 
             if (buildUpSource != null) buildUpSource.Stop();
+            if (cachedReverbZone != null) cachedReverbZone.enabled = true;
 
             if (screamSource != null && crackClip != null)
             {
@@ -309,6 +342,8 @@ namespace TER.EnemyAI
             if (buildUpSource != null && buildUpSource.isPlaying) buildUpSource.Stop();
             if (screamSource != null && screamSource.isPlaying) screamSource.Stop();
             if (musicSource != null && musicSource.isPlaying) musicSource.Stop();
+            if (chaseMusic3DSource != null && chaseMusic3DSource.isPlaying) chaseMusic3DSource.Stop();
+            if (cachedReverbZone != null) cachedReverbZone.enabled = false;
 
             if (agent != null && agent.enabled)
             {
@@ -331,11 +366,68 @@ namespace TER.EnemyAI
                 }
             }
 
-            ReleaseSharedChaseMusic();
+            if (!IsMultiplayerActive)
+            {
+                ReleaseSharedChaseMusic();
+            }
+        }
+
+        /// <summary>
+        /// Enforces 3D Linear spatial audio and clamped Reverb Zone bounds on both Server and Clients in multiplayer.
+        /// Called by EnemyNetworkSync.OnNetworkSpawn.
+        /// </summary>
+        public void ConfigureMultiplayerAudio()
+        {
+            if (buildUpSource != null)
+            {
+                Configure3DAudioSource(buildUpSource, BuildUpMinDistance, BuildUpMaxDistance, loop: true);
+            }
+
+            if (screamSource != null)
+            {
+                Configure3DAudioSource(screamSource, VoiceMinDistance, VoiceMaxDistance, loop: false);
+            }
+
+            bool musicIsDedicated = musicSource != null && musicSource != buildUpSource && musicSource != screamSource;
+            if (musicIsDedicated)
+            {
+                chaseMusic3DSource = musicSource;
+                Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+            }
+            else if (chaseMusic3DSource == null)
+            {
+                chaseMusic3DSource = GetOrCreateChild3DAudioSource(
+                    "SensoryChaseMusic3D",
+                    ChaseMusicMinDistance,
+                    ChaseMusicMaxDistance,
+                    loop: true);
+            }
+            else
+            {
+                Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+            }
+
+            if (cachedReverbZone == null)
+            {
+                cachedReverbZone = GetComponentInChildren<AudioReverbZone>(true);
+            }
+
+            if (cachedReverbZone != null)
+            {
+                cachedReverbZone.minDistance = Mathf.Clamp(cachedReverbZone.minDistance, 1f, ReverbMinDistance);
+                cachedReverbZone.maxDistance = Mathf.Clamp(cachedReverbZone.maxDistance, ReverbMinDistance + 1f, ReverbMaxDistance);
+                cachedReverbZone.enabled = isSuperChasing;
+            }
         }
 
         private void ConfigureLocalAudio()
         {
+            if (IsMultiplayerActive)
+            {
+                ConfigureMultiplayerAudio();
+                return;
+            }
+
             if (buildUpSource != null)
             {
                 buildUpSource.spatialBlend = 0f;
@@ -460,33 +552,72 @@ namespace TER.EnemyAI
                 screamSource.Play();
             }
 
-            AcquireSharedChaseMusic();
+            if (IsMultiplayerActive)
+            {
+                if (chaseMusic3DSource == null)
+                    ConfigureMultiplayerAudio();
+
+                if (chaseMusic3DSource != null && musicClip != null)
+                {
+                    chaseMusic3DSource.clip = musicClip;
+                    chaseMusic3DSource.loop = true;
+                    chaseMusic3DSource.volume = 1f;
+                    chaseMusic3DSource.Play();
+                }
+            }
+            else
+            {
+                AcquireSharedChaseMusic();
+            }
         }
 
         /// <summary>
-        /// Handles continuous Area of Effect (AoE) damage using the standard OOP DamageDealer pipeline.
-        /// Requires a SphereCollider with 'Is Trigger' enabled on the enemy.
+        /// Contact aura used while wandering. Super chase deals damage only through PerformAttack.
+        /// Each valid target has its own tick. Enemies, downed players, and dead players are ignored.
         /// </summary>
         private void OnTriggerStay(Collider other)
         {
-            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun ||
-                (healthComponent != null && healthComponent.IsDead) || IsPlayerDead()) return;
+            if (isSuperChasing) return;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
+            if (healthComponent != null && healthComponent.IsDead) return;
+            if (damageDealer == null) return;
 
-            // Enforce damage tick rate (cooldown)
-            if (Time.time >= nextAoEDamageTime)
-            {
-                if (other.transform.root == playerTransform)
-                {
-                    if (damageDealer != null)
-                    {
-                        // Delegate the actual damage calculation and execution to the OOP DamageDealer
-                        damageDealer.DealDamageTo(other.gameObject);
-                        Debug.Log("[SensoryBorrowEnemy] AoE Aura ticked via DamageDealer!");
-                    }
+            if (NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.IsListening &&
+                !NetworkManager.Singleton.IsServer)
+                return;
 
-                    nextAoEDamageTime = Time.time + aoeDamageTickRate;
-                }
-            }
+            if (!TryGetAuraTarget(other, out HealthComponent health)) return;
+
+            int targetId = health.GetInstanceID();
+            if (auraNextTickByTarget.TryGetValue(targetId, out float nextTick) && Time.time < nextTick)
+                return;
+
+            auraNextTickByTarget[targetId] = Time.time + aoeDamageTickRate;
+            damageDealer.DealDamageTo(health.gameObject);
+        }
+
+        /// <summary>
+        /// Resolves the health object behind a trigger contact.
+        /// Rejects enemies and players who are downed, dead, or respawn-protected.
+        /// </summary>
+        private static bool TryGetAuraTarget(Collider other, out HealthComponent health)
+        {
+            health = null;
+            if (other == null) return false;
+            if (other.GetComponentInParent<EnemyBase>() != null) return false;
+
+            health = other.GetComponentInParent<HealthComponent>();
+            if (health == null || health.IsDead || health.IsRespawnProtected)
+                return false;
+
+            PlayerSurvivalState survival = health.GetComponent<PlayerSurvivalState>();
+            if (survival == null)
+                survival = health.GetComponentInParent<PlayerSurvivalState>();
+            if (survival != null && (survival.IsDowned || survival.IsCompletelyDead))
+                return false;
+
+            return true;
         }
 
         /// <summary>

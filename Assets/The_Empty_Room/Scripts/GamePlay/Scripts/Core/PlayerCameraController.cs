@@ -1,4 +1,4 @@
-﻿using TER.Player.Data;
+using TER.Player.Data;
 using TER.Player.Input;
 using UnityEngine;
 
@@ -45,8 +45,39 @@ namespace TER.Player.Core
         private Transform headBone;
         private float standingHeadHeight;
         private bool hasStandingHeadHeight;
+        private Transform forcedLookTarget;
+        private Vector3 forcedLookOffset = new Vector3(0f, 1.55f, 0f);
+        private float forcedLookSpeed = 540f;
 
         public static bool LookLocked { get; set; }
+
+        /// <summary>
+        /// Locks mouse rotation and smoothly forces the camera to stare at the target transform (e.g., during Jumpscare).
+        /// </summary>
+        public void StartForcedLookAt(Transform target, Vector3 worldOffset, float turnSpeed = 540f)
+        {
+            forcedLookTarget = target;
+            forcedLookOffset = worldOffset;
+            forcedLookSpeed = Mathf.Max(60f, turnSpeed);
+            LookLocked = true;
+        }
+
+        /// <summary>
+        /// Releases forced camera look-at and restores normal mouse look control.
+        /// </summary>
+        public void StopForcedLookAt()
+        {
+            forcedLookTarget = null;
+            LookLocked = false;
+        }
+
+        private void OnDisable()
+        {
+            if (forcedLookTarget != null)
+            {
+                StopForcedLookAt();
+            }
+        }
 
         private void Awake()
         {
@@ -73,6 +104,13 @@ namespace TER.Player.Core
             if (data == null || motionPivot == null) return;
 
             SyncMouseSensitivity();
+
+            if (forcedLookTarget != null)
+            {
+                StepToward(forcedLookTarget.position + forcedLookOffset, forcedLookSpeed);
+                ApplyHeadMotion(0f);
+                return;
+            }
 
             float mouseX = 0f;
             if (!TryApplyFocus() && !PlayerInteractionLock.IsBusy && !LookLocked)
@@ -105,9 +143,10 @@ namespace TER.Player.Core
             return true;
         }
 
-        private void StepToward(Vector3 worldPoint)
+        private void StepToward(Vector3 worldPoint, float customTurnSpeed = -1f)
         {
-            float step = Mathf.Max(1f, focusTurnSpeed) * Time.deltaTime;
+            float turnRate = customTurnSpeed > 0f ? customTurnSpeed : focusTurnSpeed;
+            float step = Mathf.Max(1f, turnRate) * Time.deltaTime;
             Vector3 direction = worldPoint - motionPivot.position;
             Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
 
