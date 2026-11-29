@@ -66,6 +66,16 @@ namespace TER.EnemyAI.Base
         [Tooltip("Minimum interval (seconds) between GotHit animation triggers to prevent flinch spam.")]
         [Min(0f)] public float hitAnimCooldown = 0.4f;
 
+        [Header("Locomotion Foot-Sync Settings")]
+        [Tooltip("NavMesh speed (m/s) at which the Walking clip plays naturally at 1.0x without foot sliding.")]
+        [Min(0.2f)] public float walkAnimReferenceSpeed = 1.8f;
+
+        [Tooltip("NavMesh speed (m/s) at which the Running clip plays naturally at 1.0x without foot sliding.")]
+        [Min(0.5f)] public float runAnimReferenceSpeed = 4.2f;
+
+        [Min(0.2f)] public float minLocomotionAnimSpeed = 0.6f;
+        [Min(0.5f)] public float maxLocomotionAnimSpeed = 2.3f;
+
         [Header("Combat Reaction Audio (3D)")]
         [Tooltip("3D sound clips played when this enemy takes damage (random if multiple are assigned).")]
         public AudioClip[] hitClips;
@@ -109,6 +119,8 @@ namespace TER.EnemyAI.Base
         private static readonly int AnimHashSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimHashIsMoving = Animator.StringToHash("IsMoving");
         private static readonly int AnimHashIsChasing = Animator.StringToHash("IsChasing");
+        private static readonly int AnimHashWalkAnimSpeed = Animator.StringToHash("WalkAnimSpeed");
+        private static readonly int AnimHashRunAnimSpeed = Animator.StringToHash("RunAnimSpeed");
         private static readonly int AnimHashAttackSpeed = Animator.StringToHash("AttackSpeed");
         private static readonly int AnimHashGotHit = Animator.StringToHash("GotHit");
         private static readonly int AnimHashDie = Animator.StringToHash("Die");
@@ -118,6 +130,8 @@ namespace TER.EnemyAI.Base
         private bool hasSpeedParam;
         private bool hasIsMovingParam;
         private bool hasIsChasingParam;
+        private bool hasWalkAnimSpeedParam;
+        private bool hasRunAnimSpeedParam;
         private bool hasAttackSpeedParam;
         private bool hasGotHitParam;
         private bool hasDieParam;
@@ -291,6 +305,8 @@ namespace TER.EnemyAI.Base
             hasSpeedParam = false;
             hasIsMovingParam = false;
             hasIsChasingParam = false;
+            hasWalkAnimSpeedParam = false;
+            hasRunAnimSpeedParam = false;
             hasAttackSpeedParam = false;
             hasGotHitParam = false;
             hasDieParam = false;
@@ -305,6 +321,8 @@ namespace TER.EnemyAI.Base
                 if (hash == AnimHashSpeed && type == AnimatorControllerParameterType.Float) hasSpeedParam = true;
                 else if (hash == AnimHashIsMoving && type == AnimatorControllerParameterType.Bool) hasIsMovingParam = true;
                 else if (hash == AnimHashIsChasing && type == AnimatorControllerParameterType.Bool) hasIsChasingParam = true;
+                else if (hash == AnimHashWalkAnimSpeed && type == AnimatorControllerParameterType.Float) hasWalkAnimSpeedParam = true;
+                else if (hash == AnimHashRunAnimSpeed && type == AnimatorControllerParameterType.Float) hasRunAnimSpeedParam = true;
                 else if (hash == AnimHashAttackSpeed && type == AnimatorControllerParameterType.Float) hasAttackSpeedParam = true;
                 else if (hash == AnimHashGotHit && type == AnimatorControllerParameterType.Trigger) hasGotHitParam = true;
                 else if (hash == AnimHashDie && type == AnimatorControllerParameterType.Trigger) hasDieParam = true;
@@ -398,6 +416,37 @@ namespace TER.EnemyAI.Base
             if (hasIsMovingParam)
             {
                 enemyAnimator.SetBool(AnimHashIsMoving, currentSpeed > 0.15f);
+            }
+
+            ApplyLocomotionAnimSpeed(currentSpeed);
+        }
+
+        /// <summary>
+        /// Scales Walking and Running playback speed against actual world movement speed to reduce foot sliding.
+        /// Safe to call from both local UpdateLocomotionAnimation and EnemyNetworkSync on Clients.
+        /// </summary>
+        public void ApplyLocomotionAnimSpeed(float currentSpeed)
+        {
+            if (enemyAnimator == null || !animatorParamsCached)
+            {
+                CacheAnimator();
+                if (enemyAnimator == null) return;
+            }
+
+            if (hasWalkAnimSpeedParam)
+            {
+                float walkMult = currentSpeed > 0.05f
+                    ? Mathf.Clamp(currentSpeed / Mathf.Max(0.2f, walkAnimReferenceSpeed), minLocomotionAnimSpeed, maxLocomotionAnimSpeed)
+                    : 1f;
+                enemyAnimator.SetFloat(AnimHashWalkAnimSpeed, walkMult, 0.08f, Time.deltaTime);
+            }
+
+            if (hasRunAnimSpeedParam)
+            {
+                float runMult = currentSpeed > 0.05f
+                    ? Mathf.Clamp(currentSpeed / Mathf.Max(0.5f, runAnimReferenceSpeed), minLocomotionAnimSpeed, maxLocomotionAnimSpeed)
+                    : 1f;
+                enemyAnimator.SetFloat(AnimHashRunAnimSpeed, runMult, 0.08f, Time.deltaTime);
             }
         }
 

@@ -28,6 +28,10 @@ namespace TER.EnemyAI
         public float wanderRadius = 15f;
         public float wanderTime = 6f;
         public float idleWaitTime = 4f;
+        [Tooltip("Calm patrol walk speed (m/s) matched to the Walking stride to prevent foot sliding.")]
+        [Min(0.5f)] public float patrolWalkSpeed = 2.1f;
+        [Tooltip("Chase sprint speed (m/s) used during Super Chase.")]
+        [Min(1f)] public float superChaseSpeed = 7.0f;
         private float wanderTimer = 0f;
         private bool isWandering = false;
 
@@ -137,7 +141,23 @@ namespace TER.EnemyAI
                 obstacleMask |= LayerMask.GetMask("Door", "Wardrobes");
             }
 
+            if (agent != null)
+            {
+                agent.speed = patrolWalkSpeed;
+            }
+
             ConfigureLocalAudio();
+        }
+
+        public override void SetGddSpeed(float speed)
+        {
+            base.SetGddSpeed(speed);
+            superChaseSpeed = Mathf.Max(superChaseSpeed, speed);
+            patrolWalkSpeed = Mathf.Clamp(speed * 0.2f, 2.0f, 3.2f);
+            if (agent != null)
+            {
+                agent.speed = isSuperChasing ? superChaseSpeed : patrolWalkSpeed;
+            }
         }
 
         protected override void OnEnable()
@@ -149,6 +169,11 @@ namespace TER.EnemyAI
             currentHeadYaw = 0f;
             currentHeadPitch = 0f;
             SetChasingAnimation(false);
+            if (agent != null)
+            {
+                agent.speed = patrolWalkSpeed;
+            }
+
             ConfigureLocalAudio();
         }
 
@@ -558,7 +583,7 @@ namespace TER.EnemyAI
             if (agent != null)
             {
                 agent.updateRotation = true;
-                if (agent.enabled) agent.speed = moveSpeed * 2f;
+                if (agent.enabled) agent.speed = Mathf.Max(superChaseSpeed, moveSpeed * 2f);
             }
 
             SetChasingAnimation(true);
@@ -608,7 +633,7 @@ namespace TER.EnemyAI
 
             if (agent != null && agent.enabled)
             {
-                agent.speed = moveSpeed;
+                agent.speed = patrolWalkSpeed;
             }
 
             isObservedByDevice = false;

@@ -20,7 +20,7 @@ namespace TER.EnemyAI.Networking
             public Vector3 Position;
             public float Yaw;
             public byte StateByte;       // EnemyState
-            public byte AnimSpeedByte;   // 0..255 -> 0f..2f
+            public byte AnimSpeedByte;   // 0..255 -> 0f..17f m/s (step ~0.067 m/s)
             public byte AngerByte;       // 0..255 -> 0f..1f (Dành cho SensoryBorrowEnemy)
             public byte SpecialFlags;    // Bit 0: SuperChase, Bit 1: Hunting, Bit 2: Reaching, Bit 3: Jumpscaring
 
@@ -568,7 +568,7 @@ namespace TER.EnemyAI.Networking
                 Position = transform.position,
                 Yaw = transform.eulerAngles.y,
                 StateByte = (byte)currentState,
-                AnimSpeedByte = (byte)Mathf.RoundToInt(Mathf.Clamp(animSpeed, 0f, 2f) * 127f),
+                AnimSpeedByte = (byte)Mathf.RoundToInt(Mathf.Clamp(animSpeed, 0f, 17f) * 15f),
                 AngerByte = angerByte,
                 SpecialFlags = flags
             };
@@ -603,7 +603,7 @@ namespace TER.EnemyAI.Networking
 
             if (animator != null)
             {
-                float targetSpeed = state.AnimSpeedByte / 127f;
+                float targetSpeed = state.AnimSpeedByte / 15f;
                 if (hasAnimSpeedParam)
                 {
                     animator.SetFloat(AnimHashSpeed, targetSpeed, 0.1f, Time.deltaTime);
@@ -612,6 +612,7 @@ namespace TER.EnemyAI.Networking
                 {
                     animator.SetBool(AnimHashIsMoving, targetSpeed > 0.15f);
                 }
+                baseEnemy?.ApplyLocomotionAnimSpeed(targetSpeed);
             }
         }
 
