@@ -10,6 +10,12 @@ using TER.Player.Visibility;
 
 namespace TER.EnemyAI
 {
+    public enum SensoryAggroReason : byte
+    {
+        Stare = 0,
+        Proximity = 1
+    }
+
     public class SensoryBorrowEnemy : EnemyBase
     {
         public static List<SensoryBorrowEnemy> AllEnemies = new List<SensoryBorrowEnemy>();
@@ -67,7 +73,14 @@ namespace TER.EnemyAI
 
         [Header("Audio Settings")]
         public AudioClip lookClip;
+        [Tooltip("Legacy single crack clip (used automatically if crackClips array is empty).")]
         public AudioClip crackClip;
+        [Tooltip("Bone-crack clips played on EVERY Super Chase trigger (picks randomly if multiple).")]
+        public AudioClip[] crackClips;
+        [Tooltip("Voice clips played simultaneously with crack ONLY when aggroed by staring or SensoryDevice.")]
+        public AudioClip[] stareAggroVoiceClips;
+        [Tooltip("Voice clips played simultaneously with crack ONLY when aggroed by standing too close / touching.")]
+        public AudioClip[] proximityAggroVoiceClips;
         public AudioClip screamClip;
         public AudioClip musicClip;
 
@@ -108,6 +121,7 @@ namespace TER.EnemyAI
         private bool isCurrentlyAttacking = false;
         private bool attackImpactTriggered = false;
         private bool isHeadTwisting = false;
+        private SensoryAggroReason lastAggroReason = SensoryAggroReason.Stare;
         private float bodyWhipTurnTimer = 0f;
         private float currentHeadYaw = 0f;
         private float currentHeadPitch = 0f;
@@ -118,6 +132,7 @@ namespace TER.EnemyAI
         private TER.EnemyAI.Networking.EnemyNetworkSync cachedNetSync;
 
         public bool IsHeadTwisting => isHeadTwisting;
+        public SensoryAggroReason LastAggroReason => lastAggroReason;
 
         protected override bool ParticipatesInPatrolSeparation => true;
         protected override bool CanPlayHitReaction => base.CanPlayHitReaction && !isCurrentlyAttacking;
@@ -351,7 +366,7 @@ namespace TER.EnemyAI
                     if (flatDist <= instantAggroRadius)
                     {
                         currentAnger = maxToleranceTime;
-                        TriggerSuperChase();
+                        TriggerSuperChase(SensoryAggroReason.Proximity);
                         if (Time.time >= lastAttackTime + attackCooldown)
                         {
                             PerformAttack();
@@ -369,7 +384,7 @@ namespace TER.EnemyAI
 
                     if (currentAnger >= maxToleranceTime)
                     {
-                        TriggerSuperChase();
+                        TriggerSuperChase(SensoryAggroReason.Proximity);
                         return;
                     }
                 }
@@ -417,7 +432,7 @@ namespace TER.EnemyAI
                 currentAnger += Time.deltaTime;
                 UpdateBuildUpAudio();
 
-                if (currentAnger >= maxToleranceTime) TriggerSuperChase();
+                if (currentAnger >= maxToleranceTime) TriggerSuperChase(SensoryAggroReason.Stare);
             }
             else
             {
@@ -573,8 +588,17 @@ namespace TER.EnemyAI
             }
         }
 
-        private void TriggerSuperChase()
+        /// <summary>
+        /// Called on remote Clients by EnemyNetworkSync so contextual aggro voice lines match the Server's trigger cause.
+        /// </summary>
+        public void TriggerSuperChaseFromNetwork(SensoryAggroReason reason)
         {
+            TriggerSuperChase(reason);
+        }
+
+        private void TriggerSuperChase(SensoryAggroReason reason = SensoryAggroReason.Stare)
+        {
+            lastAggroReason = reason;
             isSuperChasing = true;
             isHeadTwisting = false;
             bodyWhipTurnTimer = chaseBodyWhipDuration;
@@ -591,14 +615,40 @@ namespace TER.EnemyAI
             if (buildUpSource != null) buildUpSource.Stop();
             if (cachedReverbZone != null) cachedReverbZone.enabled = true;
 
-            if (screamSource != null && crackClip != null)
+            if (screamSource != null)
             {
-                screamSource.PlayOneShot(crackClip);
+                AudioClip selectedCrack = PickRandomValidClip(crackClips) ?? crackClip;
+                if (selectedCrack != null)
+                {
+                    screamSource.PlayOneShot(selectedCrack);
+                }
+
+                AudioClip[] contextualVoices = (reason == SensoryAggroReason.Proximity)
+                    ? proximityAggroVoiceClips
+                    : stareAggroVoiceClips;
+                AudioClip selectedVoice = PickRandomValidClip(contextualVoices);
+                if (selectedVoice != null)
+                {
+                    screamSource.PlayOneShot(selectedVoice);
+                }
             }
 
             if (chaseAudioCoroutine != null) StopCoroutine(chaseAudioCoroutine);
             chaseAudioCoroutine = StartCoroutine(PlayChaseAudioRoutine());
             OnSuperChaseTriggered?.Invoke(true);
+        }
+
+        private static AudioClip PickRandomValidClip(AudioClip[] clips)
+        {
+            if (clips == null || clips.Length == 0) return null;
+            AudioClip chosen = clips[UnityEngine.Random.Range(0, clips.Length)];
+            if (chosen != null) return chosen;
+
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null) return clips[i];
+            }
+            return null;
         }
 
         private bool AnyOtherEnemySuperChasing()
