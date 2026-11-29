@@ -1,3 +1,4 @@
+using System.Collections;
 using TER.EnemyAI;
 using TER.EnemyAI.Base;
 using Unity.Netcode;
@@ -68,6 +69,7 @@ namespace TER.Combat
                 sensory.SetGddSpeed(15f);
                 sensory.attackDamage = 20f;
                 sensory.difficultyMultiplier = mult;
+                ApplyDealerDamage(enemy, 20f * mult);
             }
             else if (staticDist != null)
             {
@@ -120,6 +122,26 @@ namespace TER.Combat
             ulong killerId = health != null ? health.LastAttackerClientId : ulong.MaxValue;
             CombatFloorDirector.Instance?.RegisterKill(killerId);
 
+            EnemyBase baseEnemy = GetComponent<EnemyBase>();
+            float despawnDelay = baseEnemy != null ? Mathf.Max(0f, baseEnemy.deathAnimationDespawnDelay) : 0f;
+
+            if (despawnDelay > 0.01f && isActiveAndEnabled)
+            {
+                StartCoroutine(DespawnAfterDelay(despawnDelay));
+                return;
+            }
+
+            DespawnOrDestroyNow();
+        }
+
+        private IEnumerator DespawnAfterDelay(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            DespawnOrDestroyNow();
+        }
+
+        private void DespawnOrDestroyNow()
+        {
             NetworkObject netObj = GetComponent<NetworkObject>();
             if (netObj != null && netObj.IsSpawned)
                 netObj.Despawn(true);

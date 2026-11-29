@@ -3672,6 +3672,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5335601853256353763, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 6211740159427471886, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       propertyPath: m_IsActive
       value: 1
@@ -3774,7 +3778,10 @@ PrefabInstance:
       addedObject: {fileID: 2661146657881186109}
     - targetCorrespondingSourceObject: {fileID: 6890694251247617773, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2320975325337373125}
+      addedObject: {fileID: 1175666946709326464}
+    - targetCorrespondingSourceObject: {fileID: 6890694251247617773, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4980951963266409910}
     - targetCorrespondingSourceObject: {fileID: -8931687980779878848, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8094794676021498548}
@@ -3835,7 +3842,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.016782885, y: 0.0042761834, z: 0.030627772}
   m_Center: {x: -0.008365168, y: 0.00027218935, z: -9.313464e-10}
---- !u!114 &2320975325337373125
+--- !u!114 &1175666946709326464
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -3844,21 +3851,66 @@ MonoBehaviour:
   m_GameObject: {fileID: 1861007652648415815}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f1073a30bd82054d854d103f26e75ac, type: 3}
+  m_Script: {fileID: 11500000, guid: 4237fdfeee30f364fbc8c8c8b64c8e44, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Doors.DoorInteractable
-  requiredKey: {fileID: 0}
-  requiredFlag: 
-  openedFlag: 
-  lockedPrompt: 
-  failMessage: 
-  requiredFlagAfterClose: 
-  lockedPromptAfterClose: 
-  failMessageAfterClose: 
-  locked: 0
-  blockingCollider: {fileID: 2661146657881186109}
-  openAngle: 90
-  openDuration: 0.8
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemInteractableMover
+  movingParts:
+  - partTransform: {fileID: 7042610757017188230}
+    motionType: 0
+    openOffset: {x: 0, y: 0, z: 170}
+    initialLocalPos: {x: 0, y: 0, z: 0}
+    initialLocalRot: {x: 0, y: 0, z: 0, w: 0}
+    targetLocalPos: {x: 0, y: 0, z: 0}
+    targetLocalRot: {x: 0, y: 0, z: 0, w: 0}
+  duration: 0.8
+  easeProfile: 0
+  customCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  canToggle: 1
+  startOpened: 0
+  openPrompt: "Nh\u1EA5n E \u2014 M\u1EDF C\u1EF1a"
+  closePrompt: "Nh\u1EA5n E \u2014 \u0110\xF3ng C\u1EEDa"
+  openSound: {fileID: 0}
+  closeSound: {fileID: 0}
+  audioSource: {fileID: 0}
+--- !u!208 &4980951963266409910
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1861007652648415815}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.008, y: 0.002, z: 0.015000001}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: -0.008, y: 0, z: 0}
+  m_TimeToStationary: 0.5
 --- !u!1 &3517567894296213589 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -674449036139524865, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
@@ -3945,6 +3997,11 @@ MonoBehaviour:
   blockingCollider: {fileID: 0}
   openAngle: 90
   openDuration: 0.8
+--- !u!4 &7042610757017188230 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6354745806220819668, guid: f16d9385798d95e45a2f890a1022b704, type: 3}
+  m_PrefabInstance: {fileID: 5076411582172673194}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &5534227002844854583
 PrefabInstance:
   m_ObjectHideFlags: 0

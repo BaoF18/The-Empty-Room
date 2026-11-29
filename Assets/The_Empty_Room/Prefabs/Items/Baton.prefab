@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 8907077079179704566}
   - component: {fileID: 8133804332321730769}
   - component: {fileID: 1535504449296498558}
-  - component: {fileID: 4278290336226992806}
   - component: {fileID: 98051099868808469}
   - component: {fileID: 4853496239912222327}
   m_Layer: 0
@@ -134,18 +133,6 @@ MonoBehaviour:
   pickupSubtitle: {fileID: 0}
   showPickupNotification: 1
   pickupAmount: 1
---- !u!114 &4278290336226992806
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6786117268693369244}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7af361f5839e4b91b21f51c8fce83bb2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.Inventory
 --- !u!54 &98051099868808469
 Rigidbody:
   m_ObjectHideFlags: 0

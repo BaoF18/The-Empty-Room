@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using TER.EnemyAI.Base;
 using TER.Interaction;
 using TER.Items;
@@ -39,9 +40,6 @@ namespace TER.EnemyAI
         [Tooltip("The MeshRenderer of the enemy to toggle visibility.")]
         public SkinnedMeshRenderer enemyRenderer;
 
-        [Tooltip("The Animator component attached to the visual model.")]
-        private Animator animator;
-
         public Material[] originalMaterial;
         public Material[] transparentMaterial;
 
@@ -76,13 +74,18 @@ namespace TER.EnemyAI
         private bool attackImpactTriggered = false;
         private float nextRepathTime = 0f;
         private bool hasActiveSearchPoint = false;
+        private Coroutine attackCoroutine;
+        private DamageDealer cachedDamageDealer;
+        private TER.EnemyAI.Networking.EnemyNetworkSync cachedNetSync;
 
         protected override bool ParticipatesInPatrolSeparation => true;
+        protected override bool CanPlayHitReaction => base.CanPlayHitReaction && !isCurrentlyAttacking;
 
         protected override void Awake()
         {
             base.Awake();
-            animator = GetComponentInChildren<Animator>();
+            cachedDamageDealer = GetComponentInChildren<DamageDealer>(true);
+            cachedNetSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
 
             if (obstacleMask.value == 0)
             {
@@ -100,6 +103,7 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             RadarSystem.OnRadarSignalBroadcast -= HandleIncomingSignal;
+            CancelPendingAttack();
             hasActiveSearchPoint = false;
             nextRepathTime = 0f;
 
@@ -266,7 +270,6 @@ namespace TER.EnemyAI
                     }
                 }
                 UpdateVisuals();
-                UpdateLocomotionAnimation();
                 return;
             }
 
@@ -278,7 +281,6 @@ namespace TER.EnemyAI
             }
 
             UpdateVisuals();
-            UpdateLocomotionAnimation();
 
             switch (currentState)
             {
@@ -501,29 +503,48 @@ namespace TER.EnemyAI
             attackImpactTriggered = false;
 
             // [FIX] Halt movement entirely and lock state changes while attacking
-            agent.isStopped = true;
+            if (agent != null && agent.enabled && agent.isOnNavMesh)
+                agent.isStopped = true;
             isCurrentlyAttacking = true;
 
-            if (animator != null)
+            SetAttackAnimationSpeed(1f);
+            if (enemyAnimator != null)
             {
-                animator.SetTrigger("Attack");
+                enemyAnimator.SetTrigger("Attack");
                 Debug.Log($"[StaticDistanceEnemy] Triggered Attack Animation");
             }
 
-            if (IsMultiplayerActive && IsServerOrOffline)
+            if (IsMultiplayerActive && IsServerOrOffline && cachedNetSync != null && cachedNetSync.IsSpawned)
             {
-                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
-                if (netSync != null && netSync.IsSpawned)
-                    netSync.TriggerStaticAttackAnimClientRpc();
+                cachedNetSync.TriggerAttackAnimClientRpc(1f);
             }
 
-            // Failsafe: Nếu clip animation chưa gắn Animation Event thì tự động gây damage tại thời điểm vung tay (0.5s)
-            Invoke(nameof(TriggerAttackImpact), 0.5f);
+            if (attackCoroutine != null) StopCoroutine(attackCoroutine);
+            attackCoroutine = StartCoroutine(AttackSequenceRoutine());
+        }
 
-            // [FIX] Failsafe: Unlock the attack state after a reasonable duration
-            // This prevents soft-locks if the Animator fails to exit the attack state.
-            // Ideally, this is unlocked via an Animation Event at the end of the swing.
-            Invoke(nameof(UnlockAttackState), 1.5f);
+        private IEnumerator AttackSequenceRoutine()
+        {
+            // Failsafe impact timing if the clip has no Animation Event.
+            yield return new WaitForSeconds(0.5f);
+            TriggerAttackImpact();
+
+            yield return new WaitForSeconds(1.0f);
+            UnlockAttackState();
+            attackCoroutine = null;
+        }
+
+        private void CancelPendingAttack()
+        {
+            if (attackCoroutine != null)
+            {
+                StopCoroutine(attackCoroutine);
+                attackCoroutine = null;
+            }
+            CancelInvoke(nameof(TriggerAttackImpact));
+            CancelInvoke(nameof(UnlockAttackState));
+            isCurrentlyAttacking = false;
+            attackImpactTriggered = false;
         }
 
         /// <summary>
@@ -548,10 +569,12 @@ namespace TER.EnemyAI
                 // [FIX] Slightly larger tolerance to ensure the hit registers even if the player steps back minimally
                 if (distanceToPlayer <= proximityAttackRadius + 0.8f && HasLineOfSightToPlayer())
                 {
-                    var damageDealer = GetComponentInChildren<DamageDealer>();
-                    if (damageDealer != null)
+                    if (cachedDamageDealer == null)
+                        cachedDamageDealer = GetComponentInChildren<DamageDealer>(true);
+
+                    if (cachedDamageDealer != null)
                     {
-                        damageDealer.DealDamageTo(playerTransform.gameObject);
+                        cachedDamageDealer.DealDamageTo(playerTransform.gameObject);
                         Debug.Log("[StaticDistanceEnemy] Strike landed! Damage dealt.");
                     }
                     else
@@ -570,6 +593,19 @@ namespace TER.EnemyAI
             // The agent will naturally resume chasing in the next HandleStateMachine loop
         }
 
+        public override void ApplyStun(float duration)
+        {
+            CancelPendingAttack();
+            base.ApplyStun(duration);
+        }
+
+        protected override void HandleDeath()
+        {
+            CancelPendingAttack();
+            base.HandleDeath();
+            UpdateVisuals();
+        }
+
         private void UpdateEstimatedPosition()
         {
             float inaccuracyMagnitude = 15f * (1f - trackingAccuracy);
@@ -579,21 +615,12 @@ namespace TER.EnemyAI
             estimatedPlayerPosition = signalOrigin + noise;
         }
 
-        private void UpdateLocomotionAnimation()
-        {
-            if (animator != null)
-            {
-                float currentSpeed = agent.velocity.magnitude;
-                animator.SetFloat("Speed", currentSpeed, 0.1f, Time.deltaTime);
-            }
-        }
-
         private void UpdateVisuals()
         {
             if (enemyRenderer != null && originalMaterial != null && transparentMaterial != null)
             {
                 enemyRenderer.enabled = true;
-                bool shouldShowTrueForm = (currentState == EnemyState.Attacking);
+                bool shouldShowTrueForm = (currentState == EnemyState.Attacking || currentState == EnemyState.Dead);
                 enemyRenderer.materials = shouldShowTrueForm ? originalMaterial : transparentMaterial;
             }
         }

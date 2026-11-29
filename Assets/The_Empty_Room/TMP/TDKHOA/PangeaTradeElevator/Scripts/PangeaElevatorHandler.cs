@@ -42,17 +42,19 @@ namespace TER.TDKHOA.PangeaTrade
                 animator = GetComponentInChildren<Animator>();
         }
 
+        private static readonly string[][] PartMatchCandidates =
+        {
+            new[] { "key_1", "Elevator_Part_1", "ElevatorPart1", "part_1", "part1", "button_1", "button1" },
+            new[] { "key_2", "Elevator_Part_2", "ElevatorPart2", "part_2", "part2", "button_2", "button2" },
+            new[] { "key_3", "Elevator_Part_3", "ElevatorPart3", "part_3", "part3", "button_3", "button3" }
+        };
+
         /// <summary>
-        /// Tìm kiếm Inventory của người chơi an toàn trong scene (hỗ trợ cả TER.Items.Inventory và TER.TDKHOA.Items.Inventory).
+        /// Safely resolves the player's Inventory, preferring the Player-tagged object first
+        /// so stray Inventory components on other objects cannot shadow it.
         /// </summary>
         public static TER.Items.Inventory FindPlayerInventory()
         {
-            var khoaInv = FindFirstObjectByType<TER.TDKHOA.Items.Inventory>();
-            if (khoaInv != null) return khoaInv;
-
-            var baseInv = FindFirstObjectByType<TER.Items.Inventory>();
-            if (baseInv != null) return baseInv;
-
             GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
             if (playerObj != null)
             {
@@ -62,7 +64,10 @@ namespace TER.TDKHOA.PangeaTrade
                 if (inv != null) return inv;
             }
 
-            return null;
+            var khoaInv = FindFirstObjectByType<TER.TDKHOA.Items.Inventory>();
+            if (khoaInv != null) return khoaInv;
+
+            return FindFirstObjectByType<TER.Items.Inventory>();
         }
 
         /// <summary>
@@ -114,20 +119,14 @@ namespace TER.TDKHOA.PangeaTrade
 
         private static bool IsPartMatch(string id, string itemName, string display, int partNumber)
         {
-            string pStr = partNumber.ToString();
-            string[] candidates = new string[]
-            {
-                $"key_{pStr}",
-                $"Elevator_Part_{pStr}",
-                $"ElevatorPart{pStr}",
-                $"part_{pStr}",
-                $"part{pStr}",
-                $"button_{pStr}",
-                $"button{pStr}"
-            };
+            int index = partNumber - 1;
+            if (index < 0 || index >= PartMatchCandidates.Length)
+                return false;
 
-            foreach (var cand in candidates)
+            string[] candidates = PartMatchCandidates[index];
+            for (int i = 0; i < candidates.Length; i++)
             {
+                string cand = candidates[i];
                 if (string.Equals(id, cand, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(itemName, cand, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(display, cand, StringComparison.OrdinalIgnoreCase))
@@ -221,8 +220,13 @@ namespace TER.TDKHOA.PangeaTrade
                     agent.stoppingDistance = 0.15f;
                     agent.SetDestination(standPoint.position);
 
-                    while (!agent.pathPending && agent.remainingDistance > 0.25f)
+                    // Wait while path is pending or agent has not reached the stand point, with a timeout fallback
+                    float walkTimer = 0f;
+                    const float maxWalkDuration = 8.0f;
+                    while (agent.isActiveAndEnabled && agent.isOnNavMesh && walkTimer < maxWalkDuration &&
+                           (agent.pathPending || agent.remainingDistance > 0.25f))
                     {
+                        walkTimer += Time.deltaTime;
                         yield return null;
                     }
                 }

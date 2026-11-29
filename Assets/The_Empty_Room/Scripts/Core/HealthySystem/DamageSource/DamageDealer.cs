@@ -24,7 +24,7 @@ public class DamageDealer : MonoBehaviour
     /// </summary>
     private void OnTriggerEnter(Collider other)
     {
-        if (!damageOnTriggerEnter) return;
+        if (!damageOnTriggerEnter || other == null || other.isTrigger) return;
         ProcessHit(other.gameObject);
     }
 

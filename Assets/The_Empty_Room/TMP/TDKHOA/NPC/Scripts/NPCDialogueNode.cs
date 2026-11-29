@@ -28,12 +28,39 @@ namespace TER.TDKHOA.NPC
         [Tooltip("Leave empty to stay on the current node. Only the Exit button ends the conversation.")]
         [SerializeField] private NPCDialogueNode nextNode;
         [SerializeField] private NPCDialogueChoiceAction action;
+        [Tooltip("Optional GameFlagStore flag required for this choice to be shown.")]
+        [SerializeField] private string requiredFlag;
+        [Tooltip("Optional GameFlagStore flag that hides this choice once set.")]
+        [SerializeField] private string blockedByFlag;
 
         public NPCDialogueOptionDefinition Option => option;
         public NPCDialogueNode NextNode => nextNode;
         public NPCDialogueChoiceAction Action => action;
-        public bool IsAvailable => option != null && option.IsConfigured &&
-            (nextNode == null || nextNode.IsConfigured);
+        public string RequiredFlag => requiredFlag;
+        public string BlockedByFlag => blockedByFlag;
+
+        public bool IsAvailable
+        {
+            get
+            {
+                if (option == null || !option.IsConfigured || (nextNode != null && !nextNode.IsConfigured))
+                    return false;
+
+                bool hasRequired = !string.IsNullOrWhiteSpace(requiredFlag);
+                bool hasBlocked = !string.IsNullOrWhiteSpace(blockedByFlag);
+                if (!hasRequired && !hasBlocked)
+                    return true;
+
+                TER.Flags.GameFlagStore flagStore = TER.Flags.GameFlagStore.FindActiveStore();
+                if (hasRequired && (flagStore == null || !flagStore.Has(requiredFlag)))
+                    return false;
+
+                if (hasBlocked && flagStore != null && flagStore.Has(blockedByFlag))
+                    return false;
+
+                return true;
+            }
+        }
     }
 
     [CreateAssetMenu(fileName = "NPCDialogueNode", menuName = "TER/NPC/Dialogue Node")]
