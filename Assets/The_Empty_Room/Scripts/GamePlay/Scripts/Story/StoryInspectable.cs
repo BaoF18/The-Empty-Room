@@ -9,6 +9,7 @@ namespace TER.Story
     {
         [SerializeField] private StoryEntryDefinition story;
         [SerializeField] private ItemDefinition addToInventory;
+        [SerializeField] private bool hideRadarAfterRead = true;
 
         public StoryEntryDefinition Story
         {
@@ -60,6 +61,13 @@ namespace TER.Story
 
             StoryInspectUI inspect = context.Player.GetComponent<StoryInspectUI>();
             inspect?.Open(story);
+
+            if (hideRadarAfterRead)
+            {
+                RadarPing ping = GetComponent<RadarPing>();
+                if (ping != null)
+                    ping.enabled = false;
+            }
         }
     }
 }

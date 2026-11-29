@@ -22,6 +22,18 @@ namespace TER.Radar
             float range,
             RadarMapSnapshot snapshot)
         {
+            Collect(world, cellSize, floorHeight, Vector3.zero, playerPosition, range, snapshot);
+        }
+
+        public static void Collect(
+            WorldData world,
+            float cellSize,
+            float floorHeight,
+            Vector3 worldOrigin,
+            Vector3 playerPosition,
+            float range,
+            RadarMapSnapshot snapshot)
+        {
             snapshot.FloorCenters.Clear();
             snapshot.WallStarts.Clear();
             snapshot.WallEnds.Clear();
@@ -30,7 +42,7 @@ namespace TER.Radar
             if (world == null || cellSize <= 0.01f || floorHeight <= 0.01f)
                 return;
 
-            int floorIndex = Mathf.RoundToInt(playerPosition.y / floorHeight);
+            int floorIndex = Mathf.RoundToInt((playerPosition.y - worldOrigin.y) / floorHeight);
             if (floorIndex < 0 || floorIndex >= world.Floors.Count)
                 return;
 
@@ -39,6 +51,7 @@ namespace TER.Radar
                 return;
 
             Vector2 player = new Vector2(playerPosition.x, playerPosition.z);
+            // Include a 1-cell margin because snapshots refresh only when the player changes grid cell.
             float reach = range + cellSize;
 
             for (int c = 0; c < floor.Chunks.Count; c++)
@@ -48,8 +61,8 @@ namespace TER.Radar
                     continue;
 
                 GridData grid = chunk.Grid;
-                float originX = chunk.ChunkX * grid.GridWidth * cellSize;
-                float originZ = chunk.ChunkY * grid.GridHeight * cellSize;
+                float originX = worldOrigin.x + chunk.ChunkX * grid.GridWidth * cellSize;
+                float originZ = worldOrigin.z + chunk.ChunkY * grid.GridHeight * cellSize;
                 if (DistanceToRectangle(
                         player,
                         originX,
@@ -58,8 +71,8 @@ namespace TER.Radar
                         grid.GridHeight * cellSize) > reach)
                     continue;
 
-                CollectCells(grid, originX, originZ, cellSize, player, range, snapshot);
-                CollectWalls(grid, originX, originZ, cellSize, player, range, snapshot);
+                CollectCells(grid, originX, originZ, cellSize, player, reach, snapshot);
+                CollectWalls(grid, originX, originZ, cellSize, player, reach, snapshot);
             }
         }
 
@@ -69,10 +82,10 @@ namespace TER.Radar
             float originZ,
             float cellSize,
             Vector2 player,
-            float range,
+            float reach,
             RadarMapSnapshot snapshot)
         {
-            float limit = range + cellSize * 0.5f;
+            float limitSqr = reach * reach;
             for (int x = 0; x < grid.GridWidth; x++)
             {
                 for (int y = 0; y < grid.GridHeight; y++)
@@ -84,7 +97,7 @@ namespace TER.Radar
                     Vector2 center = new Vector2(
                         originX + (x + 0.5f) * cellSize,
                         originZ + (y + 0.5f) * cellSize);
-                    if (Vector2.Distance(player, center) > limit)
+                    if ((center - player).sqrMagnitude > limitSqr)
                         continue;
 
                     snapshot.FloorCenters.Add(center);
@@ -98,7 +111,7 @@ namespace TER.Radar
             float originZ,
             float cellSize,
             Vector2 player,
-            float range,
+            float reach,
             RadarMapSnapshot snapshot)
         {
             IReadOnlyList<WallData> walls = grid.Walls;
@@ -109,7 +122,7 @@ namespace TER.Radar
                     continue;
 
                 WallEnds(wall, originX, originZ, cellSize, out Vector2 start, out Vector2 end);
-                if (DistanceToSegment(player, start, end) > range)
+                if (DistanceToSegment(player, start, end) > reach)
                     continue;
 
                 snapshot.WallStarts.Add(start);
@@ -144,10 +157,14 @@ namespace TER.Radar
 
         private static bool HasWalkableFloor(CellData cell)
         {
-            return cell != null &&
-                   cell.Floor != null &&
-                   cell.Floor.Walkable &&
-                   !(cell.ReplacedBySpecial && cell.Floor.Prefab == null);
+            if (cell == null)
+                return false;
+
+            // Story rooms with ReplaceFloorAndCeiling clear cell.Floor because their prefab supplies the floor.
+            if (cell.ReplacedBySpecial)
+                return cell.Floor == null || cell.Floor.Walkable;
+
+            return cell.Floor != null && cell.Floor.Walkable;
         }
 
         private static float DistanceToRectangle(Vector2 point, float x, float z, float width, float height)

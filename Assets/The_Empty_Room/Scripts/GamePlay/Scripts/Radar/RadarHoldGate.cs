@@ -6,7 +6,7 @@ namespace TER.Radar
 {
     public static class RadarHoldGate
     {
-        public const string DefaultItemId = "radar_device";
+        public const string DefaultItemId = "R1";
 
         public static bool IsHoldingRadar(Component context, string itemId = null)
         {

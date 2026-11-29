@@ -445,6 +445,23 @@ namespace TER.TDKHOA.Items
             ItemPickup[] pickups = visual.GetComponentsInChildren<ItemPickup>(true);
             for (int i = 0; i < pickups.Length; i++)
                 pickups[i].enabled = false;
+
+            // Strip radar beacons from held item visuals so equipped items do not ping on the player's hand.
+            TER.Radar.MissionRadarMarker[] missionMarkers =
+                visual.GetComponentsInChildren<TER.Radar.MissionRadarMarker>(true);
+            for (int i = 0; i < missionMarkers.Length; i++)
+            {
+                missionMarkers[i].enabled = false;
+                Destroy(missionMarkers[i]);
+            }
+
+            TER.Radar.RadarPing[] radarPings =
+                visual.GetComponentsInChildren<TER.Radar.RadarPing>(true);
+            for (int i = 0; i < radarPings.Length; i++)
+            {
+                radarPings[i].enabled = false;
+                Destroy(radarPings[i]);
+            }
         }
 
         /// <summary>
