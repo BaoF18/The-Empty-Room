@@ -52,14 +52,20 @@ namespace TER.Player.Core
         public static bool LookLocked { get; set; }
 
         /// <summary>
+        /// True while the camera is forced to track a target (e.g., during a ShadowDiver Jumpscare).
+        /// Tracked separately from static LookLocked so UI menus never snapshot a transient jumpscare lock.
+        /// </summary>
+        public bool IsForcedLooking => forcedLookTarget != null;
+
+        /// <summary>
         /// Locks mouse rotation and smoothly forces the camera to stare at the target transform (e.g., during Jumpscare).
+        /// Does not mutate static LookLocked so pause/journal menus cannot accidentally persist a stale lock.
         /// </summary>
         public void StartForcedLookAt(Transform target, Vector3 worldOffset, float turnSpeed = 540f)
         {
             forcedLookTarget = target;
             forcedLookOffset = worldOffset;
             forcedLookSpeed = Mathf.Max(60f, turnSpeed);
-            LookLocked = true;
         }
 
         /// <summary>
@@ -68,7 +74,6 @@ namespace TER.Player.Core
         public void StopForcedLookAt()
         {
             forcedLookTarget = null;
-            LookLocked = false;
         }
 
         private void OnDisable()

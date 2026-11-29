@@ -47,6 +47,7 @@ namespace TER.Story
                 inputReader.OnInteractPressed += HandleClose;
                 inputReader.OnCancelPressed += HandleClose;
             }
+            PlayerInteractionLock.OnForceInterrupt += Close;
         }
 
         private void OnDisable()
@@ -56,6 +57,7 @@ namespace TER.Story
                 inputReader.OnInteractPressed -= HandleClose;
                 inputReader.OnCancelPressed -= HandleClose;
             }
+            PlayerInteractionLock.OnForceInterrupt -= Close;
         }
 
         public void Open(StoryEntryDefinition entry)
@@ -104,6 +106,7 @@ namespace TER.Story
             if (Time.frameCount <= openedFrame)
                 return;
 
+            PlayerInteractionLock.ConsumeEscape();
             Close();
         }
 
