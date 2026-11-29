@@ -108,7 +108,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     {
         get
         {
-            if (isTransitioning)
+            if (!isActiveAndEnabled || isTransitioning)
                 return string.Empty;
 
             if (IsNetworkSession())
@@ -131,12 +131,12 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
 
     public bool CanInteract(InteractionContext context)
     {
-        return !isTransitioning;
+        return isActiveAndEnabled && !isTransitioning;
     }
 
     public void Interact(InteractionContext context)
     {
-        if (isTransitioning)
+        if (!isActiveAndEnabled || isTransitioning)
             return;
 
         if (IsNetworkSession())

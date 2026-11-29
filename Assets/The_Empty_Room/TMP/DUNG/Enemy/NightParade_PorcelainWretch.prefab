@@ -371,6 +371,16 @@ MonoBehaviour:
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
+  deathAnimationDespawnDelay: 2.2
+  hitAnimCooldown: 0.4
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
   swarmRole: 0
   paradePassByMinRadius: 6
   paradePassByMaxRadius: 18
@@ -418,7 +428,7 @@ MonoBehaviour:
   spotPlayerClip: {fileID: 8300000, guid: c38cbeb900685e44296f6409ced2b7fe, type: 3}
   attackClip: {fileID: 8300000, guid: fd92412c4f41a8f418d73082cbb156f7, type: 3}
   gotHitClip: {fileID: 8300000, guid: 78f111cc8f810fc49a53ee678adb79ed, type: 3}
-  deathClip: {fileID: 8300000, guid: e5217537446180942a1328a94bf79ff4, type: 3}
+  deathClip: {fileID: 8300000, guid: bfdbe1ee24795834b9f8ded5b7c38763, type: 3}
   eventDespawnClip: {fileID: 0}
   spotPlayerGlobalCooldown: 1.5
   footstepClips:
@@ -548,6 +558,8 @@ MonoBehaviour:
   healthComponent: {fileID: 8917701144470716368}
   headAnchor: {fileID: 0}
   extraVerticalOffset: 0.28
+  reuseLegacyWorldBarPosition: 1
+  maxAutoAnchorHeight: 2.6
   fallbackAnchorOffset: {x: 0, y: 2.2, z: 0}
   fallbackLosHeight: 1.15
   style: 0
