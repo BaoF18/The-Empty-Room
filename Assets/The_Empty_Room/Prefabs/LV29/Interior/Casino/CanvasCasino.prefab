@@ -132,15 +132,17 @@ MonoBehaviour:
   rewardItem3Match: 5
   rewardItem2Match: 3
   rewardNoMatchConsolation: 2
-  availableSymbols:
-  - {fileID: 11400000, guid: d1db7af55db5e6e4b9afb832bb170ac8, type: 2}
-  - {fileID: 11400000, guid: 11009cf116b77e4488e3f6ba98af6497, type: 2}
-  - {fileID: 11400000, guid: 9e4e5519faabd7146a5143450552db27, type: 2}
-  - {fileID: 11400000, guid: a8e750d26a94660498b70908d49b4c68, type: 2}
-  - {fileID: 11400000, guid: e5ac9fcafe814e84fa6e34113823f76e, type: 2}
-  - {fileID: 11400000, guid: 2ceaf306c1f776d4e938697ca3d5d80c, type: 2}
-  - {fileID: 11400000, guid: 18fe67c0d19f96e4f9558af450b63bc7, type: 2}
-  - {fileID: 11400000, guid: 7ea09a34240cfa94aab7c445722e152e, type: 2}
+  symbolEntries:
+  - symbol: {fileID: 11400000, guid: a8e750d26a94660498b70908d49b4c68, type: 2}
+    trayCollider: {fileID: 0}
+  - symbol: {fileID: 11400000, guid: e5ac9fcafe814e84fa6e34113823f76e, type: 2}
+    trayCollider: {fileID: 0}
+  - symbol: {fileID: 11400000, guid: 18fe67c0d19f96e4f9558af450b63bc7, type: 2}
+    trayCollider: {fileID: 0}
+  - symbol: {fileID: 11400000, guid: 2ceaf306c1f776d4e938697ca3d5d80c, type: 2}
+    trayCollider: {fileID: 0}
+  - symbol: {fileID: 11400000, guid: 7ea09a34240cfa94aab7c445722e152e, type: 2}
+    trayCollider: {fileID: 0}
   uiController: {fileID: 2708727919130297491}
   leverHandle: {fileID: 9193580353430108699}
   leverSlider: {fileID: 2686522808148562634}
@@ -157,9 +159,6 @@ MonoBehaviour:
   win2MatchClip: {fileID: 8300000, guid: 912c06f574ab74048a900fc592f8a88f, type: 3}
   noMatchClip: {fileID: 8300000, guid: 49e60f697a1eee6468594a2ecf3cfab5, type: 3}
   notEnoughCoinsClip: {fileID: 0}
-  idleOutsideLoopClip: {fileID: 8300000, guid: aca476b468c509c418f0da1c2766649b, type: 3}
-  maxSoundDistance: 10
-  minSoundDistance: 1.5
   audioSource: {fileID: 0}
   loopAudioSource: {fileID: 0}
 --- !u!114 &2708727919130297491
@@ -770,6 +769,7 @@ MonoBehaviour:
   leverSlider: {fileID: 0}
   triggerThreshold: 0.8
   springBackDuration: 0.25
+  allowClickToPull: 1
 --- !u!1 &2775258826127456079
 GameObject:
   m_ObjectHideFlags: 0
