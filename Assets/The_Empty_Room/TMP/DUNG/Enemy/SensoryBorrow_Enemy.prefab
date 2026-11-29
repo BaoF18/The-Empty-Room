@@ -251,7 +251,8 @@ MonoBehaviour:
   minLocomotionAnimSpeed: 0.6
   maxLocomotionAnimSpeed: 2.3
   hitClips: []
-  deathClips: []
+  deathClips:
+  - {fileID: 8300000, guid: 7df81c73c3e9e60439567d916b2657e5, type: 3}
   hitAudioVolume: 1
   deathAudioVolume: 1
   reactionAudioMinDistance: 2.5
@@ -284,6 +285,11 @@ MonoBehaviour:
   chaseBodyWhipDuration: 0.22
   lookClip: {fileID: 8300000, guid: e259c3c1994e97d44beabd61f204b924, type: 3}
   crackClip: {fileID: 8300000, guid: c6f43b68e0221bf4394b0fbe260a0f3a, type: 3}
+  crackClips: []
+  stareAggroVoiceClips:
+  - {fileID: 8300000, guid: 3f5ed8683c00d8d42bc73b981b028b93, type: 3}
+  proximityAggroVoiceClips:
+  - {fileID: 8300000, guid: 6b45de360f1352441949ec7bfce56067, type: 3}
   screamClip: {fileID: 8300000, guid: 1bd713ec4847b1a48a22d3df566d48ca, type: 3}
   musicClip: {fileID: 8300000, guid: 6e5d1ea2f58cb8740bca94e0e6376c5d, type: 3}
   buildUpSource: {fileID: 7214358448843311674}

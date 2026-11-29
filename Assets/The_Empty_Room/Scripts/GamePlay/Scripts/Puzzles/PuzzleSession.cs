@@ -24,12 +24,14 @@ namespace TER.Puzzles
         {
             if (inputReader != null)
                 inputReader.OnCancelPressed += HandleCancel;
+            PlayerInteractionLock.OnForceInterrupt += HandleForceInterrupt;
         }
 
         private void OnDisable()
         {
             if (inputReader != null)
                 inputReader.OnCancelPressed -= HandleCancel;
+            PlayerInteractionLock.OnForceInterrupt -= HandleForceInterrupt;
         }
 
         public void Begin(PuzzleDefinition definition, System.Action<bool> closed)
@@ -69,6 +71,11 @@ namespace TER.Puzzles
             Close(true);
         }
 
+        private void HandleForceInterrupt()
+        {
+            Close(false);
+        }
+
         private void HandleCancel()
         {
             if (current == null)
@@ -77,6 +84,7 @@ namespace TER.Puzzles
             if (Time.frameCount <= openedFrame)
                 return;
 
+            PlayerInteractionLock.ConsumeEscape();
             Close(false);
         }
 

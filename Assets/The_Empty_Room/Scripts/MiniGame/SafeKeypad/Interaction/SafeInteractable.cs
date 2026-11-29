@@ -223,6 +223,8 @@ namespace TER.MiniGame.SafeKeypad.Interaction
                 return;
             }
 
+            PlayerInteractionLock.OnForceInterrupt -= HandleForceInterrupt;
+            PlayerInteractionLock.OnForceInterrupt += HandleForceInterrupt;
             LockPlayer(true);
             keypadUI.ShowKeypad();
         }
@@ -308,8 +310,24 @@ namespace TER.MiniGame.SafeKeypad.Interaction
             }
         }
 
+        private void HandleForceInterrupt()
+        {
+            PlayerInteractionLock.OnForceInterrupt -= HandleForceInterrupt;
+            if (keypadUI != null && keypadUI.IsOpen)
+            {
+                keypadUI.HideKeypad();
+            }
+            LockPlayer(false);
+        }
+
+        private void OnDisable()
+        {
+            PlayerInteractionLock.OnForceInterrupt -= HandleForceInterrupt;
+        }
+
         private void HandleKeypadClosed()
         {
+            PlayerInteractionLock.OnForceInterrupt -= HandleForceInterrupt;
             LockPlayer(false);
         }
 
