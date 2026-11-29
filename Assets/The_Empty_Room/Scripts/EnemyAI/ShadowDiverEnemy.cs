@@ -718,10 +718,11 @@ namespace TER.EnemyAI
             }
             else
             {
-                // Single-player original reach start preserved 100%.
+                // Single-player reach start: interrupt any open minigame/UI and lock victim controls cleanly.
+                PlayerInteractionLock.ForceInterruptAll();
                 if (reachParticles != null) reachParticles.Play();
                 singlePlayerMovement = playerTransform.GetComponent<PlayerMovementController>();
-                if (singlePlayerMovement != null) singlePlayerMovement.enabled = false;
+                SetSinglePlayerVictimLocked(playerTransform, locked: true);
                 if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
                 if (audioSource != null && corruptionClip != null)
                     audioSource.PlayOneShot(corruptionClip, 1f);
@@ -1077,7 +1078,24 @@ namespace TER.EnemyAI
         {
             agent.speed = speed;
             agent.stoppingDistance = stopDist;
-            if (playerMovement != null) playerMovement.enabled = true;
+            if (playerMovement != null)
+            {
+                SetSinglePlayerVictimLocked(playerMovement.transform, locked: false);
+            }
+        }
+
+        private static void SetSinglePlayerVictimLocked(Transform victim, bool locked)
+        {
+            if (victim == null) return;
+
+            if (victim.TryGetComponent<PlayerMovementController>(out var movement))
+                movement.enabled = !locked;
+
+            if (victim.TryGetComponent<TER.Interaction.PlayerInteractor>(out var interactor))
+                interactor.enabled = !locked;
+
+            if (victim.TryGetComponent<TER.Combat.PlayerMeleeAttack>(out var melee))
+                melee.enabled = !locked;
         }
 
         private bool HasLineOfSight()
@@ -1211,8 +1229,7 @@ namespace TER.EnemyAI
 
                 if (playerTransform != null)
                 {
-                    var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
-                    if (playerMovement != null) playerMovement.enabled = true;
+                    SetSinglePlayerVictimLocked(playerTransform, locked: false);
                 }
             }
 
@@ -1220,7 +1237,7 @@ namespace TER.EnemyAI
             if (agent != null && agent.isOnNavMesh)
             {
                 agent.speed = defaultSpeed;
-                agent.stoppingDistance = 0f;
+                agent.stoppingDistance = stoppingDistance;
             }
         }
 
