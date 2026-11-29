@@ -1051,6 +1051,15 @@ namespace TER.EnemyAI
                 CancelCinematicAttack();
                 Debug.Log("[ShadowDiverEnemy] Killed mid-jumpscare! Attack canceled.");
             }
+            else if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                // Failsafe: release any lingering server jumpscare lock even if local flags already cleared.
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsLockingVictimOnServer)
+                {
+                    netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
+            }
 
             base.HandleDeath();
             RestoreDarkenedLights();
@@ -1382,6 +1391,14 @@ namespace TER.EnemyAI
             {
                 CancelCinematicAttack();
                 Debug.Log("[ShadowDiverEnemy] Jumpscare interrupted by STUN!");
+            }
+            else if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsLockingVictimOnServer)
+                {
+                    netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
             }
 
             // 2. Halt the active chase state and its associated continuous audio
