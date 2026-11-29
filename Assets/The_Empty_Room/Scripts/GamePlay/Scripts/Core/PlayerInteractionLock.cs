@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace TER.Player.Core
@@ -11,6 +12,12 @@ namespace TER.Player.Core
 
         public static bool EscapeHandledThisFrame => escapeFrame == Time.frameCount;
 
+        /// <summary>
+        /// Raised when an active gameplay interruption (e.g., enemy grab/jumpscare or player downed)
+        /// requires open minigames and world interactions to close immediately.
+        /// </summary>
+        public static event Action OnForceInterrupt;
+
         static int escapeFrame = -1;
 
         public static void SetBusy(bool busy)
@@ -21,6 +28,15 @@ namespace TER.Player.Core
         public static void ConsumeEscape()
         {
             escapeFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// Notifies all active interactions/minigames to close cleanly and clears the busy lock.
+        /// </summary>
+        public static void ForceInterruptAll()
+        {
+            OnForceInterrupt?.Invoke();
+            IsBusy = false;
         }
     }
 }

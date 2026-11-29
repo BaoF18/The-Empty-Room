@@ -83,6 +83,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (interactButton != null)
             interactButton.onClick.RemoveListener(OpenFromUi);
 
+        PlayerInteractionLock.OnForceInterrupt -= CloseMinigame;
         UnsubscribeCancel();
 
         if (lockPick != null)
@@ -130,6 +131,8 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         minigameRoot.SetActive(true);
 
         PlayerInteractionLock.SetBusy(true);
+        PlayerInteractionLock.OnForceInterrupt -= CloseMinigame;
+        PlayerInteractionLock.OnForceInterrupt += CloseMinigame;
         SetCursor(showCursorWhenMinigameOpen);
 
         if (player != null)
@@ -148,6 +151,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
             return;
 
         isMinigameOpen = false;
+        PlayerInteractionLock.OnForceInterrupt -= CloseMinigame;
 
         if (lockPick != null)
             lockPick.EndPlay();
@@ -239,6 +243,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (Time.frameCount <= openedFrame)
             return;
 
+        PlayerInteractionLock.ConsumeEscape();
         CloseMinigame();
     }
 

@@ -90,6 +90,22 @@ namespace TER.EnemyAI.Base
         [Tooltip("Minimum interval (seconds) between hit SFX plays to prevent audio stacking.")]
         [Min(0f)] public float hitAudioCooldown = 0.25f;
 
+        [Header("Stun VFX")]
+        [Tooltip("When enabled, spawns orbiting 3D golden stars above the enemy's head while stunned.")]
+        public bool enableStunStarsVfx = true;
+
+        [Tooltip("Optional custom VFX/Particle prefab to use instead of the built-in spinning 3D stars.")]
+        public GameObject customStunVfxPrefab;
+
+        [Tooltip("Vertical offset (meters) above the head bone when displaying stun stars.")]
+        [Min(0f)] public float stunVfxHeadOffset = 0.35f;
+
+        [Tooltip("Orbit radius (meters) of the spinning stars halo around the head.")]
+        [Min(0.15f)] public float stunStarsRadius = 0.38f;
+
+        [Tooltip("Number of spinning stars displayed when using the built-in stun VFX.")]
+        [Range(2, 8)] public int stunStarCount = 4;
+
         protected NavMeshAgent agent;
         protected HealthComponent healthComponent;
         protected Transform playerTransform;
@@ -123,6 +139,7 @@ namespace TER.EnemyAI.Base
         private static readonly int AnimHashRunAnimSpeed = Animator.StringToHash("RunAnimSpeed");
         private static readonly int AnimHashAttackSpeed = Animator.StringToHash("AttackSpeed");
         private static readonly int AnimHashGotHit = Animator.StringToHash("GotHit");
+        private static readonly int AnimHashIsStunned = Animator.StringToHash("IsStunned");
         private static readonly int AnimHashDie = Animator.StringToHash("Die");
         private static readonly int AnimHashIsDead = Animator.StringToHash("IsDead");
 
@@ -134,6 +151,7 @@ namespace TER.EnemyAI.Base
         private bool hasRunAnimSpeedParam;
         private bool hasAttackSpeedParam;
         private bool hasGotHitParam;
+        private bool hasIsStunnedParam;
         private bool hasDieParam;
         private bool hasIsDeadParam;
         private float nextHitAnimTime;
@@ -141,9 +159,13 @@ namespace TER.EnemyAI.Base
         private AudioSource reactionAudioSource;
         private float nextHitAudioTime;
         private bool hasPlayedDeathAudio;
+        private GameObject stunVfxInstance;
+        private EnemyStunStarsVfx stunStarsVfx;
+        private Transform cachedHeadBone;
 
         /// <summary>
         /// Whether this enemy can play the GotHit reaction without breaking an active cinematic or strike.
+        /// Allowed during Stun so hits visibly flinch the enemy before returning to the Stunned pose.
         /// </summary>
         protected virtual bool CanPlayHitReaction => currentState != EnemyState.Dead;
 
@@ -309,6 +331,7 @@ namespace TER.EnemyAI.Base
             hasRunAnimSpeedParam = false;
             hasAttackSpeedParam = false;
             hasGotHitParam = false;
+            hasIsStunnedParam = false;
             hasDieParam = false;
             hasIsDeadParam = false;
 
@@ -325,6 +348,7 @@ namespace TER.EnemyAI.Base
                 else if (hash == AnimHashRunAnimSpeed && type == AnimatorControllerParameterType.Float) hasRunAnimSpeedParam = true;
                 else if (hash == AnimHashAttackSpeed && type == AnimatorControllerParameterType.Float) hasAttackSpeedParam = true;
                 else if (hash == AnimHashGotHit && type == AnimatorControllerParameterType.Trigger) hasGotHitParam = true;
+                else if (hash == AnimHashIsStunned && type == AnimatorControllerParameterType.Bool) hasIsStunnedParam = true;
                 else if (hash == AnimHashDie && type == AnimatorControllerParameterType.Trigger) hasDieParam = true;
                 else if (hash == AnimHashIsDead && type == AnimatorControllerParameterType.Bool) hasIsDeadParam = true;
             }
@@ -336,6 +360,7 @@ namespace TER.EnemyAI.Base
             hasPlayedDeathAudio = false;
             nextHitAnimTime = 0f;
             nextHitAudioTime = 0f;
+            SetStunVfxActive(false);
 
             // Subscribe to health events automatically.
             if (healthComponent != null)
@@ -358,6 +383,7 @@ namespace TER.EnemyAI.Base
                 healthComponent.OnDie.RemoveListener(HandleDeath);
             }
 
+            SetStunVfxActive(false);
             ActiveEnemies.Remove(this);
             ResetSmartPatrolState();
             cachedPlayerHealthOwner = null;
@@ -568,6 +594,110 @@ namespace TER.EnemyAI.Base
         }
 
         /// <summary>
+        /// Toggles the looped Stunned animation state and spinning stun stars VFX above the enemy's head.
+        /// Safe to call on both Server/Single-player and Clients.
+        /// </summary>
+        public void SetStunAnimation(bool stunned)
+        {
+            bool effectiveStun = stunned && !hasTriggeredDeathAnim;
+            SetStunVfxActive(effectiveStun);
+
+            if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
+            if (enemyAnimator == null) return;
+
+            if (hasIsStunnedParam)
+            {
+                enemyAnimator.SetBool(AnimHashIsStunned, effectiveStun);
+            }
+        }
+
+        /// <summary>
+        /// Activates or deactivates the overhead stun stars VFX (or custom stun VFX prefab when assigned).
+        /// Lazy-initializes once on first stun with zero per-frame allocations while inactive.
+        /// </summary>
+        public void SetStunVfxActive(bool active)
+        {
+            if (!active)
+            {
+                if (stunVfxInstance != null && stunVfxInstance.activeSelf)
+                {
+                    stunVfxInstance.SetActive(false);
+                }
+                return;
+            }
+
+            if (hasTriggeredDeathAnim) return;
+            if (!enableStunStarsVfx && customStunVfxPrefab == null) return;
+
+            if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
+            ResolveHeadBone();
+
+            if (stunVfxInstance == null)
+            {
+                float fallbackHeight = ResolveStunVfxFallbackHeight();
+
+                if (customStunVfxPrefab != null)
+                {
+                    Transform parent = cachedHeadBone != null ? cachedHeadBone : transform;
+                    stunVfxInstance = Instantiate(customStunVfxPrefab, parent, false);
+                    stunVfxInstance.name = "CustomStunVFX";
+                    stunVfxInstance.transform.localPosition = cachedHeadBone != null
+                        ? Vector3.up * stunVfxHeadOffset
+                        : Vector3.up * fallbackHeight;
+                }
+                else
+                {
+                    GameObject vfxObj = new GameObject("StunStarsVFX");
+                    vfxObj.transform.SetParent(transform, false);
+                    stunStarsVfx = vfxObj.AddComponent<EnemyStunStarsVfx>();
+                    stunStarsVfx.Initialize(
+                        transform,
+                        cachedHeadBone,
+                        stunVfxHeadOffset,
+                        fallbackHeight,
+                        stunStarCount,
+                        stunStarsRadius);
+                    stunVfxInstance = vfxObj;
+                }
+            }
+            else if (stunStarsVfx != null)
+            {
+                stunStarsVfx.SetTrackedHeadBone(cachedHeadBone);
+            }
+
+            if (stunVfxInstance != null && !stunVfxInstance.activeSelf)
+            {
+                stunVfxInstance.SetActive(true);
+            }
+        }
+
+        private void ResolveHeadBone()
+        {
+            if (cachedHeadBone != null) return;
+            if (enemyAnimator != null && enemyAnimator.isHuman)
+            {
+                cachedHeadBone = enemyAnimator.GetBoneTransform(HumanBodyBones.Head);
+            }
+        }
+
+        private float ResolveStunVfxFallbackHeight()
+        {
+            CapsuleCollider capsule = GetComponent<CapsuleCollider>();
+            if (capsule != null)
+            {
+                return capsule.center.y + (capsule.height * 0.5f) + stunVfxHeadOffset;
+            }
+
+            Collider col = GetComponentInChildren<Collider>();
+            if (col != null)
+            {
+                return (col.bounds.max.y - transform.position.y) + stunVfxHeadOffset;
+            }
+
+            return 1.9f + stunVfxHeadOffset;
+        }
+
+        /// <summary>
         /// Triggers the Dead animation and 3D death audio once, locking locomotion parameters to zero.
         /// Safe to call on both Server/Single-player and Clients.
         /// </summary>
@@ -576,6 +706,7 @@ namespace TER.EnemyAI.Base
             if (hasTriggeredDeathAnim) return;
             hasTriggeredDeathAnim = true;
 
+            SetStunVfxActive(false);
             PlayDeathAudio();
 
             if (enemyAnimator == null || !animatorParamsCached) CacheAnimator();
@@ -584,6 +715,7 @@ namespace TER.EnemyAI.Base
             if (hasSpeedParam) enemyAnimator.SetFloat(AnimHashSpeed, 0f);
             if (hasIsMovingParam) enemyAnimator.SetBool(AnimHashIsMoving, false);
             if (hasIsChasingParam) enemyAnimator.SetBool(AnimHashIsChasing, false);
+            if (hasIsStunnedParam) enemyAnimator.SetBool(AnimHashIsStunned, false);
             if (hasGotHitParam) enemyAnimator.ResetTrigger(AnimHashGotHit);
             if (hasIsDeadParam) enemyAnimator.SetBool(AnimHashIsDead, true);
             if (hasDieParam) enemyAnimator.SetTrigger(AnimHashDie);
@@ -671,7 +803,7 @@ namespace TER.EnemyAI.Base
             // Halt any current NavMesh pathing
             if (agent.isOnNavMesh) agent.isStopped = true;
 
-            TriggerGotHitAnimation(ignoreCooldown: true);
+            SetStunAnimation(true);
             Debug.Log($"[EnemyBase] {enemyName} is STUNNED for {duration} seconds!");
 
             yield return new WaitForSeconds(duration);
@@ -679,6 +811,7 @@ namespace TER.EnemyAI.Base
             // Only recover if the enemy wasn't killed during the stun duration
             if (currentState != EnemyState.Dead)
             {
+                SetStunAnimation(false);
                 // Revert to Idle state, allowing the HandleStateMachine to re-evaluate what to do next
                 ResetSmartPatrolState(Random.Range(0.3f, 1.0f));
                 ChangeState(EnemyState.Idle);
