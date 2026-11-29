@@ -488,12 +488,17 @@ namespace TER.TDKHOA.Items
             for (int i = 0; i < dealers.Length; i++)
             {
                 if (dealers[i] != null)
+                {
+                    // OnTriggerEnter still fires on disabled MonoBehaviours in Unity, so also disable trigger damage explicitly.
+                    dealers[i].damageOnTriggerEnter = false;
                     dealers[i].enabled = false;
+                }
             }
 
             DamageDealer dealer = thrown.GetComponent<DamageDealer>();
             if (dealer == null)
                 dealer = thrown.AddComponent<DamageDealer>();
+            dealer.damageOnTriggerEnter = false;
             dealer.enabled = false;
             dealer.weaponData = null;
         }
