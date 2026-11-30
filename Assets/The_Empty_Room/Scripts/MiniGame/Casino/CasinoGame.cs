@@ -41,9 +41,21 @@ namespace TER.MiniGame.Casino
         [SerializeField] private int rewardItem2Match = 3;
         [SerializeField] private int rewardNoMatchConsolation = 2;
 
+        [Serializable]
+        public class SymbolEntry
+        {
+            [Tooltip("Định nghĩa biểu tượng quay thưởng")]
+            public CasinoSymbolDefinition symbol;
+
+            [Tooltip("BoxCollider khay riêng cho biểu tượng này (để trống đối với Coin hoặc nếu dùng khay mặc định)")]
+            public BoxCollider trayCollider;
+        }
+
         [Header("Danh sách Biểu tượng (Symbols)")]
-        [Tooltip("Danh sách các biểu tượng Coin và Items có thể xuất hiện trên guồng quay")]
-        [SerializeField] private List<CasinoSymbolDefinition> availableSymbols = new List<CasinoSymbolDefinition>();
+        [Tooltip("Danh sách các biểu tượng Coin và Items có thể xuất hiện trên guồng quay kèm khay rơi tương ứng")]
+        [SerializeField] private List<SymbolEntry> symbolEntries = new List<SymbolEntry>();
+
+        private readonly List<CasinoSymbolDefinition> availableSymbols = new List<CasinoSymbolDefinition>();
 
         [Header("Tham chiếu Giao diện (UI)")]
         [SerializeField] private CasinoUIController uiController;
@@ -57,7 +69,10 @@ namespace TER.MiniGame.Casino
         [SerializeField] private CasinoReel[] reels = new CasinoReel[3];
 
         [Header("Khay nhả vật phẩm 3D")]
+        [Tooltip("Khay mặc định (fallback) nếu biểu tượng chưa được gán khay riêng")]
         [SerializeField] private CasinoRewardDropper rewardDropper;
+
+        private readonly Dictionary<string, CasinoRewardDropper> symbolDropperMap = new Dictionary<string, CasinoRewardDropper>();
 
         [Header("Âm thanh (Audio Clips)")]
         [Tooltip("Âm thanh khi kéo cần gạt")]
@@ -146,6 +161,7 @@ namespace TER.MiniGame.Casino
 
             EnsureSymbolsLoaded();
             InitializeReels();
+            InitializeSymbolDroppers();
         }
 
         private void ResolveLeverReference()
@@ -173,22 +189,32 @@ namespace TER.MiniGame.Casino
 
         private void EnsureSymbolsLoaded()
         {
-            // Lọc bỏ các symbol rác hoặc thiếu icon
-            if (availableSymbols != null)
+            availableSymbols.Clear();
+
+            if (symbolEntries != null)
             {
-                availableSymbols.RemoveAll(s => s == null || s.icon == null);
+                symbolEntries.RemoveAll(e => e == null || e.symbol == null || e.symbol.icon == null);
+                for (int i = 0; i < symbolEntries.Count; i++)
+                {
+                    CasinoSymbolDefinition sym = symbolEntries[i].symbol;
+                    if (!availableSymbols.Contains(sym))
+                    {
+                        availableSymbols.Add(sym);
+                    }
+                }
             }
 
             // Nếu danh sách trống hoặc thiếu, tự động tìm kiếm trong dự án
-            if (availableSymbols == null || availableSymbols.Count < 3)
+            if (availableSymbols.Count < 3)
             {
-                if (availableSymbols == null) availableSymbols = new List<CasinoSymbolDefinition>();
+                if (symbolEntries == null) symbolEntries = new List<SymbolEntry>();
                 CasinoSymbolDefinition[] loaded = Resources.FindObjectsOfTypeAll<CasinoSymbolDefinition>();
                 foreach (var sym in loaded)
                 {
                     if (sym != null && sym.icon != null && !availableSymbols.Contains(sym))
                     {
                         availableSymbols.Add(sym);
+                        symbolEntries.Add(new SymbolEntry { symbol = sym });
                     }
                 }
             }
@@ -531,9 +557,49 @@ namespace TER.MiniGame.Casino
             uiController?.ShowWinMessage($"WIN x{rewardNoMatchConsolation} COIN", new Color(0.9f, 0.9f, 0.9f));
         }
 
+        private void InitializeSymbolDroppers()
+        {
+            symbolDropperMap.Clear();
+
+            if (symbolEntries == null) return;
+
+            for (int i = 0; i < symbolEntries.Count; i++)
+            {
+                SymbolEntry entry = symbolEntries[i];
+                if (entry == null || entry.symbol == null || entry.trayCollider == null)
+                    continue;
+
+                // Coin rewards are added directly to currency rather than spawned in trays.
+                if (entry.symbol.rewardType == CasinoRewardType.Coin)
+                    continue;
+
+                if (!entry.trayCollider.TryGetComponent<CasinoRewardDropper>(out var dropper))
+                {
+                    Debug.LogWarning($"[CasinoGame] Collider '{entry.trayCollider.name}' của symbol '{entry.symbol.symbolId}' chưa gắn CasinoRewardDropper. Sẽ dùng khay mặc định.");
+                    continue;
+                }
+
+                symbolDropperMap[entry.symbol.symbolId] = dropper;
+            }
+        }
+
+        private CasinoRewardDropper GetDropperForSymbol(CasinoSymbolDefinition symbol)
+        {
+            if (symbol != null &&
+                !string.IsNullOrEmpty(symbol.symbolId) &&
+                symbolDropperMap.TryGetValue(symbol.symbolId, out var customDropper) &&
+                customDropper != null)
+            {
+                return customDropper;
+            }
+
+            return rewardDropper;
+        }
+
         private void DropItems(CasinoSymbolDefinition symbol, int amount)
         {
-            if (rewardDropper == null || symbol == null)
+            CasinoRewardDropper targetDropper = GetDropperForSymbol(symbol);
+            if (targetDropper == null || symbol == null)
             {
                 Debug.LogWarning("[CasinoGame] Chưa gán CasinoRewardDropper hoặc Symbol!");
                 return;
@@ -545,17 +611,19 @@ namespace TER.MiniGame.Casino
                 return;
             }
 
-            rewardDropper.DropRewardItems(symbol.item3DPrefab, amount);
+            targetDropper.DropRewardItems(symbol.item3DPrefab, amount);
         }
 
         private void HandleNetworkRewardSynced(string symbolId, Vector3 dropPos, int count, int seed)
         {
             if (Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsServer) return;
-            if (rewardDropper == null) return;
             CasinoSymbolDefinition symbol = availableSymbols.Find(s => s != null && s.symbolId == symbolId);
+            CasinoRewardDropper targetDropper = GetDropperForSymbol(symbol);
+            if (targetDropper == null) return;
+
             if (symbol != null && symbol.item3DPrefab != null)
             {
-                rewardDropper.DropRewardItemsDeterministic(symbol.item3DPrefab, count, seed);
+                targetDropper.DropRewardItemsDeterministic(symbol.item3DPrefab, count, seed);
             }
         }
 

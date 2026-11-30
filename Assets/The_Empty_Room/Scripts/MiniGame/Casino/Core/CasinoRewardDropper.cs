@@ -14,17 +14,34 @@ namespace TER.MiniGame.Casino
         [Tooltip("BoxCollider của Empty GameObject làm khay nhận đồ của máy Casino")]
         [SerializeField] private BoxCollider dropAreaCollider;
 
-        [Header("Hiệu ứng rơi vật lý")]
-        [Tooltip("Thời gian chờ giữa mỗi lần rơi từng món (tạo cảm giác đồ rơi lộc cộc)")]
+        [Header("Thời gian xuất hiện")]
+        [Tooltip("Thời gian chờ giữa mỗi lần xuất hiện từng món")]
         [SerializeField] private float delayBetweenItems = 0.18f;
 
-        [Tooltip("Lực bật nảy ngẫu nhiên khi rơi ra khỏi khay")]
-        [SerializeField] private Vector3 popForce = new Vector3(0f, 1.2f, 0.4f);
+        [Header("Phân bố vị trí trong khay (Chống dồn cục)")]
+        [Tooltip("Khoảng lề an toàn tính từ mép trong của BoxCollider để vật phẩm không rơi ra ngoài khay")]
+        [SerializeField] private float edgePadding = 0.05f;
 
-        [Tooltip("Độ ngẫu nhiên của lực bật")]
-        [SerializeField] private float forceVariance = 0.3f;
+        [Tooltip("Khoảng cách tối thiểu mong muốn giữa các vật phẩm trong cùng một khay")]
+        [SerializeField] private float minItemSpacing = 0.25f;
+
+        [Tooltip("Độ lệch xuống từ mặt trên của BoxCollider khi spawn")]
+        [SerializeField] private float spawnHeightOffset = 0.02f;
+
+        [Tooltip("Số lần thử tìm điểm có khoảng cách tốt nhất trong phạm vi khay")]
+        [SerializeField] private int positionSampleAttempts = 16;
+
+        private readonly System.Collections.Generic.List<Transform> activeSpawnedItems = new System.Collections.Generic.List<Transform>();
 
         public BoxCollider DropAreaCollider => dropAreaCollider;
+
+        private void Awake()
+        {
+            if (dropAreaCollider == null)
+            {
+                dropAreaCollider = GetComponent<BoxCollider>();
+            }
+        }
 
         private void Reset()
         {
@@ -77,17 +94,19 @@ namespace TER.MiniGame.Casino
             Bounds bounds = dropAreaCollider.bounds;
             System.Random rng = seed >= 0 ? new System.Random(seed) : null;
 
+            // Remove destroyed or picked-up items before computing free space in the tray.
+            activeSpawnedItems.RemoveAll(t => t == null || !t.gameObject.activeInHierarchy);
+
+            var occupiedPositions = new System.Collections.Generic.List<Vector3>(activeSpawnedItems.Count + amount);
+            for (int k = 0; k < activeSpawnedItems.Count; k++)
+            {
+                occupiedPositions.Add(activeSpawnedItems[k].position);
+            }
+
             for (int i = 0; i < amount; i++)
             {
-                float rx = rng != null ? (float)rng.NextDouble() : Random.value;
-                float rz = rng != null ? (float)rng.NextDouble() : Random.value;
-
-                // Chọn vị trí ngẫu nhiên trong khoảng nửa trên của khay
-                Vector3 spawnPos = new Vector3(
-                    Mathf.Lerp(bounds.min.x + 0.05f, bounds.max.x - 0.05f, rx),
-                    bounds.max.y - 0.02f,
-                    Mathf.Lerp(bounds.min.z + 0.05f, bounds.max.z - 0.05f, rz)
-                );
+                Vector3 spawnPos = GetSpacedSpawnPosition(bounds, occupiedPositions, rng);
+                occupiedPositions.Add(spawnPos);
 
                 Quaternion randomRot = Quaternion.Euler(
                     (rng != null ? (float)rng.NextDouble() : Random.value) * 360f,
@@ -95,28 +114,7 @@ namespace TER.MiniGame.Casino
                     (rng != null ? (float)rng.NextDouble() : Random.value) * 360f
                 );
                 GameObject spawned = Instantiate(itemPrefab, spawnPos, randomRot);
-
-                Vector3 force = popForce;
-                Vector3 torqueDir = Vector3.up;
-
-                // Thêm lực vật lý nếu item có Rigidbody
-                if (spawned.TryGetComponent<Rigidbody>(out var rb))
-                {
-                    float fx = rng != null ? (float)(rng.NextDouble() * 2.0 - 1.0) * forceVariance : Random.Range(-forceVariance, forceVariance);
-                    float fy = rng != null ? (float)rng.NextDouble() * forceVariance : Random.Range(0f, forceVariance);
-                    float fz = rng != null ? (float)(rng.NextDouble() * 2.0 - 1.0) * forceVariance : Random.Range(-forceVariance, forceVariance);
-                    force = popForce + new Vector3(fx, fy, fz);
-                    rb.AddForce(force, ForceMode.Impulse);
-
-                    torqueDir = rng != null
-                        ? new Vector3(
-                            (float)(rng.NextDouble() * 2.0 - 1.0),
-                            (float)(rng.NextDouble() * 2.0 - 1.0),
-                            (float)(rng.NextDouble() * 2.0 - 1.0)
-                        ).normalized
-                        : Random.insideUnitSphere;
-                    rb.AddTorque(torqueDir * 2f, ForceMode.Impulse);
-                }
+                activeSpawnedItems.Add(spawned.transform);
 
                 if (spawnNetworkObject)
                 {
@@ -125,10 +123,6 @@ namespace TER.MiniGame.Casino
                         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
                         {
                             netObj.Spawn(true);
-                            if (spawned.TryGetComponent<TER.Items.ThrowableBomb>(out var tb))
-                            {
-                                tb.SyncDropPhysicsClientRpc(spawnPos, force, torqueDir * 2f);
-                            }
                         }
                     }
                 }
@@ -146,6 +140,69 @@ namespace TER.MiniGame.Casino
                     yield return new WaitForSeconds(delayBetweenItems);
                 }
             }
+        }
+
+        private Vector3 GetSpacedSpawnPosition(
+            Bounds bounds,
+            System.Collections.Generic.List<Vector3> occupiedPositions,
+            System.Random rng)
+        {
+            float padX = Mathf.Min(Mathf.Max(0f, edgePadding), bounds.extents.x * 0.45f);
+            float padZ = Mathf.Min(Mathf.Max(0f, edgePadding), bounds.extents.z * 0.45f);
+
+            float minX = bounds.min.x + padX;
+            float maxX = bounds.max.x - padX;
+            float minZ = bounds.min.z + padZ;
+            float maxZ = bounds.max.z - padZ;
+            float spawnY = Mathf.Clamp(bounds.max.y - spawnHeightOffset, bounds.min.y, bounds.max.y);
+
+            int attempts = Mathf.Max(1, positionSampleAttempts);
+            float minSpacingSq = minItemSpacing * minItemSpacing;
+
+            Vector3 bestCandidate = Vector3.zero;
+            float bestMinDistSq = -1f;
+
+            for (int attempt = 0; attempt < attempts; attempt++)
+            {
+                float rx = rng != null ? (float)rng.NextDouble() : Random.value;
+                float rz = rng != null ? (float)rng.NextDouble() : Random.value;
+
+                Vector3 candidate = new Vector3(
+                    Mathf.Lerp(minX, maxX, rx),
+                    spawnY,
+                    Mathf.Lerp(minZ, maxZ, rz)
+                );
+
+                if (occupiedPositions == null || occupiedPositions.Count == 0)
+                {
+                    return candidate;
+                }
+
+                float nearestDistSq = float.MaxValue;
+                for (int j = 0; j < occupiedPositions.Count; j++)
+                {
+                    float dx = candidate.x - occupiedPositions[j].x;
+                    float dz = candidate.z - occupiedPositions[j].z;
+                    float distSq = dx * dx + dz * dz;
+                    if (distSq < nearestDistSq)
+                    {
+                        nearestDistSq = distSq;
+                    }
+                }
+
+                if (nearestDistSq >= minSpacingSq)
+                {
+                    return candidate;
+                }
+
+                if (nearestDistSq > bestMinDistSq)
+                {
+                    bestMinDistSq = nearestDistSq;
+                    bestCandidate = candidate;
+                }
+            }
+
+            return bestCandidate;
         }
     }
 }

@@ -23,7 +23,7 @@ namespace TER.Auth
         [SerializeField] private GameObject loginPanel;
         [SerializeField] private GameObject homePanel;
         [Tooltip("OTP Verification panel to open upon successful registration")]
-        [SerializeField] private OtpUI otpPanel;
+        [SerializeField] private GameObject otpPanel;
 
         [Header("Unity Events")]
         public UnityEvent<string> OnRegisterSuccessEvent;
@@ -85,9 +85,15 @@ namespace TER.Auth
                     OnRegisterSuccessEvent?.Invoke(email);
 
                     // If OtpPanel is wired up, open it and pass the email
-                    if (otpPanel != null)
+                    if (otpPanel != null && otpPanel.TryGetComponent<OtpUI>(out var otpUI))
                     {
-                        otpPanel.OpenWithEmail(email);
+                        otpUI.OpenWithEmail(email);
+                        gameObject.SetActive(false);
+                    }
+                    else if (otpPanel != null)
+                    {
+                        otpPanel.SetActive(true);
+                        gameObject.SetActive(false);
                     }
                     else if (homePanel != null)
                     {

@@ -58,42 +58,18 @@ namespace TER.Auth
             Action<string> onSuccess = null,
             Action<string> onError   = null)
         {
-            var body = new RegisterRequest
-            {
-                username = username,
-                email    = email,
-                password = password
-            };
-
-            StartCoroutine(AuthHttpClient.PostJson<SimpleApiResponse>(
-                $"{ApiBaseUrl}/api/Auth/register",
-                body,
-                response =>
+            PostSimple(
+                "register",
+                new RegisterRequest { username = username, email = email, password = password },
+                "Register",
+                "Registration successful. Please check your email for the verification code.",
+                msg =>
                 {
-                    if (!response.success)
-                    {
-                        string msg = response.GetErrorMessage();
-                        Debug.LogError($"[AuthManager] Register failed: {msg}");
-                        onError?.Invoke(msg);
-                        OnAuthError?.Invoke(msg);
-                        return;
-                    }
-
-                    string successMsg = !string.IsNullOrEmpty(response.message)
-                        ? response.message
-                        : "Registration successful. Please check your email for the verification code.";
-
-                    Debug.Log($"[AuthManager] Register successful for {email}: {successMsg}");
-                    onSuccess?.Invoke(successMsg);
-                    OnRegisterSuccess?.Invoke(successMsg);
+                    onSuccess?.Invoke(msg);
+                    OnRegisterSuccess?.Invoke(msg);
                 },
-                errorMsg =>
-                {
-                    Debug.LogError($"[AuthManager] Register HTTP error: {errorMsg}");
-                    onError?.Invoke(errorMsg);
-                    OnAuthError?.Invoke(errorMsg);
-                }
-            ));
+                onError
+            );
         }
 
         /// <summary>
@@ -106,12 +82,7 @@ namespace TER.Auth
             Action<AuthResponse> onSuccess = null,
             Action<string> onError = null)
         {
-            var body = new VerifyOtpRequest
-            {
-                email   = email,
-                otpCode = otpCode,
-                purpose = "register"
-            };
+            var body = new VerifyOtpRequest { email = email, otpCode = otpCode, purpose = "register" };
 
             StartCoroutine(AuthHttpClient.PostJson<VerifyOtpApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/verify-otp",
@@ -120,37 +91,74 @@ namespace TER.Auth
                 {
                     if (!response.success || response.data == null)
                     {
-                        string msg = response.GetErrorMessage();
-                        Debug.LogError($"[AuthManager] Verify OTP failed: {msg}");
-                        onError?.Invoke(msg);
-                        OnAuthError?.Invoke(msg);
+                        HandleAuthError("Verify OTP", response.GetErrorMessage(), onError);
                         return;
                     }
 
+                    var user = response.data.user;
                     var authResponse = new AuthResponse
                     {
-                        id        = response.data.user != null ? response.data.user.id : string.Empty,
-                        username  = response.data.user != null ? response.data.user.username : string.Empty,
-                        email     = response.data.user != null ? response.data.user.email : email,
+                        id        = user != null ? user.id : string.Empty,
+                        username  = user != null ? user.username : string.Empty,
+                        email     = user != null ? user.email : email,
                         token     = response.data.token,
                         createdAt = DateTime.UtcNow.ToString("o")
                     };
 
-                    ApplySession(authResponse);
-                    Debug.Log($"[AuthManager] OTP verified successfully. User: {Username}, Id: {UserId}");
-
-                    InitializeGameServices(Username);
-
-                    onSuccess?.Invoke(authResponse);
-                    OnLoginSuccess?.Invoke(authResponse);
+                    CompleteAuthSession(authResponse, "OTP verified", onSuccess);
                 },
-                errorMsg =>
-                {
-                    Debug.LogError($"[AuthManager] Verify OTP HTTP error: {errorMsg}");
-                    onError?.Invoke(errorMsg);
-                    OnAuthError?.Invoke(errorMsg);
-                }
+                errorMsg => HandleAuthError("Verify OTP HTTP", errorMsg, onError)
             ));
+        }
+
+        /// <summary>
+        /// Verifies a password-reset OTP code via POST /api/Auth/verify-otp.
+        /// Returns the issued ResetToken (or empty string if legacy) on success.
+        /// </summary>
+        public void VerifyResetPasswordOtp(
+            string email,
+            string otpCode,
+            Action<string> onSuccess = null,
+            Action<string> onError = null)
+        {
+            var body = new VerifyOtpRequest { email = email, otpCode = otpCode, purpose = "reset_password" };
+
+            StartCoroutine(AuthHttpClient.PostJson<VerifyOtpApiResponse>(
+                $"{ApiBaseUrl}/api/Auth/verify-otp",
+                body,
+                response =>
+                {
+                    if (!response.success)
+                    {
+                        HandleAuthError("Verify reset OTP", response.GetErrorMessage(), onError);
+                        return;
+                    }
+
+                    string resetToken = response.data != null ? response.data.resetToken : string.Empty;
+                    Debug.Log($"[AuthManager] Reset password OTP verified for {email}.");
+                    onSuccess?.Invoke(resetToken);
+                },
+                errorMsg => HandleAuthError("Verify reset OTP HTTP", errorMsg, onError)
+            ));
+        }
+
+        /// <summary>
+        /// Resends a password-reset OTP code via POST /api/Auth/resend-forgot-password-otp.
+        /// </summary>
+        public void ResendForgotPasswordOtp(
+            string email,
+            Action<string> onSuccess = null,
+            Action<string> onError = null)
+        {
+            PostSimple(
+                "resend-forgot-password-otp",
+                new ResendOtpRequest { email = email },
+                "Resend forgot-password OTP",
+                "If the email is registered, a new OTP has been sent.",
+                onSuccess,
+                onError,
+                invokeGlobalErrorEvent: false
+            );
         }
 
         /// <summary>
@@ -161,27 +169,59 @@ namespace TER.Auth
             Action<string> onSuccess = null,
             Action<string> onError = null)
         {
-            var body = new ResendOtpRequest { email = email };
+            PostSimple(
+                "resend-verification-otp",
+                new ResendOtpRequest { email = email },
+                "Resend OTP",
+                "Verification code resent successfully!",
+                onSuccess,
+                onError,
+                invokeGlobalErrorEvent: false
+            );
+        }
 
-            StartCoroutine(AuthHttpClient.PostJson<SimpleApiResponse>(
-                $"{ApiBaseUrl}/api/Auth/resend-verification-otp",
-                body,
-                response =>
+        /// <summary>
+        /// Requests a password reset OTP for the specified email via POST /api/Auth/forgot-password.
+        /// </summary>
+        public void ForgotPassword(
+            string email,
+            Action<string> onSuccess = null,
+            Action<string> onError = null)
+        {
+            PostSimple(
+                "forgot-password",
+                new ForgotPasswordRequest { email = email },
+                "ForgotPassword",
+                "If the email is registered, an OTP has been sent.",
+                onSuccess,
+                onError
+            );
+        }
+
+        /// <summary>
+        /// Resets the user's password using a verified OTP via POST /api/Auth/reset-password.
+        /// </summary>
+        public void ResetPassword(
+            string email,
+            string resetTokenOrOtp,
+            string newPassword,
+            Action<string> onSuccess = null,
+            Action<string> onError = null)
+        {
+            PostSimple(
+                "reset-password",
+                new ResetPasswordRequest
                 {
-                    if (!response.success)
-                    {
-                        string msg = response.GetErrorMessage();
-                        onError?.Invoke(msg);
-                        return;
-                    }
-
-                    string successMsg = !string.IsNullOrEmpty(response.message)
-                        ? response.message
-                        : "Verification code resent successfully!";
-                    onSuccess?.Invoke(successMsg);
+                    email       = email,
+                    resetToken  = resetTokenOrOtp,
+                    otpCode     = resetTokenOrOtp,
+                    newPassword = newPassword
                 },
-                errorMsg => onError?.Invoke(errorMsg)
-            ));
+                "ResetPassword",
+                "Password has been reset successfully.",
+                onSuccess,
+                onError
+            );
         }
 
         /// <summary>
@@ -192,13 +232,10 @@ namespace TER.Auth
             string usernameOrEmail,
             string password,
             Action<AuthResponse> onSuccess = null,
-            Action<string>       onError   = null)
+            Action<string>       onError   = null,
+            Action<string, string> onRequiresVerification = null)
         {
-            var body = new LoginRequest
-            {
-                usernameOrEmail = usernameOrEmail,
-                password        = password
-            };
+            var body = new LoginRequest { usernameOrEmail = usernameOrEmail, password = password };
 
             StartCoroutine(AuthHttpClient.PostJson<AuthApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/login",
@@ -208,26 +245,20 @@ namespace TER.Auth
                     if (!response.success)
                     {
                         string msg = response.GetErrorMessage();
-                        Debug.LogError($"[AuthManager] Login failed: {msg}");
-                        onError?.Invoke(msg);
-                        OnAuthError?.Invoke(msg);
+                        if (response.requiresVerification && onRequiresVerification != null)
+                        {
+                            Debug.LogWarning($"[AuthManager] Login requires email verification for {response.email}.");
+                            onRequiresVerification.Invoke(response.email, msg);
+                            return;
+                        }
+
+                        HandleAuthError("Login", msg, onError);
                         return;
                     }
 
-                    ApplySession(response.data);
-                    Debug.Log($"[AuthManager] Login successful. Username: {Username}, Id: {UserId}");
-
-                    InitializeGameServices(Username);
-
-                    onSuccess?.Invoke(response.data);
-                    OnLoginSuccess?.Invoke(response.data);
+                    CompleteAuthSession(response.data, "Login", onSuccess);
                 },
-                errorMsg =>
-                {
-                    Debug.LogError($"[AuthManager] Login HTTP error: {errorMsg}");
-                    onError?.Invoke(errorMsg);
-                    OnAuthError?.Invoke(errorMsg);
-                }
+                errorMsg => HandleAuthError("Login HTTP", errorMsg, onError)
             ));
         }
 
@@ -247,6 +278,58 @@ namespace TER.Auth
         }
 
         // ── Private Helpers ──────────────────────────────────────────────────
+
+        private void PostSimple(
+            string endpoint,
+            object body,
+            string actionName,
+            string fallbackSuccessMsg,
+            Action<string> onSuccess,
+            Action<string> onError,
+            bool invokeGlobalErrorEvent = true)
+        {
+            StartCoroutine(AuthHttpClient.PostJson<SimpleApiResponse>(
+                $"{ApiBaseUrl}/api/Auth/{endpoint}",
+                body,
+                response =>
+                {
+                    if (!response.success)
+                    {
+                        HandleAuthError(actionName, response.GetErrorMessage(), onError, invokeGlobalErrorEvent);
+                        return;
+                    }
+
+                    string successMsg = !string.IsNullOrEmpty(response.message)
+                        ? response.message
+                        : fallbackSuccessMsg;
+
+                    Debug.Log($"[AuthManager] {actionName} succeeded: {successMsg}");
+                    onSuccess?.Invoke(successMsg);
+                },
+                errorMsg => HandleAuthError($"{actionName} HTTP", errorMsg, onError, invokeGlobalErrorEvent)
+            ));
+        }
+
+        private void CompleteAuthSession(AuthResponse authResponse, string actionName, Action<AuthResponse> onSuccess)
+        {
+            ApplySession(authResponse);
+            Debug.Log($"[AuthManager] {actionName} successful. Username: {Username}, Id: {UserId}");
+
+            InitializeGameServices(Username);
+
+            onSuccess?.Invoke(authResponse);
+            OnLoginSuccess?.Invoke(authResponse);
+        }
+
+        private void HandleAuthError(string actionName, string message, Action<string> onError, bool invokeGlobalEvent = true)
+        {
+            Debug.LogError($"[AuthManager] {actionName} failed: {message}");
+            onError?.Invoke(message);
+            if (invokeGlobalEvent)
+            {
+                OnAuthError?.Invoke(message);
+            }
+        }
 
         private void ApplySession(AuthResponse data)
         {
