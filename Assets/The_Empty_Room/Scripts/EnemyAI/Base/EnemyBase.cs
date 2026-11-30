@@ -131,6 +131,8 @@ namespace TER.EnemyAI.Base
         private bool hasPendingAvoidOrigin;
         private Vector3 pendingAvoidOrigin;
         private bool updateTerritoryOnNextPatrolPick;
+        private bool hasRequestedDestination;
+        private Vector3 lastRequestedDestination;
 
         private static readonly int AnimHashSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimHashIsMoving = Animator.StringToHash("IsMoving");
@@ -311,10 +313,13 @@ namespace TER.EnemyAI.Base
                 return;
             }
 
+            // Always disable Animator Root Motion on NavMeshAgent-driven enemies so animation root deltas
+            // never fight agent.nextPosition and cause forward stuttering.
+            enemyAnimator.applyRootMotion = false;
+
             if (animatorControllerOverride != null && enemyAnimator.runtimeAnimatorController != animatorControllerOverride)
             {
                 enemyAnimator.runtimeAnimatorController = animatorControllerOverride;
-                enemyAnimator.applyRootMotion = false;
                 animatorParamsCached = false;
             }
 
@@ -907,6 +912,7 @@ namespace TER.EnemyAI.Base
             patrolStuckTimer = 0f;
             hasPendingAvoidOrigin = false;
             updateTerritoryOnNextPatrolPick = false;
+            hasRequestedDestination = false;
             if (pauseDuration >= 0f)
             {
                 patrolPauseTimer = pauseDuration;
@@ -927,6 +933,7 @@ namespace TER.EnemyAI.Base
             updateTerritoryOnNextPatrolPick = updateTerritoryAnchorAfterDisperse;
             isPatrolMoving = false;
             hasPatrolDestination = false;
+            hasRequestedDestination = false;
             patrolStuckTimer = 0f;
             patrolPauseTimer = initialPauseJitterMax > 0f ? Random.Range(0f, initialPauseJitterMax) : 0f;
         }
@@ -944,15 +951,58 @@ namespace TER.EnemyAI.Base
         }
 
         /// <summary>
-        /// Throttles NavMeshAgent.SetDestination calls during active pursuit to avoid per-frame repath spikes.
+        /// Throttles NavMeshAgent pursuit repathing against the last requested target position (not Unity's
+        /// clamped PathPartial destination) and applies updates synchronously via SetPath to avoid pathPending stalls.
         /// </summary>
-        protected void SetDestinationThrottled(Vector3 destination, ref float nextRepathTime, float interval = 0.2f)
+        protected void SetDestinationThrottled(
+            Vector3 destination,
+            ref float nextRepathTime,
+            float interval = 0.25f,
+            float minTargetMoveDistance = 0.45f)
         {
             if (agent == null || !agent.enabled || !agent.isOnNavMesh) return;
+            if (agent.pathPending) return;
             if (Time.time < nextRepathTime) return;
 
+            bool hasUsablePath = agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathInvalid;
+            bool stalledOnPartialPath = agent.hasPath
+                && agent.pathStatus == NavMeshPathStatus.PathPartial
+                && agent.velocity.sqrMagnitude < 0.04f;
+
+            float minMoveSq = minTargetMoveDistance * minTargetMoveDistance;
+            if (hasUsablePath && !stalledOnPartialPath && hasRequestedDestination &&
+                FlatSqrDistance(destination, lastRequestedDestination) < minMoveSq)
+            {
+                nextRepathTime = Time.time + Mathf.Max(0.05f, interval);
+                return;
+            }
+
             nextRepathTime = Time.time + Mathf.Max(0.05f, interval);
-            agent.SetDestination(destination);
+            Vector3 rawDestination = destination;
+
+            if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 2.0f, navQueryFilter))
+            {
+                destination = hit.position;
+            }
+
+            if (reusableNavPath == null)
+            {
+                reusableNavPath = new NavMeshPath();
+            }
+
+            // Use synchronous CalculatePath + SetPath so NavMeshAgent never enters pathPending or brakes mid-stride.
+            if (agent.CalculatePath(destination, reusableNavPath) &&
+                reusableNavPath.status != NavMeshPathStatus.PathInvalid)
+            {
+                agent.SetPath(reusableNavPath);
+            }
+            else
+            {
+                agent.SetDestination(destination);
+            }
+
+            lastRequestedDestination = rawDestination;
+            hasRequestedDestination = true;
         }
 
         /// <summary>
@@ -1258,6 +1308,7 @@ namespace TER.EnemyAI.Base
 
                 currentPatrolDestination = nextDestination;
                 hasPatrolDestination = true;
+                hasRequestedDestination = false;
                 isPatrolMoving = true;
                 patrolStuckTimer = 0f;
                 agent.isStopped = false;

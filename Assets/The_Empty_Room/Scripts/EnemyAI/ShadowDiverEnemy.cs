@@ -127,6 +127,10 @@ namespace TER.EnemyAI
         [Header("Integration Hooks")]
         public ParticleSystem reachParticles;
 
+        [Header("Debug")]
+        [Tooltip("Draw Scene-view Line-of-Sight raycast lines (green = clear, red = blocked).")]
+        [SerializeField] private bool drawDebugLos = false;
+
         private bool isHuntingMode = false;
         private bool isReaching = false;
         private bool isJumpscaring = false;
@@ -153,12 +157,8 @@ namespace TER.EnemyAI
         protected override void Awake()
         {
             base.Awake();
-            // Cache the DamageDealer from the child component and prevent unintended trigger-contact hits.
-            damageDealer = GetComponentInChildren<DamageDealer>(true);
-            if (damageDealer != null)
-            {
-                damageDealer.damageOnTriggerEnter = false;
-            }
+            // Cache the DamageDealer from the child component.
+            damageDealer = GetComponentInChildren<DamageDealer>();
 
             // Ensure wardrobes and doors always block line of sight even if omitted on a prefab.
             if (obstacleLayer.value == 0)
@@ -527,14 +527,7 @@ namespace TER.EnemyAI
             if (useNetworkPipeline)
             {
                 var victimNet = playerTransform.GetComponentInParent<Unity.Netcode.NetworkObject>();
-                if (victimNet == null)
-                {
-                    isJumpscaring = false;
-                    VanishAndRelocate();
-                    yield break;
-                }
-
-                ulong victimId = victimNet.OwnerClientId;
+                ulong victimId = victimNet != null ? victimNet.OwnerClientId : ulong.MaxValue;
                 int clipIdx = (jumpscareClips != null && jumpscareClips.Length > 0)
                     ? Random.Range(0, jumpscareClips.Length)
                     : 0;
@@ -587,7 +580,7 @@ namespace TER.EnemyAI
             if (!inSensoryRange && !isTrackingLKP)
             {
                 agent.isStopped = false;
-                SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.2f);
+                SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 1.0f, 2.0f);
 
                 // Halt chase audio if the player escapes beyond sensory range mid-chase
                 if (isActivelyChasing)
@@ -607,7 +600,7 @@ namespace TER.EnemyAI
                     lkpTravelTimer = 0f;
                     lkpStuckTimer = 0f;
                     agent.isStopped = false;
-                    SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.2f);
+                    SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.25f);
                     lastKnownPosition = playerTransform.position;
                     isTrackingLKP = false;
 
@@ -631,7 +624,10 @@ namespace TER.EnemyAI
                         lkpTravelTimer = 0f;
                         lkpStuckTimer = 0f;
                         agent.isStopped = false;
-                        agent.SetDestination(lastKnownPosition);
+                        if (!agent.hasPath || FlatSqrDistance(lastKnownPosition, agent.destination) >= 0.25f)
+                        {
+                            agent.SetDestination(lastKnownPosition);
+                        }
                     }
                     else if (isLookingAroundAtLkp)
                     {
@@ -754,12 +750,11 @@ namespace TER.EnemyAI
 
             while (timer < 1f)
             {
-                if (IsVictimInvalidForReach(victimId))
+                if (playerTransform == null)
                 {
                     CancelCinematicAttack();
                     yield break;
                 }
-                RotateTowardTargetFlat(playerTransform.position, 10f);
                 timer += Time.deltaTime;
                 yield return null;
             }
@@ -775,30 +770,24 @@ namespace TER.EnemyAI
 
             while (timer < 6f)
             {
-                if (IsVictimInvalidForReach(victimId))
+                if (playerTransform == null)
                 {
                     CancelCinematicAttack();
                     yield break;
                 }
-                if (agent.isOnNavMesh) agent.SetDestination(playerTransform.position);
-                RotateTowardTargetFlat(playerTransform.position, 10f);
+                SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.25f);
                 timer += Time.deltaTime;
                 yield return null;
             }
 
             agent.isStopped = true;
-            if (enemyAnimator != null)
-            {
-                enemyAnimator.SetTrigger("Attack");
-            }
-
             int apexClipIdx = (attackJumpscareClips != null && attackJumpscareClips.Length > 0)
                 ? Random.Range(0, attackJumpscareClips.Length)
                 : 0;
 
             if (useNetworkPipeline)
             {
-                // Step 2.5 (Server): Synchronized Jumpscare Apex (victim full-screen UI + 2D max SFX, teammates 3D scream + lunge).
+                // Step 2.5 (Server): Synchronized Jumpscare Apex (victim full-screen UI + 2D max SFX, teammates 3D scream).
                 netSync.ServerTriggerJumpscareApex(victimId, apexClipIdx, isLethalReach: true);
             }
             else
@@ -808,18 +797,7 @@ namespace TER.EnemyAI
                 if (cachedKillJumpscareUI != null) cachedKillJumpscareUI.SetActive(true);
             }
 
-            float apexTimer = 0f;
-            while (apexTimer < 2f)
-            {
-                if (IsVictimInvalidForReach(victimId))
-                {
-                    CancelCinematicAttack();
-                    yield break;
-                }
-                RotateTowardTargetFlat(playerTransform.position, 14f);
-                apexTimer += Time.deltaTime;
-                yield return null;
-            }
+            yield return new WaitForSeconds(2f);
 
             // Step 4 (Server Resolution): Apply damage strictly on Server, then unlock victim and relocate.
             if (IsServerOrOffline && playerTransform != null && damageDealer != null)
@@ -1047,26 +1025,6 @@ namespace TER.EnemyAI
         }
 
         /// <summary>
-        /// Unconditionally stops all 3D chase/scream AudioSources on this diver (safe during death or network despawn).
-        /// </summary>
-        public void ForceStopAllChaseAudio()
-        {
-            isActivelyChasing = false;
-
-            if (screamAudioSource != null && screamAudioSource != audioSource && screamAudioSource.isPlaying)
-                screamAudioSource.Stop();
-
-            if (chaseAudioSource != null && chaseAudioSource.isPlaying)
-                chaseAudioSource.Stop();
-
-            if (chaseMusic3DSource != null && chaseMusic3DSource.isPlaying)
-                chaseMusic3DSource.Stop();
-
-            if (!IsMultiplayerActive)
-                ReleaseSharedChaseMusic();
-        }
-
-        /// <summary>
         /// Cleans up the chase state, halting all continuous chase audio and resetting tracking flags.
         /// </summary>
         private void EndChaseState()
@@ -1133,38 +1091,6 @@ namespace TER.EnemyAI
             }
         }
 
-        private bool IsVictimInvalidForReach(ulong victimId)
-        {
-            if (playerTransform == null || IsPlayerDead())
-                return true;
-
-            if (IsMultiplayerActive && victimId != ulong.MaxValue)
-            {
-                var survival = playerTransform.GetComponentInParent<TER.Player.Survival.PlayerSurvivalState>();
-                if (survival != null && !survival.IsAlive)
-                    return true;
-
-                if (Unity.Netcode.NetworkManager.Singleton == null ||
-                    !Unity.Netcode.NetworkManager.Singleton.ConnectedClients.ContainsKey(victimId))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private void RotateTowardTargetFlat(Vector3 worldTarget, float turnSpeed)
-        {
-            Vector3 dir = worldTarget - transform.position;
-            dir.y = 0f;
-            if (dir.sqrMagnitude > 0.0001f)
-            {
-                transform.rotation = Quaternion.Slerp(
-                    transform.rotation,
-                    Quaternion.LookRotation(dir.normalized),
-                    Time.deltaTime * turnSpeed);
-            }
-        }
-
         private static void SetSinglePlayerVictimLocked(Transform victim, bool locked)
         {
             if (victim == null) return;
@@ -1177,27 +1103,6 @@ namespace TER.EnemyAI
 
             if (victim.TryGetComponent<TER.Combat.PlayerMeleeAttack>(out var melee))
                 melee.enabled = !locked;
-
-            if (victim.TryGetComponent<TER.TDKHOA.Items.ItemThrowController>(out var throwCtrl))
-            {
-                if (locked) throwCtrl.CancelCharge();
-                throwCtrl.enabled = !locked;
-            }
-
-            if (victim.TryGetComponent<TER.TDKHOA.Items.ItemDropController>(out var dropCtrl))
-                dropCtrl.enabled = !locked;
-
-            if (victim.TryGetComponent<TER.Items.PlayerBombHandler>(out var bombHandler))
-            {
-                if (locked) bombHandler.CancelBombArming();
-                bombHandler.enabled = !locked;
-            }
-
-            if (victim.TryGetComponent<FlashlightController>(out var flashlight))
-            {
-                if (locked && flashlight.IsOn) flashlight.SetOn(false);
-                flashlight.enabled = !locked;
-            }
         }
 
         private bool HasLineOfSight()
@@ -1208,11 +1113,11 @@ namespace TER.EnemyAI
 
             if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleLayer, QueryTriggerInteraction.Ignore))
             {
-                Debug.DrawLine(origin, hit.point, Color.red);
+                if (drawDebugLos) Debug.DrawLine(origin, hit.point, Color.red);
                 return false;
             }
 
-            Debug.DrawLine(origin, target, Color.green);
+            if (drawDebugLos) Debug.DrawLine(origin, target, Color.green);
             return true;
         }
 
