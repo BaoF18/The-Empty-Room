@@ -643,6 +643,14 @@ namespace TER.Player.Networking
         // Lưu InstanceID của những vật phẩm đã có người bấm nhặt trên Server
         private static readonly System.Collections.Generic.HashSet<int> claimedPickupIds = new System.Collections.Generic.HashSet<int>();
 
+        /// <summary>
+        /// Clears the static cache of claimed floor pickups between multiplayer runs.
+        /// </summary>
+        public static void ClearClaimedPickups()
+        {
+            claimedPickupIds.Clear();
+        }
+
         public void RequestPickupItem(ulong netObjectId, string itemId, Vector3 worldPos)
         {
             if (!IsSpawned) return;

@@ -486,9 +486,15 @@ namespace TER.EnemyAI.Networking
         // =========================================================================
         private void UpdateServerAIAdapter()
         {
-            // Server-side watchdog: immediately release any jumpscare lock if this enemy is dead, stunned, or no longer jumpscaring.
+            // Server-side watchdog: immediately release any jumpscare lock if the victim disconnected or this enemy is incapacitated.
             if (isLockingVictimOnServer)
             {
+                bool victimDisconnected = lockedVictimClientId != ulong.MaxValue
+                    && (NetworkManager.Singleton == null
+                        || !NetworkManager.Singleton.ConnectedClients.TryGetValue(lockedVictimClientId, out var victimClient)
+                        || victimClient == null
+                        || victimClient.PlayerObject == null);
+
                 EnemyState state = (f_currentState != null && baseEnemy != null)
                     ? (EnemyState)f_currentState.GetValue(baseEnemy)
                     : EnemyState.Idle;
@@ -499,9 +505,16 @@ namespace TER.EnemyAI.Networking
                     && f_shadowReaching != null && !(bool)f_shadowReaching.GetValue(shadowEnemy)
                     && f_shadowJumpscaring != null && !(bool)f_shadowJumpscaring.GetValue(shadowEnemy);
 
-                if (isIncapacitated || shadowReleased)
+                if (victimDisconnected || isIncapacitated || shadowReleased)
                 {
                     ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                    if (victimDisconnected)
+                    {
+                        if (shadowEnemy != null && m_shadowCancelAttack != null)
+                            m_shadowCancelAttack.Invoke(shadowEnemy, null);
+                        if (baseEnemy != null && f_playerTransform != null)
+                            f_playerTransform.SetValue(baseEnemy, null);
+                    }
                 }
             }
 

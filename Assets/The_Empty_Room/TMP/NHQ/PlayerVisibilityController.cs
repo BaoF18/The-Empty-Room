@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TER.Player.Core;
 using Unity.Netcode;
@@ -22,15 +23,31 @@ namespace TER.Player.Visibility
 
         public static readonly List<PlayerVisibilityController> ActivePlayers = new List<PlayerVisibilityController>(4);
 
+        /// <summary>
+        /// Raised whenever a player is added to or removed from <see cref="ActivePlayers"/>.
+        /// </summary>
+        public static event Action OnActivePlayersChanged;
+
         private void OnEnable()
         {
             if (!ActivePlayers.Contains(this))
+            {
                 ActivePlayers.Add(this);
+                OnActivePlayersChanged?.Invoke();
+            }
         }
 
         private void OnDisable()
         {
-            ActivePlayers.Remove(this);
+            if (ActivePlayers.Remove(this))
+                OnActivePlayersChanged?.Invoke();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            // Remove immediately on despawn instead of waiting for OnDisable/Destroy so wipe-out checks and team UI stay accurate.
+            if (ActivePlayers.Remove(this))
+                OnActivePlayersChanged?.Invoke();
         }
 
         private void Start()
