@@ -12,6 +12,14 @@ namespace TER.Player.Networking
         private static readonly HashSet<string> openedChestKeys = new HashSet<string>();
         private static int openedChestSceneHandle = int.MinValue;
 
+        /// <summary>
+        /// Clears the static cache of opened chests between multiplayer runs.
+        /// </summary>
+        public static void ClearOpenedChests()
+        {
+            openedChestKeys.Clear();
+        }
+
         public void NotifyChestOpened(string unlockFlag, Vector3 chestPos)
         {
             if (!IsSpawned || string.IsNullOrEmpty(unlockFlag))

@@ -659,6 +659,14 @@ namespace TER.Player.Networking
         private static int claimedPickupSceneHandle = int.MinValue;
         private float nextServerBombActionTime;
 
+        /// <summary>
+        /// Clears the static cache of claimed floor pickups between multiplayer runs.
+        /// </summary>
+        public static void ClearClaimedPickups()
+        {
+            claimedPickupIds.Clear();
+        }
+
         public void RequestPickupItem(ulong netObjectId, string itemId, Vector3 worldPos)
         {
             if (!IsSpawned) return;

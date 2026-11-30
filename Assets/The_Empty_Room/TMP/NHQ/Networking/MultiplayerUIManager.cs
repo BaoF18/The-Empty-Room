@@ -49,6 +49,11 @@ namespace TER.UI
         [Tooltip("Tùy chọn: Text hiển thị số người trong phòng (VD: Người chơi: 2/4)")]
         [SerializeField] private TMP_Text insideRoomPlayers_Text;
 
+        [Header("--- DISCONNECT NOTICE POPUP (TÙY CHỌN) ---")]
+        [SerializeField] private GameObject disconnectNoticePanel;
+        [SerializeField] private TMP_Text disconnectNotice_Text;
+        [SerializeField] private Button disconnectNoticeConfirm_Btn;
+
         private Coroutine errorHideRoutine;
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
@@ -91,8 +96,13 @@ namespace TER.UI
             Services.SessionManager.Instance.OnError += HandleError;
             Services.SessionManager.Instance.OnSessionListUpdated += CacheAndRenderRoomList;
             Services.SessionManager.Instance.OnRequirePassword += ShowPasswordPopup;
+            Services.SessionManager.OnDisconnectedFromSession += HandleDisconnectedFromSession;
 
             passwordPopupPanel.SetActive(false);
+            if (disconnectNoticePanel != null)
+                disconnectNoticePanel.SetActive(false);
+            if (disconnectNoticeConfirm_Btn != null)
+                disconnectNoticeConfirm_Btn.onClick.AddListener(HideDisconnectNotice);
 
             string roomName = string.Empty;
             string roomCode = string.Empty;
@@ -109,14 +119,15 @@ namespace TER.UI
                 SwitchPanel(lobbyPanel);
                 if (floorPlane != null) floorPlane.SetActive(false);
                 Services.SessionManager.Instance.RefreshSessionListAsync();
+
+                string pendingNotice = Services.SessionManager.ConsumePendingDisconnectNotice();
+                if (!string.IsNullOrWhiteSpace(pendingNotice))
+                {
+                    ShowDisconnectNotice(pendingNotice);
+                }
             }
 
             InvokeRepeating(nameof(AutoRefreshLobby), 5f, 5f); // Quét phòng 5s/lần
-
-            if (NetworkManager.Singleton != null)
-            {
-                NetworkManager.Singleton.OnClientDisconnectCallback += HandleClientDisconnect;
-            }
         }
 
         private void Update()
@@ -161,6 +172,8 @@ namespace TER.UI
 
         private void OnDestroy()
         {
+            Services.SessionManager.OnDisconnectedFromSession -= HandleDisconnectedFromSession;
+
             if (Services.SessionManager.Instance != null)
             {
                 Services.SessionManager.Instance.OnJoinSuccess -= HandleJoinSuccess;
@@ -169,29 +182,35 @@ namespace TER.UI
                 Services.SessionManager.Instance.OnRequirePassword -= ShowPasswordPopup;
             }
 
-            if (NetworkManager.Singleton != null)
-            {
-                NetworkManager.Singleton.OnClientDisconnectCallback -= HandleClientDisconnect;
-            }
+            if (disconnectNoticeConfirm_Btn != null)
+                disconnectNoticeConfirm_Btn.onClick.RemoveListener(HideDisconnectNotice);
         }
 
-        private void HandleClientDisconnect(ulong clientId)
+        private void HandleDisconnectedFromSession(string notice)
         {
-            // Nếu id là của chính mình (bị Host đá hoặc Host sập)
-            if (clientId == NetworkManager.Singleton.LocalClientId)
+            if (this == null)
+                return;
+
+            if (passwordPopupPanel != null)
+                passwordPopupPanel.SetActive(false);
+            if (floorPlane != null)
+                floorPlane.SetActive(false);
+
+            SwitchPanel(lobbyPanel);
+            Services.SessionManager.Instance?.RefreshSessionListAsync();
+
+            if (!string.IsNullOrWhiteSpace(notice))
             {
-                Debug.LogWarning("[UI] Đã bị mất kết nối khỏi Host.");
-
-                Services.SessionManager.Instance.LeaveSessionAsync();
-
-                if (floorPlane != null) floorPlane.SetActive(false); // Ẩn sàn
-                SwitchPanel(lobbyPanel);
+                ShowDisconnectNotice(notice);
             }
         }
 
         private void OnLeaveRoomClicked()
         {
-            Services.SessionManager.Instance.LeaveSessionAsync();
+            if (Services.SessionManager.IsSessionBusy)
+                return;
+
+            _ = Services.SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: false);
 
             if (floorPlane != null) floorPlane.SetActive(false); // Ẩn sàn
             SwitchPanel(lobbyPanel);
@@ -242,6 +261,8 @@ namespace TER.UI
         // --- XỬ LÝ POPUP & JOIN ---
         private void OnRoomItemJoinClicked(string sessionId, bool hasPassword)
         {
+            if (Services.SessionManager.IsSessionBusy) return;
+
             if (hasPassword)
             {
                 ShowPasswordPopup(sessionId, false);
@@ -254,6 +275,8 @@ namespace TER.UI
 
         private void OnJoinByCodeClicked()
         {
+            if (Services.SessionManager.IsSessionBusy) return;
+
             string joinCode = roomID_Input.text.Trim();
             if (string.IsNullOrEmpty(joinCode)) return;
 
@@ -271,6 +294,8 @@ namespace TER.UI
 
         private void OnPopupConfirmClicked()
         {
+            if (Services.SessionManager.IsSessionBusy) return;
+
             string pass = popupPassword_Input.text.Trim();
             if (string.IsNullOrEmpty(pass)) return;
 
@@ -287,6 +312,8 @@ namespace TER.UI
         // --- CÁC HÀM CÒN LẠI ---
         private void OnConfirmCreateClicked()
         {
+            if (Services.SessionManager.IsSessionBusy) return;
+
             string roomName = roomName_Input.text.Trim();
             string password = password_Input.text.Trim();
             if (string.IsNullOrEmpty(roomName)) return;
@@ -328,6 +355,130 @@ namespace TER.UI
             if (errorNotification_Text != null)
                 errorNotification_Text.gameObject.SetActive(false);
             errorHideRoutine = null;
+        }
+
+        private void ShowDisconnectNotice(string message)
+        {
+            EnsureFallbackDisconnectNoticePopup();
+
+            if (disconnectNotice_Text != null)
+                disconnectNotice_Text.text = message;
+
+            if (disconnectNoticePanel != null)
+            {
+                disconnectNoticePanel.SetActive(true);
+                disconnectNoticePanel.transform.SetAsLastSibling();
+            }
+
+            HandleError(message);
+        }
+
+        private void HideDisconnectNotice()
+        {
+            if (disconnectNoticePanel != null)
+                disconnectNoticePanel.SetActive(false);
+        }
+
+        private void EnsureFallbackDisconnectNoticePopup()
+        {
+            if (disconnectNoticePanel != null && disconnectNotice_Text != null)
+                return;
+
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            if (parentCanvas == null)
+                parentCanvas = TER.Interaction.OverlayCanvas.Create("DisconnectNoticeCanvas", 100);
+
+            TMP_FontAsset font = errorNotification_Text != null
+                ? errorNotification_Text.font
+                : (insideRoomName_Text != null ? insideRoomName_Text.font : TMP_Settings.defaultFontAsset);
+            if (font == null)
+                font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+
+            disconnectNoticePanel = new GameObject("DisconnectNoticePopup", typeof(RectTransform));
+            disconnectNoticePanel.transform.SetParent(parentCanvas.transform, false);
+            RectTransform overlayRect = disconnectNoticePanel.GetComponent<RectTransform>();
+            overlayRect.anchorMin = Vector2.zero;
+            overlayRect.anchorMax = Vector2.one;
+            overlayRect.offsetMin = Vector2.zero;
+            overlayRect.offsetMax = Vector2.zero;
+
+            Image dimmer = disconnectNoticePanel.AddComponent<Image>();
+            dimmer.color = new Color(0f, 0f, 0f, 0.65f);
+
+            GameObject card = new GameObject("Card", typeof(RectTransform));
+            card.transform.SetParent(disconnectNoticePanel.transform, false);
+            RectTransform cardRect = card.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.3f, 0.36f);
+            cardRect.anchorMax = new Vector2(0.7f, 0.64f);
+            cardRect.offsetMin = Vector2.zero;
+            cardRect.offsetMax = Vector2.zero;
+
+            Image cardBg = card.AddComponent<Image>();
+            cardBg.color = new Color(0.11f, 0.12f, 0.15f, 0.96f);
+
+            GameObject titleObj = new GameObject("Title", typeof(RectTransform));
+            titleObj.transform.SetParent(card.transform, false);
+            RectTransform titleRect = titleObj.GetComponent<RectTransform>();
+            titleRect.anchorMin = new Vector2(0.06f, 0.7f);
+            titleRect.anchorMax = new Vector2(0.94f, 0.92f);
+            titleRect.offsetMin = Vector2.zero;
+            titleRect.offsetMax = Vector2.zero;
+
+            TMP_Text title = titleObj.AddComponent<TextMeshProUGUI>();
+            if (font != null) title.font = font;
+            title.fontSize = 26;
+            title.alignment = TextAlignmentOptions.Center;
+            title.color = new Color(1f, 0.78f, 0.3f);
+            title.text = "Thông báo kết nối";
+            title.raycastTarget = false;
+
+            GameObject bodyObj = new GameObject("Message", typeof(RectTransform));
+            bodyObj.transform.SetParent(card.transform, false);
+            RectTransform bodyRect = bodyObj.GetComponent<RectTransform>();
+            bodyRect.anchorMin = new Vector2(0.08f, 0.34f);
+            bodyRect.anchorMax = new Vector2(0.92f, 0.68f);
+            bodyRect.offsetMin = Vector2.zero;
+            bodyRect.offsetMax = Vector2.zero;
+
+            disconnectNotice_Text = bodyObj.AddComponent<TextMeshProUGUI>();
+            if (font != null) disconnectNotice_Text.font = font;
+            disconnectNotice_Text.fontSize = 20;
+            disconnectNotice_Text.alignment = TextAlignmentOptions.Center;
+            disconnectNotice_Text.color = Color.white;
+            disconnectNotice_Text.textWrappingMode = TextWrappingModes.Normal;
+            disconnectNotice_Text.raycastTarget = false;
+
+            GameObject btnObj = new GameObject("ConfirmButton", typeof(RectTransform));
+            btnObj.transform.SetParent(card.transform, false);
+            RectTransform btnRect = btnObj.GetComponent<RectTransform>();
+            btnRect.anchorMin = new Vector2(0.32f, 0.08f);
+            btnRect.anchorMax = new Vector2(0.68f, 0.28f);
+            btnRect.offsetMin = Vector2.zero;
+            btnRect.offsetMax = Vector2.zero;
+
+            Image btnBg = btnObj.AddComponent<Image>();
+            btnBg.color = new Color(0.2f, 0.52f, 0.82f, 1f);
+
+            disconnectNoticeConfirm_Btn = btnObj.AddComponent<Button>();
+            disconnectNoticeConfirm_Btn.onClick.AddListener(HideDisconnectNotice);
+
+            GameObject btnLabelObj = new GameObject("Label", typeof(RectTransform));
+            btnLabelObj.transform.SetParent(btnObj.transform, false);
+            RectTransform btnLabelRect = btnLabelObj.GetComponent<RectTransform>();
+            btnLabelRect.anchorMin = Vector2.zero;
+            btnLabelRect.anchorMax = Vector2.one;
+            btnLabelRect.offsetMin = Vector2.zero;
+            btnLabelRect.offsetMax = Vector2.zero;
+
+            TMP_Text btnLabel = btnLabelObj.AddComponent<TextMeshProUGUI>();
+            if (font != null) btnLabel.font = font;
+            btnLabel.fontSize = 20;
+            btnLabel.alignment = TextAlignmentOptions.Center;
+            btnLabel.color = Color.white;
+            btnLabel.text = "Đã hiểu";
+            btnLabel.raycastTarget = false;
+
+            disconnectNoticePanel.SetActive(false);
         }
 
         private void SwitchPanel(GameObject activePanel)
