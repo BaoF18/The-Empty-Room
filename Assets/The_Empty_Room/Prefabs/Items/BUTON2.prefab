@@ -9,16 +9,28 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 189.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 189.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 189.1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 63.35782
+      value: 3.16
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.00000067534734
+      value: 0.196
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 101.484955
+      value: 13.175
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
       propertyPath: m_LocalRotation.w
@@ -60,6 +72,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: BUTON2
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 4da7be120bead5b4b908be56e8044da6, type: 3}
+      propertyPath: m_TagString
+      value: Things
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -95,6 +111,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &7639056021522555988
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -114,8 +132,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 187.55284, y: 658.42096, z: 94.74642}
-  m_Center: {x: -4.4118485, y: -173.17583, z: -0.21316628}
+  m_Size: {x: 0.004, y: 0.001, z: 0.005}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &-2177507795626051131
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TER.Flags;
 using TER.Items;
 using TER.Player.Core;
@@ -27,6 +28,7 @@ namespace TER.Interaction
         private TER.Player.Networking.PlayerNetworkSync netSync;
         private PlayerSurvivalState reviveTarget;
         private float nextRevivePulseTime;
+        private readonly List<IInteractable> interactableBuffer = new List<IInteractable>(4);
 
         private void Awake()
         {
@@ -224,12 +226,21 @@ namespace TER.Interaction
                 if (collider.transform == transform || collider.transform.IsChildOf(transform))
                     continue;
 
-                IInteractable interactable = collider.GetComponentInParent<IInteractable>();
-                if (interactable == null)
-                    continue;
+                // Skip disabled Behaviour-based interactables so inactive components do not shadow active ones.
+                interactableBuffer.Clear();
+                collider.GetComponentsInParent(false, interactableBuffer);
+                for (int j = 0; j < interactableBuffer.Count; j++)
+                {
+                    IInteractable interactable = interactableBuffer[j];
+                    if (interactable == null)
+                        continue;
 
-                point = hits[i].point;
-                return interactable;
+                    if (interactable is Behaviour behaviour && !behaviour.isActiveAndEnabled)
+                        continue;
+
+                    point = hits[i].point;
+                    return interactable;
+                }
             }
 
             return null;

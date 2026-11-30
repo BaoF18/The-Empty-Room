@@ -252,6 +252,8 @@ public class TerminalHackingManager : MonoBehaviour
         SwapScreenToBlack();
 
         PlayerInteractionLock.SetBusy(true);
+        PlayerInteractionLock.OnForceInterrupt -= ForceCloseImmediate;
+        PlayerInteractionLock.OnForceInterrupt += ForceCloseImmediate;
         SetPlayerVisibility(false);
 
         GameObject camObj = new GameObject("MinigameCamera");
@@ -292,6 +294,8 @@ public class TerminalHackingManager : MonoBehaviour
     {
         if (isCameraMoving || !gameObject.activeInHierarchy) return;
 
+        PlayerInteractionLock.OnForceInterrupt -= ForceCloseImmediate;
+
         if (cancellationTokenSource != null)
         {
             cancellationTokenSource.Cancel();
@@ -324,6 +328,43 @@ public class TerminalHackingManager : MonoBehaviour
                 floatingIndicator.SetActive(true);
             }
         }));
+    }
+
+    /// <summary>
+    /// Immediately aborts the hacking terminal and restores main camera/player state when interrupted (e.g., enemy grab).
+    /// </summary>
+    public void ForceCloseImmediate()
+    {
+        PlayerInteractionLock.OnForceInterrupt -= ForceCloseImmediate;
+
+        StopAllCoroutines();
+        isCameraMoving = false;
+        isGameActive = false;
+        isShowingInstructions = false;
+
+        if (cancellationTokenSource != null)
+        {
+            cancellationTokenSource.Cancel();
+            cancellationTokenSource.Dispose();
+            cancellationTokenSource = null;
+        }
+
+        if (mainCam != null) mainCam.enabled = true;
+        if (minigameCam != null) Destroy(minigameCam.gameObject);
+
+        SetPlayerVisibility(true);
+        RestoreOriginalScreen();
+        PlayerInteractionLock.SetBusy(false);
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+
+        if (!isHacked && floatingIndicator != null)
+        {
+            floatingIndicator.SetActive(true);
+        }
+
+        gameObject.SetActive(false);
+        this.enabled = false;
     }
 
     private void SwapScreenToBlack()

@@ -144,9 +144,11 @@ namespace TER.EnemyAI
 
         private MaterialPropertyBlock propBlock;
         private Dictionary<Renderer, Color> originalEmissions = new Dictionary<Renderer, Color>();
+        private readonly HashSet<Collider> darkenedLights = new HashSet<Collider>();
         private DamageDealer damageDealer;
 
         protected override bool ParticipatesInPatrolSeparation => true;
+        protected override bool CanPlayHitReaction => base.CanPlayHitReaction && !isJumpscaring && !isReaching;
 
         protected override void Awake()
         {
@@ -196,6 +198,7 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             activeDivers.Remove(this);
+            RestoreDarkenedLights();
             EndChaseState();
             if (audioSource != null) audioSource.Stop();
             ReleaseReachLock(applyGraceCooldown: true);
@@ -715,10 +718,11 @@ namespace TER.EnemyAI
             }
             else
             {
-                // Single-player original reach start preserved 100%.
+                // Single-player reach start: interrupt any open minigame/UI and lock victim controls cleanly.
+                PlayerInteractionLock.ForceInterruptAll();
                 if (reachParticles != null) reachParticles.Play();
                 singlePlayerMovement = playerTransform.GetComponent<PlayerMovementController>();
-                if (singlePlayerMovement != null) singlePlayerMovement.enabled = false;
+                SetSinglePlayerVictimLocked(playerTransform, locked: true);
                 if (cameraGlitch != null) cameraGlitch.StartCinematicGlitch();
                 if (audioSource != null && corruptionClip != null)
                     audioSource.PlayOneShot(corruptionClip, 1f);
@@ -1042,13 +1046,24 @@ namespace TER.EnemyAI
         {
             EndChaseState();
             ReleaseReachLock(applyGraceCooldown: true);
-            base.HandleDeath();
 
             if (isReaching || isJumpscaring)
             {
                 CancelCinematicAttack();
                 Debug.Log("[ShadowDiverEnemy] Killed mid-jumpscare! Attack canceled.");
             }
+            else if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                // Failsafe: release any lingering server jumpscare lock even if local flags already cleared.
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsLockingVictimOnServer)
+                {
+                    netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
+            }
+
+            base.HandleDeath();
+            RestoreDarkenedLights();
         }
 
 
@@ -1063,7 +1078,24 @@ namespace TER.EnemyAI
         {
             agent.speed = speed;
             agent.stoppingDistance = stopDist;
-            if (playerMovement != null) playerMovement.enabled = true;
+            if (playerMovement != null)
+            {
+                SetSinglePlayerVictimLocked(playerMovement.transform, locked: false);
+            }
+        }
+
+        private static void SetSinglePlayerVictimLocked(Transform victim, bool locked)
+        {
+            if (victim == null) return;
+
+            if (victim.TryGetComponent<PlayerMovementController>(out var movement))
+                movement.enabled = !locked;
+
+            if (victim.TryGetComponent<TER.Interaction.PlayerInteractor>(out var interactor))
+                interactor.enabled = !locked;
+
+            if (victim.TryGetComponent<TER.Combat.PlayerMeleeAttack>(out var melee))
+                melee.enabled = !locked;
         }
 
         private bool HasLineOfSight()
@@ -1084,31 +1116,70 @@ namespace TER.EnemyAI
 
         private void OnTriggerEnter(Collider other)
         {
-            if (((1 << other.gameObject.layer) & lightLayer) != 0) ToggleLight(other, false);
+            if (currentState == EnemyState.Dead || (healthComponent != null && healthComponent.IsDead)) return;
+            if (((1 << other.gameObject.layer) & lightLayer) != 0)
+            {
+                darkenedLights.Add(other);
+                ToggleLight(other, false);
+            }
         }
 
         private void OnTriggerExit(Collider other)
         {
             if (((1 << other.gameObject.layer) & lightLayer) != 0)
             {
-                bool isCoveredByAnother = false;
-                foreach (ShadowDiverEnemy diver in activeDivers)
+                darkenedLights.Remove(other);
+                if (!IsLightCoveredByAnotherLivingDiver(other))
                 {
-                    if (diver != this && diver.gameObject.activeInHierarchy)
-                    {
-                        if (Vector3.Distance(diver.transform.position, other.transform.position) <= 12f)
-                        {
-                            isCoveredByAnother = true;
-                            break;
-                        }
-                    }
+                    ToggleLight(other, true);
                 }
-                if (!isCoveredByAnother) ToggleLight(other, true);
             }
+        }
+
+        /// <summary>
+        /// Restores all lights previously darkened by this diver unless another living diver still covers them.
+        /// Unity does not invoke OnTriggerExit when colliders are disabled on death or despawn.
+        /// </summary>
+        public void RestoreDarkenedLights()
+        {
+            if (darkenedLights.Count == 0) return;
+
+            foreach (Collider lightCol in darkenedLights)
+            {
+                if (lightCol == null) continue;
+                if (!IsLightCoveredByAnotherLivingDiver(lightCol))
+                {
+                    ToggleLight(lightCol, true);
+                }
+            }
+
+            darkenedLights.Clear();
+        }
+
+        private bool IsLightCoveredByAnotherLivingDiver(Collider lightCol)
+        {
+            if (lightCol == null) return false;
+            Vector3 lightPos = lightCol.transform.position;
+
+            for (int i = 0; i < activeDivers.Count; i++)
+            {
+                ShadowDiverEnemy diver = activeDivers[i];
+                if (diver == null || diver == this || !diver.gameObject.activeInHierarchy) continue;
+                if (diver.currentState == EnemyState.Dead || (diver.healthComponent != null && diver.healthComponent.IsDead)) continue;
+
+                if (Vector3.Distance(diver.transform.position, lightPos) <= 12f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void ToggleLight(Collider c, bool turnOn)
         {
+            if (propBlock == null) propBlock = new MaterialPropertyBlock();
+
             Light[] lights = c.GetComponentsInChildren<Light>();
             foreach (Light l in lights) l.enabled = turnOn;
 
@@ -1158,8 +1229,7 @@ namespace TER.EnemyAI
 
                 if (playerTransform != null)
                 {
-                    var playerMovement = playerTransform.GetComponent<PlayerMovementController>();
-                    if (playerMovement != null) playerMovement.enabled = true;
+                    SetSinglePlayerVictimLocked(playerTransform, locked: false);
                 }
             }
 
@@ -1167,7 +1237,7 @@ namespace TER.EnemyAI
             if (agent != null && agent.isOnNavMesh)
             {
                 agent.speed = defaultSpeed;
-                agent.stoppingDistance = 0f;
+                agent.stoppingDistance = stoppingDistance;
             }
         }
 
@@ -1338,6 +1408,14 @@ namespace TER.EnemyAI
             {
                 CancelCinematicAttack();
                 Debug.Log("[ShadowDiverEnemy] Jumpscare interrupted by STUN!");
+            }
+            else if (IsMultiplayerActive && IsServerOrOffline)
+            {
+                var netSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+                if (netSync != null && netSync.IsLockingVictimOnServer)
+                {
+                    netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
             }
 
             // 2. Halt the active chase state and its associated continuous audio

@@ -75,6 +75,8 @@ namespace TER.TDKHOA.PangeaTrade
         // References
         private Transform playerTransform;
         private TER.Items.Inventory playerInventory;
+        private TER.Flags.GameFlagStore cachedFlagStore;
+        private float nextReferenceResolveTime;
 
         // Cursor & Player Lock cho giai đoạn Quiz
         private CursorLockMode savedCursorLock;
@@ -164,29 +166,50 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void SyncNpcInteractionState()
         {
-            var flagStore = TER.Flags.GameFlagStore.FindActiveStore();
-            if (flagStore != null)
+            if (cachedFlagStore == null && Time.unscaledTime >= nextReferenceResolveTime)
             {
-                if (hasCompletedTradeQuiz && !string.IsNullOrWhiteSpace(quizWonFlag))
+                cachedFlagStore = TER.Flags.GameFlagStore.FindActiveStore();
+                if (cachedFlagStore == null)
+                    nextReferenceResolveTime = Time.unscaledTime + 0.5f;
+            }
+
+            if (cachedFlagStore != null)
+            {
+                if (hasCompletedTradeQuiz && !string.IsNullOrWhiteSpace(quizWonFlag) && !cachedFlagStore.Has(quizWonFlag))
                 {
-                    flagStore.Set(quizWonFlag);
+                    cachedFlagStore.Set(quizWonFlag);
                 }
 
-                if (!string.IsNullOrWhiteSpace(elevatorPartsReadyFlag) && HasAllElevatorParts())
+                // Skip inventory scan once the parts-ready flag is already set
+                if (!string.IsNullOrWhiteSpace(elevatorPartsReadyFlag) && !cachedFlagStore.Has(elevatorPartsReadyFlag))
                 {
-                    flagStore.Set(elevatorPartsReadyFlag);
+                    if (playerInventory == null && Time.unscaledTime >= nextReferenceResolveTime)
+                    {
+                        ResolvePlayerReferences();
+                        if (playerInventory == null)
+                            nextReferenceResolveTime = Time.unscaledTime + 0.25f;
+                    }
+
+                    if (playerInventory != null && HasAllElevatorParts())
+                    {
+                        cachedFlagStore.Set(elevatorPartsReadyFlag);
+                    }
                 }
             }
 
             if (npcInteraction == null) return;
 
+            bool isRepairingElevator = currentState == TraderState.RepairingElevator ||
+                                       (elevatorHandler != null && elevatorHandler.IsRepairingElevator);
+
             bool canTalk = currentState != TraderState.QuizPlaying &&
                            currentState != TraderState.ChasingPlayer &&
                            currentState != TraderState.Attacking &&
-                           currentState != TraderState.RepairingElevator &&
+                           !isRepairingElevator &&
                            !ElevatorBrokenTrigger.isElevatorRepaired;
 
-            npcInteraction.CanInteractFlag = canTalk;
+            if (npcInteraction.CanInteractFlag != canTalk)
+                npcInteraction.CanInteractFlag = canTalk;
 
             bool isCompanionMode = currentState == TraderState.CompanionFollow ||
                                    currentState == TraderState.CompanionWaiting;
@@ -240,6 +263,12 @@ namespace TER.TDKHOA.PangeaTrade
             if (startCompanionFollowOption != null && selectedOption == startCompanionFollowOption)
             {
                 ResolvePlayerReferences();
+                if (!HasAllElevatorParts())
+                {
+                    Debug.LogWarning("[PANGEA] Chưa đủ 3 linh kiện thang máy để bắt đầu sửa.");
+                    return;
+                }
+
                 if (elevatorHandler != null)
                 {
                     elevatorHandler.enabled = true;

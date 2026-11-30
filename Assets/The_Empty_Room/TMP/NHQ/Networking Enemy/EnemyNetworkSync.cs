@@ -20,7 +20,7 @@ namespace TER.EnemyAI.Networking
             public Vector3 Position;
             public float Yaw;
             public byte StateByte;       // EnemyState
-            public byte AnimSpeedByte;   // 0..255 -> 0f..2f
+            public byte AnimSpeedByte;   // 0..255 -> 0f..17f m/s (step ~0.067 m/s)
             public byte AngerByte;       // 0..255 -> 0f..1f (Dành cho SensoryBorrowEnemy)
             public byte SpecialFlags;    // Bit 0: SuperChase, Bit 1: Hunting, Bit 2: Reaching, Bit 3: Jumpscaring
 
@@ -68,6 +68,18 @@ namespace TER.EnemyAI.Networking
         private ShadowDiverEnemy shadowEnemy;
         private NavMeshAgent agent;
         private Animator animator;
+        private bool hasAnimSpeedParam;
+        private bool hasAnimIsMovingParam;
+        private bool hasAnimAttackSpeedParam;
+        private bool remoteDeathHandled;
+        private bool remoteHeadTwisting;
+        private Transform cachedRemoteLookTarget;
+        private float nextRemoteLookTargetScanTime;
+
+        private static readonly int AnimHashSpeed = Animator.StringToHash("Speed");
+        private static readonly int AnimHashIsMoving = Animator.StringToHash("IsMoving");
+        private static readonly int AnimHashAttack = Animator.StringToHash("Attack");
+        private static readonly int AnimHashAttackSpeed = Animator.StringToHash("AttackSpeed");
 
         private float syncTimer;
         private float targetScanTimer;
@@ -76,6 +88,10 @@ namespace TER.EnemyAI.Networking
         private bool isLockingVictimOnServer;
         private ulong lockedVictimClientId = ulong.MaxValue;
         private bool localVictimLockedByThisEnemy;
+        private float localVictimLockStartTime = -1f;
+        private const float MaxClientJumpscareLockSeconds = 10.5f;
+
+        public bool IsLockingVictimOnServer => isLockingVictimOnServer;
 
         // Cached Reflection Fields (Để không phải sửa file gốc của nhóm)
         private static FieldInfo f_playerTransform;
@@ -107,10 +123,28 @@ namespace TER.EnemyAI.Networking
             sensoryEnemy = GetComponent<SensoryBorrowEnemy>();
             shadowEnemy = GetComponent<ShadowDiverEnemy>();
             agent = GetComponent<NavMeshAgent>();
-            animator = GetComponentInChildren<Animator>();
+            baseEnemy?.EnsureAnimatorSetup();
+            animator = GetComponentInChildren<Animator>(true);
             enemyHealth = GetComponent<HealthComponent>();
 
+            CacheAnimatorParams();
             CacheReflectionInfos();
+        }
+
+        private void CacheAnimatorParams()
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+
+            AnimatorControllerParameter[] parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int hash = parameters[i].nameHash;
+                AnimatorControllerParameterType type = parameters[i].type;
+
+                if (hash == AnimHashSpeed && type == AnimatorControllerParameterType.Float) hasAnimSpeedParam = true;
+                else if (hash == AnimHashIsMoving && type == AnimatorControllerParameterType.Bool) hasAnimIsMovingParam = true;
+                else if (hash == AnimHashAttackSpeed && type == AnimatorControllerParameterType.Float) hasAnimAttackSpeedParam = true;
+            }
         }
 
         private static void CacheReflectionInfos()
@@ -266,11 +300,20 @@ namespace TER.EnemyAI.Networking
                 {
                     m_shadowEndChase?.Invoke(shadowEnemy, null);
                     ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+                    shadowEnemy.RestoreDarkenedLights();
                     if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
                         shadowEnemy.screamAudioSource.Stop();
                     if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
                         shadowEnemy.chaseAudioSource.Stop();
                 }
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (localVictimLockedByThisEnemy)
+            {
+                UnlockLocalVictimFromJumpscare();
             }
         }
 
@@ -293,8 +336,64 @@ namespace TER.EnemyAI.Networking
 
         private void HandleClientEnemyHealthChanged(float prev, float current)
         {
-            if (!IsServer && enemyHealth != null)
-                enemyHealth.ApplyNetworkHealth(current);
+            if (IsServer || enemyHealth == null) return;
+
+            enemyHealth.ApplyNetworkHealth(current);
+
+            if (current <= 0f)
+            {
+                HandleRemoteDeathVisuals();
+            }
+            else if (current < prev - 0.01f)
+            {
+                baseEnemy?.TriggerHitFeedback();
+            }
+        }
+
+        private void HandleRemoteDeathVisuals()
+        {
+            if (remoteDeathHandled) return;
+            remoteDeathHandled = true;
+
+            if (localVictimLockedByThisEnemy)
+            {
+                UnlockLocalVictimFromJumpscare();
+            }
+
+            Collider[] colliders = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null)
+                    colliders[i].enabled = false;
+            }
+
+            if (staticEnemy != null)
+            {
+                if (staticEnemy.enemyRenderer != null && staticEnemy.originalMaterial != null)
+                {
+                    staticEnemy.enemyRenderer.enabled = true;
+                    staticEnemy.enemyRenderer.materials = staticEnemy.originalMaterial;
+                }
+                staticEnemy.ChangeState(EnemyState.Dead);
+            }
+
+            if (sensoryEnemy != null)
+            {
+                m_sensoryStopChaseReset?.Invoke(sensoryEnemy, new object[] { false });
+            }
+
+            if (shadowEnemy != null)
+            {
+                m_shadowEndChase?.Invoke(shadowEnemy, null);
+                ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
+                shadowEnemy.RestoreDarkenedLights();
+                if (shadowEnemy.screamAudioSource != null && shadowEnemy.screamAudioSource.isPlaying)
+                    shadowEnemy.screamAudioSource.Stop();
+                if (shadowEnemy.chaseAudioSource != null && shadowEnemy.chaseAudioSource.isPlaying)
+                    shadowEnemy.chaseAudioSource.Stop();
+            }
+
+            baseEnemy?.TriggerDeathAnimation();
         }
 
         private void Update()
@@ -311,8 +410,75 @@ namespace TER.EnemyAI.Networking
                 InterpolateRemoteEnemy();
             }
 
+            // Local victim watchdog (runs on BOTH Host and Client): guarantees victim can never stay locked
+            // if this enemy died, got stunned, released its server lock, or timed out.
+            if (localVictimLockedByThisEnemy)
+            {
+                bool enemyIncapacitated;
+                if (IsServer)
+                {
+                    EnemyState serverState = (f_currentState != null && baseEnemy != null)
+                        ? (EnemyState)f_currentState.GetValue(baseEnemy)
+                        : EnemyState.Idle;
+                    enemyIncapacitated = serverState == EnemyState.Dead
+                        || serverState == EnemyState.Stun
+                        || (enemyHealth != null && enemyHealth.IsDead)
+                        || !isLockingVictimOnServer;
+                }
+                else
+                {
+                    enemyIncapacitated = remoteDeathHandled
+                        || (enemyHealth != null && enemyHealth.IsDead)
+                        || (EnemyState)netState.Value.StateByte == EnemyState.Dead
+                        || (EnemyState)netState.Value.StateByte == EnemyState.Stun;
+                }
+
+                bool lockTimedOut = localVictimLockStartTime > 0f
+                    && (Time.time - localVictimLockStartTime) > MaxClientJumpscareLockSeconds;
+
+                if (enemyIncapacitated || lockTimedOut)
+                {
+                    UnlockLocalVictimFromJumpscare();
+                }
+            }
+
             // Chạy kiểm tra tương tác người chơi tại máy cục bộ (cả Host lẫn Client)
             UpdateLocalPlayerInteractions();
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsSpawned || IsServer || remoteDeathHandled || sensoryEnemy == null) return;
+
+            if (remoteHeadTwisting && Time.time >= nextRemoteLookTargetScanTime)
+            {
+                nextRemoteLookTargetScanTime = Time.time + 0.2f;
+                cachedRemoteLookTarget = FindClosestActivePlayerTransform();
+            }
+
+            sensoryEnemy.TickHeadTwist(cachedRemoteLookTarget, remoteHeadTwisting);
+        }
+
+        private Transform FindClosestActivePlayerTransform()
+        {
+            var allPlayers = PlayerVisibilityController.ActivePlayers;
+            Transform best = null;
+            float bestSqr = float.MaxValue;
+
+            for (int i = 0; i < allPlayers.Count; i++)
+            {
+                var p = allPlayers[i];
+                if (p == null || p.isInLobby || !p.gameObject.activeInHierarchy) continue;
+
+                float sqr = (p.transform.position - transform.position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = p.transform;
+                }
+            }
+
+            return best;
         }
 
         // =========================================================================
@@ -320,6 +486,25 @@ namespace TER.EnemyAI.Networking
         // =========================================================================
         private void UpdateServerAIAdapter()
         {
+            // Server-side watchdog: immediately release any jumpscare lock if this enemy is dead, stunned, or no longer jumpscaring.
+            if (isLockingVictimOnServer)
+            {
+                EnemyState state = (f_currentState != null && baseEnemy != null)
+                    ? (EnemyState)f_currentState.GetValue(baseEnemy)
+                    : EnemyState.Idle;
+                bool isIncapacitated = state == EnemyState.Dead
+                    || state == EnemyState.Stun
+                    || (enemyHealth != null && enemyHealth.IsDead);
+                bool shadowReleased = shadowEnemy != null
+                    && f_shadowReaching != null && !(bool)f_shadowReaching.GetValue(shadowEnemy)
+                    && f_shadowJumpscaring != null && !(bool)f_shadowJumpscaring.GetValue(shadowEnemy);
+
+                if (isIncapacitated || shadowReleased)
+                {
+                    ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                }
+            }
+
             targetScanTimer += Time.deltaTime;
             if (targetScanTimer >= targetRetargetInterval)
             {
@@ -374,6 +559,7 @@ namespace TER.EnemyAI.Networking
 
                 // Kiểm tra xem người chơi này có đang bật Radar không
                 var radar = p.GetComponent<RadarSystem>();
+                if (radar == null) radar = p.GetComponentInChildren<RadarSystem>(true);
                 if (!isDowned && radar != null && radar.IsRadarActive && d < closestRadarDist)
                 {
                     closestRadarDist = d;
@@ -390,6 +576,14 @@ namespace TER.EnemyAI.Networking
                 {
                     f_staticReceivingSignal.SetValue(staticEnemy, true);
                     f_staticSignalOrigin.SetValue(staticEnemy, activeRadarPlayer.position);
+
+                    EnemyState staticState = f_currentState != null
+                        ? (EnemyState)f_currentState.GetValue(baseEnemy)
+                        : EnemyState.Idle;
+                    if (staticState != EnemyState.Attacking)
+                    {
+                        closestPlayer = activeRadarPlayer;
+                    }
                 }
                 else
                 {
@@ -414,13 +608,16 @@ namespace TER.EnemyAI.Networking
                 : EnemyState.Idle;
 
             float animSpeed = 0f;
-            if (animator != null)
+            if (currentState != EnemyState.Dead)
             {
-                animSpeed = animator.GetFloat("Speed");
-            }
-            else if (agent != null && agent.enabled)
-            {
-                animSpeed = agent.velocity.magnitude > 0.1f ? 1f : 0f;
+                if (animator != null && hasAnimSpeedParam)
+                {
+                    animSpeed = animator.GetFloat(AnimHashSpeed);
+                }
+                else if (agent != null && agent.enabled)
+                {
+                    animSpeed = agent.velocity.magnitude;
+                }
             }
 
             byte angerByte = 0;
@@ -431,6 +628,10 @@ namespace TER.EnemyAI.Networking
                 angerByte = (byte)Mathf.RoundToInt(Mathf.Clamp01(sensoryEnemy.DangerPercentage) * 255f);
                 if (f_sensorySuperChasing != null && (bool)f_sensorySuperChasing.GetValue(sensoryEnemy))
                     flags |= (1 << 0);
+                if (sensoryEnemy.IsHeadTwisting)
+                    flags |= (1 << 5);
+                if (sensoryEnemy.LastAggroReason == SensoryAggroReason.Proximity)
+                    flags |= (1 << 6);
             }
 
             if (shadowEnemy != null)
@@ -446,7 +647,7 @@ namespace TER.EnemyAI.Networking
                 Position = transform.position,
                 Yaw = transform.eulerAngles.y,
                 StateByte = (byte)currentState,
-                AnimSpeedByte = (byte)Mathf.RoundToInt(Mathf.Clamp(animSpeed, 0f, 2f) * 127f),
+                AnimSpeedByte = (byte)Mathf.RoundToInt(Mathf.Clamp(animSpeed, 0f, 17f) * 15f),
                 AngerByte = angerByte,
                 SpecialFlags = flags
             };
@@ -464,6 +665,7 @@ namespace TER.EnemyAI.Networking
         {
             EnemySyncState state = netState.Value;
             if (state.Position == Vector3.zero && state.StateByte == 0) return;
+            if (remoteDeathHandled || (EnemyState)state.StateByte == EnemyState.Dead) return;
 
             // Nếu quái dịch chuyển tức thời (như ShadowDiver VanishAndRelocate > 6m) -> Warp ngay lập tức
             if (Vector3.Distance(transform.position, state.Position) > 6f)
@@ -480,8 +682,16 @@ namespace TER.EnemyAI.Networking
 
             if (animator != null)
             {
-                float targetSpeed = state.AnimSpeedByte / 127f;
-                animator.SetFloat("Speed", targetSpeed, 0.1f, Time.deltaTime);
+                float targetSpeed = state.AnimSpeedByte / 15f;
+                if (hasAnimSpeedParam)
+                {
+                    animator.SetFloat(AnimHashSpeed, targetSpeed, 0.1f, Time.deltaTime);
+                }
+                if (hasAnimIsMovingParam)
+                {
+                    animator.SetBool(AnimHashIsMoving, targetSpeed > 0.15f);
+                }
+                baseEnemy?.ApplyLocomotionAnimSpeed(targetSpeed);
             }
         }
 
@@ -498,13 +708,26 @@ namespace TER.EnemyAI.Networking
                 f_currentState.SetValue(baseEnemy, newState);
             }
 
+            if (newState == EnemyState.Dead)
+            {
+                HandleRemoteDeathVisuals();
+                return;
+            }
+
+            bool isStunned = (newState == EnemyState.Stun);
+            baseEnemy?.SetStunAnimation(isStunned);
+            if (isStunned && localVictimLockedByThisEnemy)
+            {
+                UnlockLocalVictimFromJumpscare();
+            }
+
             // 1. Đồng bộ Tàng hình / Hiện hình và Nhạc rượt đuổi cho StaticDistanceEnemy
             if (staticEnemy != null)
             {
                 if (staticEnemy.enemyRenderer != null && staticEnemy.originalMaterial != null && staticEnemy.transparentMaterial != null)
                 {
                     staticEnemy.enemyRenderer.enabled = true;
-                    bool showTrueForm = (newState == EnemyState.Attacking);
+                    bool showTrueForm = (newState == EnemyState.Attacking || newState == EnemyState.Dead);
                     staticEnemy.enemyRenderer.materials = showTrueForm ? staticEnemy.originalMaterial : staticEnemy.transparentMaterial;
                 }
 
@@ -514,7 +737,7 @@ namespace TER.EnemyAI.Networking
                 }
             }
 
-            // 2. Đồng bộ độ giận dữ (DangerPercentage) và âm thanh cho SensoryBorrowEnemy
+            // 2. Đồng bộ độ giận dữ (DangerPercentage), animation Running/Walking, head-twist và âm thanh cho SensoryBorrowEnemy
             if (sensoryEnemy != null && f_sensoryAnger != null)
             {
                 float syncedAnger = (current.AngerByte / 255f) * sensoryEnemy.maxToleranceTime;
@@ -522,6 +745,8 @@ namespace TER.EnemyAI.Networking
 
                 bool isSuperChase = (current.SpecialFlags & (1 << 0)) != 0;
                 bool wasSuperChase = (previous.SpecialFlags & (1 << 0)) != 0;
+                remoteHeadTwisting = (current.SpecialFlags & (1 << 5)) != 0;
+                sensoryEnemy.SetChasingAnimation(isSuperChase);
 
                 if (!isSuperChase)
                 {
@@ -547,8 +772,10 @@ namespace TER.EnemyAI.Networking
                 }
                 else if (isSuperChase && !wasSuperChase)
                 {
+                    bool isProximityAggro = (current.SpecialFlags & (1 << 6)) != 0;
+                    SensoryAggroReason aggroReason = isProximityAggro ? SensoryAggroReason.Proximity : SensoryAggroReason.Stare;
                     if (f_sensorySuperChasing != null) f_sensorySuperChasing.SetValue(sensoryEnemy, true);
-                    m_sensoryTriggerSuperChase?.Invoke(sensoryEnemy, null);
+                    sensoryEnemy.TriggerSuperChaseFromNetwork(aggroReason);
                 }
             }
 
@@ -718,8 +945,23 @@ namespace TER.EnemyAI.Networking
         [Rpc(SendTo.ClientsAndHost)]
         public void TriggerStaticAttackAnimClientRpc()
         {
-            if (IsServer || animator == null) return;
-            animator.SetTrigger("Attack");
+            PlayRemoteAttackAnim(1f);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        public void TriggerAttackAnimClientRpc(float attackSpeed = 1f)
+        {
+            PlayRemoteAttackAnim(attackSpeed);
+        }
+
+        private void PlayRemoteAttackAnim(float attackSpeed)
+        {
+            if (IsServer || animator == null || remoteDeathHandled) return;
+            if (hasAnimAttackSpeedParam)
+            {
+                animator.SetFloat(AnimHashAttackSpeed, Mathf.Max(0.1f, attackSpeed));
+            }
+            animator.SetTrigger(AnimHashAttack);
         }
 
         public void TriggerFlashlightOnDiver(ulong shinerClientId = ulong.MaxValue)
@@ -966,16 +1208,21 @@ namespace TER.EnemyAI.Networking
             GameObject localPlayer = NetworkManager.Singleton?.LocalClient?.PlayerObject?.gameObject;
             if (localPlayer == null) return;
 
+            // Close any active minigame/interaction UI (Lockpick, Safe, Terminal, Puzzle, Inspect) cleanly first
+            // so PlayerInteractionLock.IsBusy and unlocked cursors cannot leave the camera stuck after rescue.
+            PlayerInteractionLock.ForceInterruptAll();
+
+            if (!PlayerCameraController.LookLocked)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
             localVictimLockedByThisEnemy = true;
+            localVictimLockStartTime = Time.time;
 
             if (localPlayer.TryGetComponent<PlayerMovementController>(out var movement))
                 movement.enabled = false;
-
-            if (localPlayer.TryGetComponent<TER.TDKHOA.Items.ItemThrowController>(out var throwCtrl))
-            {
-                throwCtrl.CancelCharge();
-                throwCtrl.enabled = false;
-            }
 
             if (localPlayer.TryGetComponent<TER.Interaction.PlayerInteractor>(out var interactor))
                 interactor.enabled = false;
@@ -994,6 +1241,7 @@ namespace TER.EnemyAI.Networking
         {
             if (!localVictimLockedByThisEnemy) return;
             localVictimLockedByThisEnemy = false;
+            localVictimLockStartTime = -1f;
 
             GameObject localPlayer = NetworkManager.Singleton?.LocalClient?.PlayerObject?.gameObject;
             if (localPlayer == null) return;
@@ -1006,9 +1254,6 @@ namespace TER.EnemyAI.Networking
 
             if (localPlayer.TryGetComponent<PlayerMovementController>(out var movement))
                 movement.enabled = canAct;
-
-            if (localPlayer.TryGetComponent<TER.TDKHOA.Items.ItemThrowController>(out var throwCtrl))
-                throwCtrl.enabled = canAct && (survival == null || survival.IsAlive);
 
             if (localPlayer.TryGetComponent<TER.Interaction.PlayerInteractor>(out var interactor))
                 interactor.enabled = canAct && (survival == null || survival.IsAlive);
@@ -1023,6 +1268,12 @@ namespace TER.EnemyAI.Networking
             GameObject stalkUI = FindChildByName(localPlayer, "Jumpscare_Screen");
             if (killUI != null) killUI.SetActive(false);
             if (stalkUI != null) stalkUI.SetActive(false);
+
+            if (canAct && !PlayerInteractionLock.IsBusy && !PlayerCameraController.LookLocked)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
         }
 
         private static CameraGlitchEffect FindValidGlitchEffect(GameObject playerRoot)

@@ -57,6 +57,13 @@ namespace TER.Items
 
         private void Update()
         {
+            // Remote player avatars do not have active first-person monitor UI on the Server or other Clients.
+            // Their radar state is driven strictly by SetRemoteRadar() from PlayerNetworkSync.
+            if (isRemote)
+            {
+                return;
+            }
+
             if (radarText != null && radarText.gameObject == null) radarText = null;
             if (countdownText != null && countdownText.gameObject == null) countdownText = null;
 

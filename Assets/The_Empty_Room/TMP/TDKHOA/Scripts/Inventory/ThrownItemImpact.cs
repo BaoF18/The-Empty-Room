@@ -18,6 +18,12 @@ namespace TER.TDKHOA.Items
     public class ThrownItemImpact : MonoBehaviour
     {
         const float GroundNormalY = 0.5f;
+        const float MinThrowImpactSpeed = 1.6f;
+        const float PostGroundDisarmSpeed = 2.5f;
+        const float PostGroundGraceSeconds = 0.25f;
+        const float LaunchGraceSeconds = 0.15f;
+        const float RestingSpeedThreshold = 0.9f;
+        const float RestingDurationToDisarm = 0.25f;
 
         ItemDefinition item;
         LayerMask groundMask;
@@ -25,12 +31,18 @@ namespace TER.TDKHOA.Items
         GameObject throwerGameObject;
         NetworkItemSync itemSync;
         NetworkObject cachedNetObj;
+        Rigidbody cachedBody;
         IThrowablePayload[] payloads;
         int throwId;
         bool reportHits;
         bool serverAuthoritativeMode;
         bool played;
         bool broken;
+        bool landedOnGround;
+        float launchTime;
+        float groundLandTime = -1f;
+        float lastKnownSpeed;
+        float lowSpeedTimer;
         readonly HashSet<HealthComponent> hitEnemies = new HashSet<HealthComponent>();
 
         /// <summary>
@@ -117,6 +129,13 @@ namespace TER.TDKHOA.Items
             Rigidbody body = GetComponent<Rigidbody>();
             if (body == null)
                 body = GetComponentInChildren<Rigidbody>(true);
+            cachedBody = body;
+            launchTime = Time.time;
+            landedOnGround = false;
+            groundLandTime = -1f;
+            lowSpeedTimer = 0f;
+            lastKnownSpeed = velocity.magnitude;
+
             if (body == null)
                 return;
 
@@ -128,6 +147,79 @@ namespace TER.TDKHOA.Items
 
             if (ignoreRoot != null && ignoreSeconds > 0f)
                 StartCoroutine(IgnoreThrower(ignoreRoot, ignoreSeconds));
+        }
+
+        private void FixedUpdate()
+        {
+            if (!reportHits || broken)
+                return;
+
+            if (cachedNetObj != null && cachedNetObj.IsSpawned && !IsNetworkServer)
+                return;
+
+            if (cachedBody == null)
+            {
+                DisarmThrownImpact();
+                return;
+            }
+
+            lastKnownSpeed = cachedBody.linearVelocity.magnitude;
+
+            // Once the item has touched the floor, permanently disarm after a short bounce window or once slowed down.
+            if (landedOnGround)
+            {
+                if ((Time.time - groundLandTime) >= PostGroundGraceSeconds || lastKnownSpeed < PostGroundDisarmSpeed)
+                {
+                    DisarmThrownImpact();
+                }
+                return;
+            }
+
+            // Also disarm items that come to rest on props/tables/shelves outside groundMask.
+            if ((Time.time - launchTime) >= LaunchGraceSeconds)
+            {
+                if (cachedBody.IsSleeping() || lastKnownSpeed < RestingSpeedThreshold)
+                {
+                    lowSpeedTimer += Time.fixedDeltaTime;
+                    if (cachedBody.IsSleeping() || lowSpeedTimer >= RestingDurationToDisarm)
+                    {
+                        DisarmThrownImpact();
+                    }
+                }
+                else
+                {
+                    lowSpeedTimer = 0f;
+                }
+            }
+        }
+
+        private bool CanDealImpactDamage()
+        {
+            if (!reportHits || broken)
+                return false;
+
+            if (cachedBody != null && cachedBody.IsSleeping())
+                return false;
+
+            // Evaluate pre-collision speed so an enemy running into a motionless floor item cannot trigger damage.
+            if (landedOnGround)
+            {
+                if ((Time.time - groundLandTime) > PostGroundGraceSeconds)
+                    return false;
+                return lastKnownSpeed >= PostGroundDisarmSpeed;
+            }
+
+            return lastKnownSpeed >= MinThrowImpactSpeed;
+        }
+
+        private void DisarmThrownImpact()
+        {
+            reportHits = false;
+
+            if (serverAuthoritativeMode && itemSync != null && !HasActiveFuse())
+            {
+                itemSync.SetLifecycleOnServer(NetworkItemLifecycle.FloorPickup);
+            }
         }
 
         private bool IsNetworkServer =>
@@ -155,8 +247,10 @@ namespace TER.TDKHOA.Items
                 ? collision.GetContact(0).normal
                 : Vector3.up;
 
+            bool canDealDamage = CanDealImpactDamage();
+
             // 1. Evaluate modular IThrowablePayload components first (Explosion, DirectDamage, HazardSpawn, etc.)
-            if (reportHits && payloads != null && payloads.Length > 0)
+            if (canDealDamage && payloads != null && payloads.Length > 0)
             {
                 GameObject rootObj = cachedNetObj != null ? cachedNetObj.gameObject : gameObject;
                 bool anyBroadcast = false;
@@ -205,7 +299,7 @@ namespace TER.TDKHOA.Items
             }
 
             // 2. Fallback: standard WeaponItemDefinition enemy impact
-            if (reportHits)
+            if (canDealDamage)
             {
                 if (serverAuthoritativeMode)
                 {
@@ -223,7 +317,21 @@ namespace TER.TDKHOA.Items
             }
 
             // 3. Ground landing handling & drop sound
-            if (played || !IsGround(collision))
+            if (!IsGround(collision))
+                return;
+
+            if (!landedOnGround)
+            {
+                landedOnGround = true;
+                groundLandTime = Time.time;
+            }
+
+            if (lastKnownSpeed < PostGroundDisarmSpeed)
+            {
+                DisarmThrownImpact();
+            }
+
+            if (played)
                 return;
 
             played = true;

@@ -1601,6 +1601,7 @@ MonoBehaviour:
   animator: {fileID: 5164482002676814500}
   agent: {fileID: 4654525226682255058}
   speakerName: Pangea
+  companionConversation: {fileID: 11400000, guid: a2c4e6f80123456789abcdef00000006, type: 2}
   startQuizOption: {fileID: 11400000, guid: 7b20307cacf3413a9f46d93040d7cd60, type: 2}
   acceptRepairQuestOption: {fileID: 11400000, guid: baa60209e06b4fd4a4079d78a9df6438, type: 2}
   startCompanionFollowOption: {fileID: 11400000, guid: d2405d739c5b48bf91da27b937a1cadd, type: 2}
@@ -1712,7 +1713,7 @@ MonoBehaviour:
   missionManager: {fileID: 0}
   conversations:
   - {fileID: 11400000, guid: 2dbc42297b5941b0917f6173263ef3c3, type: 2}
-  overrideConversation: {fileID: 11400000, guid: a2c4e6f80123456789abcdef00000006, type: 2}
+  overrideConversation: {fileID: 0}
   canInteract: 1
   onHappy:
     m_PersistentCalls:

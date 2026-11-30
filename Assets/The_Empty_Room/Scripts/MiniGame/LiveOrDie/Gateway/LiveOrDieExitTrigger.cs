@@ -1,5 +1,6 @@
 using UnityEngine;
 using TER.Flags;
+using TER.TDKHOA.SaveSystem;
 
 public class LiveOrDieExitTrigger : MonoBehaviour
 {
@@ -17,6 +18,10 @@ public class LiveOrDieExitTrigger : MonoBehaviour
             PlayerPrefs.SetInt("IsReturningFromMinigame", 1);
             PlayerPrefs.SetInt("Sinkhole_Cleared", 1);
             PlayerPrefs.Save();
+
+            // Restore saved inventory on return without overriding the return spawn position
+            LocalSaveSystem.IsLoadingFromSave = true;
+            LocalSaveSystem.LoadInventoryOnly = true;
 
             string sceneToLoad = PlayerPrefs.GetString("ReturnScene", "Level_0");
             GameSceneManager.Load(sceneToLoad);

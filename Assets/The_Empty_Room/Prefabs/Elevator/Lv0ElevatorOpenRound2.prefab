@@ -65,7 +65,7 @@ GameObject:
   - component: {fileID: 7102334550210255546}
   - component: {fileID: 1878925310950413933}
   - component: {fileID: 5542028162236047548}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: ElevatorDoor.001
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -361,7 +361,7 @@ GameObject:
   - component: {fileID: 2703497927841955556}
   - component: {fileID: 6756378618832037919}
   - component: {fileID: 1479475859141216799}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: ElevatorSide.001
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -937,7 +937,7 @@ GameObject:
   - component: {fileID: 7120295091548246449}
   - component: {fileID: 8579668885813335619}
   - component: {fileID: 6828346550744909919}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: ElevatorWall
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1262,7 +1262,8 @@ GameObject:
   - component: {fileID: 1875834707980970125}
   - component: {fileID: 5171769078798979920}
   - component: {fileID: 3032159715485297021}
-  m_Layer: 0
+  - component: {fileID: 6401000000000000001}
+  m_Layer: 3
   m_Name: ElevatorDoor1.001
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1341,6 +1342,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &6401000000000000001
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4224916881695885881}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -4439279949827257744, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
 --- !u!1 &4300782787843319124
 GameObject:
   m_ObjectHideFlags: 0
@@ -1532,7 +1555,8 @@ GameObject:
   - component: {fileID: 5644250622772275570}
   - component: {fileID: 3982965635132048209}
   - component: {fileID: 1683071016480032332}
-  m_Layer: 0
+  - component: {fileID: 6401000000000000002}
+  m_Layer: 3
   m_Name: ElevatorFront.004
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1611,6 +1635,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &6401000000000000002
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4711046455588586023}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4021926142860405687, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
 --- !u!1 &5446619296468590704
 GameObject:
   m_ObjectHideFlags: 0
@@ -1981,7 +2027,8 @@ GameObject:
   - component: {fileID: 8060546862191024754}
   - component: {fileID: 3910979774154884516}
   - component: {fileID: 3165354105440804172}
-  m_Layer: 0
+  - component: {fileID: 6401000000000000003}
+  m_Layer: 3
   m_Name: ElevatorFront.003
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2060,6 +2107,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &6401000000000000003
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6654446720714670885}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -7817359232139623291, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
 --- !u!1 &6802729426085060048
 GameObject:
   m_ObjectHideFlags: 0
@@ -2071,7 +2140,8 @@ GameObject:
   - component: {fileID: 7588927160298770077}
   - component: {fileID: 4623378122214901536}
   - component: {fileID: 8004179289156349246}
-  m_Layer: 0
+  - component: {fileID: 6401000000000000004}
+  m_Layer: 3
   m_Name: ElevatorFront.002
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2151,6 +2221,28 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &6401000000000000004
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6802729426085060048}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 347186884586994675, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
 --- !u!1 &6934352311549395911
 GameObject:
   m_ObjectHideFlags: 0
@@ -2163,7 +2255,7 @@ GameObject:
   - component: {fileID: 4159588229253770815}
   - component: {fileID: 499302054833201981}
   - component: {fileID: 6435363695552995735}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: ElevatorDoor.002
   m_TagString: Untagged
   m_Icon: {fileID: 0}
