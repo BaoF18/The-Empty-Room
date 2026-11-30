@@ -127,6 +127,10 @@ namespace TER.EnemyAI
         [Header("Integration Hooks")]
         public ParticleSystem reachParticles;
 
+        [Header("Debug")]
+        [Tooltip("Draw Scene-view Line-of-Sight raycast lines (green = clear, red = blocked).")]
+        [SerializeField] private bool drawDebugLos = false;
+
         private bool isHuntingMode = false;
         private bool isReaching = false;
         private bool isJumpscaring = false;
@@ -576,7 +580,7 @@ namespace TER.EnemyAI
             if (!inSensoryRange && !isTrackingLKP)
             {
                 agent.isStopped = false;
-                SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.2f);
+                SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 1.0f, 2.0f);
 
                 // Halt chase audio if the player escapes beyond sensory range mid-chase
                 if (isActivelyChasing)
@@ -596,7 +600,7 @@ namespace TER.EnemyAI
                     lkpTravelTimer = 0f;
                     lkpStuckTimer = 0f;
                     agent.isStopped = false;
-                    SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.2f);
+                    SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.25f);
                     lastKnownPosition = playerTransform.position;
                     isTrackingLKP = false;
 
@@ -620,7 +624,10 @@ namespace TER.EnemyAI
                         lkpTravelTimer = 0f;
                         lkpStuckTimer = 0f;
                         agent.isStopped = false;
-                        agent.SetDestination(lastKnownPosition);
+                        if (!agent.hasPath || FlatSqrDistance(lastKnownPosition, agent.destination) >= 0.25f)
+                        {
+                            agent.SetDestination(lastKnownPosition);
+                        }
                     }
                     else if (isLookingAroundAtLkp)
                     {
@@ -768,7 +775,7 @@ namespace TER.EnemyAI
                     CancelCinematicAttack();
                     yield break;
                 }
-                if (agent.isOnNavMesh) agent.SetDestination(playerTransform.position);
+                SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 0.25f);
                 timer += Time.deltaTime;
                 yield return null;
             }
@@ -1106,11 +1113,11 @@ namespace TER.EnemyAI
 
             if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleLayer, QueryTriggerInteraction.Ignore))
             {
-                Debug.DrawLine(origin, hit.point, Color.red);
+                if (drawDebugLos) Debug.DrawLine(origin, hit.point, Color.red);
                 return false;
             }
 
-            Debug.DrawLine(origin, target, Color.green);
+            if (drawDebugLos) Debug.DrawLine(origin, target, Color.green);
             return true;
         }
 
