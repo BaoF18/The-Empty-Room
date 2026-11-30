@@ -75,11 +75,17 @@ namespace TER.Combat
         [Tooltip("Bật: thời gian và số kill lấy từ Round Rules trên SessionManager. Tắt: dùng timeLimit ở trên và số kill của spawner.")]
         [SerializeField] private bool useGddDifficultyConfig = true;
 
+        const int AuthoritativeCasinoSpinCost = 2;
+        const float CasinoSpinCooldownSeconds = 2.6f;
+
         readonly HashSet<ulong> briefingAcks = new HashSet<ulong>();
+        readonly HashSet<ulong> mapReadyClients = new HashSet<ulong>();
         readonly Dictionary<ulong, string> knownPlayerNames = new Dictionary<ulong, string>();
 
         float timeLeft;
         float floorElapsed;
+        float nextAllowedCasinoSpinTime;
+        bool requiresMapReady;
         bool floorResolved;
         bool lobbyRequested;
         bool hostAlonePromptRaised;
@@ -220,10 +226,13 @@ namespace TER.Combat
             for (int i = 0; i < players.Count; i++)
             {
                 var p = players[i];
-                if (p == null || p.isInLobby)
+                if (p == null || !p.IsSpawned || p.isInLobby)
                     continue;
 
                 if (excludedClientId.HasValue && p.OwnerClientId == excludedClientId.Value)
+                    continue;
+
+                if (NetworkManager != null && !NetworkManager.ConnectedClients.ContainsKey(p.OwnerClientId))
                     continue;
 
                 activeCount++;
@@ -288,18 +297,26 @@ namespace TER.Combat
         }
 
         [ServerRpc(RequireOwnership = false)]
-        public void RequestCasinoSpinServerRpc(int cost, ulong requesterClientId)
+        public void RequestCasinoSpinServerRpc(int cost, ulong requesterClientId, ServerRpcParams rpcParams = default)
         {
-            if (teamCoins.Value < cost)
+            if (!IsServer || !IsSpawned)
+                return;
+
+            ulong actualRequesterId = rpcParams.Receive.SenderClientId;
+            int authoritativeCost = AuthoritativeCasinoSpinCost;
+
+            if (Time.unscaledTime < nextAllowedCasinoSpinTime || teamCoins.Value < authoritativeCost)
             {
-                ConfirmCasinoSpinClientRpc(false, teamCoins.Value, requesterClientId, default, default, default, 0);
+                ConfirmCasinoSpinClientRpc(false, teamCoins.Value, actualRequesterId, default, default, default, 0);
                 return;
             }
 
-            // 1. Trừ chi phí quay
-            teamCoins.Value -= cost;
+            nextAllowedCasinoSpinTime = Time.unscaledTime + CasinoSpinCooldownSeconds;
 
-            // 2. Server quyết định kết quả 3 biểu tượng (Server Authority - Chống gian lận)
+            // 1. Deduct authoritative spin cost on Server.
+            teamCoins.Value -= authoritativeCost;
+
+            // 2. Server rolls all 3 symbols authoritatively.
             CasinoSymbolDefinition s1 = ServerPickRandomSymbol();
             CasinoSymbolDefinition s2 = ServerPickRandomSymbol();
             CasinoSymbolDefinition s3 = ServerPickRandomSymbol();
@@ -310,10 +327,10 @@ namespace TER.Combat
 
             int dropSeed = UnityEngine.Random.Range(1, int.MaxValue);
 
-            // 3. Tính toán và trao thưởng hoàn toàn do Server quản lý
+            // 3. Calculate and grant rewards strictly on Server.
             if (s1 != null && s2 != null && s3 != null)
             {
-                // Trúng cả 3 biểu tượng
+                // 3-of-a-kind match.
                 if (s1.symbolId == s2.symbolId && s2.symbolId == s3.symbolId)
                 {
                     if (s1.rewardType == CasinoRewardType.Coin)
@@ -325,7 +342,7 @@ namespace TER.Combat
                         StartCoroutine(ServerDropCasinoItemRoutine(s1, 5, dropSeed, 2.4f));
                     }
                 }
-                // Trúng 2 biểu tượng
+                // 2-of-a-kind match.
                 else
                 {
                     CasinoSymbolDefinition matched = null;
@@ -347,7 +364,7 @@ namespace TER.Combat
                     }
                     else
                     {
-                        // Không trúng biểu tượng nào -> Nhận an ủi 2 coin
+                        // Consolation payout.
                         teamCoins.Value += 2;
                     }
                 }
@@ -360,7 +377,7 @@ namespace TER.Combat
             if (SessionManager.Instance != null)
                 SessionManager.RunTeamCoins = teamCoins.Value;
 
-            ConfirmCasinoSpinClientRpc(true, teamCoins.Value, requesterClientId, s1Id, s2Id, s3Id, dropSeed);
+            ConfirmCasinoSpinClientRpc(true, teamCoins.Value, actualRequesterId, s1Id, s2Id, s3Id, dropSeed);
         }
 
         private IEnumerator ServerDropCasinoItemRoutine(CasinoSymbolDefinition symbol, int amount, int seed, float delay)
@@ -371,7 +388,13 @@ namespace TER.Combat
             if (symbol == null || symbol.item3DPrefab == null)
                 yield break;
 
-            CasinoRewardDropper dropper = FindFirstObjectByType<CasinoRewardDropper>();
+            CasinoGame casino = FindFirstObjectByType<CasinoGame>();
+            CasinoRewardDropper dropper = casino != null
+                ? casino.ResolveDropperForSymbol(symbol)
+                : FindFirstObjectByType<CasinoRewardDropper>();
+            if (dropper == null)
+                dropper = FindFirstObjectByType<CasinoRewardDropper>();
+
             if (dropper == null)
             {
                 Debug.LogWarning("[CombatFloorDirector] Không tìm thấy CasinoRewardDropper trong scene!");
@@ -407,10 +430,8 @@ namespace TER.Combat
         [ServerRpc(RequireOwnership = false)]
         public void AddCasinoTeamCoinsServerRpc(int amount)
         {
-            if (amount <= 0) return;
-            teamCoins.Value += amount;
-            if (SessionManager.Instance != null)
-                SessionManager.RunTeamCoins = teamCoins.Value;
+            // Blocked: team coins are minted exclusively on Server via RequestCasinoSpinServerRpc and CoinPickup.
+            Debug.LogWarning($"[CombatFloorDirector] Ignored unauthorized client AddCasinoTeamCoinsServerRpc({amount}).");
         }
 
         [ClientRpc]
@@ -427,8 +448,22 @@ namespace TER.Combat
 
             briefingAcks.Add(rpcParams.Receive.SenderClientId);
             PruneBriefingAcks();
-            if (AllConnectedAcked())
-                SetPhase(CombatPhase.Combat);
+            TryStartCombatFromBriefing();
+        }
+
+        /// <summary>
+        /// Called by MapSyncManager once a client has finished building map geometry and positioning players.
+        /// Ensures enemies do not spawn until every connected client's map is ready.
+        /// </summary>
+        [ServerRpc(RequireOwnership = false)]
+        public void ReportMapReadyServerRpc(ServerRpcParams rpcParams = default)
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            mapReadyClients.Add(rpcParams.Receive.SenderClientId);
+            PruneBriefingAcks();
+            TryStartCombatFromBriefing();
         }
 
         void HandleServerClientDisconnect(ulong clientId)
@@ -446,9 +481,9 @@ namespace TER.Combat
             if (phase.Value == CombatPhase.Briefing)
             {
                 briefingAcks.Remove(clientId);
+                mapReadyClients.Remove(clientId);
                 PruneBriefingAcks(clientId);
-                if (AllConnectedAcked(clientId))
-                    SetPhase(CombatPhase.Combat);
+                TryStartCombatFromBriefing(clientId);
             }
             else
             {
@@ -637,7 +672,7 @@ namespace TER.Combat
             ReleaseLocalLocksClientRpc();
             ClearLocalLocks();
             SessionManager.ResetRun();
-            NetworkManager.SceneManager.LoadScene("Multiplayer", LoadSceneMode.Single);
+            NetworkManager.SceneManager.LoadScene(SessionManager.MultiplayerSceneName, LoadSceneMode.Single);
         }
 
         void CleanLostPlayers()
@@ -692,6 +727,9 @@ namespace TER.Combat
             gameOverReason.Value = 0;
             playerKillSummary.Value = default;
             briefingAcks.Clear();
+            mapReadyClients.Clear();
+            requiresMapReady = FindFirstObjectByType<TER.Generator.MapSyncManager>() != null;
+            nextAllowedCasinoSpinTime = 0f;
             CachePlayerNamesOnServer();
             if (NetworkManager != null && NetworkManager.ConnectedClientsIds.Count > 1)
                 SessionManager.RunStartedWithMultiplePlayers = true;
@@ -729,6 +767,15 @@ namespace TER.Combat
             phase.Value = next;
         }
 
+        void TryStartCombatFromBriefing(ulong? excludedClientId = null)
+        {
+            if (phase.Value != CombatPhase.Briefing)
+                return;
+
+            if (AllConnectedAcked(excludedClientId) && (!requiresMapReady || AllConnectedMapsReady(excludedClientId)))
+                SetPhase(CombatPhase.Combat);
+        }
+
         bool AllConnectedAcked(ulong? excludedClientId = null)
         {
             if (NetworkManager == null || NetworkManager.ConnectedClientsIds.Count == 0)
@@ -742,6 +789,25 @@ namespace TER.Combat
 
                 considered++;
                 if (!briefingAcks.Contains(clientId))
+                    return false;
+            }
+
+            return considered > 0;
+        }
+
+        bool AllConnectedMapsReady(ulong? excludedClientId = null)
+        {
+            if (NetworkManager == null || NetworkManager.ConnectedClientsIds.Count == 0)
+                return false;
+
+            int considered = 0;
+            foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
+            {
+                if (excludedClientId.HasValue && clientId == excludedClientId.Value)
+                    continue;
+
+                considered++;
+                if (!mapReadyClients.Contains(clientId))
                     return false;
             }
 
@@ -769,6 +835,7 @@ namespace TER.Combat
         void PruneBriefingAcks(ulong? excludedClientId = null)
         {
             briefingAcks.RemoveWhere(id => !IsConnected(id, excludedClientId));
+            mapReadyClients.RemoveWhere(id => !IsConnected(id, excludedClientId));
         }
 
         void OnPhaseChanged(CombatPhase previous, CombatPhase next)

@@ -30,7 +30,12 @@ namespace TER.Services
 
     public class SessionManager : MonoBehaviour
     {
-        public const string MultiplayerSceneName = "Multiplayer";
+        public const string MultiplayerSceneName = "Multiplayer 1";
+
+        public static bool IsMultiplayerLobbyScene(string sceneName)
+        {
+            return sceneName == MultiplayerSceneName || sceneName == "Multiplayer";
+        }
 
         public static int TargetSeed = 0;
         public static int RunTotalKills;
@@ -644,7 +649,7 @@ namespace TER.Services
             System.Collections.Generic.List<ulong> clientsCompleted,
             System.Collections.Generic.List<ulong> clientsTimedOut)
         {
-            if (sceneName != MultiplayerSceneName)
+            if (!IsMultiplayerLobbyScene(sceneName))
                 return;
 
             IsMatchInProgress = false;
@@ -863,7 +868,7 @@ namespace TER.Services
                     || (currentSession != null && currentSession.IsHost);
 
                 string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-                bool wasInMatch = IsMatchInProgress || activeScene != MultiplayerSceneName;
+                bool wasInMatch = IsMatchInProgress || !IsMultiplayerLobbyScene(activeScene);
 
                 if (wasHost && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
                 {
@@ -901,7 +906,7 @@ namespace TER.Services
                 CleanupLocalStateAfterDisconnect();
 
                 string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-                if (returnToMultiplayerScene && currentScene != MultiplayerSceneName)
+                if (returnToMultiplayerScene && !IsMultiplayerLobbyScene(currentScene))
                 {
                     if (!string.IsNullOrWhiteSpace(disconnectNotice))
                         PendingDisconnectNotice = disconnectNotice;
