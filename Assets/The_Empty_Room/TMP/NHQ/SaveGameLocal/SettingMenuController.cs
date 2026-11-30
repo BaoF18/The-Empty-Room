@@ -1,9 +1,12 @@
 using TER.Player.Core;
 using TER.Player.Input;
 using TER.RunEnd;
+using TER.Services;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace TER.TDKHOA.UI
 {
@@ -23,8 +26,14 @@ namespace TER.TDKHOA.UI
         [Tooltip("Panel hỏi xác nhận. Tự tắt lúc bắt đầu chơi. Gắn nút Thoát game vào ShowQuitConfirm.")]
         [SerializeField] private GameObject quitConfirmPanel;
 
+        [Tooltip("Tùy chọn: Text cảnh báo khi thoát trong chế độ Multiplayer (Host sẽ đóng phòng, Client sẽ rời trận về sảnh).")]
+        [SerializeField] private TMP_Text multiplayerQuitWarningText;
+
         [Tooltip("Scene menu chính khi bấm Về menu.")]
         [SerializeField] private string menuSceneName = "TestUI";
+
+        private GameObject autoQuitWarningBanner;
+        private TMP_Text autoQuitWarningLabel;
 
         private PlayerInputReader inputReader;
         private bool quitPaused;
@@ -193,7 +202,11 @@ namespace TER.TDKHOA.UI
             quitConfirmPanel.SetActive(true);
             quitConfirmPanel.transform.SetAsLastSibling();
 
-            if (!quitPaused)
+            bool isMultiplayer = IsMultiplayerSession();
+            UpdateMultiplayerQuitWarning(isMultiplayer);
+
+            // Never freeze Time.timeScale during a multiplayer session so server ticks and network sync continue running.
+            if (!isMultiplayer && !quitPaused)
             {
                 timeScaleBeforeQuit = Time.timeScale;
                 Time.timeScale = 0f;
@@ -215,6 +228,8 @@ namespace TER.TDKHOA.UI
             if (quitConfirmPanel != null)
                 quitConfirmPanel.SetActive(false);
 
+            UpdateMultiplayerQuitWarning(false);
+
             if (quitPaused)
             {
                 Time.timeScale = timeScaleBeforeQuit > 0f ? timeScaleBeforeQuit : 1f;
@@ -230,6 +245,15 @@ namespace TER.TDKHOA.UI
 
         public void ReturnToMenu()
         {
+            if (IsMultiplayerSession())
+            {
+                EndSettingsBranch();
+                HideQuitConfirm();
+                Time.timeScale = 1f;
+                _ = SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: true);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(menuSceneName))
             {
                 Debug.LogWarning("Chưa điền scene menu.", this);
@@ -261,7 +285,11 @@ namespace TER.TDKHOA.UI
             EndSettingsBranch();
             HideQuitConfirm();
             Time.timeScale = 1f;
-            ShutdownNetwork();
+
+            if (IsMultiplayerSession() && SessionManager.Instance != null)
+                SessionManager.Instance.LeaveSessionForApplicationQuit();
+            else
+                ShutdownNetwork();
 
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -319,6 +347,74 @@ namespace TER.TDKHOA.UI
             PlayerCameraController.LookLocked = restoreLookLocked;
             Cursor.lockState = restoreCursorLock;
             Cursor.visible = restoreCursorVisible;
+        }
+
+        private static bool IsMultiplayerSession()
+        {
+            return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+        }
+
+        private void UpdateMultiplayerQuitWarning(bool show)
+        {
+            string message = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
+                ? "Bạn là chủ phòng! Rời trận sẽ đóng phòng và đưa toàn bộ đồng đội về sảnh."
+                : "Rời trận đấu và quay về sảnh Multiplayer?";
+
+            if (multiplayerQuitWarningText != null)
+            {
+                multiplayerQuitWarningText.text = message;
+                multiplayerQuitWarningText.gameObject.SetActive(show);
+                return;
+            }
+
+            if (!show)
+            {
+                if (autoQuitWarningBanner != null)
+                    autoQuitWarningBanner.SetActive(false);
+                return;
+            }
+
+            if (quitConfirmPanel == null)
+                return;
+
+            if (autoQuitWarningBanner == null)
+            {
+                autoQuitWarningBanner = new GameObject("MultiplayerQuitWarningBanner", typeof(RectTransform));
+                autoQuitWarningBanner.transform.SetParent(quitConfirmPanel.transform, false);
+
+                RectTransform rect = autoQuitWarningBanner.GetComponent<RectTransform>();
+                rect.anchorMin = new Vector2(0.08f, 0.78f);
+                rect.anchorMax = new Vector2(0.92f, 0.94f);
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+
+                Image bg = autoQuitWarningBanner.AddComponent<Image>();
+                bg.color = new Color(0.55f, 0.14f, 0.14f, 0.88f);
+
+                GameObject textObj = new GameObject("Label", typeof(RectTransform));
+                textObj.transform.SetParent(autoQuitWarningBanner.transform, false);
+                RectTransform textRect = textObj.GetComponent<RectTransform>();
+                textRect.anchorMin = Vector2.zero;
+                textRect.anchorMax = Vector2.one;
+                textRect.offsetMin = new Vector2(12f, 4f);
+                textRect.offsetMax = new Vector2(-12f, -4f);
+
+                autoQuitWarningLabel = textObj.AddComponent<TextMeshProUGUI>();
+                TMP_Text existingTmp = quitConfirmPanel.GetComponentInChildren<TMP_Text>(true);
+                if (existingTmp != null && existingTmp.font != null)
+                    autoQuitWarningLabel.font = existingTmp.font;
+                autoQuitWarningLabel.fontSize = 18;
+                autoQuitWarningLabel.alignment = TextAlignmentOptions.Center;
+                autoQuitWarningLabel.color = Color.white;
+                autoQuitWarningLabel.textWrappingMode = TextWrappingModes.Normal;
+                autoQuitWarningLabel.raycastTarget = false;
+            }
+
+            if (autoQuitWarningLabel != null)
+                autoQuitWarningLabel.text = message;
+
+            autoQuitWarningBanner.SetActive(true);
+            autoQuitWarningBanner.transform.SetAsLastSibling();
         }
 
         private static void ShutdownNetwork()

@@ -20,7 +20,9 @@ public class GameSceneManager : MonoBehaviour
     private bool networkHooked;
     private bool networkLoadFinished;
     private AsyncOperation networkAsync;
+    private Coroutine activeLoadCoroutine;
     private NetworkManager hookedManager;
+    private NetworkSceneManager hookedSceneManager;
     private Image progressFill;
     private Text progressLabel;
     private static Sprite whiteSprite;
@@ -85,7 +87,28 @@ public class GameSceneManager : MonoBehaviour
             return;
 
         isLoading = true;
-        StartCoroutine(LoadSceneRoutine(sceneName));
+        activeLoadCoroutine = StartCoroutine(LoadSceneRoutine(sceneName));
+    }
+
+    /// <summary>
+    /// Cancels any stalled network scene-load overlay (e.g. when the host disconnects mid-transition)
+    /// and immediately starts loading the requested local scene.
+    /// </summary>
+    public void ForceLoadScene(string sceneName)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName))
+            return;
+
+        if (activeLoadCoroutine != null)
+        {
+            StopCoroutine(activeLoadCoroutine);
+            activeLoadCoroutine = null;
+        }
+
+        networkAsync = null;
+        networkLoadFinished = false;
+        isLoading = true;
+        activeLoadCoroutine = StartCoroutine(LoadSceneRoutine(sceneName));
     }
 
     /// <summary>
@@ -149,6 +172,7 @@ public class GameSceneManager : MonoBehaviour
         RunRestart.Finish();
         yield return WaitForWorldReady();
         yield return Fade(0f);
+        activeLoadCoroutine = null;
         isLoading = false;
     }
 
@@ -157,13 +181,19 @@ public class GameSceneManager : MonoBehaviour
         while (true)
         {
             NetworkManager manager = NetworkManager.Singleton;
-            if (manager != null && manager.SceneManager != null && manager != hookedManager)
+            NetworkSceneManager sceneMgr = manager != null ? manager.SceneManager : null;
+            if (manager != null && sceneMgr != null && (manager != hookedManager || sceneMgr != hookedSceneManager))
             {
                 UnhookNetworkSceneLoads();
-                manager.SceneManager.OnLoad += OnNetworkLoadStarted;
-                manager.SceneManager.OnLoadEventCompleted += OnNetworkLoadCompleted;
+                sceneMgr.OnLoad += OnNetworkLoadStarted;
+                sceneMgr.OnLoadEventCompleted += OnNetworkLoadCompleted;
                 hookedManager = manager;
+                hookedSceneManager = sceneMgr;
                 networkHooked = true;
+            }
+            else if (sceneMgr == null && hookedSceneManager != null)
+            {
+                UnhookNetworkSceneLoads();
             }
 
             yield return null;
@@ -172,15 +202,15 @@ public class GameSceneManager : MonoBehaviour
 
     private void UnhookNetworkSceneLoads()
     {
-        if (hookedManager == null || hookedManager.SceneManager == null)
+        if (hookedSceneManager != null)
         {
-            hookedManager = null;
-            return;
+            hookedSceneManager.OnLoad -= OnNetworkLoadStarted;
+            hookedSceneManager.OnLoadEventCompleted -= OnNetworkLoadCompleted;
         }
 
-        hookedManager.SceneManager.OnLoad -= OnNetworkLoadStarted;
-        hookedManager.SceneManager.OnLoadEventCompleted -= OnNetworkLoadCompleted;
+        hookedSceneManager = null;
         hookedManager = null;
+        networkHooked = false;
     }
 
     private void OnNetworkLoadStarted(ulong clientId, string sceneName, LoadSceneMode loadSceneMode, AsyncOperation asyncOperation)
@@ -195,7 +225,7 @@ public class GameSceneManager : MonoBehaviour
 
         networkLoadFinished = false;
         isLoading = true;
-        StartCoroutine(NetworkLoadRoutine());
+        activeLoadCoroutine = StartCoroutine(NetworkLoadRoutine());
     }
 
     private void OnNetworkLoadCompleted(string sceneName, LoadSceneMode loadSceneMode, List<ulong> clientsCompleted, List<ulong> clientsTimedOut)
@@ -209,12 +239,29 @@ public class GameSceneManager : MonoBehaviour
         yield return Fade(1f);
 
         float elapsed = 0f;
+        bool abortedByDisconnect = false;
         while (!networkLoadFinished && elapsed < 60f)
         {
+            // Abort immediately if the network session drops mid-transition instead of hanging for 60s.
+            if (!NetworkSessionActive())
+            {
+                abortedByDisconnect = true;
+                break;
+            }
+
             elapsed += Time.unscaledDeltaTime;
             float progress = networkAsync != null ? networkAsync.progress / 0.9f : 0f;
             SetProgress(progress, null);
             yield return null;
+        }
+
+        if (abortedByDisconnect)
+        {
+            yield return Fade(0f);
+            networkAsync = null;
+            activeLoadCoroutine = null;
+            isLoading = false;
+            yield break;
         }
 
         while (elapsed < minimumVisibleTime)
@@ -227,6 +274,7 @@ public class GameSceneManager : MonoBehaviour
         yield return WaitForWorldReady();
         yield return Fade(0f);
         networkAsync = null;
+        activeLoadCoroutine = null;
         isLoading = false;
     }
 
