@@ -35,7 +35,8 @@ public enum MissionStateChangeReason
     Accepted,       // Available -> Active (player bấm)
     AutoActivated,  // Available -> Active (tự động)
     Completed,
-    Failed
+    Failed,
+    Skipped
 }
 public enum MissionCompletionMode
 {

@@ -32,6 +32,8 @@ namespace TER.TDKHOA.Pangea
             Instance = this;
         }
 
+        public float RequestTimeoutSeconds => config != null ? config.TimeoutSeconds : 15f;
+
         /// <summary>
         /// Gửi tin nhắn đến Backend (/api/Pangea/chat) và nhận câu trả lời qua callback
         /// </summary>
@@ -43,13 +45,27 @@ namespace TER.TDKHOA.Pangea
                 return;
             }
 
-            StartCoroutine(CallBackendPangeaRoutine(userMessage, history, onResponse));
+            StartCoroutine(CallBackendPangeaDetailedRoutine(userMessage, history, 250, (success, reply, _) =>
+            {
+                onResponse?.Invoke(success ? reply : GetOfflineFallbackReply(userMessage));
+            }));
         }
 
-        private IEnumerator CallBackendPangeaRoutine(string userMessage, IReadOnlyList<ChatMessage> history, Action<string> onResponse)
+        private IEnumerator CallBackendPangeaDetailedRoutine(
+            string userMessage,
+            IReadOnlyList<ChatMessage> history,
+            int maxOutputTokens,
+            Action<bool, string, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onComplete)
         {
+            if (Application.internetReachability == NetworkReachability.NotReachable)
+            {
+                Debug.LogWarning("[PangeaAI] No internet connection detected.");
+                onComplete?.Invoke(false, null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.NoInternet);
+                yield break;
+            }
+
             string url = $"{TER.Auth.AuthConfig.ApiBaseUrl}/api/Pangea/chat";
-            int timeout = config != null ? Mathf.RoundToInt(config.TimeoutSeconds) : 15;
+            int timeout = Mathf.Max(1, Mathf.RoundToInt(RequestTimeoutSeconds));
 
             var historyList = new List<PangeaChatTurnPayload>();
             if (history != null && history.Count > 0)
@@ -78,7 +94,7 @@ namespace TER.TDKHOA.Pangea
                     : "gemini-flash-lite-latest",
                 history = historyList,
                 temperature = 0.7f,
-                maxOutputTokens = 250
+                maxOutputTokens = maxOutputTokens
             };
 
             string requestJson = JsonUtility.ToJson(requestPayload);
@@ -109,7 +125,7 @@ namespace TER.TDKHOA.Pangea
                         var parsed = JsonUtility.FromJson<PangeaChatApiResponse>(responseText);
                         if (parsed != null && parsed.success && parsed.data != null && !string.IsNullOrWhiteSpace(parsed.data.reply))
                         {
-                            onResponse?.Invoke(parsed.data.reply.Trim());
+                            onComplete?.Invoke(true, parsed.data.reply.Trim(), TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
                             yield break;
                         }
                     }
@@ -117,14 +133,37 @@ namespace TER.TDKHOA.Pangea
                     {
                         Debug.LogWarning($"[PangeaAI] Failed to parse backend response: {ex.Message}");
                     }
-                }
-                else
-                {
-                    Debug.LogWarning($"[PangeaAI] Backend API error ({webRequest.responseCode}): {webRequest.error} | {responseText}");
+
+                    onComplete?.Invoke(false, null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse);
+                    yield break;
                 }
 
-                onResponse?.Invoke(GetOfflineFallbackReply(userMessage));
+                var failureReason = ClassifyRequestFailure(webRequest);
+                Debug.LogWarning($"[PangeaAI] Backend API error ({webRequest.responseCode}, {failureReason}): {webRequest.error} | {responseText}");
+                onComplete?.Invoke(false, null, failureReason);
             }
+        }
+
+        private static TER.TDKHOA.PangeaTrade.QuizFetchFailureReason ClassifyRequestFailure(UnityWebRequest webRequest)
+        {
+            long status = webRequest.responseCode;
+            string error = webRequest.error ?? string.Empty;
+
+            if (status == 408 || status == 504 || error.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0)
+                return TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.Timeout;
+
+            if (status == 401 || status == 403)
+                return TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.AuthOrTokenError;
+
+            if (status == 429)
+                return TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.QuotaExceeded;
+
+            if (status >= 500)
+                return TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.ServerError;
+
+            return status > 0
+                ? TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.ServerError
+                : TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.NoInternet;
         }
 
         [Serializable]
@@ -221,21 +260,46 @@ namespace TER.TDKHOA.Pangea
         /// </summary>
         public void GenerateTradeQuiz(Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>> onReady)
         {
-            string prompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt) ? tradeQuizPrompt : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
-
-            SendMessageToAI(prompt, null, (reply) =>
+            GenerateTradeQuiz((questions, _) =>
             {
-                var questions = ParseQuizJson(reply);
                 if (questions != null && questions.Count >= 3)
                 {
-                    onReady?.Invoke(questions.GetRange(0, 3));
+                    onReady?.Invoke(questions);
                 }
                 else
                 {
-                    Debug.LogWarning("[PANGEA AI] Lỗi parse JSON đố vui từ Gemini -> Dùng ngân hàng Offline dự phòng.");
                     onReady?.Invoke(TER.TDKHOA.PangeaTrade.PangeaOfflineQuizBank.GetRandomQuestions(3));
                 }
             });
+        }
+
+        /// <summary>
+        /// Requests 3 trade quiz questions from Gemini via backend and reports any failure reason.
+        /// </summary>
+        public void GenerateTradeQuiz(
+            Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
+        {
+            string prompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt) ? tradeQuizPrompt : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
+
+            StartCoroutine(CallBackendPangeaDetailedRoutine(prompt, null, 700, (success, reply, failureReason) =>
+            {
+                if (!success)
+                {
+                    onCompleted?.Invoke(null, failureReason);
+                    return;
+                }
+
+                var questions = ParseQuizJson(reply);
+                if (questions != null && questions.Count >= 3)
+                {
+                    onCompleted?.Invoke(questions.GetRange(0, 3), TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
+                }
+                else
+                {
+                    Debug.LogWarning("[PANGEA AI] Lỗi parse JSON đố vui từ Gemini.");
+                    onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse);
+                }
+            }));
         }
 
         private List<TER.TDKHOA.PangeaTrade.TradeQuizItem> ParseQuizJson(string rawReply)
