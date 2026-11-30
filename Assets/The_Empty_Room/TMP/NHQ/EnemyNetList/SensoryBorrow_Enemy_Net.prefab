@@ -148,6 +148,7 @@ GameObject:
   - component: {fileID: 1064018133790797071}
   - component: {fileID: 4368094979288196159}
   - component: {fileID: 3707244984538146964}
+  - component: {fileID: 6380104114433973166}
   m_Layer: 0
   m_Name: SensoryBorrow_Enemy_Net
   m_TagString: Things
@@ -258,6 +259,11 @@ MonoBehaviour:
   reactionAudioMinDistance: 2.5
   reactionAudioMaxDistance: 22
   hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   maxToleranceTime: 3
   centerScreenTolerance: 0.2
   maxStareDistance: 20
@@ -542,6 +548,18 @@ MonoBehaviour:
   displayName: 
   maxVisibilityDistanceOverride: 0
   disableLegacyWorldHealthBars: 1
+--- !u!114 &6380104114433973166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783604117114385829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e603c1d4f0b4a8c1e2d3f4051627384, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.EnemyDeathReporter
 --- !u!1 &7271096445546361952
 GameObject:
   m_ObjectHideFlags: 0

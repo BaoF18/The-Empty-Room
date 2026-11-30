@@ -12,6 +12,8 @@ namespace TER.Combat
         HealthComponent health;
         bool reported;
 
+        public bool HasAppliedDifficultyStats { get; private set; }
+
         void Awake()
         {
             health = GetComponent<HealthComponent>();
@@ -91,6 +93,12 @@ namespace TER.Combat
             {
                 hc.ConfigureGddStats(baseHp, mult);
             }
+
+            EnemyDeathReporter reporter = enemy.GetComponent<EnemyDeathReporter>();
+            if (reporter != null)
+            {
+                reporter.HasAppliedDifficultyStats = true;
+            }
         }
 
         static void ApplyDealerDamage(GameObject enemy, float damage)
@@ -101,8 +109,14 @@ namespace TER.Combat
             DamageDealer[] dealers = enemy.GetComponentsInChildren<DamageDealer>(true);
             for (int i = 0; i < dealers.Length; i++)
             {
-                if (dealers[i] != null && dealers[i].weaponData == null)
-                    dealers[i].damageAmount = damage;
+                if (dealers[i] == null || dealers[i].weaponData != null)
+                    continue;
+
+                // Preserve lethal cinematic dealers (e.g., ShadowDiver InstaKill_DamageDealer configured at 9999).
+                if (dealers[i].damageAmount >= 9000f)
+                    continue;
+
+                dealers[i].damageAmount = damage;
             }
         }
 

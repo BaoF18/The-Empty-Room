@@ -84,7 +84,9 @@ namespace TER.Player.Character
                     return false;
 
                 string sceneName = SceneManager.GetActiveScene().name;
-                if (sceneName != HomeScene && sceneName != LobbyScene)
+                bool inMenuOrLobby = sceneName == HomeScene || sceneName == "Home 1"
+                    || sceneName == LobbyScene || sceneName == "Multiplayer 1";
+                if (!inMenuOrLobby)
                     return false;
 
                 PlayerSurvivalState survival = GetComponent<PlayerSurvivalState>();

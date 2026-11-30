@@ -76,11 +76,15 @@ namespace TER.Combat
         [SerializeField] private bool useGddDifficultyConfig = true;
 
         readonly HashSet<ulong> briefingAcks = new HashSet<ulong>();
+        readonly HashSet<ulong> mapReadyClients = new HashSet<ulong>();
+        const int AuthoritativeCasinoSpinCost = 2;
 
         float timeLeft;
         float floorElapsed;
+        float nextAllowedCasinoSpinTime;
         bool floorResolved;
         bool lobbyRequested;
+        bool requiresMapReady;
 
         public event Action StateChanged;
 
@@ -199,7 +203,7 @@ namespace TER.Combat
                 SetPhase(CombatPhase.GoToElevator);
         }
 
-        public void CheckWipeOutOnServer()
+        public void CheckWipeOutOnServer(ulong disconnectingClientId = ulong.MaxValue)
         {
             if (!IsServer || !IsSpawned)
                 return;
@@ -216,7 +220,14 @@ namespace TER.Combat
             for (int i = 0; i < players.Count; i++)
             {
                 var p = players[i];
-                if (p == null || p.isInLobby)
+                if (p == null || p.isInLobby || !p.IsSpawned)
+                    continue;
+
+                // Exclude any player currently disconnecting before OnDisable removes them from ActivePlayers.
+                if (p.OwnerClientId == disconnectingClientId)
+                    continue;
+
+                if (NetworkManager != null && !NetworkManager.ConnectedClients.ContainsKey(p.OwnerClientId))
                     continue;
 
                 activeCount++;
@@ -281,13 +292,19 @@ namespace TER.Combat
         }
 
         [ServerRpc(RequireOwnership = false)]
-        public void RequestCasinoSpinServerRpc(int cost, ulong requesterClientId)
+        public void RequestCasinoSpinServerRpc(int requestedCost, ulong ignoredRequesterId, ServerRpcParams rpcParams = default)
         {
-            if (teamCoins.Value < cost)
+            // Authenticate sender and enforce fixed server-side spin cost & cooldown against exploits.
+            ulong requesterClientId = rpcParams.Receive.SenderClientId;
+            int cost = AuthoritativeCasinoSpinCost;
+
+            if (Time.time < nextAllowedCasinoSpinTime || teamCoins.Value < cost)
             {
                 ConfirmCasinoSpinClientRpc(false, teamCoins.Value, requesterClientId, default, default, default, 0);
                 return;
             }
+
+            nextAllowedCasinoSpinTime = Time.time + 2.6f;
 
             // 1. Trừ chi phí quay
             teamCoins.Value -= cost;
@@ -364,7 +381,10 @@ namespace TER.Combat
             if (symbol == null || symbol.item3DPrefab == null)
                 yield break;
 
-            CasinoRewardDropper dropper = FindFirstObjectByType<CasinoRewardDropper>();
+            CasinoGame casino = FindFirstObjectByType<CasinoGame>();
+            CasinoRewardDropper dropper = casino != null ? casino.ResolveDropperForSymbol(symbol) : null;
+            if (dropper == null)
+                dropper = FindFirstObjectByType<CasinoRewardDropper>();
             if (dropper == null)
             {
                 Debug.LogWarning("[CombatFloorDirector] Không tìm thấy CasinoRewardDropper trong scene!");
@@ -400,10 +420,8 @@ namespace TER.Combat
         [ServerRpc(RequireOwnership = false)]
         public void AddCasinoTeamCoinsServerRpc(int amount)
         {
-            if (amount <= 0) return;
-            teamCoins.Value += amount;
-            if (SessionManager.Instance != null)
-                SessionManager.RunTeamCoins = teamCoins.Value;
+            // Disabled client coin-minting backdoor: teamCoins are granted strictly on Server in RequestCasinoSpinServerRpc & CoinPickup.
+            Debug.LogWarning("[CombatFloorDirector] Ignored unauthorized client AddCasinoTeamCoinsServerRpc call.");
         }
 
         [ClientRpc]
@@ -413,14 +431,30 @@ namespace TER.Combat
         }
 
         [ServerRpc(RequireOwnership = false)]
+        public void ReportMapReadyServerRpc(ServerRpcParams rpcParams = default)
+        {
+            mapReadyClients.Add(rpcParams.Receive.SenderClientId);
+            TryStartCombatFromBriefing();
+        }
+
+        [ServerRpc(RequireOwnership = false)]
         public void AckBriefingServerRpc(ServerRpcParams rpcParams = default)
         {
             if (phase.Value != CombatPhase.Briefing)
                 return;
 
             briefingAcks.Add(rpcParams.Receive.SenderClientId);
+            TryStartCombatFromBriefing();
+        }
+
+        void TryStartCombatFromBriefing()
+        {
+            if (phase.Value != CombatPhase.Briefing)
+                return;
+
             PruneBriefingAcks();
-            if (AllConnectedAcked())
+            mapReadyClients.RemoveWhere(id => !IsConnected(id));
+            if (AllConnectedAcked() && AllConnectedMapsReady())
                 SetPhase(CombatPhase.Combat);
         }
 
@@ -429,16 +463,16 @@ namespace TER.Combat
             if (!IsServer || !IsSpawned)
                 return;
 
+            briefingAcks.Remove(clientId);
+            mapReadyClients.Remove(clientId);
+
             if (phase.Value == CombatPhase.Briefing)
             {
-                briefingAcks.Remove(clientId);
-                PruneBriefingAcks();
-                if (AllConnectedAcked())
-                    SetPhase(CombatPhase.Combat);
+                TryStartCombatFromBriefing();
                 return;
             }
 
-            CheckWipeOutOnServer();
+            CheckWipeOutOnServer(clientId);
         }
 
         [ServerRpc(RequireOwnership = false)]
@@ -523,7 +557,7 @@ namespace TER.Combat
             ReleaseLocalLocksClientRpc();
             ClearLocalLocks();
             SessionManager.ResetRun();
-            NetworkManager.SceneManager.LoadScene("Multiplayer", LoadSceneMode.Single);
+            NetworkManager.SceneManager.LoadScene("Multiplayer 1", LoadSceneMode.Single);
         }
 
         void CleanLostPlayers()
@@ -577,6 +611,9 @@ namespace TER.Combat
             gameOverReason.Value = 0;
             playerKillSummary.Value = default;
             briefingAcks.Clear();
+            mapReadyClients.Clear();
+            requiresMapReady = FindFirstObjectByType<TER.Generator.MapSyncManager>() != null;
+            nextAllowedCasinoSpinTime = 0f;
             phase.Value = CombatPhase.Briefing;
             ResetPlayersForNewFloor();
         }
@@ -619,6 +656,23 @@ namespace TER.Combat
             foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
             {
                 if (!briefingAcks.Contains(clientId))
+                    return false;
+            }
+
+            return true;
+        }
+
+        bool AllConnectedMapsReady()
+        {
+            if (!requiresMapReady)
+                return true;
+
+            if (NetworkManager.ConnectedClientsIds.Count == 0)
+                return false;
+
+            foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
+            {
+                if (!mapReadyClients.Contains(clientId))
                     return false;
             }
 

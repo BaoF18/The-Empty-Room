@@ -106,14 +106,14 @@ namespace TER.Items
             if (IsSpawned && IsServer)
                 PlaySlipClientRpc(pos);
             else if (slipSound != null)
-                AudioSource.PlayClipAtPoint(slipSound, pos, 1f);
+                EnemyBase.PlayClipAtPoint3D(slipSound, pos, 1f, minDistance: 3f, maxDistance: 22f);
         }
 
         [ClientRpc]
         private void PlaySlipClientRpc(Vector3 pos)
         {
             if (slipSound != null)
-                AudioSource.PlayClipAtPoint(slipSound, pos, 1f);
+                EnemyBase.PlayClipAtPoint3D(slipSound, pos, 1f, minDistance: 3f, maxDistance: 22f);
         }
     }
 }

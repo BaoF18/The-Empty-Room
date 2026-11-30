@@ -174,17 +174,34 @@ namespace TER.Generator
                 var playerVis = allPlayers[i];
                 if (playerVis == null) continue;
 
-                int playerIndex = (int)(playerVis.OwnerClientId % 4);
-                ResolveSpawn(playerIndex, out Vector3 spawnPos, out Quaternion spawnRot);
+                // Only snap transform directly for the local owned player (or offline); remotes follow netMovement cleanly.
+                bool shouldSnapPose = !playerVis.IsSpawned || playerVis.IsOwner;
+                if (shouldSnapPose)
+                {
+                    int playerIndex = (int)(playerVis.OwnerClientId % 4);
+                    ResolveSpawn(playerIndex, out Vector3 spawnPos, out Quaternion spawnRot);
 
-                var cc = playerVis.GetComponent<CharacterController>();
-                if (cc != null) cc.enabled = false;
+                    var cc = playerVis.GetComponent<CharacterController>();
+                    if (cc != null) cc.enabled = false;
 
-                playerVis.transform.position = spawnPos;
-                playerVis.transform.rotation = spawnRot;
+                    playerVis.transform.position = spawnPos;
+                    playerVis.transform.rotation = spawnRot;
+                }
 
                 // Tắt trạng thái Lobby cho TẤT CẢ nhân vật -> Bật Camera cho mình & Hiện Body cho đồng đội
                 playerVis.SetLobbyState(false);
+            }
+
+            // Notify CombatFloorDirector on Server that this machine has finished building map geometry & spawning players.
+            float directorWait = 0f;
+            while ((TER.Combat.CombatFloorDirector.Instance == null || !TER.Combat.CombatFloorDirector.Instance.IsSpawned) && directorWait < 5f)
+            {
+                directorWait += Time.deltaTime;
+                yield return null;
+            }
+            if (TER.Combat.CombatFloorDirector.Instance != null && TER.Combat.CombatFloorDirector.Instance.IsSpawned)
+            {
+                TER.Combat.CombatFloorDirector.Instance.ReportMapReadyServerRpc();
             }
 
             Debug.Log($"<color=green>[MapSyncManager] Đã kích hoạt và đồng bộ điểm xuất phát cho {allPlayers.Count} người chơi!</color>");

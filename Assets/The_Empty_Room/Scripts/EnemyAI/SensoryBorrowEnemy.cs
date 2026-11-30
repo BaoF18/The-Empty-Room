@@ -142,6 +142,10 @@ namespace TER.EnemyAI
             base.Awake();
             mainCam = Camera.main;
             damageDealer = GetComponentInChildren<DamageDealer>(true);
+            if (damageDealer != null)
+            {
+                damageDealer.damageOnTriggerEnter = false;
+            }
             cachedNetSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
             cachedReverbZone = GetComponentInChildren<AudioReverbZone>(true);
             CacheHeadBones();

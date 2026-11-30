@@ -126,6 +126,10 @@ namespace TER.Combat
             if (player == null)
                 return;
 
+            var survival = player.GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return;
+
             Vector3 playerPosition = player.transform.position;
             if ((origin - playerPosition).sqrMagnitude > 9f)
                 origin = playerPosition + Vector3.up * 1.4f;

@@ -44,7 +44,7 @@ namespace TER.Player.Visibility
         public override void OnNetworkSpawn()
         {
             string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-            isInLobby = (sceneName == "Home" || sceneName == "Multiplayer");
+            isInLobby = (sceneName == "Home" || sceneName == "Home 1" || sceneName == "Multiplayer" || sceneName == "Multiplayer 1");
 
             ApplyVisibility();
 
@@ -160,7 +160,14 @@ namespace TER.Player.Visibility
                 if (script != null) script.enabled = canControl;
             }
 
-            //ToggleComponent<TER.Player.Input.PlayerInputReader>(canControl);
+            // Keep PlayerInputReader enabled for the local player even in the lobby (for Mute/Menu),
+            // while disabling and disposing InputSystem_Actions on remote player clones.
+            var inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
+            if (inputReader != null)
+            {
+                inputReader.enabled = isLocal;
+                inputReader.RefreshNetworkInputOwnership();
+            }
             ToggleComponent<TER.Player.Core.PlayerMovementController>(canControl);
             ToggleComponent<TER.Player.Core.PlayerCameraController>(canControl);
             ToggleComponent<TER.Player.Animation.PlayerAnimationController>(canControl);

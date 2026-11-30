@@ -204,20 +204,8 @@ namespace TER.EnemyAI.Networking
                         // Chia đều luân phiên giữa 3 loại quái (Shadow, Sensory, Static)
                         GameObject prefabToSpawn = validPrefabs[i % validPrefabs.Count];
                         GameObject enemyObj = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
+                        // Ensure() applies GDD base stats and difficulty multiplier once (avoids mult^2 double-scaling).
                         TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
-
-                        // Áp dụng hệ số độ khó theo GDD 5.4 (Easy x1.0, Medium x1.2, Hard x1.5)
-                        float diffMultiplier = TER.Services.SessionManager.GetDifficultyStatMultiplier();
-                        HealthComponent enemyHealth = enemyObj.GetComponent<HealthComponent>();
-                        if (enemyHealth != null)
-                        {
-                            enemyHealth.ConfigureGddStats(enemyHealth.MaxHealth, diffMultiplier);
-                        }
-                        SensoryBorrowEnemy sensory = enemyObj.GetComponent<SensoryBorrowEnemy>();
-                        if (sensory != null)
-                        {
-                            sensory.difficultyMultiplier = diffMultiplier;
-                        }
 
                         NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
                         if (netObj == null)
@@ -256,20 +244,8 @@ namespace TER.EnemyAI.Networking
                     validPositions.RemoveAt(randomIndex);
 
                     GameObject enemyObj = Instantiate(config.enemyPrefab, spawnPosition, Quaternion.identity);
+                    // Ensure() applies GDD base stats and difficulty multiplier once (avoids mult^2 double-scaling).
                     TER.Combat.EnemyDeathReporter.Ensure(enemyObj);
-
-                    // Áp dụng hệ số độ khó theo GDD 5.4
-                    float diffMultiplier = TER.Services.SessionManager.GetDifficultyStatMultiplier();
-                    HealthComponent enemyHealth = enemyObj.GetComponent<HealthComponent>();
-                    if (enemyHealth != null)
-                    {
-                        enemyHealth.ConfigureGddStats(enemyHealth.MaxHealth, diffMultiplier);
-                    }
-                    SensoryBorrowEnemy sensory = enemyObj.GetComponent<SensoryBorrowEnemy>();
-                    if (sensory != null)
-                    {
-                        sensory.difficultyMultiplier = diffMultiplier;
-                    }
 
                     NetworkObject netObj = enemyObj.GetComponent<NetworkObject>();
 

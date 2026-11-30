@@ -80,7 +80,7 @@ namespace TER.Items.Network
                 if (AudioManager.Instance != null)
                     AudioManager.Instance.PlaySFX_3D(shatterClip, impactPoint, 1f, AudioType.SFX);
                 else
-                    AudioSource.PlayClipAtPoint(shatterClip, impactPoint, 1f);
+                    TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(shatterClip, impactPoint, 1f, minDistance: 3f, maxDistance: 22f);
             }
         }
     }

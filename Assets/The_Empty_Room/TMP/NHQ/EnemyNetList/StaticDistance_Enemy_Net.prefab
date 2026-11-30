@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 1487209920740795428}
   - component: {fileID: 7322850407619614267}
   - component: {fileID: 8647936922497406687}
+  - component: {fileID: -3604842007325742111}
   m_Layer: 0
   m_Name: StaticDistance_Enemy_Net
   m_TagString: Things
@@ -117,6 +118,25 @@ MonoBehaviour:
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
+  deathAnimationDespawnDelay: 4
+  hitAnimCooldown: 0.4
+  walkAnimReferenceSpeed: 1.8
+  runAnimReferenceSpeed: 4.2
+  minLocomotionAnimSpeed: 0.6
+  maxLocomotionAnimSpeed: 2.3
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   signalThresholdToEstimate: 1
   signalThresholdToApproach: 3
   signalThresholdToChase: 5
@@ -140,6 +160,12 @@ MonoBehaviour:
   - {fileID: 2100000, guid: bf25d7f26015ff744ab75f5c7fd39e50, type: 2}
   voiceClip: {fileID: 8300000, guid: 537dd96a1d28ca146bcf47bb91b591e5, type: 3}
   musicClip: {fileID: 8300000, guid: 67d7a824f7c1ad94d9ce4510b0d87666, type: 3}
+  voice3DSource: {fileID: 0}
+  chase3DSource: {fileID: 0}
+  voiceMinDistance: 2.5
+  voiceMaxDistance: 24
+  chaseMinDistance: 3
+  chaseMaxDistance: 20
 --- !u!114 &4523795468634807873
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -152,7 +178,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1913070828
+  GlobalObjectIdHash: 2977946595
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -247,6 +273,18 @@ MonoBehaviour:
   displayName: 
   maxVisibilityDistanceOverride: 0
   disableLegacyWorldHealthBars: 1
+--- !u!114 &-3604842007325742111
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6675329951467434226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e603c1d4f0b4a8c1e2d3f4051627384, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.EnemyDeathReporter
 --- !u!1001 &308491306779472659
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -380,7 +380,7 @@ namespace TER.Services
             System.Collections.Generic.List<ulong> clientsCompleted,
             System.Collections.Generic.List<ulong> clientsTimedOut)
         {
-            if (sceneName != "Multiplayer")
+            if (sceneName != "Multiplayer" && sceneName != "Multiplayer 1")
                 return;
 
             var list = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;

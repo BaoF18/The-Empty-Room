@@ -72,22 +72,14 @@ namespace TER.MiniGame.Casino
         {
             if (!CanInteract(context)) return;
 
-            int rolledAmount = UnityEngine.Random.Range(minAmount, Mathf.Max(minAmount, maxAmount) + 1);
-
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
             {
-                ulong localId = NetworkManager.Singleton.LocalClientId;
-                PlayPickupAudio();
-
-                Sprite netIcon = (itemDefinition != null) ? itemDefinition.Icon : null;
-                string netName = (itemDefinition != null && !string.IsNullOrEmpty(itemDefinition.DisplayName))
-                    ? itemDefinition.DisplayName
-                    : "Coin";
-                OnCurrencyPickedUp?.Invoke(playerPrefsKey, rolledAmount, netIcon, netName);
-
-                RequestPickupCoinServerRpc(rolledAmount, localId);
-                return; // Ngắt hàm tại đây, không chạy xuống code Offline phía dưới
+                // Server rolls the coin amount, validates range/uniqueness, and confirms feedback strictly to the winner.
+                RequestPickupCoinServerRpc();
+                return;
             }
+
+            int rolledAmount = UnityEngine.Random.Range(minAmount, Mathf.Max(minAmount, maxAmount) + 1);
 
             // 2. Lưu vào PlayerPrefs
             int currentCoins = PlayerPrefs.GetInt(playerPrefsKey, 0);
@@ -124,28 +116,63 @@ namespace TER.MiniGame.Casino
             }
             else
             {
-                AudioSource.PlayClipAtPoint(pickupSound, transform.position);
+                TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(pickupSound, transform.position, 1f, 2f, 16f);
             }
         }
 
         [ServerRpc(RequireOwnership = false)]
-        private void RequestPickupCoinServerRpc(int amount, ulong pickerClientId)
+        private void RequestPickupCoinServerRpc(ServerRpcParams rpcParams = default)
         {
             if (isPickedOnServer) return;
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (NetworkManager.Singleton == null ||
+                !NetworkManager.Singleton.ConnectedClients.TryGetValue(senderId, out var client) ||
+                client.PlayerObject == null)
+            {
+                return;
+            }
+
+            var survival = client.PlayerObject.GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return;
+
+            // Reject remote pickup exploits outside interaction reach (with small latency slack).
+            if (Vector3.Distance(client.PlayerObject.transform.position, transform.position) > 5.0f)
+                return;
+
             isPickedOnServer = true;
+            int serverRolledAmount = UnityEngine.Random.Range(minAmount, Mathf.Max(minAmount, maxAmount) + 1);
 
             if (TER.Combat.CombatFloorDirector.Instance != null)
             {
-                TER.Combat.CombatFloorDirector.Instance.AddTeamCoin(amount, pickerClientId);
+                TER.Combat.CombatFloorDirector.Instance.AddTeamCoin(serverRolledAmount, senderId);
             }
+
+            ConfirmCoinPickedClientRpc(serverRolledAmount, senderId);
 
             // Hủy object đồng bộ mạng
             if (destroyOnPickup)
             {
                 var netObj = GetComponentInParent<NetworkObject>();
                 if (netObj != null && netObj.IsSpawned) netObj.Despawn(true);
-                else Destroy(transform.root.gameObject); // Đề phòng
+                else Destroy(transform.root.gameObject);
             }
+        }
+
+        [ClientRpc]
+        private void ConfirmCoinPickedClientRpc(int amount, ulong winnerClientId)
+        {
+            if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClientId != winnerClientId)
+                return;
+
+            PlayPickupAudio();
+
+            Sprite netIcon = (itemDefinition != null) ? itemDefinition.Icon : null;
+            string netName = (itemDefinition != null && !string.IsNullOrEmpty(itemDefinition.DisplayName))
+                ? itemDefinition.DisplayName
+                : "Coin";
+            OnCurrencyPickedUp?.Invoke(playerPrefsKey, amount, netIcon, netName);
         }
     }
 }

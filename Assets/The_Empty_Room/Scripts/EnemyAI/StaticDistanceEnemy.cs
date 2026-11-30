@@ -85,6 +85,10 @@ namespace TER.EnemyAI
         {
             base.Awake();
             cachedDamageDealer = GetComponentInChildren<DamageDealer>(true);
+            if (cachedDamageDealer != null)
+            {
+                cachedDamageDealer.damageOnTriggerEnter = false;
+            }
             cachedNetSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
 
             if (obstacleMask.value == 0)
@@ -570,7 +574,13 @@ namespace TER.EnemyAI
                 if (distanceToPlayer <= proximityAttackRadius + 0.8f && HasLineOfSightToPlayer())
                 {
                     if (cachedDamageDealer == null)
+                    {
                         cachedDamageDealer = GetComponentInChildren<DamageDealer>(true);
+                        if (cachedDamageDealer != null)
+                        {
+                            cachedDamageDealer.damageOnTriggerEnter = false;
+                        }
+                    }
 
                     if (cachedDamageDealer != null)
                     {

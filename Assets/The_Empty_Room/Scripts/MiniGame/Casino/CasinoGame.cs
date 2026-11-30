@@ -237,20 +237,43 @@ namespace TER.MiniGame.Casino
             }
         }
 
+        private CombatFloorDirector subscribedDirector;
+
         private void OnEnable()
         {
             CombatFloorDirector.OnCasinoSpinApproved += HandleNetworkSpinApproved;
             CombatFloorDirector.OnCasinoRewardDroppedSynced += HandleNetworkRewardSynced;
-            if (CombatFloorDirector.Instance != null)
-                CombatFloorDirector.Instance.StateChanged += RefreshCoinsFromDirector;
+            EnsureDirectorSubscription();
+        }
+
+        private void Start()
+        {
+            EnsureDirectorSubscription();
         }
 
         private void OnDisable()
         {
             CombatFloorDirector.OnCasinoSpinApproved -= HandleNetworkSpinApproved;
             CombatFloorDirector.OnCasinoRewardDroppedSynced -= HandleNetworkRewardSynced;
-            if (CombatFloorDirector.Instance != null)
-                CombatFloorDirector.Instance.StateChanged -= RefreshCoinsFromDirector;
+            if (subscribedDirector != null)
+            {
+                subscribedDirector.StateChanged -= RefreshCoinsFromDirector;
+                subscribedDirector = null;
+            }
+        }
+
+        private void EnsureDirectorSubscription()
+        {
+            CombatFloorDirector current = CombatFloorDirector.Instance;
+            if (current == null || subscribedDirector == current)
+                return;
+
+            if (subscribedDirector != null)
+                subscribedDirector.StateChanged -= RefreshCoinsFromDirector;
+
+            subscribedDirector = current;
+            subscribedDirector.StateChanged += RefreshCoinsFromDirector;
+            RefreshCoinsFromDirector();
         }
 
         private void RefreshCoinsFromDirector()
@@ -262,6 +285,7 @@ namespace TER.MiniGame.Casino
 
         public void OpenGame()
         {
+            EnsureDirectorSubscription();
             ResolveLeverReference();
             EnsureSymbolsLoaded();
             InitializeReels();
@@ -581,6 +605,11 @@ namespace TER.MiniGame.Casino
 
                 symbolDropperMap[entry.symbol.symbolId] = dropper;
             }
+        }
+
+        public CasinoRewardDropper ResolveDropperForSymbol(CasinoSymbolDefinition symbol)
+        {
+            return GetDropperForSymbol(symbol);
         }
 
         private CasinoRewardDropper GetDropperForSymbol(CasinoSymbolDefinition symbol)

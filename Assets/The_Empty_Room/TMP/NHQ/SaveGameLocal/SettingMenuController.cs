@@ -13,8 +13,14 @@ namespace TER.TDKHOA.UI
         [Tooltip("Kéo SettingPanel vào đây")]
         [SerializeField] private GameObject settingPanel;
 
+        [Tooltip("Kéo NarPanel vào đây")]
+        [SerializeField] private GameObject NarPanel;
+
         [Tooltip("Kéo AudioPanel vào đây")]
         [SerializeField] private GameObject AudioPanel;
+
+        [Tooltip("Kéo GraphicPanel vào đây")]
+        [SerializeField] private GameObject GraphicPanel;
 
         [Tooltip("Kéo ControlPanel vào đây")]
         [SerializeField] private GameObject controlPanel;
@@ -41,7 +47,9 @@ namespace TER.TDKHOA.UI
         private void Start()
         {
             if (settingPanel != null) settingPanel.SetActive(false);
+            if (NarPanel != null) NarPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (GraphicPanel != null) GraphicPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);
             if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
 
@@ -150,23 +158,45 @@ namespace TER.TDKHOA.UI
 
             OpenSettingPanel();
         }
+        // =========================================================
 
+        public void OpenNarPanel()
+        {
+            if (NarPanel == null) return;
+
+            BeginSettingsBranch();
+            if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (controlPanel != null) controlPanel.SetActive(false);
+            if (GraphicPanel != null) GraphicPanel.SetActive(false);
+            NarPanel.SetActive(true);
+        }
+
+        // =========================================================
         public void OpenAudioPanel()
         {
             if (AudioPanel == null) return;
 
             BeginSettingsBranch();
+            if (controlPanel != null) controlPanel.SetActive(false);
+            if (GraphicPanel != null) GraphicPanel.SetActive(false);
+            if (NarPanel != null) NarPanel.SetActive(false);
             AudioPanel.SetActive(true);
         }
 
-        public void CloseAudioPanel()
+        // =========================================================
+
+        public void OpenGraphicPanel()
         {
-            if (AudioPanel == null) return;
+            if (GraphicPanel == null) return;
 
-            AudioPanel.SetActive(false);
-
-            if (settingPanel != null) settingPanel.SetActive(true);
+            BeginSettingsBranch();
+            if (controlPanel != null) controlPanel.SetActive(false);
+            if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (NarPanel != null) NarPanel.SetActive(false);
+            GraphicPanel.SetActive(true);
         }
+
+        // =========================================================
 
         public void OpenControlPanel()
         {
@@ -174,6 +204,8 @@ namespace TER.TDKHOA.UI
 
             BeginSettingsBranch();
             if (AudioPanel != null) AudioPanel.SetActive(false);
+            if (GraphicPanel != null) GraphicPanel.SetActive(false);
+            if (NarPanel != null) NarPanel.SetActive(false);
             controlPanel.SetActive(true);
         }
 

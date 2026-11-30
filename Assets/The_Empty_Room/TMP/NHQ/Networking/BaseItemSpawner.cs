@@ -51,16 +51,17 @@ namespace TER.Environment
             if (prefab == null) return;
 
             bool isNetPrefab = prefab.GetComponent<NetworkObject>() != null;
-            if (isNetPrefab)
-            {
-                // Nếu là NetworkObject: CHỈ SERVER MỚI SPAWN để Netcode đồng bộ sang Client, tránh trùng lặp vật phẩm!
-                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && !NetworkManager.Singleton.IsServer)
-                    return;
-            }
+            bool skipClientNetSpawn = isNetPrefab &&
+                NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.IsListening &&
+                !NetworkManager.Singleton.IsServer;
 
             for (int i = 0; i < count; i++)
             {
+                // Always advance RNG identically on Server and Clients so subsequent non-networked prefabs stay synced.
                 Vector2 randomCircle = Random.insideUnitCircle * scatterRadius;
+                if (skipClientNetSpawn) continue;
+
                 Vector3 spawnPos = spawnCenter.position + new Vector3(randomCircle.x, 0.35f, randomCircle.y);
 
                 GameObject item = Instantiate(prefab, spawnPos, prefab.transform.rotation);

@@ -10250,7 +10250,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       propertyPath: m_Name
-      value: ShadowEnemy
+      value: ShadowEnemy_Net
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       propertyPath: m_TagString
@@ -10320,6 +10320,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1846184562092344427}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3533079120137328513}
   m_SourcePrefab: {fileID: 100100000, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
 --- !u!4 &349297122314873637 stripped
 Transform:
@@ -10376,12 +10379,31 @@ MonoBehaviour:
   acceleration: 14
   stoppingDistance: 1
   territoryRadius: 22
-  wallClearance: 0.8
+  wallClearance: 1
   patrolSeparationRadius: 14
   patrolAvoidPlayerRadius: 10
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
+  deathAnimationDespawnDelay: 4
+  hitAnimCooldown: 0.4
+  walkAnimReferenceSpeed: 1.8
+  runAnimReferenceSpeed: 4.2
+  minLocomotionAnimSpeed: 0.6
+  maxLocomotionAnimSpeed: 2.3
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   lightCheckInterval: 0.2
   forceHuntingMode: 0
   stopAutoTrackDistance: 15
@@ -10572,7 +10594,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2053643345
+  GlobalObjectIdHash: 3354633371
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -10690,6 +10712,18 @@ MonoBehaviour:
   displayName: 
   maxVisibilityDistanceOverride: 0
   disableLegacyWorldHealthBars: 1
+--- !u!114 &3533079120137328513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 940531387050853915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e603c1d4f0b4a8c1e2d3f4051627384, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.EnemyDeathReporter
 --- !u!4 &5776484497850682914 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -3321919801592875672, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}

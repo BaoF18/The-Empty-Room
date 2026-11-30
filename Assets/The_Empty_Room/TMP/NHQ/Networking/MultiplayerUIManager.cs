@@ -121,8 +121,9 @@ namespace TER.UI
 
         private void Update()
         {
-            // Nếu không còn ở Scene Multiplayer (đã vào game), tự động tắt bảng UI này đi
-            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Multiplayer")
+            // Nếu không còn ở Scene Multiplayer / Multiplayer 1 (đã vào game), tự động tắt bảng UI này đi
+            string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (activeScene != "Multiplayer" && activeScene != "Multiplayer 1")
             {
                 gameObject.SetActive(false);
             }
