@@ -3,6 +3,7 @@ using System.Collections;
 using TER.EnemyAI.Base;
 using TER.Interaction;
 using TER.Items;
+using TER.UI.HealthBars;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -77,6 +78,9 @@ namespace TER.EnemyAI
         private Coroutine attackCoroutine;
         private DamageDealer cachedDamageDealer;
         private TER.EnemyAI.Networking.EnemyNetworkSync cachedNetSync;
+        private HealthBarTarget cachedHealthBarTarget;
+        private bool hasAppliedCloakVisual;
+        private bool lastAppliedTrueForm;
 
         protected override bool ParticipatesInPatrolSeparation => true;
         protected override bool CanPlayHitReaction => base.CanPlayHitReaction && !isCurrentlyAttacking;
@@ -86,17 +90,22 @@ namespace TER.EnemyAI
             base.Awake();
             cachedDamageDealer = GetComponentInChildren<DamageDealer>(true);
             cachedNetSync = GetComponent<TER.EnemyAI.Networking.EnemyNetworkSync>();
+            cachedHealthBarTarget = GetComponentInChildren<HealthBarTarget>(true);
 
             if (obstacleMask.value == 0)
             {
                 obstacleMask = LayerMask.GetMask("Wall", "Door", "Wardrobes", "Default");
             }
+
+            // Suppress health bar immediately on spawn while cloaked so it never flashes for 1 frame.
+            ApplyCloakAndHealthBarVisibility(currentState);
         }
 
         protected override void OnEnable()
         {
             base.OnEnable();
             RadarSystem.OnRadarSignalBroadcast += HandleIncomingSignal;
+            ApplyCloakAndHealthBarVisibility(currentState);
         }
 
         protected override void OnDisable()
@@ -163,6 +172,7 @@ namespace TER.EnemyAI
         {
             EnemyState prevState = currentState;
             base.ChangeState(newState);
+            ApplyCloakAndHealthBarVisibility(newState);
 
             if (newState == EnemyState.Idle && prevState == EnemyState.Searching)
             {
@@ -617,11 +627,40 @@ namespace TER.EnemyAI
 
         private void UpdateVisuals()
         {
+            ApplyCloakAndHealthBarVisibility(currentState);
+        }
+
+        /// <summary>
+        /// Synchronizes cloaked/revealed renderer materials and overhead health bar suppression for the given state.
+        /// Called both locally and by EnemyNetworkSync on Multiplayer Clients.
+        /// </summary>
+        public void ApplyCloakAndHealthBarVisibility(EnemyState state)
+        {
+            bool shouldShowTrueForm = (state == EnemyState.Attacking || state == EnemyState.Dead);
+
             if (enemyRenderer != null && originalMaterial != null && transparentMaterial != null)
             {
-                enemyRenderer.enabled = true;
-                bool shouldShowTrueForm = (currentState == EnemyState.Attacking || currentState == EnemyState.Dead);
-                enemyRenderer.materials = shouldShowTrueForm ? originalMaterial : transparentMaterial;
+                if (!enemyRenderer.enabled)
+                    enemyRenderer.enabled = true;
+
+                if (!hasAppliedCloakVisual || lastAppliedTrueForm != shouldShowTrueForm)
+                {
+                    enemyRenderer.materials = shouldShowTrueForm ? originalMaterial : transparentMaterial;
+                    hasAppliedCloakVisual = true;
+                    lastAppliedTrueForm = shouldShowTrueForm;
+                }
+            }
+
+            if (cachedHealthBarTarget == null)
+            {
+                cachedHealthBarTarget = GetComponentInChildren<HealthBarTarget>(true);
+            }
+
+            if (cachedHealthBarTarget != null)
+            {
+                // Keep health bar hidden while cloaked so it cannot give away stealth position.
+                bool shouldShowHealthBar = (state == EnemyState.Attacking || state == EnemyState.Stun);
+                cachedHealthBarTarget.SetSuppressed(!shouldShowHealthBar);
             }
         }
     }

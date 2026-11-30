@@ -734,15 +734,10 @@ namespace TER.EnemyAI.Networking
                 UnlockLocalVictimFromJumpscare();
             }
 
-            // 1. Đồng bộ Tàng hình / Hiện hình và Nhạc rượt đuổi cho StaticDistanceEnemy
+            // 1. Đồng bộ Tàng hình / Hiện hình, Thanh máu và Nhạc rượt đuổi cho StaticDistanceEnemy
             if (staticEnemy != null)
             {
-                if (staticEnemy.enemyRenderer != null && staticEnemy.originalMaterial != null && staticEnemy.transparentMaterial != null)
-                {
-                    staticEnemy.enemyRenderer.enabled = true;
-                    bool showTrueForm = (newState == EnemyState.Attacking || newState == EnemyState.Dead);
-                    staticEnemy.enemyRenderer.materials = showTrueForm ? staticEnemy.originalMaterial : staticEnemy.transparentMaterial;
-                }
+                staticEnemy.ApplyCloakAndHealthBarVisibility(newState);
 
                 if (current.StateByte != previous.StateByte)
                 {
