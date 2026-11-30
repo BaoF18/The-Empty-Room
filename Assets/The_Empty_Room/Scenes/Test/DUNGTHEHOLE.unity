@@ -4799,10 +4799,6 @@ PrefabInstance:
       propertyPath: glitchVolume
       value: 
       objectReference: {fileID: 297975861}
-    - target: {fileID: 1217101594705220889, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: field of view
-      value: 60
-      objectReference: {fileID: 0}
     - target: {fileID: 2041974255313967699, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -4907,10 +4903,6 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5902585028628590854, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: maxHealth
-      value: 100000
-      objectReference: {fileID: 0}
     - target: {fileID: 6996131738350352255, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: blindnessVolume
       value: 
@@ -4938,10 +4930,6 @@ PrefabInstance:
     - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 2922974358
-      objectReference: {fileID: 0}
-    - target: {fileID: 7398050508592806946, guid: d39a53abf775d79428a41493199bb920, type: 3}
-      propertyPath: InScenePlacedSourceGlobalObjectIdHash
-      value: 2577873685
       objectReference: {fileID: 0}
     - target: {fileID: 7775170450674405404, guid: d39a53abf775d79428a41493199bb920, type: 3}
       propertyPath: m_Name
@@ -5179,6 +5167,7 @@ MonoBehaviour:
   AudioPanel: {fileID: 970356020}
   controlPanel: {fileID: 0}
   quitConfirmPanel: {fileID: 0}
+  multiplayerQuitWarningText: {fileID: 0}
   menuSceneName: TestUI
 --- !u!114 &754882055
 MonoBehaviour:
@@ -9756,15 +9745,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 10
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 10
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[3].spawnCount
@@ -11113,6 +11102,7 @@ MonoBehaviour:
   AudioPanel: {fileID: 1784414624}
   controlPanel: {fileID: 2094983249}
   quitConfirmPanel: {fileID: 0}
+  multiplayerQuitWarningText: {fileID: 0}
   menuSceneName: TestUI
 --- !u!114 &1873600217
 MonoBehaviour:
