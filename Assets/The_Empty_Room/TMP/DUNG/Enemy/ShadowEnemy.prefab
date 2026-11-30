@@ -156,7 +156,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
-  damageAmount: 9999
+  damageAmount: 20
   weaponData: {fileID: 0}
   onDamageDealt:
     m_PersistentCalls:
@@ -10268,6 +10268,10 @@ PrefabInstance:
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 4da13ee24b8737e47966f78a11c60926, type: 2}
+    - target: {fileID: 5866666021909216657, guid: b36c7a116e33f76418b8477621c2cfd3, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -10382,8 +10386,25 @@ MonoBehaviour:
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
   deathAnimationDespawnDelay: 4
   hitAnimCooldown: 0.4
+  walkAnimReferenceSpeed: 1.8
+  runAnimReferenceSpeed: 4.2
+  minLocomotionAnimSpeed: 0.6
+  maxLocomotionAnimSpeed: 2.3
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   lightCheckInterval: 0.2
   forceHuntingMode: 0
   stopAutoTrackDistance: 15
@@ -10435,6 +10456,7 @@ MonoBehaviour:
   fleeSpeed: 12
   fleeDuration: 3.5
   reachParticles: {fileID: 2333999641179750303}
+  drawDebugLos: 0
   wanderRadius: 15
   stareTime: 4
   wanderTime: 6
@@ -10574,7 +10596,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1330378948
+  GlobalObjectIdHash: 2053643345
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0

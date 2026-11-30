@@ -19,6 +19,7 @@ namespace TER.Networking.UI
         [SerializeField] private GameObject singleLevelPickerRoot;
         [SerializeField] private Button btnFloor0;
         [SerializeField] private Button btnFloor29;
+        [SerializeField] private TMP_Text RoudNumner;
 
         [Header("3. Hiển Thị Thông Tin & Màu Nút Đang Chọn")]
         [SerializeField] private TMP_Text txtConfigSummary;
@@ -108,8 +109,9 @@ namespace TER.Networking.UI
             SetButtonHighlight(btnEasy, diff == GameDifficulty.Easy);
             SetButtonHighlight(btnMedium, diff == GameDifficulty.Medium);
             SetButtonHighlight(btnHard, diff == GameDifficulty.Hard);
-            SetButtonLabel(btnOneLevel, "− Vòng");
-            SetButtonLabel(btnTwoLevels, "+ Vòng");
+            SetButtonLabel(btnOneLevel, "−");
+            SetButtonLabel(btnTwoLevels, "+");
+          
 
             if (singleLevelPickerRoot != null)
                 singleLevelPickerRoot.SetActive(false);
@@ -122,6 +124,9 @@ namespace TER.Networking.UI
             SetButtonInteractable(btnTwoLevels, interactable);
             SetButtonInteractable(btnFloor0, false);
             SetButtonInteractable(btnFloor29, false);
+
+            if (RoudNumner != null)
+                RoudNumner.text = rounds.ToString();
 
             if (txtConfigSummary != null)
             {

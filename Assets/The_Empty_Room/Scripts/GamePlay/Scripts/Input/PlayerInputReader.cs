@@ -58,57 +58,126 @@ namespace TER.Player.Input
 
         public static event Action<PlayerInputReader> OnLocalPlayerReady;
 
-        // Biến an toàn: Chỉ nhận lệnh nếu là nhân vật của chính máy tính đang chơi
+        private NetworkObject cachedNetObj;
+
+        // Only accept input if this object belongs to the local player (or in offline single-player).
         private bool IsLocalPlayer
         {
             get
             {
-                var netObj = GetComponent<Unity.Netcode.NetworkObject>();
-                // Nếu đang chơi Online, chỉ nhận lệnh nếu mình là Chủ của nhân vật này
-                if (netObj != null && netObj.IsSpawned)
+                if (cachedNetObj == null)
+                    cachedNetObj = GetComponent<NetworkObject>();
+
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
                 {
-                    return netObj.IsOwner;
+                    return cachedNetObj != null && cachedNetObj.IsSpawned && cachedNetObj.IsOwner;
                 }
-                // Nếu chơi Offline (Test Level), luôn là của mình
+
                 return true;
             }
         }
 
         private void Awake()
         {
-            if (!IsLocalPlayer) return;
+            cachedNetObj = GetComponent<NetworkObject>();
 
-            // Khởi tạo bộ Input và đăng ký script này làm nơi xử lý các nút bấm
-            inputActions = new InputSystem_Actions();
-            inputActions.Player.SetCallbacks(this);
+            // In multiplayer, defer InputSystem_Actions allocation until NetworkObject spawns and IsOwner is known.
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            {
+                RefreshNetworkInputOwnership();
+            }
         }
 
         private void OnEnable()
         {
-            if (!IsLocalPlayer || inputActions == null) return;
-            inputActions.Enable(); // Bật cầu dao Input
+            if (!IsLocalPlayer)
+            {
+                DisposeInputActions();
+                return;
+            }
+
+            if (inputActions != null)
+            {
+                inputActions.Enable();
+            }
         }
 
         private void OnDisable()
         {
             IsLookFocusHolding = false;
-            if (!IsLocalPlayer || inputActions == null) return;
-            inputActions.Disable(); // Tắt cầu dao Input
+            IsInteractHeld = false;
+            if (inputActions != null)
+            {
+                inputActions.Disable();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            DisposeInputActions();
+        }
+
+        /// <summary>
+        /// Ensures only the local player allocates and enables InputSystem_Actions,
+        /// preventing memory leaks and cross-player input callbacks on remote clones.
+        /// </summary>
+        public void RefreshNetworkInputOwnership()
+        {
+            if (!IsLocalPlayer)
+            {
+                DisposeInputActions();
+                return;
+            }
+
+            if (inputActions == null)
+            {
+                inputActions = new InputSystem_Actions();
+                inputActions.Player.SetCallbacks(this);
+            }
+
+            if (isActiveAndEnabled)
+            {
+                inputActions.Enable();
+            }
+        }
+
+        private void DisposeInputActions()
+        {
+            if (inputActions == null) return;
+            inputActions.Player.RemoveCallbacks(this);
+            inputActions.Disable();
+            inputActions.Dispose();
+            inputActions = null;
+        }
+
+        private static bool IsLobbyScene()
+        {
+            string sceneName = SceneManager.GetActiveScene().name;
+            return sceneName == "Multiplayer" || sceneName == "Multiplayer 1";
         }
 
         private void Start()
         {
-            // Xử lý Lobby/Game như logic cũ của ông
-            if (SceneManager.GetActiveScene().name == "Multiplayer")
+            RefreshNetworkInputOwnership();
+
+            bool isMultiplayer = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+            if (isMultiplayer)
+            {
+                // PlayerVisibilityController owns camera/HUD/cursor toggling in multiplayer to avoid conflicts.
+                if (IsLocalPlayer)
+                {
+                    OnLocalPlayerReady?.Invoke(this);
+                }
+                return;
+            }
+
+            if (IsLobbyScene())
             {
                 if (playerCamera != null) playerCamera.SetActive(false);
                 if (playerHealthHUD != null) playerHealthHUD.SetActive(false);
 
-                if (IsLocalPlayer)
-                {
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                }
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
 
                 var camCtrl = GetComponent<TER.Player.Core.PlayerCameraController>();
                 if (camCtrl != null) camCtrl.enabled = false;
@@ -116,30 +185,15 @@ namespace TER.Player.Input
                 var moveCtrl = GetComponent<TER.Player.Core.PlayerMovementController>();
                 if (moveCtrl != null) moveCtrl.enabled = false;
             }
-
-            var netObj = GetComponent<NetworkObject>();
-            if (netObj != null && netObj.IsOwner)
-            {
-                // Nếu chơi Online và đây là nhân vật của mình -> Báo cáo!
-                OnLocalPlayerReady?.Invoke(this);
-            }
-            else if (netObj == null && IsLocalPlayer)
-            {
-                // Nếu chơi Offline -> Báo cáo!
-                OnLocalPlayerReady?.Invoke(this);
-            }
-
             else
             {
-                if (playerCamera != null) playerCamera.SetActive(IsLocalPlayer);
-                if (playerHealthHUD != null) playerHealthHUD.SetActive(IsLocalPlayer);
-
-                if (IsLocalPlayer)
-                {
-                    Cursor.lockState = CursorLockMode.Locked;
-                    Cursor.visible = false;
-                }
+                if (playerCamera != null) playerCamera.SetActive(true);
+                if (playerHealthHUD != null) playerHealthHUD.SetActive(true);
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
             }
+
+            OnLocalPlayerReady?.Invoke(this);
         }
 
         private void Update()
@@ -150,7 +204,7 @@ namespace TER.Player.Input
                 return;
             }
 
-            bool inLobby = SceneManager.GetActiveScene().name == "Multiplayer";
+            bool inLobby = IsLobbyScene();
             IsInteractHeld = !inLobby && inputActions.Player.Interact.IsPressed();
 
             if (!inLobby)
@@ -194,31 +248,31 @@ namespace TER.Player.Input
 
         public void OnSprint(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) IsRunning = true;
             if (context.canceled) IsRunning = false; // Nhả phím Shift thì ngừng chạy
         }
 
         public void OnCrouch(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) IsCrouching = !IsCrouching; // Bấm 1 cái đổi trạng thái (Toggle)
         }
 
         public void OnJump(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) OnJumpPressed?.Invoke();
         }
 
         public void OnInteract(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) OnInteractPressed?.Invoke();
         }
         public void OnUseItem(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) OnUseItemPressed?.Invoke();
         }
 
@@ -227,7 +281,7 @@ namespace TER.Player.Input
         public bool WasUseItemPressedThisFrame()
         {
             return isActiveAndEnabled && IsLocalPlayer && inputActions != null &&
-                SceneManager.GetActiveScene().name != "Multiplayer" &&
+                !IsLobbyScene() &&
                 inputActions.Player.Attack.enabled &&
                 inputActions.Player.Attack.WasPressedThisFrame();
         }
@@ -237,14 +291,14 @@ namespace TER.Player.Input
         /// </summary>
         public bool WasTabPressedThisFrame()
         {
-            if (!IsLocalPlayer || SceneManager.GetActiveScene().name == "Multiplayer") return false;
+            if (!IsLocalPlayer || IsLobbyScene()) return false;
             Keyboard keyboard = Keyboard.current;
             return keyboard != null && keyboard.tabKey.wasPressedThisFrame;
         }
 
         public void OnAttack(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
 
             if (context.started)
             {
@@ -280,26 +334,26 @@ namespace TER.Player.Input
 
         public void OnDrop(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) OnDropPressed?.Invoke();
         }
 
         public void OnRadarToggle(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) OnRadarTogglePressed?.Invoke();
         }
 
         public void OnSensoryHold(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) IsSensoryHolding = true;   // Khi đè phím T
             if (context.canceled) IsSensoryHolding = false; // Khi nhả phím T
         }
 
         public void OnFlashlightToggle(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer") return;
+            if (IsLobbyScene()) return;
             if (context.started) OnFlashlightTogglePressed?.Invoke(); 
         }
 
@@ -323,27 +377,27 @@ namespace TER.Player.Input
 
         public void OnSlot1(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(0);
+            if (!IsLobbyScene() && context.started) OnSlotSelected?.Invoke(0);
         }
         public void OnSlot2(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(1);
+            if (!IsLobbyScene() && context.started) OnSlotSelected?.Invoke(1);
         }
         public void OnSlot3(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(2);
+            if (!IsLobbyScene() && context.started) OnSlotSelected?.Invoke(2);
         }
         public void OnSlot4(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(3);
+            if (!IsLobbyScene() && context.started) OnSlotSelected?.Invoke(3);
         }
         public void OnSlot5(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(4);
+            if (!IsLobbyScene() && context.started) OnSlotSelected?.Invoke(4);
         }
         public void OnSlot6(InputAction.CallbackContext context)
         {
-            if (SceneManager.GetActiveScene().name != "Multiplayer" && context.started) OnSlotSelected?.Invoke(5);
+            if (!IsLobbyScene() && context.started) OnSlotSelected?.Invoke(5);
         }
 
         public void OnSwitchScreen(InputAction.CallbackContext context) { }
@@ -365,7 +419,7 @@ namespace TER.Player.Input
 
         private void SelectRadarScreen(InputAction.CallbackContext context, RadarScreen screen)
         {
-            if (SceneManager.GetActiveScene().name == "Multiplayer")
+            if (IsLobbyScene())
                 return;
             if (!context.started)
                 return;

@@ -27,6 +27,11 @@ namespace TER.Auth
         [Tooltip("OTP Verification panel for unverified accounts")]
         [SerializeField] private GameObject otpPanel;
 
+        [Header("Scene Navigation")]
+        [Tooltip("When enabled, successful login loads this scene directly instead of activating homePanel.")]
+        [SerializeField] private bool loadSceneOnLoginSuccess = true;
+        [SerializeField] private string sceneAfterLogin = "Multiplayer 1";
+
         [Header("Unity Events")]
         public UnityEvent<string> OnLoginSuccessEvent;
         public UnityEvent<string> OnErrorEvent;
@@ -63,7 +68,14 @@ namespace TER.Auth
                     SetMessage("Login Successful!");
                     OnLoginSuccessEvent?.Invoke(result.id);
 
-                    // Navigate to Home Panel if configured
+                    if (loadSceneOnLoginSuccess && !string.IsNullOrWhiteSpace(sceneAfterLogin))
+                    {
+                        Debug.Log($"[LoginUI] Loading scene after login: {sceneAfterLogin}");
+                        GameSceneManager.Load(sceneAfterLogin);
+                        return;
+                    }
+
+                    // Navigate to Home Panel if scene redirect is disabled
                     if (homePanel != null)
                     {
                         homePanel.SetActive(true);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TER.Player.Core;
 using Unity.Netcode;
@@ -22,15 +23,31 @@ namespace TER.Player.Visibility
 
         public static readonly List<PlayerVisibilityController> ActivePlayers = new List<PlayerVisibilityController>(4);
 
+        /// <summary>
+        /// Raised whenever a player is added to or removed from <see cref="ActivePlayers"/>.
+        /// </summary>
+        public static event Action OnActivePlayersChanged;
+
         private void OnEnable()
         {
             if (!ActivePlayers.Contains(this))
+            {
                 ActivePlayers.Add(this);
+                OnActivePlayersChanged?.Invoke();
+            }
         }
 
         private void OnDisable()
         {
-            ActivePlayers.Remove(this);
+            if (ActivePlayers.Remove(this))
+                OnActivePlayersChanged?.Invoke();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            // Remove immediately on despawn instead of waiting for OnDisable/Destroy so wipe-out checks and team UI stay accurate.
+            if (ActivePlayers.Remove(this))
+                OnActivePlayersChanged?.Invoke();
         }
 
         private void Start()
@@ -44,7 +61,7 @@ namespace TER.Player.Visibility
         public override void OnNetworkSpawn()
         {
             string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-            isInLobby = (sceneName == "Home" || sceneName == "Multiplayer");
+            isInLobby = (sceneName == "Home" || sceneName == "Home 1" || sceneName == "Multiplayer" || sceneName == "Multiplayer 1");
 
             ApplyVisibility();
 
@@ -160,7 +177,14 @@ namespace TER.Player.Visibility
                 if (script != null) script.enabled = canControl;
             }
 
-            //ToggleComponent<TER.Player.Input.PlayerInputReader>(canControl);
+            // Keep PlayerInputReader enabled for the local player even in the lobby (for Mute/Menu),
+            // while disabling and disposing InputSystem_Actions on remote player clones.
+            var inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
+            if (inputReader != null)
+            {
+                inputReader.enabled = isLocal;
+                inputReader.RefreshNetworkInputOwnership();
+            }
             ToggleComponent<TER.Player.Core.PlayerMovementController>(canControl);
             ToggleComponent<TER.Player.Core.PlayerCameraController>(canControl);
             ToggleComponent<TER.Player.Animation.PlayerAnimationController>(canControl);

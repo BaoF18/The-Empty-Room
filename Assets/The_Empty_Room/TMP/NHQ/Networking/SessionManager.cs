@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using TER.Player.Core;
+using TER.Player.Networking;
+using TER.RunEnd;
 using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using Unity.Services.Multiplayer;
 using UnityEngine;
-using Unity.Netcode;
 
 namespace TER.Services
 {
@@ -26,6 +30,8 @@ namespace TER.Services
 
     public class SessionManager : MonoBehaviour
     {
+        public const string MultiplayerSceneName = "Multiplayer";
+
         public static int TargetSeed = 0;
         public static int RunTotalKills;
         public static float RunTotalTime;
@@ -33,17 +39,28 @@ namespace TER.Services
         public static int RunTeamCoins;
         public static readonly Dictionary<ulong, int> RunKillsPerPlayer = new Dictionary<ulong, int>();
 
+        // Tracks whether the current run began with teammates and whether the host elected to continue solo.
+        public static bool RunStartedWithMultiplePlayers;
+        public static bool HostChoseContinueSolo;
+
+        public static bool IsMatchInProgress { get; private set; }
+        public static bool IsSessionBusy { get; private set; }
+        public static string PendingDisconnectNotice { get; private set; }
+
         // --- [BƯỚC 1 - CẤU HÌNH ĐỘ KHÓ & SỐ MÀN THEO GDD] ---
         public static GameDifficulty SelectedDifficulty = GameDifficulty.Easy;
         public static int SelectedLevelCount = 2;
         public static int SelectedSingleFloorIndex = 0;
 
         public static event Action OnRoomConfigSynced;
+        public static event Action<string> OnDisconnectedFromSession;
 
         [Header("GDD Room Rules")]
         [SerializeField] private int minPlayersToStart = 2;
         [Tooltip("Bật true để bạn có thể tự bấm Start 1 mình khi test trong Editor")]
         [SerializeField] private bool allowSoloTestInEditor = true;
+        [Tooltip("Timeout (ms) applied to UnityTransport so host/client drops are detected quickly.")]
+        [SerializeField, Min(3000)] private int disconnectTimeoutMs = 10000;
 
         public static string[] MapScenes => SceneNames();
 
@@ -248,30 +265,40 @@ namespace TER.Services
             return name == FloorRecipe.ProceduralMapScene;
         }
 
-        bool sceneHooked;
-        bool messagingHooked;
         private const string RoomConfigMsgName = "TER_RoomConfig";
+        private const string HostClosingMsgName = "TER_HostClosing";
+
+        private NetworkManager hookedNetworkManager;
+        private NetworkSceneManager hookedSceneManager;
+        private CustomMessagingManager hookedMessagingManager;
+        private ISession hookedSession;
+
+        private bool isLeavingSession;
+        private bool localInitiatedLeave;
+        private string receivedHostCloseReason;
 
         private void Update()
         {
+            TryHookNetworkLifecycle();
             TryHookSceneManager();
             TryHookRoomConfigMessaging();
         }
 
         private void OnDestroy()
         {
-            if (sceneHooked && NetworkManager.Singleton != null && NetworkManager.Singleton.SceneManager != null)
-            {
-                NetworkManager.Singleton.SceneManager.OnLoadEventCompleted -= HandleNetworkSceneLoaded;
-                sceneHooked = false;
-            }
+            UnhookAllNetworkAndSessionEvents();
+        }
 
-            if (messagingHooked && NetworkManager.Singleton != null)
-            {
-                NetworkManager.Singleton.OnClientConnectedCallback -= HandleClientConnectedForConfig;
-                NetworkManager.Singleton.CustomMessagingManager?.UnregisterNamedMessageHandler(RoomConfigMsgName);
-                messagingHooked = false;
-            }
+        private void OnApplicationQuit()
+        {
+            LeaveSessionForApplicationQuit();
+        }
+
+        public static string ConsumePendingDisconnectNotice()
+        {
+            string notice = PendingDisconnectNotice;
+            PendingDisconnectNotice = null;
+            return notice;
         }
 
         public static void ResetRun()
@@ -282,6 +309,10 @@ namespace TER.Services
             RunTeamCoins = 0;
             RunKillsPerPlayer.Clear();
             ActiveSceneName = null;
+            RunStartedWithMultiplePlayers = false;
+            HostChoseContinueSolo = false;
+            ChestNetworkSync.ClearOpenedChests();
+            PlayerNetworkSync.ClearClaimedPickups();
         }
 
         public static void AddPlayerKill(ulong clientId)
@@ -308,23 +339,138 @@ namespace TER.Services
             return true;
         }
 
-        private void TryHookSceneManager()
+        private void TryHookNetworkLifecycle()
         {
-            if (sceneHooked || NetworkManager.Singleton == null || NetworkManager.Singleton.SceneManager == null)
+            NetworkManager nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsListening)
+            {
+                if (hookedNetworkManager != null && (nm == null || !nm.IsListening))
+                {
+                    UnhookNetworkManagerCallbacks();
+                }
+                return;
+            }
+
+            if (hookedNetworkManager == nm)
                 return;
 
-            NetworkManager.Singleton.SceneManager.OnLoadEventCompleted += HandleNetworkSceneLoaded;
-            sceneHooked = true;
+            UnhookNetworkManagerCallbacks();
+            nm.OnClientConnectedCallback += HandleClientConnectedForConfig;
+            nm.OnClientDisconnectCallback += HandleNetworkClientDisconnect;
+            nm.OnClientStopped += HandleClientStopped;
+            nm.OnServerStopped += HandleServerStopped;
+            nm.OnTransportFailure += HandleTransportFailure;
+            hookedNetworkManager = nm;
+        }
+
+        private void UnhookNetworkManagerCallbacks()
+        {
+            if (hookedNetworkManager != null)
+            {
+                hookedNetworkManager.OnClientConnectedCallback -= HandleClientConnectedForConfig;
+                hookedNetworkManager.OnClientDisconnectCallback -= HandleNetworkClientDisconnect;
+                hookedNetworkManager.OnClientStopped -= HandleClientStopped;
+                hookedNetworkManager.OnServerStopped -= HandleServerStopped;
+                hookedNetworkManager.OnTransportFailure -= HandleTransportFailure;
+                hookedNetworkManager = null;
+            }
+        }
+
+        private void TryHookSceneManager()
+        {
+            NetworkManager nm = NetworkManager.Singleton;
+            NetworkSceneManager sceneMgr = (nm != null && nm.IsListening) ? nm.SceneManager : null;
+            if (sceneMgr == null)
+            {
+                UnhookSceneManager();
+                return;
+            }
+
+            if (hookedSceneManager == sceneMgr)
+                return;
+
+            UnhookSceneManager();
+            sceneMgr.OnLoadEventCompleted += HandleNetworkSceneLoaded;
+            hookedSceneManager = sceneMgr;
+        }
+
+        private void UnhookSceneManager()
+        {
+            if (hookedSceneManager != null)
+            {
+                hookedSceneManager.OnLoadEventCompleted -= HandleNetworkSceneLoaded;
+                hookedSceneManager = null;
+            }
         }
 
         private void TryHookRoomConfigMessaging()
         {
-            if (messagingHooked || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening || NetworkManager.Singleton.CustomMessagingManager == null)
+            NetworkManager nm = NetworkManager.Singleton;
+            CustomMessagingManager msgMgr = (nm != null && nm.IsListening) ? nm.CustomMessagingManager : null;
+            if (msgMgr == null)
+            {
+                UnhookCustomMessaging();
+                return;
+            }
+
+            if (hookedMessagingManager == msgMgr)
                 return;
 
-            NetworkManager.Singleton.CustomMessagingManager.RegisterNamedMessageHandler(RoomConfigMsgName, HandleRoomConfigMessage);
-            NetworkManager.Singleton.OnClientConnectedCallback += HandleClientConnectedForConfig;
-            messagingHooked = true;
+            UnhookCustomMessaging();
+            msgMgr.RegisterNamedMessageHandler(RoomConfigMsgName, HandleRoomConfigMessage);
+            msgMgr.RegisterNamedMessageHandler(HostClosingMsgName, HandleHostClosingMessage);
+            hookedMessagingManager = msgMgr;
+        }
+
+        private void UnhookCustomMessaging()
+        {
+            if (hookedMessagingManager != null)
+            {
+                hookedMessagingManager.UnregisterNamedMessageHandler(RoomConfigMsgName);
+                hookedMessagingManager.UnregisterNamedMessageHandler(HostClosingMsgName);
+                hookedMessagingManager = null;
+            }
+        }
+
+        private void HookSessionEvents(ISession session)
+        {
+            UnhookSessionEvents();
+            if (session == null)
+                return;
+
+            hookedSession = session;
+            hookedSession.Deleted += HandleCloudSessionDeleted;
+            hookedSession.RemovedFromSession += HandleRemovedFromCloudSession;
+        }
+
+        private void UnhookSessionEvents()
+        {
+            if (hookedSession == null)
+                return;
+
+            hookedSession.Deleted -= HandleCloudSessionDeleted;
+            hookedSession.RemovedFromSession -= HandleRemovedFromCloudSession;
+            hookedSession = null;
+        }
+
+        private void UnhookAllNetworkAndSessionEvents()
+        {
+            UnhookSessionEvents();
+            UnhookCustomMessaging();
+            UnhookSceneManager();
+            UnhookNetworkManagerCallbacks();
+        }
+
+        private void ApplyTransportDisconnectTimeout()
+        {
+            if (NetworkManager.Singleton == null)
+                return;
+
+            UnityTransport transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+            if (transport != null)
+            {
+                transport.DisconnectTimeoutMS = Mathf.Max(3000, disconnectTimeoutMs);
+            }
         }
 
         private void HandleClientConnectedForConfig(ulong clientId)
@@ -374,14 +520,138 @@ namespace TER.Services
             OnRoomConfigSynced?.Invoke();
         }
 
+        private void BroadcastHostClosing(string reason)
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || NetworkManager.Singleton.CustomMessagingManager == null)
+                return;
+
+            try
+            {
+                FixedString128Bytes payload = new FixedString128Bytes(reason ?? string.Empty);
+                using var writer = new FastBufferWriter(140, Allocator.Temp);
+                writer.WriteValueSafe(payload);
+                NetworkManager.Singleton.CustomMessagingManager.SendNamedMessageToAll(
+                    HostClosingMsgName,
+                    writer,
+                    NetworkDelivery.ReliableSequenced);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SessionManager] Could not broadcast host closing message: {e.Message}");
+            }
+        }
+
+        private void HandleHostClosingMessage(ulong senderClientId, FastBufferReader reader)
+        {
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                return;
+
+            reader.ReadValueSafe(out FixedString128Bytes payload);
+            string reason = payload.ToString();
+            receivedHostCloseReason = string.IsNullOrWhiteSpace(reason)
+                ? "Chủ phòng đã đóng phòng."
+                : reason;
+
+            HandleUnexpectedDisconnect(receivedHostCloseReason);
+        }
+
+        private void HandleNetworkClientDisconnect(ulong clientId)
+        {
+            if (isLeavingSession || localInitiatedLeave || NetworkManager.Singleton == null)
+                return;
+
+            // Server handles remote client drops inside CombatFloorDirector; only handle local client disconnects here.
+            if (NetworkManager.Singleton.IsServer)
+                return;
+
+            if (clientId != NetworkManager.Singleton.LocalClientId)
+                return;
+
+            string reason = receivedHostCloseReason;
+            if (string.IsNullOrWhiteSpace(reason) && !string.IsNullOrWhiteSpace(NetworkManager.Singleton.DisconnectReason))
+                reason = NetworkManager.Singleton.DisconnectReason;
+
+            if (string.IsNullOrWhiteSpace(reason))
+                reason = "Mất kết nối tới chủ phòng. Bạn đã được đưa về sảnh.";
+
+            HandleUnexpectedDisconnect(reason);
+        }
+
+        private void HandleClientStopped(bool wasHost)
+        {
+            if (isLeavingSession || localInitiatedLeave || wasHost)
+                return;
+
+            string reason = !string.IsNullOrWhiteSpace(receivedHostCloseReason)
+                ? receivedHostCloseReason
+                : "Kết nối tới chủ phòng đã bị ngắt. Bạn đã được đưa về sảnh.";
+
+            HandleUnexpectedDisconnect(reason);
+        }
+
+        private void HandleServerStopped(bool wasHost)
+        {
+            if (isLeavingSession || localInitiatedLeave)
+                return;
+
+            HandleUnexpectedDisconnect("Phiên máy chủ đã dừng đột ngột. Bạn đã được đưa về sảnh.");
+        }
+
+        private void HandleTransportFailure()
+        {
+            if (isLeavingSession || localInitiatedLeave)
+                return;
+
+            HandleUnexpectedDisconnect("Mất kết nối mạng tới máy chủ. Vui lòng kiểm tra lại đường truyền.");
+        }
+
+        private void HandleCloudSessionDeleted()
+        {
+            if (isLeavingSession || localInitiatedLeave)
+                return;
+
+            string reason = !string.IsNullOrWhiteSpace(receivedHostCloseReason)
+                ? receivedHostCloseReason
+                : "Chủ phòng đã đóng phòng.";
+
+            HandleUnexpectedDisconnect(reason);
+        }
+
+        private void HandleRemovedFromCloudSession()
+        {
+            if (isLeavingSession || localInitiatedLeave)
+                return;
+
+            string reason = !string.IsNullOrWhiteSpace(receivedHostCloseReason)
+                ? receivedHostCloseReason
+                : "Bạn đã bị ngắt kết nối khỏi phòng.";
+
+            HandleUnexpectedDisconnect(reason);
+        }
+
+        private void HandleUnexpectedDisconnect(string reason)
+        {
+            if (isLeavingSession)
+                return;
+
+            Debug.LogWarning($"[SessionManager] Unexpected disconnect: {reason}");
+            _ = LeaveSessionAsync(reason, returnToMultiplayerScene: true);
+        }
+
         private void HandleNetworkSceneLoaded(
             string sceneName,
             UnityEngine.SceneManagement.LoadSceneMode loadSceneMode,
             System.Collections.Generic.List<ulong> clientsCompleted,
             System.Collections.Generic.List<ulong> clientsTimedOut)
         {
-            if (sceneName != "Multiplayer")
+            if (sceneName != MultiplayerSceneName)
                 return;
+
+            IsMatchInProgress = false;
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+            {
+                _ = SetSessionLockedAsync(false);
+            }
 
             var list = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;
             for (int i = 0; i < list.Count; i++)
@@ -391,11 +661,39 @@ namespace TER.Services
             }
         }
 
+        private async Task SetSessionLockedAsync(bool locked)
+        {
+            if (currentSession == null || !currentSession.IsHost)
+                return;
+
+            try
+            {
+                IHostSession hostSession = currentSession.AsHost();
+                if (hostSession == null)
+                    return;
+
+                hostSession.IsLocked = locked;
+                await hostSession.SavePropertiesAsync();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SessionManager] Could not update session lock state ({locked}): {e.Message}");
+            }
+        }
+
         // --- 1. TẠO PHÒNG ---
         public async void CreateSessionAsync(string roomName, string password = "")
         {
+            if (IsSessionBusy)
+                return;
+
+            IsSessionBusy = true;
             try
             {
+                IsMatchInProgress = false;
+                receivedHostCloseReason = null;
+                ApplyTransportDisconnectTimeout();
+
                 // BẮT BUỘC: Gắn luật Approval TRƯỚC KHI tạo phòng vì SDK sẽ tự động StartHost()
                 if (NetworkManager.Singleton != null)
                 {
@@ -420,95 +718,109 @@ namespace TER.Services
 
                 // Hàm này sẽ tự động khởi tạo Relay và gọi NetworkManager.Singleton.StartHost()
                 currentSession = await MultiplayerService.Instance.CreateSessionAsync(options);
+                HookSessionEvents(currentSession);
                 Debug.Log($"[SessionManager] Tạo phòng thành công! Tên: {currentSession.Name}, Mã Code: {currentSession.Code}");
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(true) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
+                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
             }
             catch (SessionException e)
             {
+                if (NetworkManager.Singleton != null)
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
                 Debug.LogError($"[SessionManager] Lỗi tạo phòng: {e.Message}");
                 OnError?.Invoke(e.Message);
+            }
+            catch (Exception e)
+            {
+                if (NetworkManager.Singleton != null)
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
+                Debug.LogError($"[SessionManager] Lỗi tạo phòng: {e.Message}");
+                OnError?.Invoke("Không thể tạo phòng. Vui lòng thử lại!");
+            }
+            finally
+            {
+                IsSessionBusy = false;
             }
         }
 
         // --- 3. JOIN BẰNG CODE ---
         public async void JoinSessionByCodeAsync(string joinCode, string password = "")
         {
+            if (IsSessionBusy)
+                return;
+
+            IsSessionBusy = true;
             try
             {
+                IsMatchInProgress = false;
+                receivedHostCloseReason = null;
+                ApplyTransportDisconnectTimeout();
+
                 JoinSessionOptions joinOptions = new JoinSessionOptions();
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
 
                 // Hàm này sẽ tự động tải Relay IP và gọi NetworkManager.Singleton.StartClient()
                 currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
+                HookSessionEvents(currentSession);
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
+                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
             }
             catch (SessionException e)
             {
                 HandleJoinException(e, joinCode, true, password);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[SessionManager] Lỗi vào phòng bằng mã: {e.Message}");
+                OnError?.Invoke("Không thể kết nối vào phòng. Vui lòng thử lại!");
+            }
+            finally
+            {
+                IsSessionBusy = false;
             }
         }
 
         // --- 4. JOIN BẰNG ID (DANH SÁCH) ---
         public async void JoinSessionByIdAsync(string sessionId, string password = "")
         {
+            if (IsSessionBusy)
+                return;
+
+            IsSessionBusy = true;
             try
             {
+                IsMatchInProgress = false;
+                receivedHostCloseReason = null;
+                ApplyTransportDisconnectTimeout();
+
                 JoinSessionOptions joinOptions = new JoinSessionOptions();
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
 
                 currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
+                HookSessionEvents(currentSession);
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
+                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
             }
             catch (SessionException e)
             {
                 HandleJoinException(e, sessionId, false, password);
             }
+            catch (Exception e)
+            {
+                Debug.LogError($"[SessionManager] Lỗi vào phòng: {e.Message}");
+                OnError?.Invoke("Không thể kết nối vào phòng. Vui lòng thử lại!");
+            }
+            finally
+            {
+                IsSessionBusy = false;
+            }
         }
-
-        // Ông có thể XÓA HẲN hàm StartNetcode(bool isHost) cũ đi vì không cần dùng nữa.
-        /*
-        // --- 1. TẠO PHÒNG ---
-        public async void CreateSessionAsync(string roomName, string password = "")
-        {
-            try
-            {
-                SessionOptions options = new SessionOptions()
-                {
-                    MaxPlayers = maxPlayersPerRoom,
-                    Name = roomName,
-                    IsPrivate = false,
-                    IsLocked = false
-                };
-
-                options.WithRelayNetwork();
-
-                if (!string.IsNullOrEmpty(password))
-                {
-                    options.Password = password;
-                }
-
-                currentSession = await MultiplayerService.Instance.CreateSessionAsync(options);
-                Debug.Log($"[SessionManager] Tạo phòng thành công! Tên: {currentSession.Name}, Mã Code: {currentSession.Code}");
-
-                StartNetcode(true);
-                OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
-            }
-            catch (SessionException e)
-            {
-                Debug.LogError($"[SessionManager] Lỗi tạo phòng: {e.Message}");
-                OnError?.Invoke(e.Message);
-            }
-        }*/
 
         // --- 2. TÌM PHÒNG ---
         public async void RefreshSessionListAsync()
@@ -525,82 +837,190 @@ namespace TER.Services
                 Debug.LogWarning($"[SessionManager] Lỗi tải danh sách: {e.Message}");
             }
         }
-        /*
-        // --- 3. JOIN BẰNG CODE ---
-        public async void JoinSessionByCodeAsync(string joinCode, string password = "")
-        {
-            try
-            {
-                JoinSessionOptions joinOptions = new JoinSessionOptions();
-                if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
-
-                joinOptions.WithRelayNetwork();
-
-                currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
-                StartNetcode(false);
-                OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
-            }
-            catch (SessionException e)
-            {
-                HandleJoinException(e, joinCode, true, password);
-            }
-        }
-
-        // --- 4. JOIN BẰNG ID (DANH SÁCH) ---
-        public async void JoinSessionByIdAsync(string sessionId, string password = "")
-        {
-            try
-            {
-                JoinSessionOptions joinOptions = new JoinSessionOptions();
-                if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
-
-                joinOptions.WithRelayNetwork();
-
-                currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
-                StartNetcode(false);
-                OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance.JoinPositionalChannel(currentSession.Name);
-            }
-            catch (SessionException e)
-            {
-                HandleJoinException(e, sessionId, false, password);
-            }
-        }*/
 
         // --- 5. RỜI PHÒNG (LEAVE SESSION) ---
-        public async void LeaveSessionAsync()
+        public void LeaveSessionAsync()
         {
+            _ = LeaveSessionAsync(null, returnToMultiplayerScene: false);
+        }
+
+        /// <summary>
+        /// Cleanly exits the active multiplayer session, deletes the cloud session if host,
+        /// resets local state/locks, and optionally returns to the Multiplayer lobby with a notice.
+        /// </summary>
+        public async Task LeaveSessionAsync(string disconnectNotice, bool returnToMultiplayerScene)
+        {
+            if (isLeavingSession)
+                return;
+
+            isLeavingSession = true;
+            IsSessionBusy = true;
+            localInitiatedLeave = string.IsNullOrEmpty(disconnectNotice);
+
             try
             {
+                bool wasHost = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
+                    || (currentSession != null && currentSession.IsHost);
+
+                string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                bool wasInMatch = IsMatchInProgress || activeScene != MultiplayerSceneName;
+
+                if (wasHost && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                {
+                    string hostCloseMsg = wasInMatch
+                        ? "Chủ phòng đã thoát khỏi trận đấu. Phòng đã được đóng."
+                        : "Chủ phòng đã đóng phòng.";
+                    BroadcastHostClosing(hostCloseMsg);
+
+                    // Give the transport a brief window to flush the closing notice before tearing down Relay.
+                    await Task.Delay(120);
+                }
+
+                UnhookAllNetworkAndSessionEvents();
+
                 if (NetworkManager.Singleton != null)
                 {
-                    if (NetworkManager.Singleton.IsHost)
-                    {
-                        // Gỡ bỏ luật tính vị trí khi Host thoát
-                        NetworkManager.Singleton.ConnectionApprovalCallback = null;
-                        NetworkManager.Singleton.Shutdown();
-                        Debug.Log("[SessionManager] Host đã ngắt kết nối và đóng phòng.");
-                    }
-                    else if (NetworkManager.Singleton.IsClient)
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
+                    if (NetworkManager.Singleton.IsListening || NetworkManager.Singleton.IsClient || NetworkManager.Singleton.IsServer)
                     {
                         NetworkManager.Singleton.Shutdown();
-                        Debug.Log("[SessionManager] Client đã ngắt kết nối.");
+                        Debug.Log(wasHost
+                            ? "[SessionManager] Host đã ngắt kết nối và đóng phòng."
+                            : "[SessionManager] Client đã ngắt kết nối.");
                     }
                 }
 
-                if (currentSession != null)
+                ISession sessionToClose = currentSession;
+                currentSession = null;
+                if (sessionToClose != null)
                 {
-                    await currentSession.LeaveAsync();
-                    TER.Voice.VivoxManager.Instance.LeaveCurrentChannel();
-                    currentSession = null;
-                    Debug.Log("[SessionManager] Đã rời Session trên Cloud thành công.");
+                    await CloseCloudSessionAsync(sessionToClose, wasHost);
+                }
+
+                TER.Voice.VivoxManager.Instance?.LeaveCurrentChannel();
+                CleanupLocalStateAfterDisconnect();
+
+                string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                if (returnToMultiplayerScene && currentScene != MultiplayerSceneName)
+                {
+                    if (!string.IsNullOrWhiteSpace(disconnectNotice))
+                        PendingDisconnectNotice = disconnectNotice;
+
+                    if (GameSceneManager.Instance != null)
+                        GameSceneManager.Instance.ForceLoadScene(MultiplayerSceneName);
+                    else
+                        UnityEngine.SceneManagement.SceneManager.LoadScene(MultiplayerSceneName);
+                }
+                else
+                {
+                    OnDisconnectedFromSession?.Invoke(disconnectNotice);
                 }
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[SessionManager] Lỗi khi rời phòng: {e.Message}");
             }
+            finally
+            {
+                isLeavingSession = false;
+                localInitiatedLeave = false;
+                IsSessionBusy = false;
+            }
+        }
+
+        /// <summary>
+        /// Best-effort synchronous teardown invoked when the application is quitting (Alt+F4 / Quit Game).
+        /// </summary>
+        public void LeaveSessionForApplicationQuit()
+        {
+            if (isLeavingSession)
+                return;
+
+            isLeavingSession = true;
+            localInitiatedLeave = true;
+
+            try
+            {
+                bool wasHost = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
+                    || (currentSession != null && currentSession.IsHost);
+
+                if (wasHost && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                {
+                    BroadcastHostClosing("Chủ phòng đã thoát game. Phòng đã được đóng.");
+                }
+
+                UnhookAllNetworkAndSessionEvents();
+
+                if (NetworkManager.Singleton != null)
+                {
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
+                    if (NetworkManager.Singleton.IsListening)
+                        NetworkManager.Singleton.Shutdown();
+                }
+
+                ISession sessionToClose = currentSession;
+                currentSession = null;
+                if (sessionToClose != null)
+                {
+                    _ = CloseCloudSessionAsync(sessionToClose, wasHost);
+                }
+
+                TER.Voice.VivoxManager.Instance?.LeaveCurrentChannel();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SessionManager] Lỗi khi dọn dẹp lúc thoát game: {e.Message}");
+            }
+            finally
+            {
+                isLeavingSession = false;
+                localInitiatedLeave = false;
+            }
+        }
+
+        private static async Task CloseCloudSessionAsync(ISession sessionToClose, bool wasHost)
+        {
+            try
+            {
+                if (wasHost && sessionToClose.IsHost)
+                {
+                    await sessionToClose.AsHost().DeleteAsync();
+                    Debug.Log("[SessionManager] Host đã xóa Session trên Cloud thành công.");
+                }
+                else
+                {
+                    await sessionToClose.LeaveAsync();
+                    Debug.Log("[SessionManager] Đã rời Session trên Cloud thành công.");
+                }
+            }
+            catch (Exception e)
+            {
+                if (wasHost)
+                {
+                    try
+                    {
+                        await sessionToClose.LeaveAsync();
+                    }
+                    catch
+                    {
+                        // Ignore secondary cleanup error if the session was already removed on Cloud.
+                    }
+                }
+                Debug.LogWarning($"[SessionManager] Cloud session cleanup notice: {e.Message}");
+            }
+        }
+
+        private void CleanupLocalStateAfterDisconnect()
+        {
+            IsMatchInProgress = false;
+            receivedHostCloseReason = null;
+            ResetRun();
+            Time.timeScale = 1f;
+            PlayerInteractionLock.ForceInterruptAll();
+            PlayerCameraController.LookLocked = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            RunRestart.Finish();
         }
 
         // --- BỘ LỖI ---
@@ -615,6 +1035,10 @@ namespace TER.Services
                     OnError?.Invoke("Sai mật khẩu, vui lòng nhập lại!");
                 }
                 OnRequirePassword?.Invoke(target, isCode);
+            }
+            else if (msg.Contains("locked"))
+            {
+                OnError?.Invoke("Phòng đang trong trận đấu, không thể tham gia!");
             }
             else
             {
@@ -638,6 +1062,26 @@ namespace TER.Services
 
         private void ApprovalCheck(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
+            bool isLocalHostApproval = NetworkManager.Singleton != null
+                && request.ClientNetworkId == NetworkManager.Singleton.LocalClientId;
+
+            if (!isLocalHostApproval && IsMatchInProgress)
+            {
+                response.Approved = false;
+                response.CreatePlayerObject = false;
+                response.Reason = "Trận đấu đã bắt đầu, không thể tham gia lúc này!";
+                return;
+            }
+
+            if (!isLocalHostApproval && NetworkManager.Singleton != null
+                && NetworkManager.Singleton.ConnectedClientsIds.Count >= maxPlayersPerRoom)
+            {
+                response.Approved = false;
+                response.CreatePlayerObject = false;
+                response.Reason = "Phòng đã đầy!";
+                return;
+            }
+
             response.Approved = true;
             response.CreatePlayerObject = true;
 
@@ -670,6 +1114,10 @@ namespace TER.Services
             }
 
             ResetRun();
+            RunStartedWithMultiplePlayers = connectedCount > 1;
+            HostChoseContinueSolo = false;
+            IsMatchInProgress = true;
+            _ = SetSessionLockedAsync(true);
             TryHookSceneManager();
 
             // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.

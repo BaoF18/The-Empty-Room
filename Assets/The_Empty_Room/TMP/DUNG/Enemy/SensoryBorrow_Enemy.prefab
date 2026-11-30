@@ -258,6 +258,11 @@ MonoBehaviour:
   reactionAudioMinDistance: 2.5
   reactionAudioMaxDistance: 22
   hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   maxToleranceTime: 3
   centerScreenTolerance: 0.2
   maxStareDistance: 20
@@ -429,7 +434,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2889125226
+  GlobalObjectIdHash: 3057761667
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0

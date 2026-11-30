@@ -115,7 +115,16 @@ namespace TER.Player.Networking
 
         public override void OnNetworkSpawn()
         {
-            claimedPickupIds.Clear();
+            if (IsServer)
+            {
+                int currentSceneHandle = gameObject.scene.handle;
+                if (claimedPickupSceneHandle != currentSceneHandle)
+                {
+                    claimedPickupSceneHandle = currentSceneHandle;
+                    claimedPickupIds.Clear();
+                }
+            }
+
             if (playerHealth == null) playerHealth = GetComponent<HealthComponent>();
 
             if (IsServer)
@@ -168,8 +177,6 @@ namespace TER.Player.Networking
             }
             else
             {
-                if (playerHealth != null)
-                    playerHealth.OnServerHealthModified -= HandleServerPlayerHealthModified;
                 netPlayerHealth.OnValueChanged -= HandleClientPlayerHealthChanged;
             }
 
@@ -491,9 +498,13 @@ namespace TER.Player.Networking
         [Rpc(SendTo.Server)]
         private void RequestPlayerHealServerRpc(float amount)
         {
-            if (playerHealth != null && !playerHealth.IsDead && amount > 0f)
+            if (!CanPerformServerAction()) return;
+
+            float maxAllowed = playerHealth != null ? playerHealth.MaxHealth : 100f;
+            float safeAmount = Mathf.Clamp(amount, 0f, maxAllowed);
+            if (playerHealth != null && !playerHealth.IsDead && safeAmount > 0f)
             {
-                playerHealth.Heal(amount);
+                playerHealth.Heal(safeAmount);
             }
         }
 
@@ -506,9 +517,12 @@ namespace TER.Player.Networking
         [Rpc(SendTo.Server)]
         private void RequestPlayerDamageServerRpc(float amount)
         {
-            if (playerHealth != null && !playerHealth.IsDead && amount > 0f)
+            if (!CanPerformServerAction()) return;
+
+            float safeAmount = Mathf.Clamp(amount, 0f, 150f);
+            if (playerHealth != null && !playerHealth.IsDead && safeAmount > 0f)
             {
-                playerHealth.TakeDamage(amount);
+                playerHealth.TakeDamage(safeAmount);
             }
         }
 
@@ -640,8 +654,18 @@ namespace TER.Player.Networking
             SyncItemPickupServerRpc(itemId, worldPos);
         }*/
 
-        // Lưu InstanceID của những vật phẩm đã có người bấm nhặt trên Server
+        // Track floor pickups already claimed on Server per scene (never cleared by late-joining players).
         private static readonly System.Collections.Generic.HashSet<int> claimedPickupIds = new System.Collections.Generic.HashSet<int>();
+        private static int claimedPickupSceneHandle = int.MinValue;
+        private float nextServerBombActionTime;
+
+        /// <summary>
+        /// Clears the static cache of claimed floor pickups between multiplayer runs.
+        /// </summary>
+        public static void ClearClaimedPickups()
+        {
+            claimedPickupIds.Clear();
+        }
 
         public void RequestPickupItem(ulong netObjectId, string itemId, Vector3 worldPos)
         {
@@ -880,12 +904,61 @@ namespace TER.Player.Networking
             }
         }
 
+        private bool CanPerformServerAction()
+        {
+            var survival = GetComponent<PlayerSurvivalState>();
+            return survival == null || survival.IsAlive;
+        }
+
+        private Vector3 ClampOriginNearPlayer(Vector3 requestedPos, float maxOffset = 2.5f)
+        {
+            Vector3 anchor = transform.position + Vector3.up * 1.4f;
+            Vector3 delta = requestedPos - anchor;
+            if (delta.sqrMagnitude > maxOffset * maxOffset)
+            {
+                return anchor + delta.normalized * maxOffset;
+            }
+            return requestedPos;
+        }
+
+        private static void ResolveAuthoritativeBombStats(
+            GameObject prefab,
+            float fallbackDamage,
+            float fallbackRadius,
+            out float authoritativeDamage,
+            out float authoritativeRadius)
+        {
+            authoritativeDamage = Mathf.Clamp(fallbackDamage, 0f, 150f);
+            authoritativeRadius = Mathf.Clamp(fallbackRadius, 0.5f, 12f);
+
+            if (prefab == null) return;
+
+            ItemPickup pickup = prefab.GetComponentInChildren<ItemPickup>(true);
+            if (pickup != null && pickup.Item is BombItemDefinition bombDef)
+            {
+                authoritativeDamage = Mathf.Clamp(bombDef.explosionDamage, 0f, 300f);
+                authoritativeRadius = Mathf.Clamp(bombDef.explosionRadius, 0.5f, 20f);
+                return;
+            }
+
+            ThrowableBomb tb = prefab.GetComponentInChildren<ThrowableBomb>(true);
+            if (tb != null)
+            {
+                authoritativeDamage = Mathf.Clamp(tb.ExplosionDamage, 0f, 300f);
+                authoritativeRadius = Mathf.Clamp(tb.DamageRadius, 0.5f, 20f);
+            }
+        }
+
         // ====================================================
         // NÉM BOM & ĐỔ DẦU ĐỒNG BỘ MẠNG (GDD MỤC 5.5)
         // ====================================================
         [Rpc(SendTo.Server)]
         public void RequestThrowBombServerRpc(FixedString64Bytes prefabName, Vector3 spawnPos, Vector3 forward, float damage, float radius)
         {
+            if (!CanPerformServerAction()) return;
+            if (Time.time < nextServerBombActionTime) return;
+            nextServerBombActionTime = Time.time + 0.35f;
+
             GameObject prefab = FindRegisteredPrefabByName(prefabName.ToString());
             if (prefab == null)
             {
@@ -893,24 +966,30 @@ namespace TER.Player.Networking
                 return;
             }
 
-            GameObject obj = Instantiate(prefab, spawnPos, Quaternion.identity);
+            Vector3 safeSpawnPos = ClampOriginNearPlayer(spawnPos, 2.5f);
+            Vector3 safeForward = forward.sqrMagnitude > 0.0001f ? forward.normalized : transform.forward;
+            ResolveAuthoritativeBombStats(prefab, damage, radius, out float safeDamage, out float safeRadius);
+
+            GameObject obj = Instantiate(prefab, safeSpawnPos, Quaternion.identity);
             var bomb = obj.GetComponent<ThrowableBomb>();
             if (bomb != null)
             {
                 bomb.SetThrower(gameObject);
-                bomb.ConfigureStats(damage, radius);
+                bomb.ConfigureStats(safeDamage, safeRadius);
             }
 
             var netObj = obj.GetComponent<NetworkObject>();
             if (netObj != null)
                 netObj.Spawn(true);
 
-            bomb?.Throw(forward);
+            bomb?.Throw(safeForward);
         }
 
         [Rpc(SendTo.Server)]
         public void RequestSpawnOilServerRpc(FixedString64Bytes prefabName, Vector3 spawnPos, Quaternion rot)
         {
+            if (!CanPerformServerAction()) return;
+
             GameObject prefab = FindRegisteredPrefabByName(prefabName.ToString());
             if (prefab == null)
             {
@@ -918,7 +997,8 @@ namespace TER.Player.Networking
                 return;
             }
 
-            GameObject obj = Instantiate(prefab, spawnPos, rot);
+            Vector3 safeSpawnPos = ClampOriginNearPlayer(spawnPos, 3.5f);
+            GameObject obj = Instantiate(prefab, safeSpawnPos, rot);
             var netObj = obj.GetComponent<NetworkObject>();
             if (netObj != null)
                 netObj.Spawn(true);
@@ -1012,6 +1092,8 @@ namespace TER.Player.Networking
         [Rpc(SendTo.Server)]
         private void RequestDropNetworkItemServerRpc(FixedString32Bytes itemId, Vector3 dropPos, Quaternion dropRot)
         {
+            if (!CanPerformServerAction()) return;
+
             string idStr = itemId.ToString();
             ItemDefinition itemDef = null;
             GameObject prefab = null;
@@ -1028,7 +1110,8 @@ namespace TER.Player.Networking
                 return;
             }
 
-            GameObject obj = Instantiate(prefab, dropPos, dropRot);
+            Vector3 safeDropPos = ClampOriginNearPlayer(dropPos, 3.5f);
+            GameObject obj = Instantiate(prefab, safeDropPos, dropRot);
             NetworkObject netObj = obj.GetComponent<NetworkObject>();
             if (netObj == null)
             {
@@ -1042,11 +1125,11 @@ namespace TER.Player.Networking
             if (itemSync != null)
             {
                 itemSync.SetLifecycleOnServer(NetworkItemLifecycle.FloorPickup);
-                itemSync.BroadcastDropSound(idStr, dropPos);
+                itemSync.BroadcastDropSound(idStr, safeDropPos);
             }
             else
             {
-                PlayFallbackDropSoundClientRpc(itemId, dropPos);
+                PlayFallbackDropSoundClientRpc(itemId, safeDropPos);
             }
         }
 
@@ -1077,6 +1160,8 @@ namespace TER.Player.Networking
         [Rpc(SendTo.Server)]
         private void RequestThrowNetworkItemServerRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
         {
+            if (!CanPerformServerAction()) return;
+
             string idStr = itemId.ToString();
             ItemDefinition itemDef = null;
             GameObject prefab = null;
@@ -1093,13 +1178,14 @@ namespace TER.Player.Networking
                 return;
             }
 
-            // Clamp throw velocity on Server for basic sanity / anti-cheat protection.
+            // Clamp throw origin and velocity on Server for sanity / anti-cheat protection.
+            Vector3 safeOrigin = ClampOriginNearPlayer(origin, 2.5f);
             Vector3 safeVelocity = Vector3.ClampMagnitude(velocity, 35f);
 
             var throwCtrl = GetComponent<ItemThrowController>();
             if (throwCtrl != null)
             {
-                throwCtrl.SpawnNetworkedProjectileOnServer(itemDef, prefab, origin, rotation, safeVelocity);
+                throwCtrl.SpawnNetworkedProjectileOnServer(itemDef, prefab, safeOrigin, rotation, safeVelocity);
             }
         }
 
@@ -1119,8 +1205,12 @@ namespace TER.Player.Networking
             float damage,
             float radius)
         {
-            float safeDamage = Mathf.Clamp(damage, 0f, 300f);
-            float safeRadius = Mathf.Clamp(radius, 0.5f, 25f);
+            if (!CanPerformServerAction()) return;
+            if (Time.time < nextServerBombActionTime) return;
+            nextServerBombActionTime = Time.time + 0.5f;
+
+            GameObject prefab = FindRegisteredPrefabByName(bombPrefabName.ToString());
+            ResolveAuthoritativeBombStats(prefab, damage, radius, out float safeDamage, out float safeRadius);
 
             // Compute explosion center near the authoritative player position to prevent spoofing.
             Vector3 serverCenter = (transform.position + Vector3.up * 1.2f);
@@ -1165,10 +1255,7 @@ namespace TER.Player.Networking
 
             if (tb.ExplosionClip != null)
             {
-                if (AudioManager.Instance != null)
-                    AudioManager.Instance.PlaySFX_3D(tb.ExplosionClip, explosionPos, 1f, AudioType.SFX);
-                else
-                    AudioSource.PlayClipAtPoint(tb.ExplosionClip, explosionPos, 1f);
+                TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(tb.ExplosionClip, explosionPos, 1f, minDistance: 4f, maxDistance: 32f);
             }
         }
 

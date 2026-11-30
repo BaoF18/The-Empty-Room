@@ -168,7 +168,7 @@ public class HealthComponent : MonoBehaviour, IDamageable
     /// </summary>
     public void Heal(float amount)
     {
-        if (isDead || amount <= 0f) return;
+        if (isDead || ignoreFurtherDamage || amount <= 0f) return;
 
         // Nếu là Client tự uống máu, cập nhật ngay UI của mình và gửi yêu cầu lên Host
         if (isNetworkControlled && !isServerAuthority)

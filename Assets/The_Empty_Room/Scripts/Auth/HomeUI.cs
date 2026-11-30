@@ -87,16 +87,19 @@ namespace TER.Auth
             gameObject.SetActive(false);
         }
 
+        [Header("Scene Navigation")]
+        [SerializeField] private string multiplayerSceneName = "Multiplayer 1";
+
         public void OnLoadSceneMultiplayerClicked()
         {
-            if (string.IsNullOrEmpty("Multiplayer"))
+            if (string.IsNullOrWhiteSpace(multiplayerSceneName))
             {
                 Debug.LogWarning("[HomeUI] Scene name to load is not specified!");
                 return;
             }
 
-            Debug.Log($"[HomeUI] Loading scene: {"Multiplayer"}");
-            GameSceneManager.Load("Multiplayer");
+            Debug.Log($"[HomeUI] Loading scene: {multiplayerSceneName}");
+            GameSceneManager.Load(multiplayerSceneName);
         }
 
         private void SetText(TMP_Text tmpComponent, string textValue)

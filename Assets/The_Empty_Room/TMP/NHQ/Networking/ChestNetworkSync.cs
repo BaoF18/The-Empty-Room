@@ -10,6 +10,15 @@ namespace TER.Player.Networking
     public class ChestNetworkSync : NetworkBehaviour
     {
         private static readonly HashSet<string> openedChestKeys = new HashSet<string>();
+        private static int openedChestSceneHandle = int.MinValue;
+
+        /// <summary>
+        /// Clears the static cache of opened chests between multiplayer runs.
+        /// </summary>
+        public static void ClearOpenedChests()
+        {
+            openedChestKeys.Clear();
+        }
 
         public void NotifyChestOpened(string unlockFlag, Vector3 chestPos)
         {
@@ -22,6 +31,21 @@ namespace TER.Player.Networking
         [Rpc(SendTo.Server)]
         private void ChestOpenedServerRpc(FixedString64Bytes unlockFlag, Vector3 chestPos)
         {
+            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return;
+
+            // Reset opened-chest tracking whenever a new floor/scene loads so chests on later floors are never blocked.
+            int currentSceneHandle = gameObject.scene.handle;
+            if (openedChestSceneHandle != currentSceneHandle)
+            {
+                openedChestSceneHandle = currentSceneHandle;
+                openedChestKeys.Clear();
+            }
+
+            if (Vector3.Distance(transform.position, chestPos) > 5.0f)
+                return;
+
             string flag = unlockFlag.ToString();
             string key = ChestKey(flag, chestPos);
             if (openedChestKeys.Contains(key))

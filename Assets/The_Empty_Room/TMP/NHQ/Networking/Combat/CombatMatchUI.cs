@@ -1,7 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
 using TER.Player.Core;
 using TER.Player.Survival;
 using TER.Player.Visibility;
+using TER.Services;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -58,9 +60,20 @@ namespace TER.Combat
         [SerializeField] private Button[] playerSlotButtons = new Button[4];
         [SerializeField] private TMP_Text[] playerSlotLabels = new TMP_Text[4];
 
+        [Header("Thông báo rời trận & Quyết định Host (Tùy chọn gắn thêm UI)")]
+        [SerializeField] private GameObject teammateToastRoot;
+        [SerializeField] private TMP_Text teammateToastText;
+        [SerializeField] private GameObject hostAloneDialogRoot;
+        [SerializeField] private Button hostContinueSoloButton;
+        [SerializeField] private Button hostCloseRoomButton;
+
         bool bound;
         bool briefingDismissed;
         bool modalApplied;
+        bool hostAloneDialogOpen;
+        Coroutine teammateToastRoutine;
+        string defaultGameOverButtonLabel;
+        string defaultVictoryButtonLabel;
 
         void Awake()
         {
@@ -68,6 +81,9 @@ namespace TER.Combat
 
             if (director == null)
                 director = GetComponent<CombatFloorDirector>();
+
+            defaultGameOverButtonLabel = GetButtonLabel(gameOverButton);
+            defaultVictoryButtonLabel = GetButtonLabel(victoryButton);
 
             SetActive(hudRoot, false);
             SetActive(briefingRoot, false);
@@ -77,6 +93,8 @@ namespace TER.Combat
             SetActive(downedBannerRoot, false);
             SetActive(spectatorBannerRoot, false);
             SetActive(teamStatusPanelRoot, false);
+            SetActive(teammateToastRoot, false);
+            SetActive(hostAloneDialogRoot, false);
         }
 
         void OnEnable()
@@ -87,6 +105,10 @@ namespace TER.Combat
                 gameOverButton.onClick.AddListener(OnReturnToLobby);
             if (victoryButton != null)
                 victoryButton.onClick.AddListener(OnReturnToLobby);
+            if (hostContinueSoloButton != null)
+                hostContinueSoloButton.onClick.AddListener(OnHostContinueSoloClicked);
+            if (hostCloseRoomButton != null)
+                hostCloseRoomButton.onClick.AddListener(OnHostCloseRoomClicked);
 
             for (int i = 0; i < playerSlotButtons.Length; i++)
             {
@@ -99,6 +121,7 @@ namespace TER.Combat
 
             PlayerSurvivalState.OnAnySurvivalStateChanged += RefreshSurvivalUI;
             PlayerSpectatorController.OnSpectatorChanged += RefreshSurvivalUI;
+            PlayerVisibilityController.OnActivePlayersChanged += RefreshSurvivalUI;
 
             TryBind();
         }
@@ -139,7 +162,11 @@ namespace TER.Combat
         void OnDisable()
         {
             if (director != null)
+            {
                 director.StateChanged -= Refresh;
+                director.TeammateLeftNotification -= HandleTeammateLeftNotification;
+                director.HostAlonePromptRequested -= ShowHostAloneDialog;
+            }
 
             if (briefingButton != null)
                 briefingButton.onClick.RemoveListener(OnBriefingConfirmed);
@@ -147,6 +174,10 @@ namespace TER.Combat
                 gameOverButton.onClick.RemoveListener(OnReturnToLobby);
             if (victoryButton != null)
                 victoryButton.onClick.RemoveListener(OnReturnToLobby);
+            if (hostContinueSoloButton != null)
+                hostContinueSoloButton.onClick.RemoveListener(OnHostContinueSoloClicked);
+            if (hostCloseRoomButton != null)
+                hostCloseRoomButton.onClick.RemoveListener(OnHostCloseRoomClicked);
 
             for (int i = 0; i < playerSlotButtons.Length; i++)
             {
@@ -156,6 +187,16 @@ namespace TER.Combat
 
             PlayerSurvivalState.OnAnySurvivalStateChanged -= RefreshSurvivalUI;
             PlayerSpectatorController.OnSpectatorChanged -= RefreshSurvivalUI;
+            PlayerVisibilityController.OnActivePlayersChanged -= RefreshSurvivalUI;
+
+            if (teammateToastRoutine != null)
+            {
+                StopCoroutine(teammateToastRoutine);
+                teammateToastRoutine = null;
+            }
+
+            hostAloneDialogOpen = false;
+            SetActive(hostAloneDialogRoot, false);
 
             if (modalApplied)
                 SetModal(false);
@@ -174,13 +215,73 @@ namespace TER.Combat
 
         public void OnReturnToLobby()
         {
-            if (director != null && director.IsSpawned)
+            bool isHost = NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost;
+            if (isHost && director != null && director.IsSpawned)
+            {
                 director.ReturnToLobbyServerRpc();
+                return;
+            }
+
+            // Clients leave cleanly back to the Multiplayer lobby without pulling the host or teammates.
+            _ = SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: true);
         }
 
         public void OnSpectateSlotClicked(int slotIndex)
         {
             PlayerSpectatorController.LocalSpectator?.SpectateSlot(slotIndex);
+        }
+
+        public void OnHostContinueSoloClicked()
+        {
+            hostAloneDialogOpen = false;
+            SetActive(hostAloneDialogRoot, false);
+            director?.HostChooseContinueSolo();
+            Refresh();
+        }
+
+        public void OnHostCloseRoomClicked()
+        {
+            hostAloneDialogOpen = false;
+            SetActive(hostAloneDialogRoot, false);
+            if (director != null)
+                director.HostChooseCloseRoom();
+            else
+                _ = SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: true);
+        }
+
+        void HandleTeammateLeftNotification(string playerName)
+        {
+            if (teammateToastRoot != null && teammateToastText != null)
+            {
+                string displayName = string.IsNullOrWhiteSpace(playerName) ? "Đồng đội" : playerName;
+                teammateToastText.text = $"{displayName} đã rời khỏi trận đấu";
+                SetActive(teammateToastRoot, true);
+                if (teammateToastRoutine != null)
+                    StopCoroutine(teammateToastRoutine);
+                teammateToastRoutine = StartCoroutine(HideTeammateToastAfterDelay());
+            }
+
+            RefreshSurvivalUI();
+        }
+
+        IEnumerator HideTeammateToastAfterDelay()
+        {
+            yield return new WaitForSecondsRealtime(4f);
+            SetActive(teammateToastRoot, false);
+            teammateToastRoutine = null;
+        }
+
+        void ShowHostAloneDialog()
+        {
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsHost)
+                return;
+
+            if (director != null && (director.phase.Value == CombatPhase.GameOver || director.phase.Value == CombatPhase.Victory))
+                return;
+
+            hostAloneDialogOpen = true;
+            SetActive(hostAloneDialogRoot, true);
+            Refresh();
         }
 
         void TryBind()
@@ -193,6 +294,10 @@ namespace TER.Combat
 
             director.StateChanged -= Refresh;
             director.StateChanged += Refresh;
+            director.TeammateLeftNotification -= HandleTeammateLeftNotification;
+            director.TeammateLeftNotification += HandleTeammateLeftNotification;
+            director.HostAlonePromptRequested -= ShowHostAloneDialog;
+            director.HostAlonePromptRequested += ShowHostAloneDialog;
             bound = true;
             Refresh();
         }
@@ -203,8 +308,8 @@ namespace TER.Combat
                 return;
 
             CombatPhase current = director.phase.Value;
-            bool showBriefing = current == CombatPhase.Briefing && !briefingDismissed;
-            bool waitingTeammates = current == CombatPhase.Briefing && briefingDismissed;
+            bool showBriefing = current == CombatPhase.Briefing && !briefingDismissed && !hostAloneDialogOpen;
+            bool waitingTeammates = current == CombatPhase.Briefing && briefingDismissed && !hostAloneDialogOpen;
             bool showHud = current == CombatPhase.Combat || current == CombatPhase.GoToElevator;
 
             SetActive(hudRoot, showHud);
@@ -228,14 +333,25 @@ namespace TER.Combat
                 }
             }
 
+            if (current == CombatPhase.GameOver || current == CombatPhase.Victory)
+            {
+                hostAloneDialogOpen = false;
+                SetActive(hostAloneDialogRoot, false);
+            }
+
             SetActive(briefingRoot, showBriefing);
             SetActive(briefingWaitingText != null ? briefingWaitingText.gameObject : null, waitingTeammates);
             SetActive(gameOverRoot, current == CombatPhase.GameOver);
             SetActive(victoryRoot, current == CombatPhase.Victory);
+            SetActive(hostAloneDialogRoot, hostAloneDialogOpen);
 
-            if (current == CombatPhase.GameOver && gameOverReasonText != null)
+            bool isHost = NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost;
+            if (current == CombatPhase.GameOver)
             {
-                gameOverReasonText.text = director.gameOverReason.Value == 2 ? wipeOutReason : timeOutReason;
+                if (gameOverReasonText != null)
+                    gameOverReasonText.text = director.gameOverReason.Value == 2 ? wipeOutReason : timeOutReason;
+
+                SetButtonLabel(gameOverButton, isHost ? defaultGameOverButtonLabel : "Rời phòng");
             }
 
             if (current == CombatPhase.Victory)
@@ -248,9 +364,11 @@ namespace TER.Combat
 
                 if (victoryPlayerKillsText != null)
                     victoryPlayerKillsText.text = director.playerKillSummary.Value.ToString();
+
+                SetButtonLabel(victoryButton, isHost ? defaultVictoryButtonLabel : "Rời phòng");
             }
 
-            bool modal = showBriefing || current == CombatPhase.GameOver || current == CombatPhase.Victory;
+            bool modal = showBriefing || hostAloneDialogOpen || current == CombatPhase.GameOver || current == CombatPhase.Victory;
             SetModal(modal);
             RefreshSurvivalUI();
         }
@@ -372,7 +490,9 @@ namespace TER.Combat
             bool missingBanner = downedBannerRoot == null || downedTimerText == null
                 || spectatorBannerRoot == null || spectatorTargetText == null;
             bool missingSlots = playerSlotButtons == null || playerSlotButtons.Length == 0 || playerSlotButtons[0] == null;
-            if (!missingBanner && !missingSlots && teamStatusPanelRoot != null)
+            bool missingToast = teammateToastRoot == null || teammateToastText == null;
+            bool missingHostDialog = hostAloneDialogRoot == null || hostContinueSoloButton == null || hostCloseRoomButton == null;
+            if (!missingBanner && !missingSlots && teamStatusPanelRoot != null && !missingToast && !missingHostDialog)
                 return;
 
             TMP_FontAsset font = hudText != null ? hudText.font : TMP_Settings.defaultFontAsset;
@@ -405,6 +525,68 @@ namespace TER.Combat
                     playerSlotLabels[i] = button.GetComponentInChildren<TMP_Text>(true);
                 }
             }
+
+            if (missingToast)
+            {
+                teammateToastRoot = CreateStretchPanel(canvas.transform, "TeammateLeftToast", new Vector2(0.28f, 0.86f), new Vector2(0.72f, 0.93f));
+                Image toastBg = teammateToastRoot.AddComponent<Image>();
+                toastBg.color = new Color(0.08f, 0.08f, 0.08f, 0.85f);
+                teammateToastText = CreateLabel(teammateToastRoot.transform, font, 22, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.35f));
+            }
+
+            if (missingHostDialog)
+            {
+                hostAloneDialogRoot = CreateStretchPanel(canvas.transform, "HostAloneDialog", new Vector2(0f, 0f), new Vector2(1f, 1f));
+                Image dimmer = hostAloneDialogRoot.AddComponent<Image>();
+                dimmer.color = new Color(0f, 0f, 0f, 0.65f);
+
+                GameObject card = CreateStretchPanel(hostAloneDialogRoot.transform, "Card", new Vector2(0.28f, 0.32f), new Vector2(0.72f, 0.68f));
+                Image cardBg = card.AddComponent<Image>();
+                cardBg.color = new Color(0.11f, 0.12f, 0.15f, 0.96f);
+
+                GameObject titleObj = CreateStretchPanel(card.transform, "Title", new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.92f));
+                TMP_Text title = CreateLabel(titleObj.transform, font, 28, TextAlignmentOptions.Center, new Color(1f, 0.82f, 0.3f));
+                title.text = "Tất cả đồng đội đã rời khỏi trận đấu";
+
+                GameObject bodyObj = CreateStretchPanel(card.transform, "Body", new Vector2(0.08f, 0.36f), new Vector2(0.92f, 0.66f));
+                TMP_Text body = CreateLabel(bodyObj.transform, font, 20, TextAlignmentOptions.Center, Color.white);
+                body.text = "Bạn hiện là người duy nhất còn lại trong phòng.\nBạn muốn tiếp tục chơi một mình hay đóng phòng về sảnh?";
+
+                hostContinueSoloButton = CreateActionButton(card.transform, "ContinueSoloButton", font, "Chơi tiếp một mình",
+                    new Vector2(0.08f, 0.1f), new Vector2(0.47f, 0.28f), new Color(0.16f, 0.56f, 0.3f, 1f));
+                hostCloseRoomButton = CreateActionButton(card.transform, "CloseRoomButton", font, "Đóng phòng & Về sảnh",
+                    new Vector2(0.53f, 0.1f), new Vector2(0.92f, 0.28f), new Color(0.68f, 0.2f, 0.2f, 1f));
+            }
+        }
+
+        static Button CreateActionButton(Transform parent, string name, TMP_FontAsset font, string labelText, Vector2 anchorMin, Vector2 anchorMax, Color bgColor)
+        {
+            GameObject go = CreateStretchPanel(parent, name, anchorMin, anchorMax);
+            Image image = go.AddComponent<Image>();
+            image.color = bgColor;
+            Button button = go.AddComponent<Button>();
+            TMP_Text label = CreateLabel(go.transform, font, 20, TextAlignmentOptions.Center, Color.white);
+            label.text = labelText;
+            return button;
+        }
+
+        static string GetButtonLabel(Button button)
+        {
+            if (button == null)
+                return null;
+
+            TMP_Text tmp = button.GetComponentInChildren<TMP_Text>(true);
+            return tmp != null ? tmp.text : null;
+        }
+
+        static void SetButtonLabel(Button button, string text)
+        {
+            if (button == null || string.IsNullOrEmpty(text))
+                return;
+
+            TMP_Text tmp = button.GetComponentInChildren<TMP_Text>(true);
+            if (tmp != null)
+                tmp.text = text;
         }
 
         static GameObject CreateStretchPanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax)

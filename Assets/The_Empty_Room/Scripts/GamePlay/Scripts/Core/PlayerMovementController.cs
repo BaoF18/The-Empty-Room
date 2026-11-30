@@ -54,9 +54,25 @@ namespace TER.Player.Core
         {
             controller = GetComponent<CharacterController>();
             inputReader = GetComponent<PlayerInputReader>();
-            inputReader.OnJumpPressed += HandleJump;
 
             InitializeCrouchCollider();
+        }
+
+        private void OnEnable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnJumpPressed -= HandleJump;
+                inputReader.OnJumpPressed += HandleJump;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnJumpPressed -= HandleJump;
+            }
         }
 
         private void OnDestroy()
@@ -154,7 +170,7 @@ namespace TER.Player.Core
 
         private void HandleJump()
         {
-            if (PlayerInteractionLock.IsBusy || isDowned || stunTimer > 0f)
+            if (!isActiveAndEnabled || PlayerInteractionLock.IsBusy || isDowned || stunTimer > 0f)
                 return;
 
             if (data != null && isGrounded && !IsCrouching)

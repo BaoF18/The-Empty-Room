@@ -98,7 +98,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -1670514593, guid: 43e3a776200de774280dde8210b0626a, type: 3}
+  m_Sprite: {fileID: -1611170402, guid: bfeab217a5c9652478884a006ae005b4, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -163,7 +163,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0.00024414062, y: -90}
+  m_AnchoredPosition: {x: -53, y: -90}
   m_SizeDelta: {x: 76.1265, y: 75.4955}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &3126683447327785810
@@ -194,7 +194,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -1670514593, guid: 43e3a776200de774280dde8210b0626a, type: 3}
+  m_Sprite: {fileID: -1611170402, guid: bfeab217a5c9652478884a006ae005b4, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1046,7 +1046,7 @@ Camera:
     height: 1
   near clip plane: 0.05
   far clip plane: 1000
-  field of view: 99.2
+  field of view: 60
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -1668,6 +1668,7 @@ GameObject:
   - component: {fileID: 6922657491065869526}
   - component: {fileID: 6887246192869388930}
   - component: {fileID: 4826813740131150668}
+  - component: {fileID: 7629679697196178410}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1946,14 +1947,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2577873685
-  InScenePlacedSourceGlobalObjectIdHash: 0
+  GlobalObjectIdHash: 2922974358
+  InScenePlacedSourceGlobalObjectIdHash: 2577873685
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -2238,6 +2239,8 @@ MonoBehaviour:
   blindnessVolume: {fileID: 0}
   maxShake: 0.3
   maxTextShake: 20
+  borrowEyeHeight: 1.55
+  borrowForwardOffset: 0.35
 --- !u!114 &3388549648878874973
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2561,6 +2564,18 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   catalog: {fileID: 11400000, guid: e48561294f6a531b6273849506172839, type: 2}
   visualRoot: {fileID: 0}
+--- !u!114 &7629679697196178410
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45f9a892355b8674facd29eb52642977, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerReturnHandler
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0

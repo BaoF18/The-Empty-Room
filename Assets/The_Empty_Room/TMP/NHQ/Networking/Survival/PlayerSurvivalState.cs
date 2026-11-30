@@ -98,6 +98,13 @@ namespace TER.Player.Survival
             itemConsumer = GetComponent<PlayerItemConsumer>();
             spectatorController = GetComponent<PlayerSpectatorController>();
             characterController = GetComponent<CharacterController>();
+
+            // Arm downed interception early in multiplayer so first-frame hits cannot bypass Downed state.
+            if (healthComponent != null && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                healthComponent.interceptDeathWithDowned = true;
+            }
+
             EnsureReviveTrigger();
         }
 
@@ -140,7 +147,7 @@ namespace TER.Player.Survival
             if (IsServer)
             {
                 ClearReviveHolds();
-                CombatFloorDirector.Instance?.CheckWipeOutOnServer();
+                CombatFloorDirector.Instance?.CheckWipeOutOnServer(OwnerClientId);
             }
 
             OnAnySurvivalStateChanged?.Invoke();
@@ -151,8 +158,14 @@ namespace TER.Player.Survival
             if (!IsServer || !IsSpawned || Status.Value != SurvivalStatus.Downed)
                 return;
 
-            TickBleedOut();
+            // Process revive progress before bleed-out so frame-exact revives win and never race against 0s death.
             TickReviveHolds();
+            if (Status.Value != SurvivalStatus.Downed)
+                return;
+
+            // Pause bleed-out countdown while at least one valid teammate is actively holding E to revive.
+            if (reviveHolds.Count == 0)
+                TickBleedOut();
         }
 
         void TickBleedOut()
@@ -185,7 +198,7 @@ namespace TER.Player.Survival
 
         void TickReviveHolds()
         {
-            if (reviveHolds.Count == 0)
+            if (Status.Value != SurvivalStatus.Downed || reviveHolds.Count == 0)
                 return;
 
             reviveHoldIds.Clear();
@@ -239,8 +252,13 @@ namespace TER.Player.Survival
         [ServerRpc]
         void RequestDownedServerRpc()
         {
-            if (Status.Value == SurvivalStatus.Alive)
+            // Server validates health is actually depleted before transitioning to Downed.
+            if (Status.Value == SurvivalStatus.Alive &&
+                healthComponent != null &&
+                healthComponent.CurrentHealth <= 0f)
+            {
                 TransitionToDownedOnServer();
+            }
         }
 
         void TransitionToDownedOnServer()
@@ -504,7 +522,7 @@ namespace TER.Player.Survival
                     movementController.SetDowned(true);
                 }
 
-                itemConsumer?.InterruptConsumption();
+                InterruptItemConsumptionSafe();
                 SetOwnerToolsEnabled(false);
                 SetMeleeEnabled(false);
                 return;
@@ -521,13 +539,20 @@ namespace TER.Player.Survival
             if (characterController != null)
                 characterController.enabled = false;
 
-            itemConsumer?.InterruptConsumption();
+            InterruptItemConsumptionSafe();
             SetOwnerToolsEnabled(false);
             SetMeleeEnabled(false);
             HideRenderers();
 
             if (IsOwner && !inLobby && spectatorController != null)
                 spectatorController.EnterSpectatorMode();
+        }
+
+        void InterruptItemConsumptionSafe()
+        {
+            if (itemConsumer == null)
+                itemConsumer = GetComponent<PlayerItemConsumer>();
+            itemConsumer?.InterruptConsumption();
         }
 
         void SetOwnerToolsEnabled(bool enabled)
