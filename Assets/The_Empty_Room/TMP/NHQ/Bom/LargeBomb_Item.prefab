@@ -525,7 +525,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ThrowableBomb
   ShowTopMostFoldoutHeaderGroup: 1
   countdownTime: 3
-  damageRadius: 20
+  damageRadius: 6
   explosionDamage: 150
   explosionForce: 600
   damageableLayers:
@@ -534,7 +534,7 @@ MonoBehaviour:
   throwForce: 12
   upwardForce: 3
   rollTorque: 10
-  explosionVfxPrefab: {fileID: 4295318687450713768, guid: 929a843d3e95c04498fe0ae9bbd6af9b, type: 3}
+  explosionVfxPrefab: {fileID: 325707047550772228, guid: f24650bc25cea084c96f427fad1057e9, type: 3}
   indicatorLight: {fileID: 6386514195600147892}
   vfxDestroyDelay: 2
   beepClip: {fileID: 8300000, guid: bf920bf47a7320140b1331dba14da20b, type: 3}
@@ -558,6 +558,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &8364033055106104184
 BoxCollider:
   m_ObjectHideFlags: 0
