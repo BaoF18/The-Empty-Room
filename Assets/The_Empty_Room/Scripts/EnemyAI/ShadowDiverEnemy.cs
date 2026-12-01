@@ -637,7 +637,7 @@ namespace TER.EnemyAI
 
                 Vector3 vanishPos = transform.position;
                 bool victimStillAlive = !IsVictimInvalidForReach(victimId);
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos, victimStillAlive);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos, victimStillAlive, stopAttackAudio: false);
                 VanishAndRelocate();
                 yield break;
             }
@@ -939,7 +939,7 @@ namespace TER.EnemyAI
             if (useNetworkPipeline)
             {
                 bool victimStillAlive = !IsVictimInvalidForReach(victimId);
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position, victimStillAlive);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position, victimStillAlive, stopAttackAudio: false);
             }
             else
             {

@@ -109,6 +109,7 @@ namespace TER.EnemyAI.Networking
         private GameObject cachedLocalUiOwner;
         private GameObject cachedLocalKillUI;
         private GameObject cachedLocalStalkUI;
+        private AudioSource remoteAttack3DAudioSource;
 
         public bool IsLockingVictimOnServer => isLockingVictimOnServer;
         public bool IsAggroOnLocalPlayer =>
@@ -302,7 +303,7 @@ namespace TER.EnemyAI.Networking
                 }
                 if (shadowEnemy != null)
                 {
-                    shadowEnemy.ForceStopAllChaseAudio();
+                    StopAllShadowAttackAudio();
                     ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
                     shadowEnemy.RestoreDarkenedLights();
                 }
@@ -403,7 +404,7 @@ namespace TER.EnemyAI.Networking
 
             if (shadowEnemy != null)
             {
-                shadowEnemy.ForceStopAllChaseAudio();
+                StopAllShadowAttackAudio();
                 ShadowDiverEnemy.activeDivers.Remove(shadowEnemy);
                 shadowEnemy.RestoreDarkenedLights();
             }
@@ -1277,6 +1278,8 @@ namespace TER.EnemyAI.Networking
         {
             if (shadowEnemy == null) return;
 
+            StopAllShadowAttackAudio();
+
             if (shadowEnemy.vanishClip != null)
             {
                 EnemyBase.PlayClipAtPoint3D(shadowEnemy.vanishClip, vanishPos + Vector3.up * 1.5f, 1f, 3f, 24f);
@@ -1323,7 +1326,7 @@ namespace TER.EnemyAI.Networking
         /// <summary>
         /// Step 4 (Server): Always called on resolution, stun, death, disconnect, or flashlight rescue to unlock victim cleanly.
         /// </summary>
-        public void ServerEndJumpscare(bool playVanishAtCurrentPos, Vector3 vanishPos, bool victimStillAlive = true)
+        public void ServerEndJumpscare(bool playVanishAtCurrentPos, Vector3 vanishPos, bool victimStillAlive = true, bool stopAttackAudio = true)
         {
             if (!IsServer || !IsSpawned) return;
             if (!isLockingVictimOnServer && lockedVictimClientId == ulong.MaxValue) return;
@@ -1332,7 +1335,7 @@ namespace TER.EnemyAI.Networking
             int endedSession = serverJumpscareSessionId;
             isLockingVictimOnServer = false;
             lockedVictimClientId = ulong.MaxValue;
-            EndJumpscareClientRpc(endedSession, releasedVictim, playVanishAtCurrentPos, vanishPos, victimStillAlive);
+            EndJumpscareClientRpc(endedSession, releasedVictim, playVanishAtCurrentPos, vanishPos, victimStillAlive, stopAttackAudio);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -1360,8 +1363,8 @@ namespace TER.EnemyAI.Networking
             }
             else if (isLethalReach && shadowEnemy.corruptionClip != null)
             {
-                // Teammates hear directional 3D audio to locate and rescue the grabbed player.
-                EnemyBase.PlayClipAtPoint3D(shadowEnemy.corruptionClip, transform.position + Vector3.up * 1.5f, 1f, 3f, 26f);
+                // Teammates hear directional 3D audio on a tracked source so it stops immediately if the diver flees.
+                PlayTeammate3DAttackClip(shadowEnemy.corruptionClip, 1f, 26f);
             }
         }
 
@@ -1378,7 +1381,7 @@ namespace TER.EnemyAI.Networking
             }
             else
             {
-                EnemyBase.PlayClipAtPoint3D(shadowEnemy.approachingClip, transform.position + Vector3.up * 1.5f, 0.9f, 3f, 26f);
+                PlayTeammate3DAttackClip(shadowEnemy.approachingClip, 0.9f, 26f);
             }
         }
 
@@ -1425,14 +1428,19 @@ namespace TER.EnemyAI.Networking
 
                 if (clip != null)
                 {
-                    EnemyBase.PlayClipAtPoint3D(clip, transform.position + Vector3.up * 1.5f, 0.9f, 3f, 28f);
+                    PlayTeammate3DAttackClip(clip, 0.9f, 28f);
                 }
             }
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void EndJumpscareClientRpc(int sessionId, ulong victimClientId, bool playVanish, Vector3 vanishPos, bool victimStillAlive)
+        private void EndJumpscareClientRpc(int sessionId, ulong victimClientId, bool playVanish, Vector3 vanishPos, bool victimStillAlive, bool stopAttackAudio)
         {
+            if (stopAttackAudio)
+            {
+                StopAllShadowAttackAudio();
+            }
+
             if (shadowEnemy != null && shadowEnemy.reachParticles != null)
             {
                 shadowEnemy.reachParticles.Stop();
@@ -1447,6 +1455,45 @@ namespace TER.EnemyAI.Networking
             {
                 if (localLockedSessionId != -1 && sessionId < localLockedSessionId) return;
                 UnlockLocalVictimFromJumpscare(victimStillAlive);
+            }
+        }
+
+        private void PlayTeammate3DAttackClip(AudioClip clip, float volumeScale, float maxDistance)
+        {
+            if (clip == null) return;
+
+            if (remoteAttack3DAudioSource == null)
+            {
+                GameObject go = new GameObject("ShadowAttackAudio3D");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                remoteAttack3DAudioSource = go.AddComponent<AudioSource>();
+            }
+
+            EnemyBase.Configure3DAudioSource(remoteAttack3DAudioSource, 3f, maxDistance, loop: false);
+            remoteAttack3DAudioSource.volume = 1f;
+            remoteAttack3DAudioSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
+        }
+
+        /// <summary>
+        /// Immediately stops all ShadowDiver attack, jumpscare, and chase AudioSources on this machine
+        /// (both 2D victim audio and 3D teammate/chase audio) when repelled by flashlight, stunned, or killed.
+        /// </summary>
+        private void StopAllShadowAttackAudio()
+        {
+            if (remoteAttack3DAudioSource != null && remoteAttack3DAudioSource.isPlaying)
+            {
+                remoteAttack3DAudioSource.Stop();
+            }
+
+            if (shadowEnemy != null)
+            {
+                if (shadowEnemy.audioSource != null && shadowEnemy.audioSource.isPlaying)
+                {
+                    shadowEnemy.audioSource.Stop();
+                }
+
+                shadowEnemy.ForceStopAllChaseAudio();
             }
         }
 
