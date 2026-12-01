@@ -1541,6 +1541,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Services.SessionManager
   minPlayersToStart: 2
   allowSoloTestInEditor: 1
+  disconnectTimeoutMs: 10000
   maxPlayersPerRoom: 4
   roundRules:
     maxRounds: 20
@@ -1639,7 +1640,7 @@ MonoBehaviour:
       - enemyName: Shadow Diver Guy
         prefab: {fileID: 940531387050853915, guid: 971c70fb77a3d1947ab0e0e9eb03c6a2, type: 3}
         weight: 6
-        maxAliveOfThisType: 0
+        maxAliveOfThisType: 5
   roundScenes:
   - sceneName: Level_0_Net
     weight: 1

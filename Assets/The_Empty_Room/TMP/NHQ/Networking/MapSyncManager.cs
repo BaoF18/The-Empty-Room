@@ -160,6 +160,10 @@ namespace TER.Generator
                 baseItemSpawner.SpawnAtBaseDeterministic(syncedSeed);
             }
 
+            // Let every NetworkBehaviour on this object finish OnNetworkSpawn before door state is published.
+            yield return null;
+            NotifyMoverSyncReady();
+
             float remainingMapWait = mapWait - elapsed;
             if (remainingMapWait > 0f)
                 yield return new WaitForSeconds(remainingMapWait);
@@ -223,6 +227,18 @@ namespace TER.Generator
             float offsetX = (slot - 1.5f) * spawnSpacing;
             position = mapSpawnCenter + new Vector3(offsetX, 0f, 0f);
             rotation = Quaternion.identity;
+        }
+
+        void NotifyMoverSyncReady()
+        {
+            MoverNetworkSync moverSync = GetComponent<MoverNetworkSync>();
+            if (moverSync == null)
+            {
+                Debug.LogWarning("[MapSync] WorldBuilder is missing MoverNetworkSync, so furniture doors stay local.");
+                return;
+            }
+
+            moverSync.NotifyMapReady();
         }
     }
 }

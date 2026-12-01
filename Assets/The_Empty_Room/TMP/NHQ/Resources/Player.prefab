@@ -1670,6 +1670,7 @@ GameObject:
   - component: {fileID: 6887246192869388930}
   - component: {fileID: 4826813740131150668}
   - component: {fileID: 7629679697196178410}
+  - component: {fileID: 3048311922413955135}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -2264,7 +2265,7 @@ MonoBehaviour:
   groundOffset: 0.05
   dropMappings:
   - item: {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
-    pickupPrefab: {fileID: 7426898583531918575, guid: ff990ff96d1c98349bedfad71822b073, type: 3}
+    pickupPrefab: {fileID: 7551657568008012498, guid: a4bdaa8372a88c740af7a3501b9e9492, type: 3}
   - item: {fileID: 11400000, guid: 6791d9b90d08bca4a87844a489891e19, type: 2}
     pickupPrefab: {fileID: 559980603510884092, guid: a4f0d1ad328cefa408f8d4108e3d55d6, type: 3}
   - item: {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
@@ -2577,6 +2578,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 45f9a892355b8674facd29eb52642977, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerReturnHandler
+--- !u!114 &3048311922413955135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7c3e91b4d2f4a6e8b1c0d5f7a9e3b21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Networking.ChestNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0
