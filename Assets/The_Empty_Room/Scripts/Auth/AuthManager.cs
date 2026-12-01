@@ -263,17 +263,25 @@ namespace TER.Auth
         }
 
         /// <summary>
-        /// Logs out the current user and clears session data.
+        /// Logs out the current user, cancels in-flight auth coroutines, and clears local auth session data.
         /// </summary>
         public void Logout()
         {
+            StopAllCoroutines();
+
             IsLoggedIn = false;
             UserId     = null;
             Username   = null;
             Email      = null;
             Token      = null;
 
-            Debug.Log("[AuthManager] User logged out.");
+            // Remove any locally persisted auth keys without wiping player audio/control settings.
+            PlayerPrefs.DeleteKey("Auth_Token");
+            PlayerPrefs.DeleteKey("Auth_Username");
+            PlayerPrefs.DeleteKey("Auth_UserId");
+            PlayerPrefs.Save();
+
+            Debug.Log("[AuthManager] User logged out & auth session cleared.");
             OnLoggedOut?.Invoke();
         }
 

@@ -606,10 +606,22 @@ namespace TER.EnemyAI
                 netSync.ServerBeginJumpscare(victimId, isLethalReach: false);
                 netSync.ServerTriggerJumpscareApex(victimId, clipIdx, isLethalReach: false);
 
-                yield return new WaitForSeconds(0.5f);
+                float stalkTimer = 0f;
+                while (stalkTimer < 0.5f)
+                {
+                    if (IsVictimInvalidForReach(victimId))
+                    {
+                        CancelCinematicAttack();
+                        VanishAndRelocate();
+                        yield break;
+                    }
+                    stalkTimer += Time.deltaTime;
+                    yield return null;
+                }
 
                 Vector3 vanishPos = transform.position;
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos);
+                bool victimStillAlive = !IsVictimInvalidForReach(victimId);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos, victimStillAlive);
                 VanishAndRelocate();
                 yield break;
             }
@@ -910,7 +922,8 @@ namespace TER.EnemyAI
 
             if (useNetworkPipeline)
             {
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                bool victimStillAlive = !IsVictimInvalidForReach(victimId);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position, victimStillAlive);
             }
             else
             {

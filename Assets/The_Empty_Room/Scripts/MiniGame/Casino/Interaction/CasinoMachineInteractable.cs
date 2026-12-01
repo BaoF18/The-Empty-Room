@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using TER.Combat;
 using TER.Interaction;
 using UnityEngine;
 
@@ -41,6 +43,20 @@ namespace TER.MiniGame.Casino
 
         public string Prompt => interactPrompt;
 
+        private readonly Dictionary<string, CasinoRewardDropper> sideTrayDroppers =
+            new Dictionary<string, CasinoRewardDropper>(StringComparer.OrdinalIgnoreCase);
+        private CasinoRewardDropper fallbackSideTrayDropper;
+        private bool sideTraysInitialized;
+
+        private static readonly (string symbolId, string[] spawnZoneNames, string[] trayBodyNames)[] SideTrayMappings =
+        {
+            ("super_bomb",  new[] { "SuperBomb" },                     new[] { "SuperBombTray" }),
+            ("large_bomb",  new[] { "LargeBomb" },                     new[] { "LargeBombTray" }),
+            ("normal_bomb", new[] { "NormalBomb" },                    new[] { "NormalBombTray" }),
+            ("medkit",      new[] { "Metkit", "Medkit" },              new[] { "MetkitTray", "MedkitTray" }),
+            ("heal_potion", new[] { "Heal", "HealingPotion", "HealPotion" }, new[] { "HealTray" }),
+        };
+
         private void Awake()
         {
             if (machineAudioSource == null)
@@ -53,6 +69,7 @@ namespace TER.MiniGame.Casino
             }
 
             ResolveReferences();
+            EnsureSideTrayDroppers();
 
             if (customBlackBoxPromptUI != null)
             {
@@ -66,10 +83,36 @@ namespace TER.MiniGame.Casino
             }
         }
 
+        private void OnEnable()
+        {
+            CombatFloorDirector.OnCasinoSpinApproved += HandleNetworkSpinBroadcast;
+        }
+
+        private void OnDisable()
+        {
+            CombatFloorDirector.OnCasinoSpinApproved -= HandleNetworkSpinBroadcast;
+        }
+
         private void Start()
         {
             // Bắt đầu phát nhạc thu hút 3D ngoài đời ngay khi vào game
             PlayOutsideIdleSound();
+        }
+
+        private void HandleNetworkSpinBroadcast(bool approved, int newBalance, ulong rollerClientId, string s1, string s2, string s3, int dropSeed)
+        {
+            if (!approved) return;
+            if (casinoGame != null && casinoGame.IsGameOpen) return;
+
+            AudioClip cueClip = casinoGame != null ? casinoGame.WorldSpinCueClip : null;
+            if (machineAudioSource != null && cueClip != null)
+            {
+                machineAudioSource.spatialBlend = 1f;
+                machineAudioSource.minDistance = minSoundDistance;
+                machineAudioSource.maxDistance = maxSoundDistance;
+                machineAudioSource.rolloffMode = AudioRolloffMode.Linear;
+                machineAudioSource.PlayOneShot(cueClip, 0.9f);
+            }
         }
 
         private void ResolveReferences()
@@ -102,6 +145,92 @@ namespace TER.MiniGame.Casino
                 casinoGame.OnGameClosed -= HandleGameClosed;
                 casinoGame.OnGameClosed += HandleGameClosed;
             }
+        }
+
+        /// <summary>
+        /// Automatically discovers the 5 physical side trays on SlotMachine.prefab
+        /// (Right: NormalBomb/LargeBomb/SuperBomb; Left: Heal/Metkit), attaches a CasinoRewardDropper
+        /// to each inner spawn-zone BoxCollider, and sets the spawn-zone colliders to IsTrigger
+        /// while keeping the parent tray mesh colliders solid to catch dropped items.
+        /// </summary>
+        public void EnsureSideTrayDroppers()
+        {
+            if (sideTraysInitialized && sideTrayDroppers.Count > 0)
+                return;
+
+            sideTraysInitialized = true;
+            sideTrayDroppers.Clear();
+            fallbackSideTrayDropper = null;
+
+            Transform[] allChildren = GetComponentsInChildren<Transform>(true);
+
+            for (int m = 0; m < SideTrayMappings.Length; m++)
+            {
+                var mapping = SideTrayMappings[m];
+                bool matchedInnerZone = true;
+                Transform target = FindChildMatchingAny(allChildren, mapping.spawnZoneNames);
+
+                if (target == null)
+                {
+                    matchedInnerZone = false;
+                    target = FindChildMatchingAny(allChildren, mapping.trayBodyNames);
+                }
+
+                if (target == null)
+                    continue;
+
+                BoxCollider areaCollider = target.GetComponent<BoxCollider>();
+                if (areaCollider == null)
+                    continue;
+
+                if (!target.TryGetComponent<CasinoRewardDropper>(out var dropper))
+                {
+                    dropper = target.gameObject.AddComponent<CasinoRewardDropper>();
+                }
+
+                // Mark only the dedicated inner spawn volume as Trigger; keep parent tray body solid if fallen back.
+                dropper.ConfigureDropArea(areaCollider, makeTrigger: matchedInnerZone);
+                sideTrayDroppers[mapping.symbolId] = dropper;
+
+                if (fallbackSideTrayDropper == null)
+                    fallbackSideTrayDropper = dropper;
+            }
+        }
+
+        /// <summary>
+        /// Returns the dedicated side-tray CasinoRewardDropper for the given symbolId on this SlotMachine.
+        /// </summary>
+        public CasinoRewardDropper ResolveTrayDropperForSymbol(string symbolId)
+        {
+            EnsureSideTrayDroppers();
+
+            if (!string.IsNullOrWhiteSpace(symbolId) &&
+                sideTrayDroppers.TryGetValue(symbolId.Trim(), out var dropper) &&
+                dropper != null)
+            {
+                return dropper;
+            }
+
+            return fallbackSideTrayDropper;
+        }
+
+        private static Transform FindChildMatchingAny(Transform[] children, string[] candidateNames)
+        {
+            if (children == null || candidateNames == null)
+                return null;
+
+            for (int n = 0; n < candidateNames.Length; n++)
+            {
+                string expected = candidateNames[n];
+                for (int i = 0; i < children.Length; i++)
+                {
+                    Transform c = children[i];
+                    if (c != null && string.Equals(c.name, expected, StringComparison.OrdinalIgnoreCase))
+                        return c;
+                }
+            }
+
+            return null;
         }
 
         public void PlayOutsideIdleSound()

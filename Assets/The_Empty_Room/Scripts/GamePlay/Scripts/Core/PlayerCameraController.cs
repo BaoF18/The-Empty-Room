@@ -112,9 +112,16 @@ namespace TER.Player.Core
 
             if (forcedLookTarget != null)
             {
-                StepToward(forcedLookTarget.position + forcedLookOffset, forcedLookSpeed);
-                ApplyHeadMotion(0f);
-                return;
+                if (!forcedLookTarget.gameObject.activeInHierarchy)
+                {
+                    StopForcedLookAt();
+                }
+                else
+                {
+                    StepToward(forcedLookTarget.position + forcedLookOffset, forcedLookSpeed);
+                    ApplyHeadMotion(0f);
+                    return;
+                }
             }
 
             float mouseX = 0f;

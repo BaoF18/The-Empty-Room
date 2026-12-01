@@ -272,12 +272,16 @@ namespace TER.Services
 
         private const string RoomConfigMsgName = "TER_RoomConfig";
         private const string HostClosingMsgName = "TER_HostClosing";
+        private const string RoomStatePropertyKey = "room_state";
+        private const string RoomStateLobby = "lobby";
+        private const string RoomStateInGame = "in_game";
 
         private NetworkManager hookedNetworkManager;
         private NetworkSceneManager hookedSceneManager;
         private CustomMessagingManager hookedMessagingManager;
         private ISession hookedSession;
 
+        private bool isStartingMatch;
         private bool isLeavingSession;
         private bool localInitiatedLeave;
         private string receivedHostCloseReason;
@@ -653,9 +657,11 @@ namespace TER.Services
                 return;
 
             IsMatchInProgress = false;
+            isStartingMatch = false;
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
             {
-                _ = SetSessionLockedAsync(false);
+                ConfigureConnectionApprovalForHost();
+                _ = SetSessionMatchStateAsync(inGame: false);
             }
 
             var list = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;
@@ -666,24 +672,50 @@ namespace TER.Services
             }
         }
 
-        private async Task SetSessionLockedAsync(bool locked)
+        private void ConfigureConnectionApprovalForHost()
         {
-            if (currentSession == null || !currentSession.IsHost)
+            if (NetworkManager.Singleton == null)
                 return;
 
-            try
-            {
-                IHostSession hostSession = currentSession.AsHost();
-                if (hostSession == null)
-                    return;
+            // Enforce ConnectionApproval at runtime even if unchecked on a scene's NetworkManager Inspector.
+            if (NetworkManager.Singleton.NetworkConfig != null)
+                NetworkManager.Singleton.NetworkConfig.ConnectionApproval = true;
 
-                hostSession.IsLocked = locked;
-                await hostSession.SavePropertiesAsync();
-            }
-            catch (Exception e)
+            NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
+        }
+
+        private async Task<bool> SetSessionMatchStateAsync(bool inGame)
+        {
+            if (currentSession == null || !currentSession.IsHost)
+                return false;
+
+            const int maxAttempts = 2;
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
-                Debug.LogWarning($"[SessionManager] Could not update session lock state ({locked}): {e.Message}");
+                try
+                {
+                    IHostSession hostSession = currentSession.AsHost();
+                    if (hostSession == null)
+                        return false;
+
+                    hostSession.IsLocked = inGame;
+                    hostSession.IsPrivate = inGame;
+                    hostSession.SetProperty(
+                        RoomStatePropertyKey,
+                        new SessionProperty(inGame ? RoomStateInGame : RoomStateLobby, VisibilityPropertyOptions.Public));
+                    await hostSession.SavePropertiesAsync();
+                    Debug.Log($"[SessionManager] Cloud room state updated => {(inGame ? "LOCKED/IN-GAME" : "OPEN/LOBBY")}");
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[SessionManager] Could not update session match state ({inGame}, attempt {attempt}): {e.Message}");
+                    if (attempt < maxAttempts)
+                        await Task.Delay(250);
+                }
             }
+
+            return false;
         }
 
         // --- 1. TẠO PHÒNG ---
@@ -696,21 +728,23 @@ namespace TER.Services
             try
             {
                 IsMatchInProgress = false;
+                isStartingMatch = false;
                 receivedHostCloseReason = null;
                 ApplyTransportDisconnectTimeout();
 
-                // BẮT BUỘC: Gắn luật Approval TRƯỚC KHI tạo phòng vì SDK sẽ tự động StartHost()
-                if (NetworkManager.Singleton != null)
-                {
-                    NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
-                }
+                // BẮT BUỘC: Bật ConnectionApproval và gắn ApprovalCheck TRƯỚC KHI tạo phòng vì SDK sẽ tự động StartHost()
+                ConfigureConnectionApprovalForHost();
 
                 SessionOptions options = new SessionOptions()
                 {
                     MaxPlayers = maxPlayersPerRoom,
                     Name = roomName,
                     IsPrivate = false,
-                    IsLocked = false
+                    IsLocked = false,
+                    SessionProperties = new Dictionary<string, SessionProperty>
+                    {
+                        { RoomStatePropertyKey, new SessionProperty(RoomStateLobby, VisibilityPropertyOptions.Public) }
+                    }
                 };
 
                 // Bật Relay cho Host
@@ -832,15 +866,49 @@ namespace TER.Services
         {
             try
             {
-                QuerySessionsOptions queryOptions = new QuerySessionsOptions();
+                QuerySessionsOptions queryOptions = new QuerySessionsOptions
+                {
+                    Count = 25
+                };
                 QuerySessionsResults response = await MultiplayerService.Instance.QuerySessionsAsync(queryOptions);
-                List<ISessionInfo> sessionList = new List<ISessionInfo>(response.Sessions);
+                List<ISessionInfo> sessionList = new List<ISessionInfo>();
+                if (response?.Sessions != null)
+                {
+                    for (int i = 0; i < response.Sessions.Count; i++)
+                    {
+                        ISessionInfo session = response.Sessions[i];
+                        if (IsSessionJoinableInLobbyList(session))
+                            sessionList.Add(session);
+                    }
+                }
                 OnSessionListUpdated?.Invoke(sessionList);
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[SessionManager] Lỗi tải danh sách: {e.Message}");
             }
+        }
+
+        /// <summary>
+        /// Returns true only when a cloud session is open in the lobby (unlocked, has free slots, and not In-Game).
+        /// </summary>
+        public static bool IsSessionJoinableInLobbyList(ISessionInfo session)
+        {
+            if (session == null)
+                return false;
+
+            if (session.IsLocked || session.AvailableSlots <= 0)
+                return false;
+
+            if (session.Properties != null &&
+                session.Properties.TryGetValue(RoomStatePropertyKey, out SessionProperty stateProp) &&
+                stateProp != null &&
+                string.Equals(stateProp.Value, RoomStateInGame, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
         }
 
         // --- 5. RỜI PHÒNG (LEAVE SESSION) ---
@@ -967,7 +1035,9 @@ namespace TER.Services
                 currentSession = null;
                 if (sessionToClose != null)
                 {
-                    _ = CloseCloudSessionAsync(sessionToClose, wasHost);
+                    // Best-effort brief wait so Host room deletion flushes before OS terminates the process.
+                    Task cleanupTask = CloseCloudSessionAsync(sessionToClose, wasHost);
+                    cleanupTask.Wait(400);
                 }
 
                 TER.Voice.VivoxManager.Instance?.LeaveCurrentChannel();
@@ -1018,6 +1088,7 @@ namespace TER.Services
         private void CleanupLocalStateAfterDisconnect()
         {
             IsMatchInProgress = false;
+            isStartingMatch = false;
             receivedHostCloseReason = null;
             ResetRun();
             Time.timeScale = 1f;
@@ -1056,8 +1127,8 @@ namespace TER.Services
         {
             if (NetworkManager.Singleton == null) return;
 
-            // Vẫn giữ ApprovalCheck để Server xác nhận luật đẻ
-            NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
+            // Vẫn giữ ApprovalCheck để Server xác nhận luật đẻ và khóa phòng
+            ConfigureConnectionApprovalForHost();
 
             // Đã xóa toàn bộ vòng lặp OnClientConnected lag lòi cũ ở đây!
 
@@ -1070,21 +1141,28 @@ namespace TER.Services
             bool isLocalHostApproval = NetworkManager.Singleton != null
                 && request.ClientNetworkId == NetworkManager.Singleton.LocalClientId;
 
-            if (!isLocalHostApproval && IsMatchInProgress)
+            if (!isLocalHostApproval)
             {
-                response.Approved = false;
-                response.CreatePlayerObject = false;
-                response.Reason = "Trận đấu đã bắt đầu, không thể tham gia lúc này!";
-                return;
-            }
+                string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                bool isInLobbyScene = IsMultiplayerLobbyScene(activeScene);
 
-            if (!isLocalHostApproval && NetworkManager.Singleton != null
-                && NetworkManager.Singleton.ConnectedClientsIds.Count >= maxPlayersPerRoom)
-            {
-                response.Approved = false;
-                response.CreatePlayerObject = false;
-                response.Reason = "Phòng đã đầy!";
-                return;
+                if (IsMatchInProgress || isStartingMatch || isLeavingSession || !isInLobbyScene)
+                {
+                    response.Approved = false;
+                    response.CreatePlayerObject = false;
+                    response.Reason = "Trận đấu đã bắt đầu, phòng đã bị khóa!";
+                    Debug.LogWarning($"[SessionManager] Rejected late-join Client {request.ClientNetworkId}: room is In-Game ({activeScene}).");
+                    return;
+                }
+
+                if (NetworkManager.Singleton != null
+                    && NetworkManager.Singleton.ConnectedClientsIds.Count >= maxPlayersPerRoom)
+                {
+                    response.Approved = false;
+                    response.CreatePlayerObject = false;
+                    response.Reason = "Phòng đã đầy!";
+                    return;
+                }
             }
 
             response.Approved = true;
@@ -1100,8 +1178,11 @@ namespace TER.Services
         }
 
         // --- HÀM BẮT ĐẦU GAME (CHỈ HOST ĐƯỢC CHẠY) ---
-        public void StartMultiplayerGame()
+        public async void StartMultiplayerGame()
         {
+            if (isStartingMatch || isLeavingSession)
+                return;
+
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
             {
                 Debug.LogWarning("[SessionManager] Chỉ Host mới có quyền bấm bắt đầu game!");
@@ -1118,22 +1199,40 @@ namespace TER.Services
                 return;
             }
 
-            ResetRun();
-            RunStartedWithMultiplePlayers = connectedCount > 1;
-            HostChoseContinueSolo = false;
+            // Lock server-side approval immediately so late joiners cannot sneak in while Cloud updates.
+            isStartingMatch = true;
             IsMatchInProgress = true;
-            _ = SetSessionLockedAsync(true);
-            TryHookSceneManager();
 
-            // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.
-            TargetSeed = UnityEngine.Random.Range(10000, 99999);
+            try
+            {
+                await SetSessionMatchStateAsync(inGame: true);
 
-            string openingScene = RollSceneForRound();
-            FloorRecipe opening = CurrentRecipe();
-            Debug.Log($"[Host] Bắt đầu {openingScene} | procedural {IsProceduralScene(openingScene)} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
+                // Abort scene transition if Host left or lost server state while awaiting Cloud lock.
+                if (isLeavingSession || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
+                {
+                    IsMatchInProgress = false;
+                    return;
+                }
 
-            // 2. Kéo cả phòng sang tầng đầu. Tầng kế do CombatFloorDirector load.
-            NetworkManager.Singleton.SceneManager.LoadScene(openingScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+                ResetRun();
+                RunStartedWithMultiplePlayers = connectedCount > 1;
+                HostChoseContinueSolo = false;
+                TryHookSceneManager();
+
+                // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.
+                TargetSeed = UnityEngine.Random.Range(10000, 99999);
+
+                string openingScene = RollSceneForRound();
+                FloorRecipe opening = CurrentRecipe();
+                Debug.Log($"[Host] Bắt đầu {openingScene} | procedural {IsProceduralScene(openingScene)} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
+
+                // 2. Kéo cả phòng sang tầng đầu. Tầng kế do CombatFloorDirector load.
+                NetworkManager.Singleton.SceneManager.LoadScene(openingScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+            }
+            finally
+            {
+                isStartingMatch = false;
+            }
         }
 
         // --- [BƯỚC 1 - HÀM LẤY THÔNG SỐ THEO BẢNG 5.4 GDD] ---

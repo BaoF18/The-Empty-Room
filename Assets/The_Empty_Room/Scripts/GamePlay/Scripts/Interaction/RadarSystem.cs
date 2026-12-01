@@ -267,6 +267,8 @@ namespace TER.Items
                 foreach (var enemy in singleEnemies)
                 {
                     if (enemy == null) continue;
+                    var enemyHealth = enemy.GetComponent<HealthComponent>();
+                    if (enemyHealth != null && enemyHealth.IsDead) continue;
                     float dist = Vector3.Distance(transform.position, enemy.transform.position);
                     if (dist < closestDistance) closestDistance = dist;
                 }
@@ -296,6 +298,16 @@ namespace TER.Items
                             PlayPingSound(beepingClip, 1.0f);
                         }
                     }
+                }
+                else
+                {
+                    if (radarText != null)
+                    {
+                        radarText.text = "NO TARGET";
+                        radarText.color = Color.gray;
+                    }
+                    PlayPingSound(beepingClip, 1.0f);
+                    currentPingInterval = normalPingInterval;
                 }
             }
         }
