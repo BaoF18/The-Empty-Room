@@ -262,7 +262,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -24.7, y: -90}
+  m_AnchoredPosition: {x: -24.699951, y: -90}
   m_SizeDelta: {x: 76.1265, y: 75.4955}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &8300864612411523278
@@ -1849,6 +1849,7 @@ GameObject:
   - component: {fileID: 451082460704591026}
   - component: {fileID: 7272346962917013505}
   - component: {fileID: 628846434172056693}
+  - component: {fileID: 9081763731186149512}
   m_Layer: 6
   m_Name: PlayerSingle
   m_TagString: Player
@@ -2461,6 +2462,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d80c717e93ef8014f93f2a74977415ea, type: 2}
   - {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
   - {fileID: 11400000, guid: ce702c01003c2c745aa3fc3bc16cfac3, type: 2}
+  - {fileID: 11400000, guid: c1f280104aa02474788b7576bd3185b3, type: 2}
+  - {fileID: 11400000, guid: 989167bac88968845b236d03ff076edd, type: 2}
+  - {fileID: 11400000, guid: 87ed9133080886349942a40fedf21d53, type: 2}
 --- !u!114 &4023967204929089093
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2632,6 +2636,18 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   catalog: {fileID: 11400000, guid: e48561294f6a531b6273849506172839, type: 2}
   visualRoot: {fileID: 0}
+--- !u!114 &9081763731186149512
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8370492553502318675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45f9a892355b8674facd29eb52642977, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerReturnHandler
 --- !u!1 &8435089015895719553
 GameObject:
   m_ObjectHideFlags: 0
