@@ -205,6 +205,27 @@ namespace TER.EnemyAI.Base
             return netObj != null && netObj.IsOwner;
         }
 
+        public EnemyState CurrentState => currentState;
+        public Transform CurrentTargetPlayer => playerTransform;
+
+        /// <summary>
+        /// Assigns the active target player from Server-side multiplayer target selection.
+        /// </summary>
+        public void SetNetworkTarget(Transform target)
+        {
+            if (IsServerOrOffline)
+                playerTransform = target;
+        }
+
+        /// <summary>
+        /// Mirrors the Server-authoritative state on Clients for visual/audio checks without running AI logic.
+        /// </summary>
+        public void SetSyncedStateForClient(EnemyState state)
+        {
+            if (!IsServerOrOffline)
+                currentState = state;
+        }
+
         /// <summary>
         /// Configures an AudioSource for true 3D spatial audio with Linear rolloff
         /// so distant players across the map hear 0% volume and nearby players get accurate stereo direction.
@@ -409,6 +430,8 @@ namespace TER.EnemyAI.Base
 
         protected virtual void Update()
         {
+            if (!IsServerOrOffline) return;
+
             stateTime += Time.deltaTime;
 
             // [CRITICAL EXCEPTION]
@@ -800,6 +823,8 @@ namespace TER.EnemyAI.Base
         /// <param name="duration">Time in seconds the enemy remains stunned.</param>
         public virtual void ApplyStun(float duration)
         {
+            if (!IsServerOrOffline) return;
+
             // Do not stun an entity that is already dead
             if (currentState == EnemyState.Dead || healthComponent.IsDead) return;
 

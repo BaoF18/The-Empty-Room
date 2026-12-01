@@ -10407,6 +10407,8 @@ MonoBehaviour:
   lightCheckInterval: 0.2
   forceHuntingMode: 0
   stopAutoTrackDistance: 15
+  huntActivationRadius: 20
+  huntApproachCancelBuffer: 2
   lkpLookAroundTime: 1.5
   lkpMaxTravelTime: 8
   lkpStuckTimeout: 2
@@ -10455,6 +10457,10 @@ MonoBehaviour:
   fleeSpeed: 12
   fleeDuration: 3.5
   reachParticles: {fileID: 2333999641179750303}
+  drawDebugLos: 0
+  drawRangeGizmos: 1
+  alwaysDrawRangeGizmos: 0
+  drawRangeLabels: 1
   wanderRadius: 15
   stareTime: 4
   wanderTime: 6
@@ -10594,7 +10600,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3354633371
+  GlobalObjectIdHash: 2022975335
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
