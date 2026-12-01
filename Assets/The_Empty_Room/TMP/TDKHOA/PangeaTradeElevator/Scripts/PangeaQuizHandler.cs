@@ -19,10 +19,13 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private NPCDialogueUI dialogueUI;
         [SerializeField] private TradingDesk tradingDesk;
         [SerializeField] private ItemDefinition secretKnifeReward;
+        [SerializeField] private PangeaQuizFallbackProvider fallbackProvider;
 
         [Header("Quiz Timer Settings")]
         [Tooltip("Thời gian tối đa để trả lời mỗi câu đố (giây)")]
         [SerializeField] private float questionTimeLimit = 15f;
+        [Tooltip("Extra buffer seconds before falling back if AI fetch stalls")]
+        [SerializeField] private float fetchTimeoutBufferSeconds = 3f;
 
         [Header("Dialogue Feedback Lines")]
         [TextArea(2, 4)]
@@ -48,6 +51,7 @@ namespace TER.TDKHOA.PangeaTrade
         private int correctAnswersCount = 0;
         private int wrongAnswersCount = 0;
         private Coroutine timerCoroutine;
+        private Coroutine fetchTimeoutCoroutine;
         private float remainingTimer;
 
         private Transform playerTransform;
@@ -104,6 +108,7 @@ namespace TER.TDKHOA.PangeaTrade
             onQuizCompletedCallback = onComplete;
 
             StopQuestionTimer();
+            StopFetchTimeout();
 
             IsQuizPlaying = true;
             correctAnswersCount = 0;
@@ -127,21 +132,75 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void BeginQuizPackageFetch()
         {
-            // Ủy thác cho PangeaAIManager gọi Gemini AI
-            if (PangeaAIManager.Instance != null)
+            StopFetchTimeout();
+
+            if (PangeaAIManager.Instance == null)
             {
-                PangeaAIManager.Instance.GenerateTradeQuiz((questions) =>
+                UseFallbackQuestions(QuizFetchFailureReason.ManagerUnavailable);
+                return;
+            }
+
+            bool fetchHandled = false;
+            float timeoutLimit = Mathf.Max(1f, PangeaAIManager.Instance.RequestTimeoutSeconds + fetchTimeoutBufferSeconds);
+
+            if (gameObject.activeInHierarchy)
+            {
+                fetchTimeoutCoroutine = StartCoroutine(QuizFetchTimeoutRoutine(timeoutLimit, () =>
+                {
+                    if (fetchHandled) return;
+                    fetchHandled = true;
+                    UseFallbackQuestions(QuizFetchFailureReason.Timeout);
+                }));
+            }
+
+            // Ủy thác cho PangeaAIManager gọi Gemini AI
+            PangeaAIManager.Instance.GenerateTradeQuiz((questions, failureReason) =>
+            {
+                if (fetchHandled) return;
+                fetchHandled = true;
+                StopFetchTimeout();
+
+                if (failureReason == QuizFetchFailureReason.None && questions != null && questions.Count >= 3)
                 {
                     activeQuizQuestions = questions;
                     AskCurrentQuestion();
-                });
-            }
-            else
+                }
+                else
+                {
+                    var reason = failureReason != QuizFetchFailureReason.None
+                        ? failureReason
+                        : QuizFetchFailureReason.InvalidResponse;
+                    UseFallbackQuestions(reason);
+                }
+            });
+        }
+
+        private IEnumerator QuizFetchTimeoutRoutine(float seconds, Action onTimeout)
+        {
+            yield return new WaitForSeconds(seconds);
+            fetchTimeoutCoroutine = null;
+            onTimeout?.Invoke();
+        }
+
+        private void StopFetchTimeout()
+        {
+            if (fetchTimeoutCoroutine != null)
             {
-                // Fallback Offline
-                activeQuizQuestions = PangeaOfflineQuizBank.GetRandomQuestions(3);
-                AskCurrentQuestion();
+                StopCoroutine(fetchTimeoutCoroutine);
+                fetchTimeoutCoroutine = null;
             }
+        }
+
+        private void UseFallbackQuestions(QuizFetchFailureReason reason)
+        {
+            if (fallbackProvider == null)
+                fallbackProvider = GetComponent<PangeaQuizFallbackProvider>();
+
+            activeQuizQuestions = fallbackProvider != null
+                ? fallbackProvider.GetFallbackQuestions(reason, 3)
+                : PangeaOfflineQuizBank.GetRandomQuestions(3);
+
+            AskCurrentQuestion();
         }
 
         private void AskCurrentQuestion()
@@ -174,7 +233,7 @@ namespace TER.TDKHOA.PangeaTrade
                 {
                     StopQuestionTimer();
 
-                    bool isCorrect = (selectedOptionIndex == q.correctIndex);
+                    bool isCorrect = q.IsCorrectOption(selectedOptionIndex);
                     if (isCorrect)
                     {
                         correctAnswersCount++;

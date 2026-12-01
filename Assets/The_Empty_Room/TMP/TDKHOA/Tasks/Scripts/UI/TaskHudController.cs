@@ -20,7 +20,7 @@ public sealed class TaskHudController : MonoBehaviour
     [SerializeField] private RectTransform toggleHint;
     [SerializeField] private GameObject objectiveList;
     [SerializeField] private TMP_Text objectiveRowTemplate;
-    [SerializeField] private RectTransform arrow;
+    [SerializeField] private TMP_Text toggleLabel;
 
     [Header("Text Display Options")]
     [Tooltip("Cho phép tên nhiệm vụ tự động xuống dòng khi quá dài")]
@@ -33,9 +33,9 @@ public sealed class TaskHudController : MonoBehaviour
     [SerializeField] private bool useFixedWidth = false;
     [SerializeField] private float fixedPanelWidth = 460f;
 
-    [Header("Arrow rotation")]
-    [SerializeField] private float collapsedAngle;
-    [SerializeField] private float expandedAngle = -90f;
+    [Header("Toggle Label")]
+    [SerializeField] private string expandedToggleText = "<Q";
+    [SerializeField] private string collapsedToggleText = ">Q";
 
     private readonly List<TMP_Text> objectiveRows = new();
     private bool isExpanded;
@@ -350,9 +350,8 @@ public sealed class TaskHudController : MonoBehaviour
             LayoutRebuilder.ForceRebuildLayoutImmediate(panelRect);
         }
 
-        if (arrow != null)
-            arrow.localRotation = Quaternion.Euler(
-                0f, 0f, expanded ? expandedAngle : collapsedAngle);
+        if (toggleLabel != null)
+            toggleLabel.text = expanded ? expandedToggleText : collapsedToggleText;
     }
 
     private float GetExpandedPanelWidth()
