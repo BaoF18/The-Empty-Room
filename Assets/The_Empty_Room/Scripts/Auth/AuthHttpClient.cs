@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.IO;
+using System.Net;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -19,7 +21,84 @@ namespace TER.Auth
             string url,
             object body,
             Action<TResponse> onSuccess,
-            Action<string> onError)
+            Action<string> onError,
+            string bearerToken = null)
+        {
+            return SendPostJson<TResponse>(
+                url,
+                body,
+                (_, parsed) => onSuccess?.Invoke(parsed),
+                onError,
+                bearerToken);
+        }
+
+        /// <summary>
+        /// Sends a POST request with a JSON serialized body and provides both HTTP status code and parsed TResponse.
+        /// </summary>
+        public static IEnumerator PostJsonWithStatus<TResponse>(
+            string url,
+            object body,
+            Action<long, TResponse> onResponse,
+            Action<string> onError,
+            string bearerToken = null)
+        {
+            return SendPostJson(url, body, onResponse, onError, bearerToken);
+        }
+
+        /// <summary>
+        /// Sends a synchronous POST request with a short timeout, intended for OnApplicationQuit cleanup.
+        /// </summary>
+        public static void PostJsonSync(string url, object body, string bearerToken = null, int timeoutMs = 2000)
+        {
+            try
+            {
+                string json = JsonUtility.ToJson(body);
+                byte[] payload = Encoding.UTF8.GetBytes(json);
+
+                var request = (HttpWebRequest)WebRequest.Create(url);
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                request.Accept = "application/json";
+                request.Timeout = timeoutMs;
+                request.ReadWriteTimeout = timeoutMs;
+
+                if (!string.IsNullOrEmpty(bearerToken))
+                {
+                    request.Headers["Authorization"] = $"Bearer {bearerToken}";
+                }
+
+                request.ContentLength = payload.Length;
+                using (Stream reqStream = request.GetRequestStream())
+                {
+                    reqStream.Write(payload, 0, payload.Length);
+                }
+
+                using var response = (HttpWebResponse)request.GetResponse();
+                Debug.Log($"[AuthHttpClient] Sync POST {url} code {(int)response.StatusCode}.");
+            }
+            catch (WebException ex)
+            {
+                if (ex.Response is HttpWebResponse errResponse)
+                {
+                    Debug.LogWarning($"[AuthHttpClient] Sync POST {url} returned HTTP {(int)errResponse.StatusCode}: {ex.Message}");
+                }
+                else
+                {
+                    Debug.LogWarning($"[AuthHttpClient] Sync POST {url} failed: {ex.Message}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[AuthHttpClient] Sync POST {url} unexpected error: {ex.Message}");
+            }
+        }
+
+        private static IEnumerator SendPostJson<TResponse>(
+            string url,
+            object body,
+            Action<long, TResponse> onResponse,
+            Action<string> onError,
+            string bearerToken)
         {
             string json = JsonUtility.ToJson(body);
             byte[] payload = Encoding.UTF8.GetBytes(json);
@@ -29,6 +108,11 @@ namespace TER.Auth
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
             request.SetRequestHeader("Accept", "application/json");
+
+            if (!string.IsNullOrEmpty(bearerToken))
+            {
+                request.SetRequestHeader("Authorization", $"Bearer {bearerToken}");
+            }
 
             yield return request.SendWebRequest();
 
@@ -55,7 +139,7 @@ namespace TER.Auth
             try
             {
                 TResponse parsed = JsonUtility.FromJson<TResponse>(responseText);
-                onSuccess?.Invoke(parsed);
+                onResponse?.Invoke(request.responseCode, parsed);
             }
             catch (Exception ex)
             {

@@ -26,6 +26,10 @@ public sealed class MissionManager : MonoBehaviour
     [SerializeField] private MissionEventChannel eventChannel;
     [SerializeField] private GameFlagStore flagStore;
 
+    [Header("Progression")]
+    [Tooltip("When completing a mission, automatically skip earlier uncompleted missions in the same category.")]
+    [SerializeField] private bool skipEarlierMissionsOnComplete = true;
+
     [Header("Debug")]
     [SerializeField] private bool logStateChanges = true;
 
@@ -376,11 +380,76 @@ public sealed class MissionManager : MonoBehaviour
         OnMissionCompleted?.Invoke(progress);
 
         MissionDefinition definition = GetDefinition(missionId);
+        if (skipEarlierMissionsOnComplete && definition != null)
+            SkipEarlierMissions(definition);
+
+        EmitCompletionSignals(missionId, definition);
+    }
+
+    public void SkipMission(string missionId)
+    {
+        if (!_progress.TryGetValue(missionId, out var progress)) return;
+        if (progress.State == MissionState.Completed || progress.State == MissionState.Failed) return;
+
+        progress.CompletedAt = Time.time;
+        SetState(progress, MissionState.Completed, MissionStateChangeReason.Skipped);
+        EmitCompletionSignals(missionId, GetDefinition(missionId));
+    }
+
+    private void SkipEarlierMissions(MissionDefinition completedDefinition)
+    {
+        if (catalog == null || catalog.Missions == null)
+            return;
+
+        foreach (MissionDefinition candidate in catalog.Missions)
+        {
+            if (candidate == null || candidate.Id == completedDefinition.Id)
+                continue;
+
+            if (candidate.Category != completedDefinition.Category ||
+                candidate.SortOrder >= completedDefinition.SortOrder)
+                continue;
+
+            if (!_progress.TryGetValue(candidate.Id, out var candidateProgress))
+                continue;
+
+            if (candidateProgress.State == MissionState.Completed ||
+                candidateProgress.State == MissionState.Failed)
+                continue;
+
+            candidateProgress.CompletedAt = Time.time;
+            SetState(candidateProgress, MissionState.Completed, MissionStateChangeReason.Skipped);
+            RecordCompletionFlags(candidate.Id, candidate);
+        }
+    }
+
+    private void EmitCompletionSignals(string missionId, MissionDefinition definition)
+    {
+        (string signalId, string defaultSignal) = RecordCompletionFlags(missionId, definition);
+        RaiseOrReceiveSignal(signalId);
+        if (signalId != defaultSignal)
+            RaiseOrReceiveSignal(defaultSignal);
+    }
+
+    private void RaiseOrReceiveSignal(string signalId)
+    {
+        if (eventChannel != null)
+            eventChannel.Raise(signalId);
+        else
+            ReceiveSignal(signalId);
+    }
+
+    private (string signalId, string defaultSignal) RecordCompletionFlags(
+        string missionId, MissionDefinition definition)
+    {
         string defaultSignal = $"mission.completed.{missionId}";
         string signalId = definition != null &&
             !string.IsNullOrWhiteSpace(definition.CompletionSignalId)
                 ? definition.CompletionSignalId
                 : defaultSignal;
+
+        _receivedSignals.Add(signalId);
+        _receivedSignals.Add(defaultSignal);
 
         GameFlagStore store = ResolveFlagStore();
         if (store != null)
@@ -390,18 +459,7 @@ public sealed class MissionManager : MonoBehaviour
                 store.Set(defaultSignal);
         }
 
-        if (eventChannel != null)
-        {
-            eventChannel.Raise(signalId);
-            if (signalId != defaultSignal)
-                eventChannel.Raise(defaultSignal);
-        }
-        else
-        {
-            ReceiveSignal(signalId);
-            if (signalId != defaultSignal)
-                ReceiveSignal(defaultSignal);
-        }
+        return (signalId, defaultSignal);
     }
 
     public void FailMission(string missionId, string reason)
@@ -524,15 +582,7 @@ public sealed class MissionManager : MonoBehaviour
         foreach (var p in _progress.Values)
             if (p.State == state) result.Add(p);
 
-        result.Sort((x, y) =>
-        {
-            var dx = GetDefinition(x.MissionId);
-            var dy = GetDefinition(y.MissionId);
-            if (dx == null || dy == null) return 0;
-            if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
-            return dx.SortOrder.CompareTo(dy.SortOrder);
-        });
-
+        result.Sort(CompareMissionsByPriority);
         return result;
     }
 
@@ -548,16 +598,17 @@ public sealed class MissionManager : MonoBehaviour
             result.Add(p);
         }
 
-        result.Sort((x, y) =>
-        {
-            var dx = GetDefinition(x.MissionId);
-            var dy = GetDefinition(y.MissionId);
-            if (dx == null || dy == null) return 0;
-            if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
-            return dx.SortOrder.CompareTo(dy.SortOrder);
-        });
-
+        result.Sort(CompareMissionsByPriority);
         return result;
+    }
+
+    private int CompareMissionsByPriority(MissionProgress x, MissionProgress y)
+    {
+        var dx = GetDefinition(x.MissionId);
+        var dy = GetDefinition(y.MissionId);
+        if (dx == null || dy == null) return 0;
+        if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
+        return dx.SortOrder.CompareTo(dy.SortOrder);
     }
 
     // ---------- Debug ----------

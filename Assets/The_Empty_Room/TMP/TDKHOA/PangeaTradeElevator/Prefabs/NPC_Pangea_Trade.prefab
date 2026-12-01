@@ -1433,6 +1433,7 @@ GameObject:
   - component: {fileID: 1920941988511111500}
   - component: {fileID: 8152475784648675946}
   - component: {fileID: 1258599884546823862}
+  - component: {fileID: 5227024989327935248}
   m_Layer: 0
   m_Name: character
   m_TagString: Untagged
@@ -1623,7 +1624,9 @@ MonoBehaviour:
   dialogueUI: {fileID: 269725081999541476}
   tradingDesk: {fileID: 0}
   secretKnifeReward: {fileID: 11400000, guid: d1caad3b8ee796746a9fbf1112f96530, type: 2}
+  fallbackProvider: {fileID: 5227024989327935248}
   questionTimeLimit: 15
+  fetchTimeoutBufferSeconds: 3
   quizRulesLine: "Lu\u1EADt ch\u01A1i r\u1EA5t \u0111\u01A1n gi\u1EA3n: Tr\u1EA3
     l\u1EDDi \u0111\xFAng 2 tr\xEAn 3 c\xE2u h\u1ECFi c\u1EE7a ta th\xEC ng\u01B0\u01A1i
     \u0111\u01B0\u1EE3c quy\u1EC1n ch\u1ECDn 1 m\xF3n \u0111\u1ED3. C\xF2n n\u1EBFu
@@ -1757,7 +1760,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaElevatorRepairer
   pangeaStandPoint: {fileID: 0}
+  standPointObjectName: PangeaStandPoint
   pangeaRepairPoint: {fileID: 0}
+  repairPointObjectName: PangeaRepairPoint
   pangeaReturnPoint: {fileID: 0}
   returnPointObjectName: PangeaReturnPoint
   repairDuration: 12
@@ -1769,6 +1774,22 @@ MonoBehaviour:
   repairVoiceClip: {fileID: 0}
   repairCompletedVoiceClip: {fileID: 0}
   elevatorTrigger: {fileID: 0}
+--- !u!114 &5227024989327935248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919132149155446097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5f7a350b29732447b9738cc254577ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaQuizFallbackProvider
+  offlineQuestions:
+  - {fileID: 11400000, guid: ec7f5f3f441ff544cb46b77aad0f0dde, type: 2}
+  - {fileID: 11400000, guid: ab12caacd2ffc36489226343e925ed37, type: 2}
+  - {fileID: 11400000, guid: 3db700d8cafa57344979dd104f7fc304, type: 2}
 --- !u!1 &1082271958561512970
 GameObject:
   m_ObjectHideFlags: 0

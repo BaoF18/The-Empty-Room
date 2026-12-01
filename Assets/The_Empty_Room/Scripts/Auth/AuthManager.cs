@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 namespace TER.Auth
@@ -26,6 +27,11 @@ namespace TER.Auth
         public string Email      { get; private set; }
         public string Token      { get; private set; }
 
+        private const float HeartbeatIntervalSeconds = 30f;
+
+        private bool _isLoggingOut;
+        private Coroutine _heartbeatCoroutine;
+
         // ── Events ───────────────────────────────────────────────────────────
         public event Action<AuthResponse> OnLoginSuccess;
         public event Action<string>       OnRegisterSuccess;
@@ -43,6 +49,22 @@ namespace TER.Auth
 
             Instance = this;
             DontDestroyOnLoad(gameObject);
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (!IsLoggedIn || string.IsNullOrEmpty(Token) || _isLoggingOut)
+            {
+                return;
+            }
+
+            string currentToken = Token;
+            ClearSession();
+
+            AuthHttpClient.PostJsonSync(
+                $"{ApiBaseUrl}/api/Auth/logout",
+                new LogoutRequest { platform = "game" },
+                currentToken);
         }
 
         // ── Public Authentication APIs ───────────────────────────────────────
@@ -82,7 +104,13 @@ namespace TER.Auth
             Action<AuthResponse> onSuccess = null,
             Action<string> onError = null)
         {
-            var body = new VerifyOtpRequest { email = email, otpCode = otpCode, purpose = "register" };
+            var body = new VerifyOtpRequest
+            {
+                email = email,
+                otpCode = otpCode,
+                purpose = "register",
+                platform = "game"
+            };
 
             StartCoroutine(AuthHttpClient.PostJson<VerifyOtpApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/verify-otp",
@@ -235,17 +263,33 @@ namespace TER.Auth
             Action<string>       onError   = null,
             Action<string, string> onRequiresVerification = null)
         {
-            var body = new LoginRequest { usernameOrEmail = usernameOrEmail, password = password };
+            var body = new LoginRequest
+            {
+                usernameOrEmail = usernameOrEmail,
+                password = password,
+                platform = "game"
+            };
 
-            StartCoroutine(AuthHttpClient.PostJson<AuthApiResponse>(
+            StartCoroutine(AuthHttpClient.PostJsonWithStatus<AuthApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/login",
                 body,
-                response =>
+                (statusCode, response) =>
                 {
-                    if (!response.success)
+                    if (statusCode == 409)
                     {
-                        string msg = response.GetErrorMessage();
-                        if (response.requiresVerification && onRequiresVerification != null)
+                        string conflictMsg = response != null && !string.IsNullOrEmpty(response.message)
+                            ? response.message
+                            : "Tài khoản hiện đang đăng nhập trên một phiên game khác. Không thể đăng nhập thêm phiên mới.";
+
+                        Debug.LogWarning($"[AuthManager] Login conflict (409): {conflictMsg}");
+                        HandleAuthError("Login", conflictMsg, onError);
+                        return;
+                    }
+
+                    if (response == null || !response.success)
+                    {
+                        string msg = response != null ? response.GetErrorMessage() : "Login failed.";
+                        if (response != null && response.requiresVerification && onRequiresVerification != null)
                         {
                             Debug.LogWarning($"[AuthManager] Login requires email verification for {response.email}.");
                             onRequiresVerification.Invoke(response.email, msg);
@@ -263,26 +307,57 @@ namespace TER.Auth
         }
 
         /// <summary>
-        /// Logs out the current user, cancels in-flight auth coroutines, and clears local auth session data.
+        /// Logs out the current user via POST /api/Auth/logout, cancels in-flight auth coroutines, and clears local auth session data.
         /// </summary>
-        public void Logout()
+        public void Logout(Action onComplete = null)
         {
+            if (_isLoggingOut)
+            {
+                return;
+            }
+
+            string currentToken = Token;
             StopAllCoroutines();
+            _heartbeatCoroutine = null;
 
-            IsLoggedIn = false;
-            UserId     = null;
-            Username   = null;
-            Email      = null;
-            Token      = null;
+            if (!IsLoggedIn && string.IsNullOrEmpty(currentToken))
+            {
+                ClearSession();
+                Debug.Log("[AuthManager] User logged out & auth session cleared.");
+                OnLoggedOut?.Invoke();
+                onComplete?.Invoke();
+                return;
+            }
 
-            // Remove any locally persisted auth keys without wiping player audio/control settings.
-            PlayerPrefs.DeleteKey("Auth_Token");
-            PlayerPrefs.DeleteKey("Auth_Username");
-            PlayerPrefs.DeleteKey("Auth_UserId");
-            PlayerPrefs.Save();
+            _isLoggingOut = true;
+            StartCoroutine(LogoutCoroutine(currentToken, onComplete));
+        }
+
+        private IEnumerator LogoutCoroutine(string token, Action onComplete)
+        {
+            if (!string.IsNullOrEmpty(token))
+            {
+                yield return AuthHttpClient.PostJson<SimpleApiResponse>(
+                    $"{ApiBaseUrl}/api/Auth/logout",
+                    new LogoutRequest { platform = "game" },
+                    response =>
+                    {
+                        if (response != null && !response.success)
+                        {
+                            Debug.LogWarning($"[AuthManager] Logout API returned failure: {response.GetErrorMessage()}");
+                        }
+                    },
+                    errorMsg => Debug.LogWarning($"[AuthManager] Logout API error: {errorMsg}"),
+                    bearerToken: token
+                );
+            }
+
+            ClearSession();
+            _isLoggingOut = false;
 
             Debug.Log("[AuthManager] User logged out & auth session cleared.");
             OnLoggedOut?.Invoke();
+            onComplete?.Invoke();
         }
 
         // ── Private Helpers ──────────────────────────────────────────────────
@@ -346,6 +421,60 @@ namespace TER.Auth
             Username   = data.username;
             Email      = data.email;
             Token      = data.token;
+            StartHeartbeat();
+        }
+
+        private void ClearSession()
+        {
+            StopHeartbeat();
+            IsLoggedIn = false;
+            UserId     = null;
+            Username   = null;
+            Email      = null;
+            Token      = null;
+
+            // Remove any locally persisted auth keys without wiping player audio/control settings.
+            PlayerPrefs.DeleteKey("Auth_Token");
+            PlayerPrefs.DeleteKey("Auth_Username");
+            PlayerPrefs.DeleteKey("Auth_UserId");
+            PlayerPrefs.Save();
+        }
+
+        private void StartHeartbeat()
+        {
+            StopHeartbeat();
+            _heartbeatCoroutine = StartCoroutine(HeartbeatCoroutine());
+        }
+
+        private void StopHeartbeat()
+        {
+            if (_heartbeatCoroutine != null)
+            {
+                StopCoroutine(_heartbeatCoroutine);
+                _heartbeatCoroutine = null;
+            }
+        }
+
+        private IEnumerator HeartbeatCoroutine()
+        {
+            var wait = new WaitForSecondsRealtime(HeartbeatIntervalSeconds);
+            while (IsLoggedIn && !string.IsNullOrEmpty(Token) && !_isLoggingOut)
+            {
+                yield return wait;
+
+                if (!IsLoggedIn || string.IsNullOrEmpty(Token) || _isLoggingOut)
+                {
+                    yield break;
+                }
+
+                yield return AuthHttpClient.PostJson<SimpleApiResponse>(
+                    $"{ApiBaseUrl}/api/Auth/heartbeat",
+                    new LogoutRequest { platform = "game" },
+                    _ => { },
+                    errorMsg => Debug.LogWarning($"[AuthManager] Heartbeat warning: {errorMsg}"),
+                    bearerToken: Token
+                );
+            }
         }
 
         private void InitializeGameServices(string playerName)

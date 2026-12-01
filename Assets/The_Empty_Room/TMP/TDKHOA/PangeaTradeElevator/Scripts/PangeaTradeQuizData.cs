@@ -10,12 +10,25 @@ namespace TER.TDKHOA.PangeaTrade
         public string question;
         public string[] options;
         public int correctIndex;
+        public bool[] correctMask;
 
-        public TradeQuizItem(string question, string[] options, int correctIndex)
+        public TradeQuizItem(string question, string[] options, int correctIndex, bool[] correctMask = null)
         {
             this.question = question;
             this.options = options;
             this.correctIndex = correctIndex;
+            this.correctMask = correctMask;
+        }
+
+        public bool IsCorrectOption(int selectedIndex)
+        {
+            if (selectedIndex < 0)
+                return false;
+
+            if (correctMask != null && selectedIndex < correctMask.Length)
+                return correctMask[selectedIndex];
+
+            return selectedIndex == correctIndex;
         }
     }
 

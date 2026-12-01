@@ -897,7 +897,7 @@ Transform:
   m_GameObject: {fileID: 1928415480255209325}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -1.044, y: 0.887, z: 1.872}
+  m_LocalPosition: {x: -0.757, y: 0.887, z: 1.163}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1215,9 +1215,9 @@ MonoBehaviour:
   pangeaRepairer: {fileID: 777227759690918439}
   pangeaRepairPoint: {fileID: 6496917529631005253}
   companionHandler: {fileID: 0}
+  elevatorHandler: {fileID: 0}
   greenLight: {fileID: 5528212056338214158}
   elevatorTransition: {fileID: 510402119144144759}
-  startWithDoorsClosed: 0
   leftDoor: {fileID: 782124737138352720}
   rightDoor: {fileID: 403200068755757427}
   doorOpenDistance: 0.6
@@ -1245,7 +1245,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaElevatorRepairer
   pangeaStandPoint: {fileID: 2486412231721670960}
+  standPointObjectName: PangeaStandPoint
   pangeaRepairPoint: {fileID: 6496917529631005253}
+  repairPointObjectName: PangeaRepairPoint
+  pangeaReturnPoint: {fileID: 0}
+  returnPointObjectName: PangeaReturnPoint
   repairDuration: 12
   startRepairSubtitle: "Pangea: L\xF9i l\u1EA1i m\u1ED9t ch\xFAt, cho t\xF4i ch\xFAt
     th\u1EDDi gian \u0111\u1EC3 s\u1EEDa thang m\xE1y nh\xE9!"
@@ -1877,6 +1881,7 @@ MonoBehaviour:
   label: 
   icon: {fileID: 21300000, guid: e57f51de45061984a9cd0b97a3688936, type: 3}
   iconSize: 0
+  pinWhenOffscreen: 0
 --- !u!1 &5454358496237111454
 GameObject:
   m_ObjectHideFlags: 0
@@ -2165,7 +2170,7 @@ Transform:
   m_GameObject: {fileID: 5739908685612687880}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.876, y: -0.5, z: 2.292}
+  m_LocalPosition: {x: -0.876, y: -0.5, z: 0.72}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

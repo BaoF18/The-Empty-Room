@@ -12,6 +12,7 @@ namespace TER.Auth
     {
         public string usernameOrEmail;
         public string password;
+        public string platform = "game";
     }
 
     [Serializable]
@@ -28,6 +29,13 @@ namespace TER.Auth
         public string email;
         public string otpCode;
         public string purpose = "register";
+        public string platform = "game";
+    }
+
+    [Serializable]
+    public class LogoutRequest
+    {
+        public string platform = "game";
     }
 
     [Serializable]
@@ -65,6 +73,7 @@ namespace TER.Auth
         public string username;
         public string email;
         public string token;
+        public UserDto user;
         public string createdAt;
     }
 
@@ -103,6 +112,7 @@ namespace TER.Auth
     {
         public bool requiresVerification;
         public string email;
+        public string platform;
     }
 
     [Serializable]
@@ -112,6 +122,8 @@ namespace TER.Auth
         public string username;
         public string email;
         public string displayName;
+        public bool isWebOnline;
+        public bool isGameOnline;
     }
 
     [Serializable]
