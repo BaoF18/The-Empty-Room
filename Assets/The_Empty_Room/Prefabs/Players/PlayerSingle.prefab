@@ -262,7 +262,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0.00024414062, y: -90}
+  m_AnchoredPosition: {x: -24.7, y: -90}
   m_SizeDelta: {x: 76.1265, y: 75.4955}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &8300864612411523278
@@ -293,7 +293,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -1670514593, guid: 43e3a776200de774280dde8210b0626a, type: 3}
+  m_Sprite: {fileID: -1611170402, guid: bfeab217a5c9652478884a006ae005b4, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1644,7 +1644,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -1670514593, guid: 43e3a776200de774280dde8210b0626a, type: 3}
+  m_Sprite: {fileID: -1611170402, guid: bfeab217a5c9652478884a006ae005b4, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2473,14 +2473,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3566494361
-  InScenePlacedSourceGlobalObjectIdHash: 0
+  GlobalObjectIdHash: 1601719599
+  InScenePlacedSourceGlobalObjectIdHash: 3566494361
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1

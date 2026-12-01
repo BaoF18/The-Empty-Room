@@ -52,11 +52,21 @@ namespace TER.Auth
             Debug.Log("[HomeUI] OnLogoutButtonClicked pressed.");
             if (AuthManager.Instance != null)
             {
-                AuthManager.Instance.Logout();
+                AuthManager.Instance.Logout(() =>
+                {
+                    if (this == null) return;
+                    OnLogoutEvent?.Invoke();
+                    NavigateToLoginPanel();
+                });
+                return;
             }
 
             OnLogoutEvent?.Invoke();
+            NavigateToLoginPanel();
+        }
 
+        private void NavigateToLoginPanel()
+        {
             // Navigate back to Login Panel
             if (loginPanel != null)
             {
