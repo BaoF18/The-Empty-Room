@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Vivox;
@@ -11,6 +12,7 @@ namespace TER.Voice
         public static VivoxManager Instance { get; private set; }
 
         private string currentChannelName;
+        private int loginGeneration;
         public bool IsMuted { get; private set; } = false;
 
         // THÊM BIẾN NÀY ĐỂ LƯU TÊN: Giúp NGO biết ai đang nói
@@ -33,30 +35,72 @@ namespace TER.Voice
 
         public async void InitializeAndLogin(string username)
         {
+            int myGeneration = ++loginGeneration;
+
             try
             {
-                string safeUsername = username.Replace(" ", "_");
-                LocalUsername = safeUsername; // LƯU TÊN LẠI
+                string safeUsername = string.IsNullOrWhiteSpace(username) ? "Player" : username.Replace(" ", "_");
+                LocalUsername = safeUsername;
 
-                InitializationOptions options = new InitializationOptions();
-                options.SetProfile(safeUsername);
+                if (UnityServices.State == ServicesInitializationState.Uninitialized)
+                {
+                    InitializationOptions options = new InitializationOptions();
+                    options.SetProfile(safeUsername);
+                    await UnityServices.InitializeAsync(options);
+                }
 
-                await UnityServices.InitializeAsync(options);
+                if (IsStaleLogin(myGeneration)) return;
 
                 if (!AuthenticationService.Instance.IsSignedIn)
                     await AuthenticationService.Instance.SignInAnonymouslyAsync();
 
+                if (IsStaleLogin(myGeneration))
+                {
+                    if (AuthenticationService.Instance.IsSignedIn)
+                        AuthenticationService.Instance.SignOut(clearCredentials: true);
+                    return;
+                }
+
                 await VivoxService.Instance.InitializeAsync();
+                if (IsStaleLogin(myGeneration)) return;
+
+                if (VivoxService.Instance.IsLoggedIn)
+                {
+                    await VivoxService.Instance.LogoutAsync();
+                }
+
+                if (IsStaleLogin(myGeneration)) return;
 
                 LoginOptions loginOptions = new LoginOptions { DisplayName = safeUsername };
                 await VivoxService.Instance.LoginAsync(loginOptions);
+
+                // If player logged out while LoginAsync was in-flight, immediately roll back the Vivox session.
+                if (IsStaleLogin(myGeneration))
+                {
+                    if (VivoxService.Instance != null && VivoxService.Instance.IsLoggedIn)
+                        await VivoxService.Instance.LogoutAsync();
+                    LocalUsername = null;
+                    return;
+                }
 
                 Debug.Log($"[Vivox] Khởi động động cơ thành công: {safeUsername}");
             }
             catch (Exception e)
             {
-                Debug.LogError($"[Vivox] Lỗi đăng nhập: {e.Message}");
+                if (myGeneration == loginGeneration)
+                    Debug.LogError($"[Vivox] Lỗi đăng nhập: {e.Message}");
             }
+        }
+
+        private bool IsStaleLogin(int expectedGeneration)
+        {
+            if (expectedGeneration != loginGeneration)
+                return true;
+
+            if (TER.Auth.AuthManager.Instance != null && !TER.Auth.AuthManager.Instance.IsLoggedIn)
+                return true;
+
+            return false;
         }
 
         // 2. GỌI LÚC VÀO PHÒNG NGO
@@ -102,6 +146,49 @@ namespace TER.Voice
             catch (Exception e)
             {
                 Debug.LogError($"[Vivox] Lỗi thoát kênh: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Leaves all active Vivox voice channels, restores mic mute state, and logs out of Vivox cleanly.
+        /// Safe to await during player logout before changing scenes.
+        /// </summary>
+        public async Task LogoutAndDisconnectAsync()
+        {
+            // Invalidate any in-flight InitializeAndLogin call immediately.
+            loginGeneration++;
+
+            try
+            {
+                if (VivoxService.Instance != null)
+                {
+                    if (VivoxService.Instance.ActiveChannels != null && VivoxService.Instance.ActiveChannels.Count > 0)
+                    {
+                        await VivoxService.Instance.LeaveAllChannelsAsync();
+                    }
+
+                    if (IsMuted)
+                    {
+                        VivoxService.Instance.UnmuteInputDevice();
+                    }
+
+                    if (VivoxService.Instance.IsLoggedIn)
+                    {
+                        await VivoxService.Instance.LogoutAsync();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Vivox] Cảnh báo khi đăng xuất Vivox: {e.Message}");
+            }
+            finally
+            {
+                currentChannelName = string.Empty;
+                LocalUsername = null;
+                IsMuted = false;
+                OnMuteStateChanged?.Invoke(false);
+                Debug.Log("[Vivox] Đã ngắt kết nối toàn bộ kênh và đăng xuất Vivox.");
             }
         }
 

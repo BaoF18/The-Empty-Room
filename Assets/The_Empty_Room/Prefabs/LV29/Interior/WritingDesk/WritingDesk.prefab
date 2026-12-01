@@ -22,15 +22,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 1.9491433
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 0.08078666
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 0.95998913
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
       propertyPath: m_LocalRotation.w
@@ -71,5 +71,62 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 172484006081505127}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8044904742220542961}
   m_SourcePrefab: {fileID: 100100000, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
+--- !u!1 &3302005876316404123 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 09173472a87f52143becb99eda8cebdf, type: 3}
+  m_PrefabInstance: {fileID: 2383104627959284938}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &172484006081505127
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3302005876316404123}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &8044904742220542961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3302005876316404123}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  activeSyncInterval: 0.05
+  clientLerpSpeed: 18
+  snapDistanceThreshold: 4
+  genericImpactVfxPrefab: {fileID: 0}
+  genericImpactClip: {fileID: 0}
+  vfxDestroyDelay: 3

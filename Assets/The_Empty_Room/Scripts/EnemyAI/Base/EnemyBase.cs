@@ -123,6 +123,7 @@ namespace TER.EnemyAI.Base
         private Coroutine stunCoroutine;
         private Transform cachedPlayerHealthOwner;
         private HealthComponent cachedPlayerHealth;
+        private TER.Player.Survival.PlayerSurvivalState cachedPlayerSurvival;
         private NavMeshPath reusableNavPath;
         private NavMeshQueryFilter navQueryFilter;
         private bool isPatrolMoving;
@@ -393,6 +394,7 @@ namespace TER.EnemyAI.Base
             ResetSmartPatrolState();
             cachedPlayerHealthOwner = null;
             cachedPlayerHealth = null;
+            cachedPlayerSurvival = null;
         }
 
         protected virtual void Start()
@@ -763,6 +765,7 @@ namespace TER.EnemyAI.Base
             {
                 cachedPlayerHealthOwner = null;
                 cachedPlayerHealth = null;
+                cachedPlayerSurvival = null;
                 return false;
             }
 
@@ -770,7 +773,11 @@ namespace TER.EnemyAI.Base
             {
                 cachedPlayerHealthOwner = playerTransform;
                 cachedPlayerHealth = playerTransform.GetComponentInParent<HealthComponent>();
+                cachedPlayerSurvival = playerTransform.GetComponentInParent<TER.Player.Survival.PlayerSurvivalState>();
             }
+
+            if (cachedPlayerSurvival != null && !cachedPlayerSurvival.IsAlive)
+                return true;
 
             return cachedPlayerHealth != null && (cachedPlayerHealth.IsDead || cachedPlayerHealth.IsRespawnProtected);
         }

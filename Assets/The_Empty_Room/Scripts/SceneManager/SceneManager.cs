@@ -17,10 +17,12 @@ public class GameSceneManager : MonoBehaviour
     [SerializeField] private float minimumVisibleTime = 0.5f;
 
     private bool isLoading;
+    private bool isBusyOverlayActive;
     private bool networkHooked;
     private bool networkLoadFinished;
     private AsyncOperation networkAsync;
     private Coroutine activeLoadCoroutine;
+    private Coroutine busyOverlayCoroutine;
     private NetworkManager hookedManager;
     private NetworkSceneManager hookedSceneManager;
     private Image progressFill;
@@ -78,6 +80,135 @@ public class GameSceneManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Displays the existing loading overlay for non-scene async operations (e.g. creating a room)
+    /// while blocking UI raycasts to prevent double-click spam.
+    /// </summary>
+    public static void ShowLoadingOverlay(string statusMessage = "Đang tải...")
+    {
+        if (!Application.isPlaying)
+            return;
+
+        if (Instance == null)
+            EnsureInstance();
+
+        if (Instance != null)
+            Instance.ShowBusyOverlay(statusMessage);
+    }
+
+    /// <summary>
+    /// Hides the loading overlay previously opened via <see cref="ShowLoadingOverlay"/>.
+    /// Does not interfere if an actual scene transition is currently running.
+    /// </summary>
+    public static void HideLoadingOverlay()
+    {
+        if (Instance != null)
+            Instance.HideBusyOverlay();
+    }
+
+    /// <summary>
+    /// Shows the existing FadeCanvas loading overlay with an animated progress readout.
+    /// </summary>
+    public void ShowBusyOverlay(string statusMessage = "Đang tải...", float fadeInSeconds = 0.15f)
+    {
+        if (isLoading)
+            return;
+
+        if (fadeCanvasGroup == null)
+            EnsureOverlay();
+        if (fadeCanvasGroup == null)
+            return;
+
+        if (busyOverlayCoroutine != null)
+        {
+            StopCoroutine(busyOverlayCoroutine);
+            busyOverlayCoroutine = null;
+        }
+
+        isBusyOverlayActive = true;
+        fadeCanvasGroup.blocksRaycasts = true;
+        fadeCanvasGroup.interactable = true;
+        busyOverlayCoroutine = StartCoroutine(BusyOverlayShowRoutine(statusMessage, fadeInSeconds));
+    }
+
+    /// <summary>
+    /// Smoothly hides the busy loading overlay unless a full scene load has taken over.
+    /// </summary>
+    public void HideBusyOverlay(float fadeOutSeconds = 0.15f)
+    {
+        if (!isBusyOverlayActive && busyOverlayCoroutine == null)
+            return;
+
+        if (busyOverlayCoroutine != null)
+        {
+            StopCoroutine(busyOverlayCoroutine);
+            busyOverlayCoroutine = null;
+        }
+
+        isBusyOverlayActive = false;
+
+        if (isLoading || fadeCanvasGroup == null)
+            return;
+
+        busyOverlayCoroutine = StartCoroutine(BusyOverlayHideRoutine(fadeOutSeconds));
+    }
+
+    private void StopBusyOverlayForSceneLoad()
+    {
+        if (busyOverlayCoroutine != null)
+        {
+            StopCoroutine(busyOverlayCoroutine);
+            busyOverlayCoroutine = null;
+        }
+
+        isBusyOverlayActive = false;
+    }
+
+    private IEnumerator BusyOverlayShowRoutine(string statusMessage, float fadeInSeconds)
+    {
+        string baseLabel = string.IsNullOrWhiteSpace(statusMessage) ? "Đang tải..." : statusMessage.Trim();
+        float startAlpha = fadeCanvasGroup != null ? fadeCanvasGroup.alpha : 0f;
+        float fadeElapsed = 0f;
+        float progressElapsed = 0f;
+
+        SetProgress(0.05f, baseLabel + " 5%");
+
+        while (isBusyOverlayActive && !isLoading)
+        {
+            float dt = Time.unscaledDeltaTime;
+            progressElapsed += dt;
+
+            if (fadeCanvasGroup != null && fadeCanvasGroup.alpha < 1f)
+            {
+                if (fadeInSeconds <= 0f)
+                {
+                    fadeCanvasGroup.alpha = 1f;
+                }
+                else
+                {
+                    fadeElapsed += dt;
+                    fadeCanvasGroup.alpha = Mathf.Lerp(startAlpha, 1f, Mathf.Clamp01(fadeElapsed / fadeInSeconds));
+                }
+            }
+
+            // Asymptotically approach 90% so the bar keeps moving smoothly while waiting on network APIs.
+            float progress = 0.05f + 0.85f * (1f - Mathf.Exp(-progressElapsed * 0.85f));
+            SetProgress(progress, baseLabel + " " + Mathf.RoundToInt(progress * 100f) + "%");
+            yield return null;
+        }
+
+        busyOverlayCoroutine = null;
+    }
+
+    private IEnumerator BusyOverlayHideRoutine(float fadeOutSeconds)
+    {
+        yield return Fade(0f, fadeOutSeconds);
+        if (fadeCanvasGroup != null && !isLoading && !isBusyOverlayActive)
+            fadeCanvasGroup.interactable = false;
+
+        busyOverlayCoroutine = null;
+    }
+
+    /// <summary>
     /// Instance-level guard that starts the async scene-load coroutine.
     /// Prevents overlapping loads by checking the <c>isLoading</c> flag.
     /// </summary>
@@ -86,6 +217,7 @@ public class GameSceneManager : MonoBehaviour
         if (isLoading || string.IsNullOrWhiteSpace(sceneName))
             return;
 
+        StopBusyOverlayForSceneLoad();
         isLoading = true;
         activeLoadCoroutine = StartCoroutine(LoadSceneRoutine(sceneName));
     }
@@ -99,6 +231,7 @@ public class GameSceneManager : MonoBehaviour
         if (string.IsNullOrWhiteSpace(sceneName))
             return;
 
+        StopBusyOverlayForSceneLoad();
         if (activeLoadCoroutine != null)
         {
             StopCoroutine(activeLoadCoroutine);
@@ -223,6 +356,7 @@ public class GameSceneManager : MonoBehaviour
         if (isLoading)
             return;
 
+        StopBusyOverlayForSceneLoad();
         networkLoadFinished = false;
         isLoading = true;
         activeLoadCoroutine = StartCoroutine(NetworkLoadRoutine());
@@ -320,17 +454,29 @@ public class GameSceneManager : MonoBehaviour
 
     private IEnumerator Fade(float targetAlpha)
     {
+        yield return Fade(targetAlpha, fadeDuration);
+    }
+
+    private IEnumerator Fade(float targetAlpha, float duration)
+    {
         if (fadeCanvasGroup == null)
             yield break;
 
         fadeCanvasGroup.blocksRaycasts = true;
         float startAlpha = fadeCanvasGroup.alpha;
-        float time = 0f;
 
-        while (time < fadeDuration)
+        if (duration <= 0f)
+        {
+            fadeCanvasGroup.alpha = targetAlpha;
+            fadeCanvasGroup.blocksRaycasts = targetAlpha > 0.01f;
+            yield break;
+        }
+
+        float time = 0f;
+        while (time < duration)
         {
             time += Time.unscaledDeltaTime;
-            fadeCanvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, Mathf.Clamp01(time / fadeDuration));
+            fadeCanvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, Mathf.Clamp01(time / duration));
             yield return null;
         }
 

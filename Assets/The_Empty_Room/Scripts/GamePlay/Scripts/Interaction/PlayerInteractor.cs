@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TER.Flags;
+using TER.Generator;
 using TER.Items;
 using TER.Player.Core;
 using TER.Player.Input;
@@ -132,6 +133,16 @@ namespace TER.Interaction
                     ulong netId = (no != null && no.IsSpawned) ? no.NetworkObjectId : 0;
                     netSync.RequestPickupItem(netId, pickupTarget.Item.Id, pickupTarget.transform.position);
                     return;
+                }
+
+                if (current is ItemInteractableMover mover && netSync != null && netSync.IsSpawned)
+                {
+                    MoverNetworkSync moverSync = MoverNetworkSync.Active;
+                    if (moverSync != null && moverSync.IsSpawned)
+                    {
+                        moverSync.RequestToggle(mover.transform.position);
+                        return;
+                    }
                 }
 
                 // 2. NẾU CHƠI SINGLE-PLAYER HOẶC TƯƠNG TÁC KHÁC (Cửa, Puzzle, Story) -> Chạy lệnh gốc

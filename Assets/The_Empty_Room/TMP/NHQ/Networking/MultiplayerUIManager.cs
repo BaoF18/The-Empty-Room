@@ -54,7 +54,17 @@ namespace TER.UI
         [SerializeField] private TMP_Text disconnectNotice_Text;
         [SerializeField] private Button disconnectNoticeConfirm_Btn;
 
+        [Header("--- LOGOUT ---")]
+        [SerializeField] private Button logout_Btn;
+        [SerializeField] private string loginSceneName = "Home 1";
+
+        [Header("--- LOADING OVERLAY (TÙY CHỌN) ---")]
+        [Tooltip("Tùy chọn: Gắn panel loading riêng trong Scene nếu muốn; nếu để trống sẽ tự dùng màn hình loading sẵn có của GameSceneManager.")]
+        [SerializeField] private GameObject createRoomLoadingOverlay;
+
         private Coroutine errorHideRoutine;
+        private bool isLoggingOut;
+        private bool isCreatingRoom;
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
         private string currentJoinTarget = "";
@@ -65,24 +75,31 @@ namespace TER.UI
 
         private async void Start()
         {
-            // Tự động đăng nhập / khởi tạo Unity Services nếu chưa làm (hỗ trợ bấm Play trực tiếp từ scene Multiplayer)
-            if (Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Uninitialized)
+            // Tự động khởi tạo hoặc đăng nhập lại Unity Services nếu chưa SignIn (hỗ trợ cả sau khi Logout -> Login tài khoản mới)
+            bool needsCloudSignIn = Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Uninitialized
+                || !Unity.Services.Authentication.AuthenticationService.Instance.IsSignedIn;
+            if (needsCloudSignIn && Services.UnityServicesManager.Instance != null)
             {
-                if (Services.UnityServicesManager.Instance != null)
-                {
-                    await Services.UnityServicesManager.Instance.InitializeAndSignInAsync("EditorTester");
-                }
+                string displayName = (TER.Auth.AuthManager.Instance != null && !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
+                    ? TER.Auth.AuthManager.Instance.Username
+                    : "EditorTester";
+                await Services.UnityServicesManager.Instance.InitializeAndSignInAsync(displayName);
             }
 
             // Nút chuyển Panel
             openCreatePanel_Btn.onClick.AddListener(() => SwitchPanel(createRoomPanel));
-            backToLobby_Btn.onClick.AddListener(() => SwitchPanel(lobbyPanel));
+            backToLobby_Btn.onClick.AddListener(() =>
+            {
+                if (!isCreatingRoom) SwitchPanel(lobbyPanel);
+            });
 
-            // Nút Tạo / Join Code
+            // Nút Tạo / Join Code / Đăng xuất
             confirmCreate_Btn.onClick.AddListener(OnConfirmCreateClicked);
             join_Btn.onClick.AddListener(OnJoinByCodeClicked);
             leaveRoom_Btn.onClick.AddListener(OnLeaveRoomClicked);
             startGameBtn.onClick.AddListener(OnStartGameClicked);
+            if (logout_Btn != null)
+                logout_Btn.onClick.AddListener(OnLogoutButtonClicked);
 
             // Live Search
             searchRoom_Input.onValueChanged.AddListener(OnSearchInputChanged);
@@ -99,6 +116,8 @@ namespace TER.UI
             Services.SessionManager.OnDisconnectedFromSession += HandleDisconnectedFromSession;
 
             passwordPopupPanel.SetActive(false);
+            if (createRoomLoadingOverlay != null)
+                createRoomLoadingOverlay.SetActive(false);
             if (disconnectNoticePanel != null)
                 disconnectNoticePanel.SetActive(false);
             if (disconnectNoticeConfirm_Btn != null)
@@ -172,6 +191,7 @@ namespace TER.UI
 
         private void OnDestroy()
         {
+            HideCreateRoomLoading();
             Services.SessionManager.OnDisconnectedFromSession -= HandleDisconnectedFromSession;
 
             if (Services.SessionManager.Instance != null)
@@ -184,13 +204,16 @@ namespace TER.UI
 
             if (disconnectNoticeConfirm_Btn != null)
                 disconnectNoticeConfirm_Btn.onClick.RemoveListener(HideDisconnectNotice);
+            if (logout_Btn != null)
+                logout_Btn.onClick.RemoveListener(OnLogoutButtonClicked);
         }
 
         private void HandleDisconnectedFromSession(string notice)
         {
-            if (this == null)
+            if (this == null || isLoggingOut)
                 return;
 
+            HideCreateRoomLoading();
             if (passwordPopupPanel != null)
                 passwordPopupPanel.SetActive(false);
             if (floorPlane != null)
@@ -207,7 +230,7 @@ namespace TER.UI
 
         private void OnLeaveRoomClicked()
         {
-            if (Services.SessionManager.IsSessionBusy)
+            if (Services.SessionManager.IsSessionBusy || isLoggingOut)
                 return;
 
             _ = Services.SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: false);
@@ -216,9 +239,93 @@ namespace TER.UI
             SwitchPanel(lobbyPanel);
         }
 
+        /// <summary>
+        /// Fully shuts down Vivox, Unity Cloud Session/Relay, Netcode NetworkManager,
+        /// Unity Authentication, and local AuthManager session before returning to the Login scene.
+        /// Bind this directly to the Logout button in the Lobby UI.
+        /// </summary>
+        public async void OnLogoutButtonClicked()
+        {
+            if (isLoggingOut)
+                return;
+
+            isLoggingOut = true;
+            HideCreateRoomLoading();
+            if (logout_Btn != null) logout_Btn.interactable = false;
+            CancelInvoke(nameof(AutoRefreshLobby));
+
+            try
+            {
+                // 1. Leave all Vivox voice channels and log out of Vivox so mic state never leaks.
+                if (TER.Voice.VivoxManager.Instance != null)
+                {
+                    await TER.Voice.VivoxManager.Instance.LogoutAndDisconnectAsync();
+                }
+
+                // 2. Leave/Delete any active Unity Cloud Session (Relay/Lobby) and shut down NGO via SessionManager.
+                if (Services.SessionManager.Instance != null)
+                {
+                    await Services.SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: false);
+                    Services.SessionManager.ConsumePendingDisconnectNotice();
+                }
+
+                // 3. Fallback guarantee that Netcode NetworkManager is fully shut down and removed before returning to Login.
+                if (NetworkManager.Singleton != null)
+                {
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
+                    if (NetworkManager.Singleton.IsListening ||
+                        NetworkManager.Singleton.IsClient ||
+                        NetworkManager.Singleton.IsServer)
+                    {
+                        NetworkManager.Singleton.Shutdown();
+                    }
+
+                    await System.Threading.Tasks.Task.Yield();
+                    if (NetworkManager.Singleton != null)
+                    {
+                        Destroy(NetworkManager.Singleton.gameObject);
+                    }
+                }
+
+                // 4. Sign out of Unity Authentication so the next login gets a fresh PlayerId and display name.
+                Services.UnityServicesManager.Instance?.SignOutCleanly();
+
+                // 5. Clear local backend auth credentials (JWT token, user ID, username).
+                if (TER.Auth.AuthManager.Instance != null)
+                {
+                    TER.Auth.AuthManager.Instance.Logout();
+                }
+
+                // 6. Reset cursor/input/timeScale cleanly and transition to the Login scene.
+                Time.timeScale = 1f;
+                TER.Player.Core.PlayerInteractionLock.ForceInterruptAll();
+                TER.Player.Core.PlayerCameraController.LookLocked = false;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+
+                string targetScene = string.IsNullOrWhiteSpace(loginSceneName) ? "Home 1" : loginSceneName;
+                if (GameSceneManager.Instance != null)
+                {
+                    GameSceneManager.Instance.ForceLoadScene(targetScene);
+                }
+                else
+                {
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(
+                        targetScene,
+                        UnityEngine.SceneManagement.LoadSceneMode.Single);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[MultiplayerUIManager] Lỗi trong quá trình đăng xuất: {ex.Message}");
+                isLoggingOut = false;
+                if (logout_Btn != null) logout_Btn.interactable = true;
+            }
+        }
+
         private void AutoRefreshLobby()
         {
-            if (this == null || lobbyPanel == null || !lobbyPanel.activeInHierarchy)
+            if (this == null || isLoggingOut || lobbyPanel == null || !lobbyPanel.activeInHierarchy)
                 return;
 
             Services.SessionManager.Instance.RefreshSessionListAsync();
@@ -250,6 +357,7 @@ namespace TER.UI
 
             foreach (var session in cachedSessions)
             {
+                if (!Services.SessionManager.IsSessionJoinableInLobbyList(session)) continue;
                 if (!string.IsNullOrEmpty(lowerFilter) && !session.Name.ToLower().Contains(lowerFilter)) continue;
 
                 GameObject itemObj = Instantiate(roomItemPrefab, roomListContent);
@@ -312,13 +420,70 @@ namespace TER.UI
         // --- CÁC HÀM CÒN LẠI ---
         private void OnConfirmCreateClicked()
         {
-            if (Services.SessionManager.IsSessionBusy) return;
+            if (isCreatingRoom || isLoggingOut || Services.SessionManager.IsSessionBusy)
+                return;
 
-            string roomName = roomName_Input.text.Trim();
-            string password = password_Input.text.Trim();
-            if (string.IsNullOrEmpty(roomName)) return;
+            string roomName = roomName_Input != null ? roomName_Input.text.Trim() : string.Empty;
+            string password = password_Input != null ? password_Input.text.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(roomName))
+            {
+                HandleError("Vui lòng nhập tên phòng!");
+                return;
+            }
 
+            if (Services.SessionManager.Instance == null)
+            {
+                HandleError("Hệ thống mạng chưa sẵn sàng. Vui lòng thử lại!");
+                return;
+            }
+
+            ShowCreateRoomLoading("Đang tạo phòng...");
             Services.SessionManager.Instance.CreateSessionAsync(roomName, password);
+        }
+
+        private void ShowCreateRoomLoading(string statusMessage)
+        {
+            isCreatingRoom = true;
+            SetCreateRoomInputsInteractable(false);
+
+            if (UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+
+            if (createRoomLoadingOverlay != null)
+            {
+                createRoomLoadingOverlay.SetActive(true);
+                createRoomLoadingOverlay.transform.SetAsLastSibling();
+            }
+            else
+            {
+                GameSceneManager.ShowLoadingOverlay(statusMessage);
+            }
+        }
+
+        private void HideCreateRoomLoading()
+        {
+            if (!isCreatingRoom)
+                return;
+
+            isCreatingRoom = false;
+            SetCreateRoomInputsInteractable(true);
+
+            if (createRoomLoadingOverlay != null)
+            {
+                createRoomLoadingOverlay.SetActive(false);
+            }
+            else
+            {
+                GameSceneManager.HideLoadingOverlay();
+            }
+        }
+
+        private void SetCreateRoomInputsInteractable(bool interactable)
+        {
+            if (confirmCreate_Btn != null) confirmCreate_Btn.interactable = interactable;
+            if (backToLobby_Btn != null) backToLobby_Btn.interactable = interactable;
+            if (roomName_Input != null) roomName_Input.interactable = interactable;
+            if (password_Input != null) password_Input.interactable = interactable;
         }
 
         private void HandleJoinSuccess(string roomName, string roomCode)
@@ -335,10 +500,12 @@ namespace TER.UI
             }
 
             SwitchPanel(insideRoomPanel);
+            HideCreateRoomLoading();
         }
 
         private void HandleError(string errorMsg)
         {
+            HideCreateRoomLoading();
             Debug.LogError($"[UI] Server báo lỗi: {errorMsg}");
             if (errorNotification_Text != null)
             {

@@ -10,6 +10,11 @@ GameObject:
   m_Component:
   - component: {fileID: 7964150577248861503}
   - component: {fileID: 4330226357983588039}
+  - component: {fileID: 7967468418266486307}
+  - component: {fileID: 532964581726523415}
+  - component: {fileID: 3213987964488918857}
+  - component: {fileID: 8475891637831733049}
+  - component: {fileID: 531528459932416151}
   m_Layer: 0
   m_Name: AncientVase_LOD
   m_TagString: Untagged
@@ -52,6 +57,118 @@ LODGroup:
     renderers:
     - renderer: {fileID: 351320601068688794}
   m_Enabled: 1
+--- !u!114 &7967468418266486307
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7352848211078350103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
+  item: {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
+  addToInventory: 1
+  destroyOnPickup: 1
+  pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
+--- !u!65 &532964581726523415
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7352848211078350103}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.00112053, y: 0.0012698729, z: 0.0016448051}
+  m_Center: {x: 0.000018441768, y: 0.000011202397, z: 0.00078601186}
+--- !u!54 &3213987964488918857
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7352848211078350103}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &8475891637831733049
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7352848211078350103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &531528459932416151
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7352848211078350103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  activeSyncInterval: 0.05
+  clientLerpSpeed: 18
+  snapDistanceThreshold: 4
+  genericImpactVfxPrefab: {fileID: 0}
+  genericImpactClip: {fileID: 0}
+  vfxDestroyDelay: 3
 --- !u!1001 &6765829109420022108
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -127,186 +244,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7472441887010155279}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2643954755504581929}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7456608951414341882}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7317156152749755557}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7370536445696266279}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7836297104983337923}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 5395413706346735045}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
 --- !u!23 &351320601068688794 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -2808793146605728570, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
   m_PrefabInstance: {fileID: 6765829109420022108}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &5846908629138498573 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}
-  m_PrefabInstance: {fileID: 6765829109420022108}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &7472441887010155279
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
-  item: {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
-  addToInventory: 1
-  destroyOnPickup: 1
-  pickupSubtitle: {fileID: 0}
---- !u!65 &2643954755504581929
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.00112053, y: 0.0012698729, z: 0.0016448051}
-  m_Center: {x: 0.000018441768, y: 0.000011202397, z: 0.00078601186}
---- !u!54 &7456608951414341882
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
---- !u!114 &7317156152749755557
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
-  damageAmount: 20
-  weaponData: {fileID: 11400000, guid: e10be8357113d724fa3cdef8d241edf6, type: 2}
-  onDamageDealt:
-    m_PersistentCalls:
-      m_Calls: []
-  damageOnTriggerEnter: 0
---- !u!114 &7370536445696266279
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
-  InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
-  DeferredDespawnTick: 0
-  Ownership: 1
-  AlwaysReplicateAsRoot: 0
-  SynchronizeTransform: 1
-  m_InScenePlaced: 0
-  ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
-  SpawnWithObservers: 1
-  DontDestroyWithOwner: 0
-  AutoObjectParentSync: 1
-  SyncOwnerTransformWhenParented: 1
-  AllowOwnerToParent: 0
---- !u!114 &7836297104983337923
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
-  ShowTopMostFoldoutHeaderGroup: 1
-  activeSyncInterval: 0.05
-  clientLerpSpeed: 18
-  snapDistanceThreshold: 4
-  genericImpactVfxPrefab: {fileID: 0}
-  genericImpactClip: {fileID: 0}
-  vfxDestroyDelay: 3
---- !u!114 &5395413706346735045
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5846908629138498573}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3cb4963b9ff5b864e97687b063925fee, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.DirectDamageImpactPayload
-  damageAmount: 25
-  stunDuration: 2
-  enemiesOnly: 1
-  destroyOnEnemyHit: 1
-  impactVfxPrefab: {fileID: 0}
-  impactSound: {fileID: 0}
-  vfxDestroyDelay: 2
 --- !u!4 &6516625953077542583 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ebabd9a0a5b5d7d4b9f245401d2c0b05, type: 3}

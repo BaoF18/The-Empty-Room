@@ -1,6 +1,8 @@
 using UnityEngine;
 using TMPro;
 using TER.EnemyAI;
+using TER.EnemyAI.Networking;
+using Unity.Netcode;
 using UnityEngine.Rendering;
 
 namespace TER.PlayerSystems
@@ -62,18 +64,70 @@ namespace TER.PlayerSystems
 
         private void OnEnable()
         {
-            SensoryBorrowEnemy.OnSuperChaseTriggered += TriggerPenalty;
+            SensoryBorrowEnemy.OnSuperChaseTriggered += HandleGlobalSuperChaseTriggered;
         }
 
         private void OnDisable()
         {
-            SensoryBorrowEnemy.OnSuperChaseTriggered -= TriggerPenalty;
+            SensoryBorrowEnemy.OnSuperChaseTriggered -= HandleGlobalSuperChaseTriggered;
+            if (isBorrowing)
+            {
+                StopBorrowing();
+            }
             wasDeadHandled = false;
             shakeReturnTimer = 0f;
         }
 
+        private static bool IsMultiplayerActive =>
+            NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+
+        private bool IsLocalOwner()
+        {
+            if (!IsMultiplayerActive) return true;
+            var netObj = GetComponentInParent<NetworkObject>();
+            return netObj != null && netObj.IsOwner;
+        }
+
+        public bool IsBorrowingEnemy(SensoryBorrowEnemy enemy)
+        {
+            return isBorrowing && currentEnemy != null && currentEnemy == enemy;
+        }
+
+        /// <summary>
+        /// Immediately cancels Sightjacking and restores camera control (used when grabbed by a Jumpscare).
+        /// </summary>
+        public void ForceAbortBorrowing()
+        {
+            if (isBorrowing)
+            {
+                StopBorrowing();
+            }
+            if (lookAwayText != null)
+            {
+                lookAwayText.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>
+        /// Applies or clears the SensoryBorrow blindness penalty strictly for the targeted local player in multiplayer.
+        /// </summary>
+        public void ApplyNetworkPenalty(bool state)
+        {
+            if (!IsLocalOwner()) return;
+            TriggerPenalty(state);
+        }
+
+        private void HandleGlobalSuperChaseTriggered(bool state)
+        {
+            // In multiplayer, EnemyNetworkSync delivers penalties strictly to the affected player via ApplyNetworkPenalty.
+            if (IsMultiplayerActive) return;
+            TriggerPenalty(state);
+        }
+
         private void Update()
         {
+            if (!IsLocalOwner()) return;
+
             // Failsafe: Ensure the central controller exists
             if (CameraShakeController.Instance == null) return;
 
@@ -122,8 +176,21 @@ namespace TER.PlayerSystems
             if (!isPenaltyActive)
             {
                 float maxDanger = 0f;
+                bool multiplayer = IsMultiplayerActive;
                 foreach (var enemy in SensoryBorrowEnemy.AllEnemies)
                 {
+                    if (enemy == null) continue;
+
+                    if (multiplayer)
+                    {
+                        bool relevant = (isBorrowing && currentEnemy == enemy);
+                        if (!relevant && enemy.TryGetComponent<EnemyNetworkSync>(out var netSync))
+                        {
+                            relevant = netSync.IsAggroOnLocalPlayer;
+                        }
+                        if (!relevant) continue;
+                    }
+
                     if (enemy.DangerPercentage > maxDanger)
                     {
                         maxDanger = enemy.DangerPercentage;
@@ -164,6 +231,7 @@ namespace TER.PlayerSystems
 
             foreach (var enemy in SensoryBorrowEnemy.AllEnemies)
             {
+                if (enemy == null) continue;
                 float dist = Vector3.Distance(transform.position, enemy.transform.position);
                 if (dist < closestDist)
                 {

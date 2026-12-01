@@ -17,13 +17,18 @@ namespace TER.EnemyAI
         public static List<ShadowDiverEnemy> activeDivers = new List<ShadowDiverEnemy>();
         private static ShadowDiverEnemy activeReachDiver = null;
         private static float globalReachCooldownUntil = 0f;
+        private static float nextGlobalAutoHuntTime = 0f;
 
         [Header("Debug")]
         public bool forceHuntingMode = false;
 
         [Header("Hunting & LoS Settings")]
-        [Tooltip("The maximum distance at which the enemy can sense the player's presence.")]
+        [Tooltip("The maximum distance at which the enemy can sense the player's presence and sustain an active chase.")]
         public float stopAutoTrackDistance = 15f;
+        [Tooltip("Maximum distance around the player within which a stalking diver can automatically enter Hunting mode on the periodic hunt cadence.")]
+        [Min(1f)] public float huntActivationRadius = 20f;
+        [Tooltip("Extra distance buffer beyond huntActivationRadius before an unspotted Phase-1 approach cancels, preventing boundary thrashing.")]
+        [Min(0f)] public float huntApproachCancelBuffer = 2f;
         [Tooltip("Duration (seconds) to rotate 360 degrees at the Last Known Position before giving up and dispersing. Set to 0 to disperse immediately.")]
         [Min(0f)] public float lkpLookAroundTime = 1.5f;
         [Tooltip("Maximum time (seconds) spent traveling toward an obscured LKP before giving up and dispersing.")]
@@ -38,7 +43,7 @@ namespace TER.EnemyAI
         [Min(1)] public int maxConcurrentHunters = 1;
         [Tooltip("Minimum cooldown (seconds) before this diver can enter Hunting mode again after losing the player, fleeing, or finishing a kill.")]
         [Min(1f)] public float rehuntCooldown = 15f;
-        [Tooltip("Interval (seconds) between random 30% rolls for a stalking diver to become a hunter when a hunter slot is open.")]
+        [Tooltip("Interval (seconds) between automatic Hunting activations for the closest eligible diver within huntActivationRadius when a hunter slot is open.")]
         [Min(2f)] public float rehuntCheckInterval = 18f;
         [Tooltip("If enabled, a stalking diver that directly spots the player within sensory range after its rehunt cooldown will start hunting when a hunter slot is open.")]
         public bool spotToHuntAfterCooldown = true;
@@ -52,7 +57,6 @@ namespace TER.EnemyAI
         private float lkpStuckTimer = 0f;
         private float nextChaseRepathTime = 0f;
         private float nextAllowedHuntTime = 0f;
-        private float nextRehuntRollTime = 0f;
         private float nextStalkSpotCheckTime = 0f;
         private Transform cachedPlayerForRefs;
 
@@ -130,6 +134,12 @@ namespace TER.EnemyAI
         [Header("Debug")]
         [Tooltip("Draw Scene-view Line-of-Sight raycast lines (green = clear, red = blocked).")]
         [SerializeField] private bool drawDebugLos = false;
+        [Tooltip("Draw flat color-coded XZ range rings in the Scene view when this Shadow Diver is selected.")]
+        [SerializeField] private bool drawRangeGizmos = true;
+        [Tooltip("Keep drawing range rings even when this Shadow Diver is not selected.")]
+        [SerializeField] private bool alwaysDrawRangeGizmos = false;
+        [Tooltip("Show text labels on each range ring in the Scene view.")]
+        [SerializeField] private bool drawRangeLabels = true;
 
         private bool isHuntingMode = false;
         private bool isReaching = false;
@@ -188,6 +198,11 @@ namespace TER.EnemyAI
                 globalAmbientNextTime = Time.time + Random.Range(minAmbientInterval, maxAmbientInterval);
             }
 
+            if (nextGlobalAutoHuntTime <= 0f)
+            {
+                nextGlobalAutoHuntTime = Time.time + rehuntCheckInterval;
+            }
+
             // Cache the original agent speed to restore after fleeing
             if (agent != null) defaultSpeed = agent.speed;
 
@@ -206,6 +221,10 @@ namespace TER.EnemyAI
         {
             base.OnDisable();
             activeDivers.Remove(this);
+            if (activeDivers.Count == 0)
+            {
+                nextGlobalAutoHuntTime = 0f;
+            }
             RestoreDarkenedLights();
             EndChaseState();
             if (audioSource != null) audioSource.Stop();
@@ -217,7 +236,6 @@ namespace TER.EnemyAI
             lkpStuckTimer = 0f;
             nextChaseRepathTime = 0f;
             nextAllowedHuntTime = 0f;
-            nextRehuntRollTime = 0f;
             nextStalkSpotCheckTime = 0f;
             cachedPlayerForRefs = null;
         }
@@ -226,7 +244,7 @@ namespace TER.EnemyAI
         {
             EndChaseState(); // Ensure all chase audio is stopped upon state transition
 
-            isHuntingMode = allowHunting && CanEnterHuntingMode() && (forceHuntingMode || (Random.value > 0.7f));
+            isHuntingMode = allowHunting && forceHuntingMode && CanEnterHuntingMode();
             isReaching = false;
             isJumpscaring = false;
             isFleeing = false;
@@ -237,10 +255,42 @@ namespace TER.EnemyAI
             lkpTravelTimer = 0f;
             lkpStuckTimer = 0f;
             nextChaseRepathTime = 0f;
-            nextRehuntRollTime = Time.time + Random.Range(rehuntCheckInterval * 0.75f, rehuntCheckInterval * 1.25f);
             ResetSmartPatrolState();
 
             ChangeState(isHuntingMode ? EnemyState.Chasing : EnemyState.Idle);
+        }
+
+        private void ScheduleNextGlobalAutoHunt()
+        {
+            nextGlobalAutoHuntTime = Mathf.Max(nextGlobalAutoHuntTime, Time.time + rehuntCheckInterval);
+        }
+
+        private bool IsClosestEligibleAutoHunter(float myDistance)
+        {
+            for (int i = 0; i < activeDivers.Count; i++)
+            {
+                ShadowDiverEnemy other = activeDivers[i];
+                if (other == null || other == this || !other.isActiveAndEnabled || !other.gameObject.activeInHierarchy)
+                    continue;
+                if (other.currentState == EnemyState.Dead || other.currentState == EnemyState.Stun ||
+                    (other.healthComponent != null && other.healthComponent.IsDead))
+                    continue;
+                if (other.isHuntingMode || other.isReaching || other.isJumpscaring || other.isFleeing)
+                    continue;
+                if (other.playerTransform == null || Time.time < other.nextAllowedHuntTime)
+                    continue;
+
+                float otherDistance = other.GetFlatDistance(other.transform.position, other.playerTransform.position);
+                if (otherDistance > other.huntActivationRadius)
+                    continue;
+
+                if (otherDistance < myDistance - 0.05f)
+                    return false;
+                if (Mathf.Abs(otherDistance - myDistance) <= 0.05f && other.GetInstanceID() < GetInstanceID())
+                    return false;
+            }
+
+            return true;
         }
 
         private int CountActiveHunters()
@@ -288,6 +338,7 @@ namespace TER.EnemyAI
             }
 
             ResetSmartPatrolState();
+            ScheduleNextGlobalAutoHunt();
             ChangeState(EnemyState.Chasing);
         }
 
@@ -342,7 +393,7 @@ namespace TER.EnemyAI
             hasEverSpottedPlayerDuringHunt = false;
             isHuntingMode = false;
             nextAllowedHuntTime = Time.time + rehuntCooldown;
-            nextRehuntRollTime = Time.time + Mathf.Max(rehuntCooldown, rehuntCheckInterval);
+            ScheduleNextGlobalAutoHunt();
 
             EndChaseState();
             QueuePostDispersePatrol(avoidPoint, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.3f);
@@ -361,9 +412,14 @@ namespace TER.EnemyAI
                 if (fleeTimer <= 0)
                 {
                     // Fleeing finished: restore normal speed, apply rehunt cooldown, and disperse into stalking patrol.
+                    bool wasHuntingBeforeFlee = isHuntingMode;
                     isFleeing = false;
                     agent.speed = defaultSpeed;
                     nextAllowedHuntTime = Time.time + rehuntCooldown;
+                    if (wasHuntingBeforeFlee)
+                    {
+                        ScheduleNextGlobalAutoHunt();
+                    }
                     DecideBehavior(allowHunting: false);
                     Vector3 avoidPoint = playerTransform != null ? playerTransform.position : transform.position;
                     QueuePostDispersePatrol(avoidPoint, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.3f);
@@ -487,14 +543,18 @@ namespace TER.EnemyAI
                     }
                 }
 
-                if (Time.time >= nextRehuntRollTime)
+                if (forceHuntingMode)
                 {
-                    nextRehuntRollTime = Time.time + Random.Range(rehuntCheckInterval * 0.75f, rehuntCheckInterval * 1.25f);
-                    if (forceHuntingMode || Random.value > 0.7f)
-                    {
-                        EnterHuntingMode(spottedDirectly: false);
-                        return;
-                    }
+                    EnterHuntingMode(spottedDirectly: false);
+                    return;
+                }
+
+                if (distance <= huntActivationRadius &&
+                    Time.time >= nextGlobalAutoHuntTime &&
+                    IsClosestEligibleAutoHunter(distance))
+                {
+                    EnterHuntingMode(spottedDirectly: false);
+                    return;
                 }
             }
 
@@ -546,10 +606,22 @@ namespace TER.EnemyAI
                 netSync.ServerBeginJumpscare(victimId, isLethalReach: false);
                 netSync.ServerTriggerJumpscareApex(victimId, clipIdx, isLethalReach: false);
 
-                yield return new WaitForSeconds(0.5f);
+                float stalkTimer = 0f;
+                while (stalkTimer < 0.5f)
+                {
+                    if (IsVictimInvalidForReach(victimId))
+                    {
+                        CancelCinematicAttack();
+                        VanishAndRelocate();
+                        yield break;
+                    }
+                    stalkTimer += Time.deltaTime;
+                    yield return null;
+                }
 
                 Vector3 vanishPos = transform.position;
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos);
+                bool victimStillAlive = !IsVictimInvalidForReach(victimId);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos, victimStillAlive);
                 VanishAndRelocate();
                 yield break;
             }
@@ -587,19 +659,26 @@ namespace TER.EnemyAI
             bool canSeePlayer = HasLineOfSight();
             bool inSensoryRange = distance <= stopAutoTrackDistance;
 
-            // Phase 1: Beyond sensory range (Auto-tracking silently)
-            if (!inSensoryRange && !isTrackingLKP)
+            // Phase 1: Approaching silently before first sight (capped to huntActivationRadius + hysteresis buffer)
+            if (!hasEverSpottedPlayerDuringHunt && !inSensoryRange && !isTrackingLKP)
             {
+                float maxApproachDistance = huntActivationRadius + huntApproachCancelBuffer;
+                if (!forceHuntingMode && distance > maxApproachDistance)
+                {
+                    GiveUpHuntAndDisperse(transform.position);
+                    return;
+                }
+
                 agent.isStopped = false;
                 SetDestinationThrottled(playerTransform.position, ref nextChaseRepathTime, 1.0f, 2.0f);
 
-                // Halt chase audio if the player escapes beyond sensory range mid-chase
+                // Halt chase audio if active during unspotted approach
                 if (isActivelyChasing)
                 {
                     EndChaseState();
                 }
             }
-            // Phase 2: Within sensory range (Line-of-sight tracking)
+            // Phase 2: Within sensory range (Line-of-sight tracking) or escaped past 15m after being spotted (LKP break-off)
             else
             {
                 if (canSeePlayer && inSensoryRange)
@@ -624,6 +703,12 @@ namespace TER.EnemyAI
                     {
                         GiveUpHuntAndDisperse(transform.position);
                         return;
+                    }
+
+                    // Halt chase audio once the player opens distance beyond stopAutoTrackDistance (15m).
+                    if (!inSensoryRange && isActivelyChasing)
+                    {
+                        EndChaseState();
                     }
 
                     if (!isTrackingLKP)
@@ -837,7 +922,8 @@ namespace TER.EnemyAI
 
             if (useNetworkPipeline)
             {
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position);
+                bool victimStillAlive = !IsVictimInvalidForReach(victimId);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position, victimStillAlive);
             }
             else
             {
@@ -849,6 +935,7 @@ namespace TER.EnemyAI
             isReaching = false;
             isJumpscaring = false;
             nextAllowedHuntTime = Time.time + rehuntCooldown;
+            ScheduleNextGlobalAutoHunt();
             ReleaseReachLock(applyGraceCooldown: true);
             ResetAgentState(originalSpeed, originalStoppingDist, singlePlayerMovement);
             RelocateToFarPoint(allowHuntingAfterRelocate: false);
@@ -1100,6 +1187,10 @@ namespace TER.EnemyAI
         /// </summary>
         protected override void HandleDeath()
         {
+            if (isHuntingMode || isReaching)
+            {
+                ScheduleNextGlobalAutoHunt();
+            }
             EndChaseState();
             ReleaseReachLock(applyGraceCooldown: true);
 
@@ -1546,5 +1637,73 @@ namespace TER.EnemyAI
             // 4. Execute base stun logic (stops agent, plays stun animation, etc.)
             base.ApplyStun(duration);
         }
+
+#if UNITY_EDITOR
+        private static GUIStyle rangeLabelStyle;
+
+        private void OnDrawGizmos()
+        {
+            if (drawRangeGizmos && alwaysDrawRangeGizmos)
+            {
+                DrawRangeRings();
+            }
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (drawRangeGizmos && !alwaysDrawRangeGizmos)
+            {
+                DrawRangeRings();
+            }
+        }
+
+        private void DrawRangeRings()
+        {
+            Vector3 center = transform.position + Vector3.up * 0.15f;
+            Color prevColor = UnityEditor.Handles.color;
+
+            if (vanishRadius > 0f)
+                DrawFlatRangeRing(center, vanishRadius, new Color(1f, 0.25f, 0.25f, 0.95f), 2.5f, 20f, $"Stalk Jumpscare ({vanishRadius:0.#}m)");
+
+            if (reachRadius > 0f)
+                DrawFlatRangeRing(center, reachRadius, new Color(1f, 0.58f, 0.05f, 0.95f), 2.5f, 55f, $"Reach Kill ({reachRadius:0.#}m)");
+
+            if (stopAutoTrackDistance > 0f)
+                DrawFlatRangeRing(center, stopAutoTrackDistance, new Color(1f, 0.9f, 0.15f, 0.95f), 3f, 90f, $"Spot / Break-off ({stopAutoTrackDistance:0.#}m)");
+
+            if (huntActivationRadius > 0f)
+                DrawFlatRangeRing(center, huntActivationRadius, new Color(1f, 0.2f, 0.7f, 0.95f), 3f, 125f, $"Auto-Hunt ({huntActivationRadius:0.#}m)");
+
+            if (huntApproachCancelBuffer > 0.01f)
+            {
+                float cancelRadius = huntActivationRadius + huntApproachCancelBuffer;
+                DrawFlatRangeRing(center, cancelRadius, new Color(0.72f, 0.45f, 1f, 0.8f), 1.5f, 155f, $"Phase-1 Cancel ({cancelRadius:0.#}m)");
+            }
+
+            UnityEditor.Handles.color = prevColor;
+        }
+
+        private void DrawFlatRangeRing(Vector3 center, float radius, Color color, float thickness, float labelAngleDeg, string label)
+        {
+            UnityEditor.Handles.color = color;
+            UnityEditor.Handles.DrawWireDisc(center, Vector3.up, radius, thickness);
+
+            if (!drawRangeLabels) return;
+
+            if (rangeLabelStyle == null)
+            {
+                rangeLabelStyle = new GUIStyle(UnityEditor.EditorStyles.boldLabel)
+                {
+                    fontSize = 11,
+                    alignment = TextAnchor.MiddleLeft
+                };
+            }
+
+            rangeLabelStyle.normal.textColor = color;
+            float rad = labelAngleDeg * Mathf.Deg2Rad;
+            Vector3 labelPos = center + new Vector3(Mathf.Cos(rad) * radius, 0.25f, Mathf.Sin(rad) * radius);
+            UnityEditor.Handles.Label(labelPos, label, rangeLabelStyle);
+        }
+#endif
     }
 }

@@ -35,6 +35,22 @@ namespace TER.MiniGame.Casino
 
         public BoxCollider DropAreaCollider => dropAreaCollider;
 
+        /// <summary>
+        /// Assigns the spawn-zone BoxCollider for this tray and optionally marks it as a trigger
+        /// so spawned Rigidbody items settle cleanly onto the solid tray bottom without ejection.
+        /// </summary>
+        public void ConfigureDropArea(BoxCollider areaCollider, bool makeTrigger = true)
+        {
+            if (areaCollider == null)
+                return;
+
+            dropAreaCollider = areaCollider;
+            if (makeTrigger)
+            {
+                dropAreaCollider.isTrigger = true;
+            }
+        }
+
         private void Awake()
         {
             if (dropAreaCollider == null)
@@ -83,6 +99,9 @@ namespace TER.MiniGame.Casino
 
         public void DropRewardNetworked(GameObject itemPrefab, int amount, int seed)
         {
+            if (dropAreaCollider == null)
+                dropAreaCollider = GetComponent<BoxCollider>();
+
             if (itemPrefab == null || dropAreaCollider == null)
                 return;
 
@@ -123,6 +142,18 @@ namespace TER.MiniGame.Casino
                         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
                         {
                             netObj.Spawn(true);
+
+                            if (spawned.TryGetComponent<TER.Items.Network.NetworkItemSync>(out var itemSync))
+                            {
+                                itemSync.SetLifecycleOnServer(TER.Items.Network.NetworkItemLifecycle.FloorPickup);
+                            }
+
+                            if (spawned.TryGetComponent<Rigidbody>(out var rb))
+                            {
+                                rb.isKinematic = false;
+                                rb.linearVelocity = Vector3.zero;
+                                rb.angularVelocity = Vector3.zero;
+                            }
                         }
                     }
                 }

@@ -67,7 +67,13 @@ namespace TER.Combat
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        public NetworkVariable<bool> casinoSpinning = new NetworkVariable<bool>(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         public static event Action<bool, int, ulong, string, string, string, int> OnCasinoSpinApproved;
+        public static event Action<byte, int> OnCasinoSpinRejected;
         public static event Action<string, Vector3, int, int> OnCasinoRewardDroppedSynced;
 
         [SerializeField] private float timeLimit = 180f;
@@ -75,8 +81,13 @@ namespace TER.Combat
         [Tooltip("Bật: thời gian và số kill lấy từ Round Rules trên SessionManager. Tắt: dùng timeLimit ở trên và số kill của spawner.")]
         [SerializeField] private bool useGddDifficultyConfig = true;
 
-        const int AuthoritativeCasinoSpinCost = 2;
+        public const int AuthoritativeCasinoSpinCost = 2;
         const float CasinoSpinCooldownSeconds = 2.6f;
+        const float CasinoRewardResolveDelaySeconds = 2.45f;
+
+        public const byte CasinoRejectNotEnoughCoins = 1;
+        public const byte CasinoRejectMachineBusy = 2;
+        public const byte CasinoRejectInvalidPlayer = 3;
 
         readonly HashSet<ulong> briefingAcks = new HashSet<ulong>();
         readonly HashSet<ulong> mapReadyClients = new HashSet<ulong>();
@@ -108,6 +119,7 @@ namespace TER.Combat
             teamCoins.OnValueChanged += OnIntChanged;
             gameOverReason.OnValueChanged += OnByteChanged;
             playerKillSummary.OnValueChanged += OnSummaryChanged;
+            casinoSpinning.OnValueChanged += OnBoolChanged;
 
             if (IsServer)
             {
@@ -130,9 +142,14 @@ namespace TER.Combat
             teamCoins.OnValueChanged -= OnIntChanged;
             gameOverReason.OnValueChanged -= OnByteChanged;
             playerKillSummary.OnValueChanged -= OnSummaryChanged;
+            casinoSpinning.OnValueChanged -= OnBoolChanged;
 
-            if (IsServer && NetworkManager != null)
-                NetworkManager.OnClientDisconnectCallback -= HandleServerClientDisconnect;
+            if (IsServer)
+            {
+                casinoSpinning.Value = false;
+                if (NetworkManager != null)
+                    NetworkManager.OnClientDisconnectCallback -= HandleServerClientDisconnect;
+            }
 
             if (Instance == this)
                 Instance = null;
@@ -251,19 +268,69 @@ namespace TER.Combat
         [Header("Casino Symbols Pool")]
         [SerializeField] private List<CasinoSymbolDefinition> casinoSymbols = new List<CasinoSymbolDefinition>();
 
+        /// <summary>
+        /// Authoritative 5-item multiplayer Casino drop table (No Oil, total weight = 100%).
+        /// Returns 0 for excluded/legacy symbols (oil, boot, coin, shield).
+        /// </summary>
+        public static int GetAuthoritativeCasinoWeight(string symbolId)
+        {
+            if (string.IsNullOrWhiteSpace(symbolId))
+                return 0;
+
+            switch (symbolId.Trim().ToLowerInvariant())
+            {
+                case "super_bomb": return 5;    // 5%
+                case "large_bomb": return 15;   // 15%
+                case "medkit": return 20;       // 20%
+                case "normal_bomb": return 30;  // 30%
+                case "heal_potion": return 30;  // 30%
+                default: return 0;
+            }
+        }
+
+        public static bool IsAllowedMultiplayerCasinoSymbol(CasinoSymbolDefinition symbol)
+        {
+            return symbol != null
+                && symbol.item3DPrefab != null
+                && GetAuthoritativeCasinoWeight(symbol.symbolId) > 0;
+        }
+
         private void EnsureCasinoSymbols()
         {
-            if (casinoSymbols != null)
-                casinoSymbols.RemoveAll(s => s == null);
+            if (casinoSymbols == null)
+                casinoSymbols = new List<CasinoSymbolDefinition>();
 
-            if (casinoSymbols == null || casinoSymbols.Count == 0)
+            // Keep strictly the 5 allowed symbols (excludes Oil and legacy Coin/Boot/Shield assets).
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = casinoSymbols.Count - 1; i >= 0; i--)
             {
-                if (casinoSymbols == null) casinoSymbols = new List<CasinoSymbolDefinition>();
-                CasinoSymbolDefinition[] loaded = Resources.FindObjectsOfTypeAll<CasinoSymbolDefinition>();
-                foreach (var sym in loaded)
+                CasinoSymbolDefinition sym = casinoSymbols[i];
+                if (!IsAllowedMultiplayerCasinoSymbol(sym) || !seenIds.Add(sym.symbolId))
                 {
-                    if (sym != null && !casinoSymbols.Contains(sym))
+                    casinoSymbols.RemoveAt(i);
+                }
+            }
+
+            if (casinoSymbols.Count < 5)
+            {
+                // Include inactive CanvasCasino symbol definitions first so scene-referenced assets are always found.
+                CasinoGame sceneCasino = FindFirstObjectByType<CasinoGame>(FindObjectsInactive.Include);
+                if (sceneCasino != null)
+                {
+                    sceneCasino.CollectConfiguredSymbols(casinoSymbols, seenIds);
+                }
+            }
+
+            if (casinoSymbols.Count < 5)
+            {
+                CasinoSymbolDefinition[] loaded = Resources.FindObjectsOfTypeAll<CasinoSymbolDefinition>();
+                for (int i = 0; i < loaded.Length; i++)
+                {
+                    CasinoSymbolDefinition sym = loaded[i];
+                    if (IsAllowedMultiplayerCasinoSymbol(sym) && seenIds.Add(sym.symbolId))
+                    {
                         casinoSymbols.Add(sym);
+                    }
                 }
             }
         }
@@ -275,25 +342,27 @@ namespace TER.Combat
                 return null;
 
             int totalWeight = 0;
-            foreach (var s in casinoSymbols)
+            for (int i = 0; i < casinoSymbols.Count; i++)
             {
+                CasinoSymbolDefinition s = casinoSymbols[i];
                 if (s != null)
-                    totalWeight += Mathf.Max(1, s.weight);
+                    totalWeight += GetAuthoritativeCasinoWeight(s.symbolId);
             }
 
             if (totalWeight <= 0) return casinoSymbols[0];
 
             int roll = UnityEngine.Random.Range(0, totalWeight);
             int running = 0;
-            foreach (var s in casinoSymbols)
+            for (int i = 0; i < casinoSymbols.Count; i++)
             {
+                CasinoSymbolDefinition s = casinoSymbols[i];
                 if (s == null) continue;
-                running += Mathf.Max(1, s.weight);
+                running += GetAuthoritativeCasinoWeight(s.symbolId);
                 if (roll < running)
                     return s;
             }
 
-            return casinoSymbols[UnityEngine.Random.Range(0, casinoSymbols.Count)];
+            return casinoSymbols[casinoSymbols.Count - 1];
         }
 
         [ServerRpc(RequireOwnership = false)]
@@ -305,46 +374,85 @@ namespace TER.Combat
             ulong actualRequesterId = rpcParams.Receive.SenderClientId;
             int authoritativeCost = AuthoritativeCasinoSpinCost;
 
-            if (Time.unscaledTime < nextAllowedCasinoSpinTime || teamCoins.Value < authoritativeCost)
+            if (NetworkManager != null &&
+                NetworkManager.ConnectedClients.TryGetValue(actualRequesterId, out var client) &&
+                client.PlayerObject != null)
             {
-                ConfirmCasinoSpinClientRpc(false, teamCoins.Value, actualRequesterId, default, default, default, 0);
+                var survival = client.PlayerObject.GetComponent<PlayerSurvivalState>();
+                if (survival != null && !survival.IsAlive)
+                {
+                    RejectCasinoSpinClientRpc(CasinoRejectInvalidPlayer, teamCoins.Value, actualRequesterId);
+                    return;
+                }
+            }
+
+            if (casinoSpinning.Value || Time.unscaledTime < nextAllowedCasinoSpinTime)
+            {
+                RejectCasinoSpinClientRpc(CasinoRejectMachineBusy, teamCoins.Value, actualRequesterId);
+                return;
+            }
+
+            if (teamCoins.Value < authoritativeCost)
+            {
+                RejectCasinoSpinClientRpc(CasinoRejectNotEnoughCoins, teamCoins.Value, actualRequesterId);
+                return;
+            }
+
+            // 1. Roll 3 symbols strictly on Server using the 5-item 5/15/20/30/30 table before deducting coins.
+            CasinoSymbolDefinition s1 = ServerPickRandomSymbol();
+            CasinoSymbolDefinition s2 = ServerPickRandomSymbol();
+            CasinoSymbolDefinition s3 = ServerPickRandomSymbol();
+            if (s1 == null || s2 == null || s3 == null)
+            {
+                Debug.LogWarning("[CombatFloorDirector] Casino symbol pool is empty on Server; aborting spin without charging coins.");
+                RejectCasinoSpinClientRpc(CasinoRejectInvalidPlayer, teamCoins.Value, actualRequesterId);
                 return;
             }
 
             nextAllowedCasinoSpinTime = Time.unscaledTime + CasinoSpinCooldownSeconds;
+            casinoSpinning.Value = true;
 
-            // 1. Deduct authoritative spin cost on Server.
+            // 2. Deduct authoritative spin cost (2 coins) from shared teamCoins on Server.
             teamCoins.Value -= authoritativeCost;
+            if (SessionManager.Instance != null)
+                SessionManager.RunTeamCoins = teamCoins.Value;
 
-            // 2. Server rolls all 3 symbols authoritatively.
-            CasinoSymbolDefinition s1 = ServerPickRandomSymbol();
-            CasinoSymbolDefinition s2 = ServerPickRandomSymbol();
-            CasinoSymbolDefinition s3 = ServerPickRandomSymbol();
-
-            FixedString64Bytes s1Id = s1 != null ? s1.symbolId : "coin";
-            FixedString64Bytes s2Id = s2 != null ? s2.symbolId : "coin";
-            FixedString64Bytes s3Id = s3 != null ? s3.symbolId : "coin";
-
+            FixedString64Bytes s1Id = s1.symbolId;
+            FixedString64Bytes s2Id = s2.symbolId;
+            FixedString64Bytes s3Id = s3.symbolId;
             int dropSeed = UnityEngine.Random.Range(1, int.MaxValue);
 
-            // 3. Calculate and grant rewards strictly on Server.
-            if (s1 != null && s2 != null && s3 != null)
+            // 3. Broadcast spin start & target symbols to ALL clients so everyone sees/hears synchronized reels.
+            ConfirmCasinoSpinClientRpc(true, teamCoins.Value, actualRequesterId, s1Id, s2Id, s3Id, dropSeed);
+
+            // 4. Defer item spawn & consolation payout until after reel animations finish (prevents early HUD spoilers).
+            StartCoroutine(ServerResolveCasinoSpinRoutine(actualRequesterId, s1, s2, s3, dropSeed, CasinoRewardResolveDelaySeconds));
+        }
+
+        private IEnumerator ServerResolveCasinoSpinRoutine(
+            ulong rollerClientId,
+            CasinoSymbolDefinition s1,
+            CasinoSymbolDefinition s2,
+            CasinoSymbolDefinition s3,
+            int dropSeed,
+            float delay)
+        {
+            if (delay > 0f)
+                yield return new WaitForSeconds(delay);
+
+            try
             {
-                // 3-of-a-kind match.
+                if (!IsServer || !IsSpawned)
+                    yield break;
+
+                // 3-of-a-kind match -> drop 5 networked items.
                 if (s1.symbolId == s2.symbolId && s2.symbolId == s3.symbolId)
                 {
-                    if (s1.rewardType == CasinoRewardType.Coin)
-                    {
-                        teamCoins.Value += 12;
-                    }
-                    else if (s1.item3DPrefab != null)
-                    {
-                        StartCoroutine(ServerDropCasinoItemRoutine(s1, 5, dropSeed, 2.4f));
-                    }
+                    ServerDropCasinoItem(s1, 5, dropSeed);
                 }
-                // 2-of-a-kind match.
                 else
                 {
+                    // 2-of-a-kind match -> drop 3 networked items.
                     CasinoSymbolDefinition matched = null;
                     if (s1.symbolId == s2.symbolId || s1.symbolId == s3.symbolId)
                         matched = s1;
@@ -353,77 +461,83 @@ namespace TER.Combat
 
                     if (matched != null)
                     {
-                        if (matched.rewardType == CasinoRewardType.Coin)
-                        {
-                            teamCoins.Value += 5;
-                        }
-                        else if (matched.item3DPrefab != null)
-                        {
-                            StartCoroutine(ServerDropCasinoItemRoutine(matched, 3, dropSeed, 2.4f));
-                        }
+                        ServerDropCasinoItem(matched, 3, dropSeed);
                     }
                     else
                     {
-                        // Consolation payout.
-                        teamCoins.Value += 2;
+                        // Consolation refund: 2 coins returned to shared teamCoins after reels stop.
+                        teamCoins.Value += AuthoritativeCasinoSpinCost;
+                        if (SessionManager.Instance != null)
+                            SessionManager.RunTeamCoins = teamCoins.Value;
                     }
                 }
             }
-            else
+            finally
             {
-                teamCoins.Value += 2;
+                if (IsServer && IsSpawned)
+                    casinoSpinning.Value = false;
             }
-
-            if (SessionManager.Instance != null)
-                SessionManager.RunTeamCoins = teamCoins.Value;
-
-            ConfirmCasinoSpinClientRpc(true, teamCoins.Value, actualRequesterId, s1Id, s2Id, s3Id, dropSeed);
         }
 
-        private IEnumerator ServerDropCasinoItemRoutine(CasinoSymbolDefinition symbol, int amount, int seed, float delay)
+        private void ServerDropCasinoItem(CasinoSymbolDefinition symbol, int amount, int seed)
         {
-            if (delay > 0f)
-                yield return new WaitForSeconds(delay);
-
             if (symbol == null || symbol.item3DPrefab == null)
-                yield break;
+                return;
 
-            CasinoGame casino = FindFirstObjectByType<CasinoGame>();
+            CasinoGame casino = FindFirstObjectByType<CasinoGame>(FindObjectsInactive.Include);
             CasinoRewardDropper dropper = casino != null
                 ? casino.ResolveDropperForSymbol(symbol)
-                : FindFirstObjectByType<CasinoRewardDropper>();
+                : null;
+
+            if (dropper == null)
+            {
+                CasinoMachineInteractable machine = FindFirstObjectByType<CasinoMachineInteractable>(FindObjectsInactive.Include);
+                if (machine != null)
+                    dropper = machine.ResolveTrayDropperForSymbol(symbol.symbolId);
+            }
+
             if (dropper == null)
                 dropper = FindFirstObjectByType<CasinoRewardDropper>();
 
             if (dropper == null)
             {
                 Debug.LogWarning("[CombatFloorDirector] Không tìm thấy CasinoRewardDropper trong scene!");
-                yield break;
+                return;
             }
 
             bool hasNetObj = symbol.item3DPrefab.GetComponent<NetworkObject>() != null;
             if (hasNetObj)
             {
-                // Prefab có NetworkObject (3 loại Bom, Medkit, Healing Potion...): Server instantiate và Spawn(true)
-                // Netcode sẽ tự động đồng bộ vật phẩm xuống toàn bộ Client, tránh tuyệt đối clone vật thể
+                // Server instantiates and calls NetworkObject.Spawn(true) so NGO replicates rewards cleanly to all clients.
                 dropper.DropRewardNetworked(symbol.item3DPrefab, amount, seed);
             }
             else
             {
-                // Fallback nếu có prefab phụ chưa gắn NetworkObject:
-                // Server tự drop một bản sao deterministically
                 dropper.DropRewardItemsDeterministic(symbol.item3DPrefab, amount, seed);
-                // Broadcast ClientRpc để tất cả Client cùng tạo theo seed
                 BroadcastNonNetObjectRewardClientRpc(symbol.symbolId, dropper.transform.position, amount, seed);
             }
         }
 
         [ClientRpc]
-        private void ConfirmCasinoSpinClientRpc(bool approved, int newBalance, ulong targetClientId, FixedString64Bytes s1, FixedString64Bytes s2, FixedString64Bytes s3, int dropSeed)
+        private void ConfirmCasinoSpinClientRpc(bool approved, int newBalance, ulong rollerClientId, FixedString64Bytes s1, FixedString64Bytes s2, FixedString64Bytes s3, int dropSeed)
+        {
+            if (approved)
+            {
+                // Broadcast to ALL clients so teammates viewing the UI or standing nearby see & hear the exact spin.
+                OnCasinoSpinApproved?.Invoke(true, newBalance, rollerClientId, s1.ToString(), s2.ToString(), s3.ToString(), dropSeed);
+            }
+            else if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == rollerClientId)
+            {
+                OnCasinoSpinApproved?.Invoke(false, newBalance, rollerClientId, string.Empty, string.Empty, string.Empty, 0);
+            }
+        }
+
+        [ClientRpc]
+        private void RejectCasinoSpinClientRpc(byte rejectReason, int currentBalance, ulong targetClientId)
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClientId == targetClientId)
             {
-                OnCasinoSpinApproved?.Invoke(approved, newBalance, targetClientId, s1.ToString(), s2.ToString(), s3.ToString(), dropSeed);
+                OnCasinoSpinRejected?.Invoke(rejectReason, currentBalance);
             }
         }
 
@@ -730,6 +844,7 @@ namespace TER.Combat
             mapReadyClients.Clear();
             requiresMapReady = FindFirstObjectByType<TER.Generator.MapSyncManager>() != null;
             nextAllowedCasinoSpinTime = 0f;
+            casinoSpinning.Value = false;
             CachePlayerNamesOnServer();
             if (NetworkManager != null && NetworkManager.ConnectedClientsIds.Count > 1)
                 SessionManager.RunStartedWithMultiplePlayers = true;
@@ -854,6 +969,11 @@ namespace TER.Combat
         }
 
         void OnByteChanged(byte previous, byte next)
+        {
+            RaiseState();
+        }
+
+        void OnBoolChanged(bool previous, bool next)
         {
             RaiseState();
         }

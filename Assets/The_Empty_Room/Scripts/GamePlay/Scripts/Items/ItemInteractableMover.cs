@@ -120,6 +120,8 @@ namespace TER.Items
 
         public bool IsOpen => isOpen;
         public bool IsMoving => isMoving;
+        public bool CanToggle => canToggle;
+        public float Duration => duration;
 
         public string Prompt
         {
@@ -177,12 +179,7 @@ namespace TER.Items
 
             isOpen = startOpened;
             if (startOpened)
-            {
-                foreach (var part in movingParts)
-                {
-                    part?.Evaluate(1f);
-                }
-            }
+                ApplyProgress(1f);
         }
 
         public bool CanInteract(InteractionContext context)
@@ -212,30 +209,59 @@ namespace TER.Items
 
         public void Open()
         {
-            if (isMoving || isOpen) return;
-
-            PlaySound(openSound);
-
-            if (activeMoveRoutine != null) StopCoroutine(activeMoveRoutine);
-            activeMoveRoutine = StartCoroutine(AnimateMotionRoutine(0f, 1f, () =>
-            {
-                isOpen = true;
-                isMoving = false;
-            }));
+            ApplyNetworkMotion(true, false);
         }
 
         public void Close()
         {
-            if (isMoving || !isOpen || !canToggle) return;
+            ApplyNetworkMotion(false, false);
+        }
 
-            PlaySound(closeSound);
-
-            if (activeMoveRoutine != null) StopCoroutine(activeMoveRoutine);
-            activeMoveRoutine = StartCoroutine(AnimateMotionRoutine(1f, 0f, () =>
+        /// <summary>
+        /// Applies an authoritative open or closed pose.
+        /// Snap places the parts immediately and plays no sound. Animated motion plays the matching clip once.
+        /// </summary>
+        public void ApplyNetworkMotion(bool open, bool snap)
+        {
+            if (snap)
             {
-                isOpen = false;
+                StopActiveMotion();
+                ApplyProgress(open ? 1f : 0f);
+                isOpen = open;
+                isMoving = false;
+                return;
+            }
+
+            if (isMoving || isOpen == open)
+                return;
+
+            if (!open && !canToggle)
+                return;
+
+            PlaySound(open ? openSound : closeSound);
+            StopActiveMotion();
+            float start = open ? 0f : 1f;
+            float target = open ? 1f : 0f;
+            activeMoveRoutine = StartCoroutine(AnimateMotionRoutine(start, target, () =>
+            {
+                isOpen = open;
                 isMoving = false;
             }));
+        }
+
+        private void StopActiveMotion()
+        {
+            if (activeMoveRoutine == null)
+                return;
+
+            StopCoroutine(activeMoveRoutine);
+            activeMoveRoutine = null;
+        }
+
+        private void ApplyProgress(float progress)
+        {
+            for (int i = 0; i < movingParts.Count; i++)
+                movingParts[i]?.Evaluate(progress);
         }
 
         private IEnumerator AnimateMotionRoutine(float startProgress, float targetProgress, Action onComplete)
@@ -252,20 +278,12 @@ namespace TER.Items
                 float curveValue = CalculateCurveValue(normalizedTime);
                 float currentProgress = Mathf.Lerp(startProgress, targetProgress, curveValue);
 
-                // Cập nhật vị trí / góc xoay cho toàn bộ các bộ phận trong danh sách
-                for (int i = 0; i < movingParts.Count; i++)
-                {
-                    movingParts[i]?.Evaluate(currentProgress);
-                }
+                ApplyProgress(currentProgress);
 
                 yield return null;
             }
 
-            // Đảm bảo kết thúc chuẩn xác 100% tại đích
-            for (int i = 0; i < movingParts.Count; i++)
-            {
-                movingParts[i]?.Evaluate(targetProgress);
-            }
+            ApplyProgress(targetProgress);
 
             onComplete?.Invoke();
             activeMoveRoutine = null;

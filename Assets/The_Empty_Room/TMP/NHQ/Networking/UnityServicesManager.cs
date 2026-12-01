@@ -30,6 +30,7 @@ namespace TER.Services
 
         // CỜ CHỐNG KẸT: Đảm bảo không bao giờ gọi đăng nhập 2 lần cùng lúc
         private bool isAuthenticating = false;
+        private int authGeneration = 0;
 
         private void Awake()
         {
@@ -48,6 +49,7 @@ namespace TER.Services
             // Nếu đang chạy dở tiến trình đăng nhập, lập tức dừng lại tránh đụng độ
             if (isAuthenticating) return;
             isAuthenticating = true;
+            int myGeneration = ++authGeneration;
 
             try
             {
@@ -59,13 +61,29 @@ namespace TER.Services
                     await UnityServices.InitializeAsync(options);
                 }
 
+                if (myGeneration != authGeneration) return;
+
                 if (!AuthenticationService.Instance.IsSignedIn)
                 {
                     await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                    if (myGeneration != authGeneration)
+                    {
+                        if (AuthenticationService.Instance.IsSignedIn)
+                            AuthenticationService.Instance.SignOut(clearCredentials: true);
+                        return;
+                    }
+
                     Debug.Log($"[UnityServices] Đăng nhập Unity Cloud thành công! PlayerID: {AuthenticationService.Instance.PlayerId}");
 
                     string safeName = playerName.Length > 40 ? playerName.Substring(0, 40) : playerName;
                     await AuthenticationService.Instance.UpdatePlayerNameAsync(safeName);
+                    if (myGeneration != authGeneration)
+                    {
+                        if (AuthenticationService.Instance.IsSignedIn)
+                            AuthenticationService.Instance.SignOut(clearCredentials: true);
+                        return;
+                    }
+
                     Debug.Log($"[UnityServices] Đã đồng bộ tên hiển thị: {safeName}");
                 }
                 else
@@ -85,6 +103,35 @@ namespace TER.Services
             finally
             {
                 // Mở khóa khi xử lý xong (dù thành công hay thất bại)
+                isAuthenticating = false;
+            }
+        }
+
+        /// <summary>
+        /// Signs out of Unity Authentication and clears cached credentials so a subsequent login
+        /// receives a fresh identity and display name.
+        /// </summary>
+        public void SignOutCleanly()
+        {
+            // Invalidate any in-flight InitializeAndSignInAsync call immediately.
+            authGeneration++;
+
+            try
+            {
+                if (UnityServices.State == ServicesInitializationState.Initialized &&
+                    AuthenticationService.Instance != null &&
+                    AuthenticationService.Instance.IsSignedIn)
+                {
+                    AuthenticationService.Instance.SignOut(clearCredentials: true);
+                    Debug.Log("[UnityServices] Đã đăng xuất Unity Authentication.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[UnityServices] Cảnh báo khi SignOut: {ex.Message}");
+            }
+            finally
+            {
                 isAuthenticating = false;
             }
         }
