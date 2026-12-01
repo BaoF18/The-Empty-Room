@@ -554,6 +554,7 @@ GameObject:
   - component: {fileID: 322203110}
   - component: {fileID: 322203211}
   - component: {fileID: 322203212}
+  - component: {fileID: 322203213}
   m_Layer: 0
   m_Name: WorldBuilder
   m_TagString: Untagged
@@ -696,23 +697,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Spawning.MapItemSpawner
   itemsToSpawn:
   - itemPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
-    minCount: 2
+    minCount: 5
     maxCount: 10
     spawnChance: 100
     support: 0
   - itemPrefab: {fileID: 416906068534311926, guid: cbf90b58477b21f409b041e6a374458b, type: 3}
-    minCount: 1
-    maxCount: 5
-    spawnChance: 100
-    support: 0
-  - itemPrefab: {fileID: 6279605910727095451, guid: 56fdf93901009dd48bf382f13bee3dbc, type: 3}
-    minCount: 1
-    maxCount: 5
-    spawnChance: 100
-    support: 0
-  - itemPrefab: {fileID: 3629393517929530804, guid: 91d81f74934b21342b5d925875b68b01, type: 3}
-    minCount: 1
-    maxCount: 5
+    minCount: 5
+    maxCount: 10
     spawnChance: 100
     support: 0
   - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
@@ -720,9 +711,49 @@ MonoBehaviour:
     maxCount: 50
     spawnChance: 100
     support: 1
+  - itemPrefab: {fileID: 5279521943473328525, guid: 820f8165c7f10ac4f9350fdd3dab8523, type: 3}
+    minCount: 40
+    maxCount: 50
+    spawnChance: 100
+    support: 1
   - itemPrefab: {fileID: 415606095600835299, guid: 565ee60d2c612714f816988db0d1279a, type: 3}
-    minCount: 20
-    maxCount: 25
+    minCount: 5
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 1474414212531196091, guid: d942cfd84251dfe48a507674f8c6e9e9, type: 3}
+    minCount: 5
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 7230429892936289158, guid: 685d8051dab993947a21e601c272362b, type: 3}
+    minCount: 5
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 858013507488118049, guid: e1caa79401c58a9449c00a587f0660c6, type: 3}
+    minCount: 2
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 4479810171575171250, guid: fec99dee44475a04f9975e6f3be0eb0b, type: 3}
+    minCount: 2
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 1038555301631716960, guid: 622e7ec19be5ccf478079c2be5769980, type: 3}
+    minCount: 2
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 4155248664745251736, guid: bb297bee80d7b984b825ffd4171d44f6, type: 3}
+    minCount: 2
+    maxCount: 50
+    spawnChance: 100
+    support: 1
+  - itemPrefab: {fileID: 6255070620485524998, guid: 600dd2ff69d8f5b4bacca852fcd568bd, type: 3}
+    minCount: 2
+    maxCount: 50
     spawnChance: 100
     support: 1
 --- !u!114 &322203211
@@ -1386,6 +1417,19 @@ MonoBehaviour:
   hostAloneDialogRoot: {fileID: 0}
   hostContinueSoloButton: {fileID: 0}
   hostCloseRoomButton: {fileID: 0}
+--- !u!114 &322203213
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 322203105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7e4c1a09f3d4e6b8c2d5a7f1e0b9c34, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Generator.MoverNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &432432459
 GameObject:
   m_ObjectHideFlags: 0
