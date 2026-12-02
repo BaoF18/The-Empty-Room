@@ -1297,10 +1297,10 @@ MonoBehaviour:
   director: {fileID: 0}
   hudRoot: {fileID: 918568172}
   hudText: {fileID: 918568171}
-  hudTimeText: {fileID: 1322130161}
+  hudTimeText: {fileID: 1764453635}
   hudTeamCoinText: {fileID: 0}
-  killFormat: "Qu\xE1i \u0111\xE3 di\u1EC7t: {0}/{1}"
-  timeFormat: "Th\u1EDDi gian: {0}"
+  killFormat: '{0}/{1}'
+  timeFormat: '{0}'
   elevatorPrompt: "\u0110i \u0111\u1EBFn thang m\xE1y..."
   briefingRoot: {fileID: 918568180}
   briefingButton: {fileID: 918568179}
@@ -1459,6 +1459,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1943629862866363848, guid: ff3310d2be7f6b843863d3278c08cdd2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4786973538033761625, guid: ff3310d2be7f6b843863d3278c08cdd2, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -1545,7 +1549,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5443377183646701419, guid: ff3310d2be7f6b843863d3278c08cdd2, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1833,13 +1837,15 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 5259294053600181315, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
+    - {fileID: 3254973780974255081, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
 --- !u!114 &918568171 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 3278721313774075628, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
+  m_CorrespondingSourceObject: {fileID: 1860556599144684321, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
   m_PrefabInstance: {fileID: 918568170}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -2019,17 +2025,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 81be6898be8db7949968b8b192385567, type: 3}
---- !u!114 &1322130161 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5652953480082980205, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
-  m_PrefabInstance: {fileID: 918568170}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1 &1349455827
 GameObject:
   m_ObjectHideFlags: 0
@@ -2672,6 +2667,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1764453635 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7553054742516854523, guid: 1d7cd91df2bed3a49904a45c6b30fd71, type: 3}
+  m_PrefabInstance: {fileID: 918568170}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1 &1862240460
 GameObject:
   m_ObjectHideFlags: 0
