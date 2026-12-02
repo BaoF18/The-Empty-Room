@@ -4,11 +4,36 @@ using TER.TDKHOA.SaveSystem;
 
 public class LiveOrDieExitTrigger : MonoBehaviour
 {
+    private bool hasTriggered = false;
+
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
+        if (!hasTriggered && other.CompareTag("Player"))
         {
+            hasTriggered = true;
             Debug.Log("<color=green>MINIGAME CLEARED: Returning to the original world...</color>");
+
+            // Stop LiveOrDie's InventoryPresistence from overwriting PlayerPrefs during scene fade-out.
+            InventoryPresistence minigamePersistence = other.GetComponentInParent<InventoryPresistence>();
+            if (minigamePersistence == null)
+            {
+                minigamePersistence = other.GetComponentInChildren<InventoryPresistence>(true);
+            }
+            if (minigamePersistence != null)
+            {
+                minigamePersistence.enabled = false;
+            }
+
+            // Restore the pre-minigame inventory snapshot so InventoryPresistence loads the exact items on return.
+            if (PlayerPrefs.HasKey(SinkholeController.MinigameInventoryBackupKey))
+            {
+                string savedInventoryJson = PlayerPrefs.GetString(SinkholeController.MinigameInventoryBackupKey, string.Empty);
+                if (!string.IsNullOrWhiteSpace(savedInventoryJson))
+                {
+                    PlayerPrefs.SetString(SinkholeController.InventoryPersistenceKey, savedInventoryJson);
+                }
+                PlayerPrefs.DeleteKey(SinkholeController.MinigameInventoryBackupKey);
+            }
 
             // Set the transition flag to notify Level 0 of the player's return
             GameFlagStore flagStore = GameFlagStore.FindActiveStore();
