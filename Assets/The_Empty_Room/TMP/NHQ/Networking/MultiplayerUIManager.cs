@@ -63,6 +63,11 @@ namespace TER.UI
         [SerializeField] private Button logout_Btn;
         [SerializeField] private string loginSceneName = "Home 1";
 
+        [Header("--- STORE ---")]
+        [SerializeField] private Button shop_Btn;
+        [Tooltip("Web Store URL to open. Leave empty to use AuthConfig.WebsiteUrl.")]
+        [SerializeField] private string storeUrl = "";
+
         [Header("--- LOADING OVERLAY (TÙY CHỌN) ---")]
         [Tooltip("Tùy chọn: Gắn panel loading riêng trong Scene nếu muốn; nếu để trống sẽ tự dùng màn hình loading sẵn có của GameSceneManager.")]
         [SerializeField] private GameObject createRoomLoadingOverlay;
@@ -70,6 +75,7 @@ namespace TER.UI
         private Coroutine errorHideRoutine;
         private bool isLoggingOut;
         private bool isCreatingRoom;
+        private bool isOpeningShop;
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
         private string currentJoinTarget = "";
@@ -115,6 +121,8 @@ namespace TER.UI
             startGameBtn.onClick.AddListener(OnStartGameClicked);
             if (logout_Btn != null)
                 logout_Btn.onClick.AddListener(OnLogoutButtonClicked);
+            if (shop_Btn != null)
+                shop_Btn.onClick.AddListener(OnShopButtonClicked);
 
             // Live Search
             searchRoom_Input.onValueChanged.AddListener(OnSearchInputChanged);
@@ -233,6 +241,8 @@ namespace TER.UI
                 disconnectNoticeConfirm_Btn.onClick.RemoveListener(HideDisconnectNotice);
             if (logout_Btn != null)
                 logout_Btn.onClick.RemoveListener(OnLogoutButtonClicked);
+            if (shop_Btn != null)
+                shop_Btn.onClick.RemoveListener(OnShopButtonClicked);
         }
 
         private void HandleDisconnectedFromSession(string notice)
@@ -348,6 +358,56 @@ namespace TER.UI
                 isLoggingOut = false;
                 if (logout_Btn != null) logout_Btn.interactable = true;
             }
+        }
+
+        /// <summary>
+        /// Opens the Web Store in the system browser. When the player is logged in,
+        /// requests a single-use SSO code first so the store auto-authenticates the session.
+        /// </summary>
+        public void OnShopButtonClicked()
+        {
+            if (isOpeningShop || isLoggingOut)
+                return;
+
+            string baseUrl = string.IsNullOrWhiteSpace(storeUrl)
+                ? TER.Auth.AuthConfig.WebsiteUrl
+                : storeUrl.Trim();
+
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                Debug.LogError("[MultiplayerUIManager] Store URL is empty.");
+                return;
+            }
+
+            if (TER.Auth.AuthManager.Instance == null ||
+                !TER.Auth.AuthManager.Instance.IsLoggedIn ||
+                string.IsNullOrEmpty(TER.Auth.AuthManager.Instance.Token))
+            {
+                Application.OpenURL(baseUrl);
+                return;
+            }
+
+            isOpeningShop = true;
+            if (shop_Btn != null) shop_Btn.interactable = false;
+
+            TER.Auth.AuthManager.Instance.RequestStoreSsoCode(
+                code =>
+                {
+                    isOpeningShop = false;
+                    if (this != null && shop_Btn != null) shop_Btn.interactable = true;
+
+                    string separator = baseUrl.Contains("?") ? "&" : "?";
+                    string targetUrl = $"{baseUrl}{separator}code={System.Uri.EscapeDataString(code)}";
+                    Application.OpenURL(targetUrl);
+                },
+                errorMsg =>
+                {
+                    isOpeningShop = false;
+                    if (this != null && shop_Btn != null) shop_Btn.interactable = true;
+
+                    Debug.LogWarning($"[MultiplayerUIManager] SSO code request failed ({errorMsg}). Opening store without auto-login.");
+                    Application.OpenURL(baseUrl);
+                });
         }
 
         private void AutoRefreshLobby()

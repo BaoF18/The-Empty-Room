@@ -140,4 +140,17 @@ namespace TER.Auth
 
     [Serializable]
     public class SimpleApiResponse : ApiResponse<string> { }
+
+    [Serializable]
+    public class EmptyRequest { }
+
+    [Serializable]
+    public class SsoCodeData
+    {
+        public string code;
+        public int expiresInSeconds;
+    }
+
+    [Serializable]
+    public class SsoCodeApiResponse : ApiResponse<SsoCodeData> { }
 }
