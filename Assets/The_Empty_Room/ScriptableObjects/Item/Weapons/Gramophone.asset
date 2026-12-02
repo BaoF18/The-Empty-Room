@@ -17,9 +17,13 @@ MonoBehaviour:
   Kind: 5
   ConsumedOnUse: 0
   Story: {fileID: 0}
+  ShowOnRadar: 0
+  ImportantOnRadar: 0
   Icon: {fileID: 21300000, guid: 6229072353bd4029bd4ed59be7f23eac, type: 3}
   PickupSubtitle: {fileID: 0}
   DropItemSound: {fileID: 8300000, guid: deedc45ce8c8e0346b074e36c9eef62b, type: 3}
   damageAmount: 80
   stunDuration: 3
   impactSound: {fileID: 8300000, guid: b29415d047cf9094b92afa3973f8bc7b, type: 3}
+  disappearVfxPrefab: {fileID: 1306015567150801527, guid: 2241d4650a0d3df44ab412f6ab752097, type: 3}
+  disappearVfxLifetime: 3
