@@ -20,6 +20,13 @@ namespace TER.Items
         [Tooltip("Sound effect played upon successful physical impact with a valid target.")]
         public AudioClip impactSound;
 
+        [Tooltip("VFX prefab spawned when this thrown weapon disappears on impact.")]
+        public GameObject disappearVfxPrefab;
+
+        [Tooltip("Seconds before the spawned disappear VFX instance is destroyed.")]
+        [Min(0.1f)]
+        public float disappearVfxLifetime = 3f;
+
         private void OnEnable()
         {
             // Automatically assign the correct Kind from Kiet's enum mapping
