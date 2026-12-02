@@ -360,6 +360,44 @@ namespace TER.Auth
             onComplete?.Invoke();
         }
 
+        /// <summary>
+        /// Requests a short-lived, single-use SSO handoff code via POST /api/Auth/sso-code
+        /// so the Web Store can automatically sign in the current player.
+        /// </summary>
+        public void RequestStoreSsoCode(
+            Action<string> onSuccess,
+            Action<string> onError = null)
+        {
+            if (!IsLoggedIn || string.IsNullOrEmpty(Token))
+            {
+                onError?.Invoke("User is not logged in.");
+                return;
+            }
+
+            StartCoroutine(AuthHttpClient.PostJson<SsoCodeApiResponse>(
+                $"{ApiBaseUrl}/api/Auth/sso-code",
+                new EmptyRequest(),
+                response =>
+                {
+                    if (response == null || !response.success || response.data == null || string.IsNullOrEmpty(response.data.code))
+                    {
+                        string msg = response != null ? response.GetErrorMessage() : "Empty SSO response.";
+                        Debug.LogWarning($"[AuthManager] RequestStoreSsoCode failed: {msg}");
+                        onError?.Invoke(msg);
+                        return;
+                    }
+
+                    onSuccess?.Invoke(response.data.code);
+                },
+                errorMsg =>
+                {
+                    Debug.LogWarning($"[AuthManager] RequestStoreSsoCode error: {errorMsg}");
+                    onError?.Invoke(errorMsg);
+                },
+                bearerToken: Token
+            ));
+        }
+
         // ── Private Helpers ──────────────────────────────────────────────────
 
         private void PostSimple(
