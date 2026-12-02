@@ -132,7 +132,25 @@ namespace TER.EnemyAI
         private TER.EnemyAI.Networking.EnemyNetworkSync cachedNetSync;
 
         public bool IsHeadTwisting => isHeadTwisting;
+        public bool IsSuperChasing => isSuperChasing;
         public SensoryAggroReason LastAggroReason => lastAggroReason;
+
+        public void SetSyncedAngerForClient(float anger)
+        {
+            if (!IsServerOrOffline)
+                currentAnger = anger;
+        }
+
+        public void SetSyncedSuperChasingForClient(bool active)
+        {
+            if (!IsServerOrOffline)
+                isSuperChasing = active;
+        }
+
+        public void StopChaseAndResetAudioFromNetwork(bool forceClearPenalty = false)
+        {
+            StopChaseAndResetAudio(forceClearPenalty);
+        }
 
         protected override bool ParticipatesInPatrolSeparation => true;
         protected override bool CanPlayHitReaction => base.CanPlayHitReaction && !isCurrentlyAttacking;
@@ -586,7 +604,8 @@ namespace TER.EnemyAI
             if (healthComponent != null && healthComponent.IsDead) return;
 
             stareGraceTimer = 0.5f;
-            if (starrer != null && !isSuperChasing)
+            // Preserve a nearby personal-space invader as primary target rather than flickering to a distant starrer.
+            if (starrer != null && !isSuperChasing && !isHeadTwisting)
             {
                 playerTransform = starrer;
             }

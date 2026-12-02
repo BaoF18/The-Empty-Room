@@ -727,6 +727,7 @@ namespace TER.Combat
                 return;
             }
 
+            GameSceneManager.BeginNetworkSceneTransition(nextScene, "Đang chuyển sang tầng tiếp theo...");
             NetworkManager.SceneManager.LoadScene(nextScene, LoadSceneMode.Single);
         }
 
@@ -786,6 +787,7 @@ namespace TER.Combat
             ReleaseLocalLocksClientRpc();
             ClearLocalLocks();
             SessionManager.ResetRun();
+            GameSceneManager.BeginNetworkSceneTransition(SessionManager.MultiplayerSceneName, "Đang quay về sảnh chờ...");
             NetworkManager.SceneManager.LoadScene(SessionManager.MultiplayerSceneName, LoadSceneMode.Single);
         }
 

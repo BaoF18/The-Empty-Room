@@ -326,17 +326,23 @@ namespace TER.Items.Network
 
         private void PlayWeaponImpactSoundLocal(string itemId, Vector3 worldPoint)
         {
-            if (AudioManager.Instance == null) return;
-
             WeaponItemDefinition weapon = pickup != null ? pickup.Item as WeaponItemDefinition : null;
             if (weapon == null && !string.IsNullOrEmpty(itemId))
             {
                 weapon = FindItemDefinitionById(itemId) as WeaponItemDefinition;
             }
 
-            if (weapon != null && weapon.impactSound != null)
+            if (weapon == null) return;
+
+            if (weapon.impactSound != null && AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlaySFX_3D(weapon.impactSound, worldPoint, 1f, AudioType.SFX);
+            }
+
+            if (weapon.disappearVfxPrefab != null)
+            {
+                GameObject vfx = Instantiate(weapon.disappearVfxPrefab, worldPoint, Quaternion.identity);
+                Destroy(vfx, Mathf.Max(0.1f, weapon.disappearVfxLifetime));
             }
         }
 

@@ -515,10 +515,17 @@ namespace TER.TDKHOA.Items
 
         static void PlayImpact(WeaponItemDefinition weapon, Vector3 point)
         {
-            if (weapon == null || weapon.impactSound == null || AudioManager.Instance == null)
+            if (weapon == null)
                 return;
 
-            AudioManager.Instance.PlaySFX_3D(weapon.impactSound, point, 1f, AudioType.SFX);
+            if (weapon.impactSound != null && AudioManager.Instance != null)
+                AudioManager.Instance.PlaySFX_3D(weapon.impactSound, point, 1f, AudioType.SFX);
+
+            if (weapon.disappearVfxPrefab != null)
+            {
+                GameObject vfx = Instantiate(weapon.disappearVfxPrefab, point, Quaternion.identity);
+                Destroy(vfx, Mathf.Max(0.1f, weapon.disappearVfxLifetime));
+            }
         }
 
         void GetThrowPose(out Vector3 origin, out Quaternion rotation, out Vector3 velocity, float charge)

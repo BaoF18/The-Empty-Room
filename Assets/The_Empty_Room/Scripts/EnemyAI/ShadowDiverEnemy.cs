@@ -126,7 +126,15 @@ namespace TER.EnemyAI
         private bool isFleeing = false;
         private float fleeTimer = 0f;
         private float defaultSpeed = 3.5f; // Cached normal speed
+        private Vector3 fleeThreatPosition;
+        private bool hasFleeThreatPosition = false;
         // -------------------------
+
+        public bool IsHuntingMode => isHuntingMode;
+        public bool IsReaching => isReaching;
+        public bool IsJumpscaring => isJumpscaring;
+        public bool IsActivelyChasing => isActivelyChasing;
+        public bool IsFleeing => isFleeing;
 
         [Header("Integration Hooks")]
         public ParticleSystem reachParticles;
@@ -238,6 +246,8 @@ namespace TER.EnemyAI
             nextAllowedHuntTime = 0f;
             nextStalkSpotCheckTime = 0f;
             cachedPlayerForRefs = null;
+            hasFleeThreatPosition = false;
+            SetChasingAnimation(false);
         }
 
         private void DecideBehavior(bool allowHunting = true)
@@ -248,6 +258,8 @@ namespace TER.EnemyAI
             isReaching = false;
             isJumpscaring = false;
             isFleeing = false;
+            hasFleeThreatPosition = false;
+            SetChasingAnimation(false);
             isTrackingLKP = false; // Reset the tracking state
             hasEverSpottedPlayerDuringHunt = false;
             isLookingAroundAtLkp = false;
@@ -413,7 +425,12 @@ namespace TER.EnemyAI
                 {
                     // Fleeing finished: restore normal speed, apply rehunt cooldown, and disperse into stalking patrol.
                     bool wasHuntingBeforeFlee = isHuntingMode;
+                    Vector3 avoidPoint = hasFleeThreatPosition
+                        ? fleeThreatPosition
+                        : (playerTransform != null ? playerTransform.position : transform.position);
                     isFleeing = false;
+                    hasFleeThreatPosition = false;
+                    SetChasingAnimation(false);
                     agent.speed = defaultSpeed;
                     nextAllowedHuntTime = Time.time + rehuntCooldown;
                     if (wasHuntingBeforeFlee)
@@ -421,7 +438,6 @@ namespace TER.EnemyAI
                         ScheduleNextGlobalAutoHunt();
                     }
                     DecideBehavior(allowHunting: false);
-                    Vector3 avoidPoint = playerTransform != null ? playerTransform.position : transform.position;
                     QueuePostDispersePatrol(avoidPoint, updateTerritoryAnchorAfterDisperse: true, initialPauseJitterMax: 0.3f);
                 }
                 else if (!agent.pathPending && agent.remainingDistance < 2f)
@@ -621,7 +637,7 @@ namespace TER.EnemyAI
 
                 Vector3 vanishPos = transform.position;
                 bool victimStillAlive = !IsVictimInvalidForReach(victimId);
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos, victimStillAlive);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: true, vanishPos, victimStillAlive, stopAttackAudio: false);
                 VanishAndRelocate();
                 yield break;
             }
@@ -923,7 +939,7 @@ namespace TER.EnemyAI
             if (useNetworkPipeline)
             {
                 bool victimStillAlive = !IsVictimInvalidForReach(victimId);
-                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position, victimStillAlive);
+                netSync.ServerEndJumpscare(playVanishAtCurrentPos: false, transform.position, victimStillAlive, stopAttackAudio: false);
             }
             else
             {
@@ -1109,6 +1125,7 @@ namespace TER.EnemyAI
             if (isActivelyChasing) return;
 
             isActivelyChasing = true;
+            SetChasingAnimation(true);
 
             // 3D scream follows this diver.
             if (screamAudioSource != null && spotScreamClip != null)
@@ -1168,6 +1185,7 @@ namespace TER.EnemyAI
             if (!isActivelyChasing) return;
 
             isActivelyChasing = false;
+            SetChasingAnimation(isFleeing);
 
             if (screamAudioSource != null && screamAudioSource != audioSource)
                 screamAudioSource.Stop();
@@ -1523,9 +1541,58 @@ namespace TER.EnemyAI
         }
 
         /// <summary>
-        /// Forces the entity into a panicked state, running directly away from the player.
+        /// Server-authoritative flashlight reaction used in Multiplayer.
+        /// Mirrors Single-player flee behavior: cancels any active grab and sprints away from the shiner,
+        /// returning true only on the initial transition into fleeing so 3D audio is not spammed.
         /// </summary>
-        private void InitiateFleeSequence()
+        public bool TryApplyFlashlightExposureFromServer(Vector3 shinerWorldPos)
+        {
+            if (!IsServerOrOffline) return false;
+            if (currentState == EnemyState.Dead || currentState == EnemyState.Stun) return false;
+            if (healthComponent != null && healthComponent.IsDead) return false;
+
+            fleeThreatPosition = shinerWorldPos;
+            hasFleeThreatPosition = true;
+
+            if (isFleeing)
+            {
+                fleeTimer = fleeDuration;
+                if (agent != null && agent.enabled && agent.isOnNavMesh &&
+                    !agent.pathPending && agent.remainingDistance < 3f)
+                {
+                    AssignFleeDestination();
+                }
+                return false;
+            }
+
+            if (isReaching || isJumpscaring)
+            {
+                CancelCinematicAttack();
+            }
+
+            InitiateFleeSequence(shinerWorldPos);
+            return true;
+        }
+
+        public void CancelCinematicAttackFromNetwork()
+        {
+            CancelCinematicAttack();
+        }
+
+        public void TriggerChaseAudioFromNetwork()
+        {
+            TriggerChaseState();
+        }
+
+        public void EndChaseAudioFromNetwork()
+        {
+            EndChaseState();
+        }
+
+        /// <summary>
+        /// Forces the entity into a panicked state, running directly away from the threat/flashlight position.
+        /// </summary>
+        private void InitiateFleeSequence(Vector3? threatWorldPos = null)
         {
             EndChaseState();
             isFleeing = true;
@@ -1539,7 +1606,20 @@ namespace TER.EnemyAI
             nextChaseRepathTime = 0f;
             ResetSmartPatrolState();
 
-            if (agent.isOnNavMesh)
+            if (threatWorldPos.HasValue)
+            {
+                fleeThreatPosition = threatWorldPos.Value;
+                hasFleeThreatPosition = true;
+            }
+            else if (playerTransform != null)
+            {
+                fleeThreatPosition = playerTransform.position;
+                hasFleeThreatPosition = true;
+            }
+
+            SetChasingAnimation(true);
+
+            if (agent != null && agent.isOnNavMesh)
             {
                 agent.speed = fleeSpeed;
                 agent.isStopped = false;
@@ -1553,13 +1633,21 @@ namespace TER.EnemyAI
         /// </summary>
         private void AssignFleeDestination()
         {
-            if (playerTransform == null || !agent.isOnNavMesh) return;
+            if (agent == null || !agent.isOnNavMesh) return;
 
-            // Determine the base direction strictly away from the player
-            Vector3 baseFleeDirection = (transform.position - playerTransform.position).normalized;
+            Vector3 threatPos = hasFleeThreatPosition
+                ? fleeThreatPosition
+                : (playerTransform != null ? playerTransform.position : transform.position - transform.forward);
+
+            // Determine the flat base direction strictly away from the shiner/player.
+            Vector3 baseFleeDirection = transform.position - threatPos;
+            baseFleeDirection.y = 0f;
+            baseFleeDirection = baseFleeDirection.sqrMagnitude > 0.001f
+                ? baseFleeDirection.normalized
+                : -transform.forward;
 
             Vector3 bestFleePoint = transform.position;
-            float maxDistanceFromPlayer = -1f;
+            float maxDistanceFromThreat = -1f;
 
             // Evaluate multiple escape angles (0 straight back, 45/-45 diagonal, 90/-90 sideways, etc.)
             float[] escapeAngles = { 0f, 45f, -45f, 90f, -90f, 135f, -135f };
@@ -1579,12 +1667,12 @@ namespace TER.EnemyAI
                 // If blocked by a wall, use the point right before the wall. Otherwise, use the full target.
                 Vector3 validPoint = isBlocked ? hit.position : testTargetPos;
 
-                float distToPlayer = Vector3.Distance(validPoint, playerTransform.position);
+                float distToThreat = Vector3.Distance(validPoint, threatPos);
 
-                // Select the evaluated point that keeps the entity furthest from the player
-                if (distToPlayer > maxDistanceFromPlayer)
+                // Select the evaluated point that keeps the entity furthest from the threat.
+                if (distToThreat > maxDistanceFromThreat)
                 {
-                    maxDistanceFromPlayer = distToPlayer;
+                    maxDistanceFromThreat = distToThreat;
                     bestFleePoint = validPoint;
                 }
             }
@@ -1632,6 +1720,8 @@ namespace TER.EnemyAI
             isTrackingLKP = false;
             hasEverSpottedPlayerDuringHunt = false;
             isFleeing = false;
+            hasFleeThreatPosition = false;
+            SetChasingAnimation(false);
             nextChaseRepathTime = 0f;
 
             // 4. Execute base stun logic (stops agent, plays stun animation, etc.)

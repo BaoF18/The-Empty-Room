@@ -241,7 +241,8 @@ namespace TER.Player.Networking
             if (syncTimer < syncInterval) return;
             syncTimer = 0f;
 
-            float pitch = playerCam != null ? NormalizeAngle(playerCam.transform.localEulerAngles.x) : 0f;
+            // Read pitch from the camera's world euler X (or motionPivot) so up/down aiming syncs accurately to Server.
+            float pitch = playerCam != null ? NormalizeAngle(playerCam.transform.eulerAngles.x) : 0f;
             byte speedTier = 0;
             if (movement != null)
             {

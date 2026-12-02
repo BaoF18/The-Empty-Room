@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TER.Items;
 using TER.Flags;
@@ -7,6 +8,26 @@ using UnityEngine.SceneManagement;
 [RequireComponent(typeof(AudioSource))]
 public class SinkholeController : MonoBehaviour
 {
+    public const string InventoryPersistenceKey = "TER.TDKHOA.Inventory.V1";
+    public const string MinigameInventoryBackupKey = "LiveOrDie_SavedInventory";
+
+    /// <summary>
+    /// In-memory ScriptableObject cache of the player's inventory before entering LiveOrDie.
+    /// Survives scene transitions and guarantees full restoration even for items missing from InventoryCatalog.
+    /// </summary>
+    public static readonly List<ItemDefinition> CachedPreMinigameItems = new List<ItemDefinition>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticCache()
+    {
+        CachedPreMinigameItems.Clear();
+    }
+
+    [System.Serializable]
+    private class SavedInventoryPayload
+    {
+        public List<string> itemIds = new List<string>();
+    }
     [Header("Key Requirements")]
     public ItemDefinition requiredKey1;
     public ItemDefinition requiredKey2;
@@ -32,6 +53,7 @@ public class SinkholeController : MonoBehaviour
     public GameObject rewardKey3Object;
 
     private bool isHoleActive = false;
+    private bool hasStartedTransition = false;
     private Inventory playerInventory;
     private GameFlagStore flagStore;
 
@@ -200,8 +222,9 @@ public class SinkholeController : MonoBehaviour
 
         bool isCleared = flagStore != null && flagStore.Has("Sinkhole_Cleared");
 
-        if (isHoleActive && !isCleared && other.CompareTag("Player"))
+        if (isHoleActive && !isCleared && !hasStartedTransition && other.CompareTag("Player"))
         {
+            hasStartedTransition = true;
             Debug.Log("<color=magenta>PLAYER FELL: Transitioning to minigame...</color>");
 
             if (CheckPlayerHasKeys())
@@ -211,9 +234,11 @@ public class SinkholeController : MonoBehaviour
                 missionManager?.SaveProgressForSceneReturn();
             }
 
-            // Save current inventory before clearing it for the minigame so it can be restored on return
+            // Save current inventory to both LocalSaveSystem and a dedicated PlayerPrefs backup
+            // so InventoryPresistence cannot overwrite it with an empty list during LiveOrDie.
             LocalSaveSystem localSaveSystem = Object.FindFirstObjectByType<LocalSaveSystem>();
             localSaveSystem?.UIButton_SaveGame();
+            BackupInventoryBeforeMinigame();
 
             ClearInventoryBeforeMinigame();
 
@@ -234,6 +259,44 @@ public class SinkholeController : MonoBehaviour
             PlayerPrefs.Save();
 
             GameSceneManager.Load(minigameSceneName);
+        }
+    }
+
+    private void BackupInventoryBeforeMinigame()
+    {
+        if (playerInventory == null)
+        {
+            playerInventory = FindPlayerInventory();
+        }
+
+        SavedInventoryPayload payload = new SavedInventoryPayload();
+        CachedPreMinigameItems.Clear();
+
+        if (playerInventory != null)
+        {
+            for (int i = 0; i < playerInventory.Items.Count; i++)
+            {
+                ItemDefinition item = playerInventory.Items[i];
+                if (item != null)
+                {
+                    CachedPreMinigameItems.Add(item);
+
+                    if (!string.IsNullOrWhiteSpace(item.Id))
+                    {
+                        payload.itemIds.Add(item.Id);
+                    }
+                }
+            }
+        }
+
+        string json = payload.itemIds.Count > 0
+            ? JsonUtility.ToJson(payload)
+            : PlayerPrefs.GetString(InventoryPersistenceKey, string.Empty);
+
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            PlayerPrefs.SetString(MinigameInventoryBackupKey, json);
+            PlayerPrefs.Save();
         }
     }
 

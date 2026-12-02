@@ -268,6 +268,31 @@ namespace TER.EnemyAI
             if (isActive) signalOrigin = origin;
         }
 
+        /// <summary>
+        /// Feeds Server-aggregated multiplayer Radar signal state directly without reflection.
+        /// </summary>
+        public void SetNetworkRadarSignal(bool isActive, Vector3 origin)
+        {
+            if (!IsServerOrOffline) return;
+
+            isReceivingSignal = isActive;
+            if (isActive) signalOrigin = origin;
+        }
+
+        /// <summary>
+        /// Applies state-driven cloak visuals, health bar visibility, and 3D multiplayer audio on remote Clients
+        /// without invoking server-only patrol/disperse side-effects.
+        /// </summary>
+        public void ApplyRemoteStatePresentation(EnemyState newState)
+        {
+            SetSyncedStateForClient(newState);
+            ApplyCloakAndHealthBarVisibility(newState);
+            if (IsMultiplayerActive)
+            {
+                UpdateMultiplayer3DAudio(newState == EnemyState.Attacking);
+            }
+        }
+
         protected override void HandleStateMachine()
         {
             // [FIX] Prevent state changes if locked in an attack animation

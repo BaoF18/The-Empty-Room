@@ -37,6 +37,12 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     [Header("Josephus Exit Door Settings")]
     public List<DoorController> allExitDoors = new List<DoorController>();
+    [Min(1)]
+    [Tooltip("Number of steps to advance before locking the next remaining exit door on each room transition (1 = sequential).")]
+    public int josephusStepK = 1;
+    private readonly List<DoorController> remainingExitDoors = new List<DoorController>();
+    private int josephusCursor = 0;
+    private bool josephusPoolInitialized = false;
 
     [Header("UI System")]
     private TextMeshProUGUI countdownTextUI;
@@ -201,6 +207,8 @@ public class GameLiveOrDieManager : MonoBehaviour
             }
         }
 
+        InitializeJosephusPool();
+
         Debug.Log($"<color=cyan>Live Or Die: Grid initialized with {allRoomsInMaze.Count} rooms. Auto-linking completed!</color>");
 
         if (currentRoom == null && rooms.Length > 0)
@@ -302,28 +310,108 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Executes the Josephus algorithm to procedurally lock exit doors based on a step count.
+    /// Initializes the active Josephus elimination pool from all discovered outer exit doors.
+    /// </summary>
+    private void InitializeJosephusPool()
+    {
+        remainingExitDoors.Clear();
+        josephusCursor = 0;
+        josephusPoolInitialized = true;
+
+        if (allExitDoors == null) return;
+
+        foreach (var door in allExitDoors)
+        {
+            if (door != null && !door.isLocked && !remainingExitDoors.Contains(door))
+            {
+                remainingExitDoors.Add(door);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Locks one remaining exit door per call using the Josephus elimination step
+    /// and disables BFS exit status on rooms whose outer exit doors are all sealed.
     /// </summary>
     public void ApplyJosephusLockRule(int stepK)
     {
-        if (allExitDoors == null || allExitDoors.Count <= 1) return;
+        TryLockNextExitDoor(stepK);
+    }
 
-        List<DoorController> tempExitList = new List<DoorController>(allExitDoors);
-        int currentIndex = 0;
-
-        while (tempExitList.Count > 1)
+    private bool TryLockNextExitDoor(int stepK)
+    {
+        if (!josephusPoolInitialized)
         {
-            // Subtract 1 to account for 0-indexed list shifting after list removals
-            currentIndex = (currentIndex + stepK - 1) % tempExitList.Count;
-
-            DoorController lockedDoor = tempExitList[currentIndex];
-            if (lockedDoor != null)
-            {
-                lockedDoor.LockByJosephus();
-            }
-
-            tempExitList.RemoveAt(currentIndex);
+            InitializeJosephusPool();
         }
+
+        if (remainingExitDoors.Count == 0)
+        {
+            return false;
+        }
+
+        int safeStep = Mathf.Max(1, stepK);
+        josephusCursor = (josephusCursor + safeStep - 1) % remainingExitDoors.Count;
+
+        DoorController lockedDoor = remainingExitDoors[josephusCursor];
+        remainingExitDoors.RemoveAt(josephusCursor);
+
+        if (lockedDoor != null)
+        {
+            lockedDoor.LockByJosephus();
+            RefreshRoomExitStatus(lockedDoor);
+        }
+
+        if (remainingExitDoors.Count > 0)
+        {
+            josephusCursor %= remainingExitDoors.Count;
+            return false;
+        }
+
+        josephusCursor = 0;
+        return true;
+    }
+
+    /// <summary>
+    /// Clears isExitRoom on a room once none of its outer exit doors remain unlocked,
+    /// preventing BFS door displays from directing the player toward dead-end exit rooms.
+    /// </summary>
+    private void RefreshRoomExitStatus(DoorController lockedDoor)
+    {
+        if (lockedDoor == null) return;
+
+        RoomNode ownerRoom = lockedDoor.currentRoom;
+        if (ownerRoom == null && allRoomsInMaze != null)
+        {
+            foreach (var room in allRoomsInMaze)
+            {
+                if (room == null) continue;
+                foreach (var conn in room.connections)
+                {
+                    if (conn.localDoor != null && conn.localDoor.doorObject == lockedDoor.gameObject)
+                    {
+                        ownerRoom = room;
+                        break;
+                    }
+                }
+                if (ownerRoom != null) break;
+            }
+        }
+
+        if (ownerRoom == null || !ownerRoom.isExitRoom) return;
+
+        foreach (var conn in ownerRoom.connections)
+        {
+            if (conn.localDoor == null || conn.localDoor.doorObject == null) continue;
+
+            DoorController dc = conn.localDoor.doorObject.GetComponent<DoorController>();
+            if (dc != null && dc.isDoorExit && !dc.isLocked)
+            {
+                return;
+            }
+        }
+
+        ownerRoom.isExitRoom = false;
     }
 
     /// <summary>
@@ -353,14 +441,39 @@ public class GameLiveOrDieManager : MonoBehaviour
         playerStayTimer = 0f;
         hasWarned10Sec = false;
 
-        // 3. RESET ENEMY CYCLE & UPDATE UI
+        // 3. LOCK ONE EXIT DOOR BEFORE UPDATING BFS SCREENS SO DEAD ENDS DISPLAY IMMEDIATELY
+        bool sealedFinalExit = TryLockNextExitDoor(josephusStepK);
+
+        // 4. ADVANCE MONSTERS & REFRESH BFS SCREENS
         if (monsterManager != null)
         {
             monsterManager.OnPlayerMovedRoom();
+
+            // If the final exit door was just sealed, summon a hunter immediately unless one is already here.
+            if (sealedFinalExit && !HasActiveMonsterInRoom(currentRoom))
+            {
+                monsterManager.TriggerPenaltySpawn();
+            }
+        }
+        else
+        {
+            UpdateBFSScreens();
+        }
+    }
+
+    private bool HasActiveMonsterInRoom(RoomNode room)
+    {
+        if (monsterManager == null || room == null) return false;
+
+        foreach (var monster in monsterManager.activeMonsters)
+        {
+            if (monster != null && monster.currentRoom == room)
+            {
+                return true;
+            }
         }
 
-        UpdateBFSScreens();
-        ApplyJosephusLockRule(1);
+        return false;
     }
 
     /// <summary>
@@ -401,10 +514,8 @@ public class GameLiveOrDieManager : MonoBehaviour
                     }
 
                     // RULE 2: Standard corridor doors leading to another room
-                    if (distances.ContainsKey(targetRoom))
+                    if (distances.TryGetValue(targetRoom, out int displayDist) && displayDist >= 0)
                     {
-                        int displayDist = distances[targetRoom];
-
                         // RULE 3: Apply the monster penalty modifier
                         if (targetRoom.hasMonster)
                         {
