@@ -23,6 +23,11 @@ namespace TER.UI
         [SerializeField] private GameObject roomItemPrefab;
         [SerializeField] private TMP_InputField searchRoom_Input;
 
+        [Header("--- LOBBY PANEL (THÔNG TIN NGƯỜI CHƠI) ---")]
+        [Tooltip("Text displaying the logged-in player's name (auto-resolves LobbyPanel/NamePlayer if left empty).")]
+        [SerializeField] private TMP_Text playerName_Text;
+        [SerializeField] private string playerNamePrefix = "Người chơi: ";
+
         [Header("--- LOBBY PANEL (JOIN CODE) ---")]
         [SerializeField] private TMP_InputField roomID_Input;
         [SerializeField] private Button join_Btn;
@@ -75,15 +80,25 @@ namespace TER.UI
 
         private async void Start()
         {
+            // Display the logged-in player's name immediately before any async cloud operations.
+            RefreshLoggedInPlayerNameUI();
+
+            if (TER.Auth.AuthManager.Instance != null)
+            {
+                TER.Auth.AuthManager.Instance.OnLoginSuccess += HandleAuthStateChanged;
+                TER.Auth.AuthManager.Instance.OnLoggedOut += RefreshLoggedInPlayerNameUI;
+            }
+
             // Tự động khởi tạo hoặc đăng nhập lại Unity Services nếu chưa SignIn (hỗ trợ cả sau khi Logout -> Login tài khoản mới)
             bool needsCloudSignIn = Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Uninitialized
                 || !Unity.Services.Authentication.AuthenticationService.Instance.IsSignedIn;
             if (needsCloudSignIn && Services.UnityServicesManager.Instance != null)
             {
                 string displayName = (TER.Auth.AuthManager.Instance != null && !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
-                    ? TER.Auth.AuthManager.Instance.Username
+                    ? TER.Auth.AuthManager.Instance.Username.Trim()
                     : "EditorTester";
                 await Services.UnityServicesManager.Instance.InitializeAndSignInAsync(displayName);
+                RefreshLoggedInPlayerNameUI();
             }
 
             // Nút chuyển Panel
@@ -199,6 +214,12 @@ namespace TER.UI
         {
             HideCreateRoomLoading();
             Services.SessionManager.OnDisconnectedFromSession -= HandleDisconnectedFromSession;
+
+            if (TER.Auth.AuthManager.Instance != null)
+            {
+                TER.Auth.AuthManager.Instance.OnLoginSuccess -= HandleAuthStateChanged;
+                TER.Auth.AuthManager.Instance.OnLoggedOut -= RefreshLoggedInPlayerNameUI;
+            }
 
             if (Services.SessionManager.Instance != null)
             {
@@ -696,6 +717,69 @@ namespace TER.UI
             createRoomPanel.SetActive(false);
             insideRoomPanel.SetActive(false);
             activePanel.SetActive(true);
+
+            if (activePanel == lobbyPanel)
+            {
+                RefreshLoggedInPlayerNameUI();
+            }
+        }
+
+        /// <summary>
+        /// Returns the currently logged-in player's name from AuthManager, falling back to
+        /// Unity Authentication's player name (without discriminator) or a default guest label.
+        /// </summary>
+        public string GetLoggedInPlayerName()
+        {
+            if (TER.Auth.AuthManager.Instance != null &&
+                !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
+            {
+                return TER.Auth.AuthManager.Instance.Username.Trim();
+            }
+
+            if (Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Initialized &&
+                Unity.Services.Authentication.AuthenticationService.Instance != null &&
+                Unity.Services.Authentication.AuthenticationService.Instance.IsSignedIn)
+            {
+                string ugsName = Unity.Services.Authentication.AuthenticationService.Instance.PlayerName;
+                if (!string.IsNullOrWhiteSpace(ugsName))
+                {
+                    int hashIndex = ugsName.IndexOf('#');
+                    string cleanName = hashIndex > 0 ? ugsName.Substring(0, hashIndex) : ugsName;
+                    if (!string.IsNullOrWhiteSpace(cleanName))
+                        return cleanName.Trim();
+                }
+            }
+
+            return "Guest";
+        }
+
+        /// <summary>
+        /// Updates the Lobby player name label with the currently logged-in player's username.
+        /// </summary>
+        public void RefreshLoggedInPlayerNameUI()
+        {
+            if (this == null)
+                return;
+
+            if (playerName_Text == null && lobbyPanel != null)
+            {
+                Transform nameTransform = lobbyPanel.transform.Find("NamePlayer");
+                if (nameTransform != null)
+                {
+                    playerName_Text = nameTransform.GetComponent<TMP_Text>();
+                }
+            }
+
+            if (playerName_Text != null)
+            {
+                string prefix = playerNamePrefix ?? string.Empty;
+                playerName_Text.text = $"{prefix}{GetLoggedInPlayerName()}";
+            }
+        }
+
+        private void HandleAuthStateChanged(TER.Auth.AuthResponse _)
+        {
+            RefreshLoggedInPlayerNameUI();
         }
     }
 }
