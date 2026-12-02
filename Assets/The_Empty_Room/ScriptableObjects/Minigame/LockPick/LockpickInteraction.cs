@@ -4,6 +4,7 @@ using TER.Player.Core;
 using TER.Player.Input;
 using TER.Player.Networking;
 using TER.Story;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +22,8 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
     [SerializeField] private GameObject interactUiRoot;
     [SerializeField] private Button interactButton;
     [SerializeField] private bool showCursorWhenMinigameOpen = true;
+    [Tooltip("Shown while the lockpick minigame is open. Assign your own hint object. Empty text is set to Tab — thoát.")]
+    [SerializeField] private GameObject tabExitHint;
 
     private LockPick lockPick;
     private Canvas minigameCanvas;
@@ -76,6 +79,9 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
 
         if (interactButton != null)
             interactButton.onClick.AddListener(OpenFromUi);
+
+        if (tabExitHint != null && (minigameRoot == null || !tabExitHint.transform.IsChildOf(minigameRoot.transform)))
+            tabExitHint.SetActive(false);
     }
 
     private void OnDestroy()
@@ -84,7 +90,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
             interactButton.onClick.RemoveListener(OpenFromUi);
 
         PlayerInteractionLock.OnForceInterrupt -= CloseMinigame;
-        UnsubscribeCancel();
+        UnsubscribeTabClose();
 
         if (lockPick != null)
             lockPick.Unlocked -= HandleUnlocked;
@@ -128,6 +134,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
             interactUiRoot.SetActive(false);
 
         PrepareCanvas(player);
+        SetTabHintVisible(true);
         minigameRoot.SetActive(true);
 
         PlayerInteractionLock.SetBusy(true);
@@ -138,7 +145,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (player != null)
         {
             BindPlayer(player);
-            SubscribeCancel();
+            SubscribeTabClose();
         }
 
         if (lockPick != null)
@@ -159,7 +166,8 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (minigameRoot != null)
             minigameRoot.SetActive(false);
 
-        UnsubscribeCancel();
+        SetTabHintVisible(false);
+        UnsubscribeTabClose();
         PlayerInteractionLock.SetBusy(false);
         SetCursor(false);
     }
@@ -235,7 +243,7 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         flags = player.GetComponent<GameFlagStore>();
     }
 
-    private void HandleCancel()
+    private void HandleTabClose()
     {
         if (!isMinigameOpen)
             return;
@@ -243,8 +251,36 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
         if (Time.frameCount <= openedFrame)
             return;
 
-        PlayerInteractionLock.ConsumeEscape();
+        PlayerInteractionLock.ConsumeTab();
         CloseMinigame();
+    }
+
+    private void SetTabHintVisible(bool visible)
+    {
+        if (tabExitHint == null)
+            return;
+
+        if (visible)
+            EnsureTabHintLabel();
+
+        tabExitHint.SetActive(visible);
+    }
+
+    private void EnsureTabHintLabel()
+    {
+        const string hint = "Tab — thoát";
+
+        TMP_Text tmp = tabExitHint.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null)
+        {
+            if (string.IsNullOrWhiteSpace(tmp.text))
+                tmp.text = hint;
+            return;
+        }
+
+        Text legacy = tabExitHint.GetComponentInChildren<Text>(true);
+        if (legacy != null && string.IsNullOrWhiteSpace(legacy.text))
+            legacy.text = hint;
     }
 
     private void EnsureMinigame()
@@ -293,21 +329,21 @@ public class LockpickInteraction : MonoBehaviour, IInteractable
             lockPick.cam = playerCam;
     }
 
-    private void SubscribeCancel()
+    private void SubscribeTabClose()
     {
         if (inputReader == null)
             return;
 
-        inputReader.OnCancelPressed -= HandleCancel;
-        inputReader.OnCancelPressed += HandleCancel;
+        inputReader.OnTabPressed -= HandleTabClose;
+        inputReader.OnTabPressed += HandleTabClose;
     }
 
-    private void UnsubscribeCancel()
+    private void UnsubscribeTabClose()
     {
         if (inputReader == null)
             return;
 
-        inputReader.OnCancelPressed -= HandleCancel;
+        inputReader.OnTabPressed -= HandleTabClose;
     }
 
     private static void SetCursor(bool visible)

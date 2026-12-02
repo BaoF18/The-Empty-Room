@@ -1,5 +1,6 @@
 
 using System;
+using TER.Player.Core;
 using TER.Radar;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -422,6 +423,10 @@ namespace TER.Player.Input
             if (IsLobbyScene())
                 return;
             if (!context.started)
+                return;
+
+            // Tab closes the lockpick minigame on this frame. Do not also switch the radar screen.
+            if (PlayerInteractionLock.IsBusy || PlayerInteractionLock.TabHandledThisFrame)
                 return;
 
             RadarScreenState state = GetComponent<RadarScreenState>();
