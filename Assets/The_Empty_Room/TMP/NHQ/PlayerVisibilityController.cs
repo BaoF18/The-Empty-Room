@@ -21,6 +21,18 @@ namespace TER.Player.Visibility
         [Header("Trạng thái Game")]
         public bool isInLobby = false;
 
+        private readonly NetworkVariable<int> syncedSlotIndex = new NetworkVariable<int>(
+            -1,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        /// <summary>
+        /// Unique server-allocated player slot (0..3) used consistently for lobby positioning and map spawns.
+        /// </summary>
+        public int AssignedSlotIndex => syncedSlotIndex.Value >= 0
+            ? syncedSlotIndex.Value
+            : (int)((IsSpawned ? OwnerClientId : 0) % 4);
+
         public static readonly List<PlayerVisibilityController> ActivePlayers = new List<PlayerVisibilityController>(4);
 
         /// <summary>
@@ -45,6 +57,7 @@ namespace TER.Player.Visibility
 
         public override void OnNetworkDespawn()
         {
+            syncedSlotIndex.OnValueChanged -= HandleSlotIndexChanged;
             // Remove immediately on despawn instead of waiting for OnDisable/Destroy so wipe-out checks and team UI stay accurate.
             if (ActivePlayers.Remove(this))
                 OnActivePlayersChanged?.Invoke();
@@ -60,11 +73,24 @@ namespace TER.Player.Visibility
 
         public override void OnNetworkSpawn()
         {
+            syncedSlotIndex.OnValueChanged += HandleSlotIndexChanged;
+
+            if (IsServer && TER.Services.SessionManager.Instance != null)
+            {
+                syncedSlotIndex.Value = TER.Services.SessionManager.Instance.GetOrAllocatePlayerSlot(OwnerClientId);
+            }
+
             string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             isInLobby = (sceneName == "Home" || sceneName == "Home 1" || sceneName == "Multiplayer" || sceneName == "Multiplayer 1");
 
             ApplyVisibility();
 
+            if (isInLobby)
+                PlaceInLobbySlot();
+        }
+
+        private void HandleSlotIndexChanged(int previousSlot, int newSlot)
+        {
             if (isInLobby)
                 PlaceInLobbySlot();
         }
@@ -79,17 +105,13 @@ namespace TER.Player.Visibility
 
         void PlaceInLobbySlot()
         {
-            int maxPlayers = 4;
-            ulong ownerId = IsSpawned ? OwnerClientId : 0;
-            int playerIndex = (int)(ownerId % (ulong)maxPlayers);
-            float spacing = 2f;
-            float xPos = (playerIndex * spacing) - ((maxPlayers - 1) * spacing / 2f);
+            TER.Services.SessionManager.ResolveLobbySlotPose(AssignedSlotIndex, out Vector3 pos, out Quaternion rot);
 
             var cc = GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
 
-            transform.position = new Vector3(xPos, 0f, 0f);
-            transform.rotation = Quaternion.Euler(0, 180, 0);
+            transform.SetPositionAndRotation(pos, rot);
+            Physics.SyncTransforms();
 
             if (cc != null) cc.enabled = true;
         }

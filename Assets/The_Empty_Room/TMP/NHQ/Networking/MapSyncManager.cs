@@ -25,7 +25,24 @@ namespace TER.Generator
         [SerializeField] private Vector3 mapSpawnCenter = new Vector3(5f, 0.1f, 5f);
         [SerializeField] private float spawnSpacing = 1.5f;
 
+        /// <summary>
+        /// True only after this client has finished generating map geometry (if procedural),
+        /// spawning items, synchronizing doors, positioning players, and leaving lobby state.
+        /// </summary>
+        public static bool IsMapReady { get; private set; }
+        public static event System.Action OnMapReady;
+
         private bool hasTriggered = false;
+
+        public static void ResetMapReadyState()
+        {
+            IsMapReady = false;
+        }
+
+        private void Awake()
+        {
+            IsMapReady = false;
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -182,14 +199,14 @@ namespace TER.Generator
                 bool shouldSnapPose = !playerVis.IsSpawned || playerVis.IsOwner;
                 if (shouldSnapPose)
                 {
-                    int playerIndex = (int)(playerVis.OwnerClientId % 4);
+                    int playerIndex = playerVis.AssignedSlotIndex;
                     ResolveSpawn(playerIndex, out Vector3 spawnPos, out Quaternion spawnRot);
 
                     var cc = playerVis.GetComponent<CharacterController>();
                     if (cc != null) cc.enabled = false;
 
-                    playerVis.transform.position = spawnPos;
-                    playerVis.transform.rotation = spawnRot;
+                    playerVis.transform.SetPositionAndRotation(spawnPos, spawnRot);
+                    Physics.SyncTransforms();
                 }
 
                 // Tắt trạng thái Lobby cho TẤT CẢ nhân vật -> Bật Camera cho mình & Hiện Body cho đồng đội
@@ -208,6 +225,8 @@ namespace TER.Generator
                 TER.Combat.CombatFloorDirector.Instance.ReportMapReadyServerRpc();
             }
 
+            IsMapReady = true;
+            OnMapReady?.Invoke();
             Debug.Log($"<color=green>[MapSyncManager] Đã kích hoạt và đồng bộ điểm xuất phát cho {allPlayers.Count} người chơi!</color>");
         }
 

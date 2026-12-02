@@ -179,8 +179,14 @@ namespace TER.UI
 
         private void OnStartGameClicked()
         {
+            if (isCreatingRoom || isLoggingOut || Services.SessionManager.IsSessionBusy)
+                return;
+
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
             {
+                if (UnityEngine.EventSystems.EventSystem.current != null)
+                    UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+
                 Services.SessionManager.Instance.StartMultiplayerGame();
             }
             else
@@ -369,7 +375,7 @@ namespace TER.UI
         // --- XỬ LÝ POPUP & JOIN ---
         private void OnRoomItemJoinClicked(string sessionId, bool hasPassword)
         {
-            if (Services.SessionManager.IsSessionBusy) return;
+            if (isCreatingRoom || isLoggingOut || Services.SessionManager.IsSessionBusy) return;
 
             if (hasPassword)
             {
@@ -377,22 +383,41 @@ namespace TER.UI
             }
             else
             {
+                if (Services.SessionManager.Instance == null)
+                {
+                    HandleError("Hệ thống mạng chưa sẵn sàng. Vui lòng thử lại!");
+                    return;
+                }
+
+                ShowCreateRoomLoading("Đang kết nối vào phòng...");
                 Services.SessionManager.Instance.JoinSessionByIdAsync(sessionId, "");
             }
         }
 
         private void OnJoinByCodeClicked()
         {
-            if (Services.SessionManager.IsSessionBusy) return;
+            if (isCreatingRoom || isLoggingOut || Services.SessionManager.IsSessionBusy) return;
 
-            string joinCode = roomID_Input.text.Trim();
-            if (string.IsNullOrEmpty(joinCode)) return;
+            string joinCode = roomID_Input != null ? roomID_Input.text.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(joinCode))
+            {
+                HandleError("Vui lòng nhập mã phòng!");
+                return;
+            }
 
+            if (Services.SessionManager.Instance == null)
+            {
+                HandleError("Hệ thống mạng chưa sẵn sàng. Vui lòng thử lại!");
+                return;
+            }
+
+            ShowCreateRoomLoading("Đang tìm & vào phòng...");
             Services.SessionManager.Instance.JoinSessionByCodeAsync(joinCode, "");
         }
 
         private void ShowPasswordPopup(string target, bool isCode)
         {
+            HideCreateRoomLoading();
             currentJoinTarget = target;
             isJoiningByCode = isCode;
 
@@ -402,11 +427,22 @@ namespace TER.UI
 
         private void OnPopupConfirmClicked()
         {
-            if (Services.SessionManager.IsSessionBusy) return;
+            if (isCreatingRoom || isLoggingOut || Services.SessionManager.IsSessionBusy) return;
 
-            string pass = popupPassword_Input.text.Trim();
-            if (string.IsNullOrEmpty(pass)) return;
+            string pass = popupPassword_Input != null ? popupPassword_Input.text.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(pass))
+            {
+                HandleError("Vui lòng nhập mật khẩu phòng!");
+                return;
+            }
 
+            if (Services.SessionManager.Instance == null)
+            {
+                HandleError("Hệ thống mạng chưa sẵn sàng. Vui lòng thử lại!");
+                return;
+            }
+
+            ShowCreateRoomLoading("Đang kết nối vào phòng...");
             if (isJoiningByCode)
             {
                 Services.SessionManager.Instance.JoinSessionByCodeAsync(currentJoinTarget, pass);
@@ -484,6 +520,12 @@ namespace TER.UI
             if (backToLobby_Btn != null) backToLobby_Btn.interactable = interactable;
             if (roomName_Input != null) roomName_Input.interactable = interactable;
             if (password_Input != null) password_Input.interactable = interactable;
+            if (join_Btn != null) join_Btn.interactable = interactable;
+            if (openCreatePanel_Btn != null) openCreatePanel_Btn.interactable = interactable;
+            if (roomID_Input != null) roomID_Input.interactable = interactable;
+            if (popupConfirm_Btn != null) popupConfirm_Btn.interactable = interactable;
+            if (popupCancel_Btn != null) popupCancel_Btn.interactable = interactable;
+            if (popupPassword_Input != null) popupPassword_Input.interactable = interactable;
         }
 
         private void HandleJoinSuccess(string roomName, string roomCode)

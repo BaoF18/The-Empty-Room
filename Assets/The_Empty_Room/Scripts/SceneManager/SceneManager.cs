@@ -18,8 +18,13 @@ public class GameSceneManager : MonoBehaviour
 
     private bool isLoading;
     private bool isBusyOverlayActive;
+    private string busyStatusMessage = "Đang tải...";
+    private float currentProgress;
     private bool networkHooked;
+    private bool networkLocalSceneLoaded;
+    private bool networkSyncCompleted;
     private bool networkLoadFinished;
+    private string networkTargetSceneName;
     private AsyncOperation networkAsync;
     private Coroutine activeLoadCoroutine;
     private Coroutine busyOverlayCoroutine;
@@ -152,6 +157,45 @@ public class GameSceneManager : MonoBehaviour
         busyOverlayCoroutine = StartCoroutine(BusyOverlayHideRoutine(fadeOutSeconds));
     }
 
+    /// <summary>
+    /// Prepares the persistent loading overlay right before calling NetworkManager.SceneManager.LoadScene
+    /// so there is no black flash or progress jump-back when the Netcode Load event fires.
+    /// </summary>
+    public static void BeginNetworkSceneTransition(string sceneName, string statusMessage = "Đang tải màn chơi...")
+    {
+        if (!Application.isPlaying)
+            return;
+
+        MapSyncManager.ResetMapReadyState();
+
+        if (Instance == null)
+            EnsureInstance();
+
+        if (Instance != null)
+            Instance.PrepareNetworkTransition(sceneName, statusMessage);
+    }
+
+    public void PrepareNetworkTransition(string sceneName, string statusMessage = "Đang tải màn chơi...")
+    {
+        networkTargetSceneName = sceneName;
+        networkLocalSceneLoaded = false;
+        networkSyncCompleted = false;
+        networkLoadFinished = false;
+        MapSyncManager.ResetMapReadyState();
+
+        if (isLoading)
+            return;
+
+        if (isBusyOverlayActive)
+        {
+            busyStatusMessage = string.IsNullOrWhiteSpace(statusMessage) ? "Đang tải màn chơi..." : statusMessage.Trim();
+            SetProgress(Mathf.Max(currentProgress, 0.12f), busyStatusMessage + " " + Mathf.RoundToInt(Mathf.Max(currentProgress, 0.12f) * 100f) + "%");
+            return;
+        }
+
+        ShowBusyOverlay(statusMessage, 0.15f);
+    }
+
     private void StopBusyOverlayForSceneLoad()
     {
         if (busyOverlayCoroutine != null)
@@ -165,12 +209,13 @@ public class GameSceneManager : MonoBehaviour
 
     private IEnumerator BusyOverlayShowRoutine(string statusMessage, float fadeInSeconds)
     {
-        string baseLabel = string.IsNullOrWhiteSpace(statusMessage) ? "Đang tải..." : statusMessage.Trim();
+        busyStatusMessage = string.IsNullOrWhiteSpace(statusMessage) ? "Đang tải..." : statusMessage.Trim();
         float startAlpha = fadeCanvasGroup != null ? fadeCanvasGroup.alpha : 0f;
         float fadeElapsed = 0f;
         float progressElapsed = 0f;
+        float startProgress = startAlpha > 0.1f ? Mathf.Clamp(currentProgress, 0.05f, 0.85f) : 0.05f;
 
-        SetProgress(0.05f, baseLabel + " 5%");
+        SetProgress(startProgress, busyStatusMessage + " " + Mathf.RoundToInt(startProgress * 100f) + "%");
 
         while (isBusyOverlayActive && !isLoading)
         {
@@ -191,8 +236,8 @@ public class GameSceneManager : MonoBehaviour
             }
 
             // Asymptotically approach 90% so the bar keeps moving smoothly while waiting on network APIs.
-            float progress = 0.05f + 0.85f * (1f - Mathf.Exp(-progressElapsed * 0.85f));
-            SetProgress(progress, baseLabel + " " + Mathf.RoundToInt(progress * 100f) + "%");
+            float progress = Mathf.Max(startProgress, 0.05f + 0.85f * (1f - Mathf.Exp(-progressElapsed * 0.85f)));
+            SetProgress(progress, busyStatusMessage + " " + Mathf.RoundToInt(progress * 100f) + "%");
             yield return null;
         }
 
@@ -318,8 +363,7 @@ public class GameSceneManager : MonoBehaviour
             if (manager != null && sceneMgr != null && (manager != hookedManager || sceneMgr != hookedSceneManager))
             {
                 UnhookNetworkSceneLoads();
-                sceneMgr.OnLoad += OnNetworkLoadStarted;
-                sceneMgr.OnLoadEventCompleted += OnNetworkLoadCompleted;
+                sceneMgr.OnSceneEvent += OnNetworkSceneEvent;
                 hookedManager = manager;
                 hookedSceneManager = sceneMgr;
                 networkHooked = true;
@@ -337,8 +381,7 @@ public class GameSceneManager : MonoBehaviour
     {
         if (hookedSceneManager != null)
         {
-            hookedSceneManager.OnLoad -= OnNetworkLoadStarted;
-            hookedSceneManager.OnLoadEventCompleted -= OnNetworkLoadCompleted;
+            hookedSceneManager.OnSceneEvent -= OnNetworkSceneEvent;
         }
 
         hookedSceneManager = null;
@@ -346,37 +389,92 @@ public class GameSceneManager : MonoBehaviour
         networkHooked = false;
     }
 
-    private void OnNetworkLoadStarted(ulong clientId, string sceneName, LoadSceneMode loadSceneMode, AsyncOperation asyncOperation)
+    private void OnNetworkSceneEvent(SceneEvent sceneEvent)
     {
         NetworkManager manager = NetworkManager.Singleton;
-        if (manager != null && clientId != manager.LocalClientId)
-            return;
+        bool isLocalClient = manager == null || sceneEvent.ClientId == manager.LocalClientId;
 
-        networkAsync = asyncOperation;
-        if (isLoading)
-            return;
+        switch (sceneEvent.SceneEventType)
+        {
+            case SceneEventType.Load:
+                if (!isLocalClient)
+                    return;
 
-        StopBusyOverlayForSceneLoad();
-        networkLoadFinished = false;
-        isLoading = true;
-        activeLoadCoroutine = StartCoroutine(NetworkLoadRoutine());
-    }
+                MapSyncManager.ResetMapReadyState();
+                networkTargetSceneName = sceneEvent.SceneName;
+                networkAsync = sceneEvent.AsyncOperation;
+                networkLocalSceneLoaded = false;
+                networkSyncCompleted = false;
+                networkLoadFinished = false;
 
-    private void OnNetworkLoadCompleted(string sceneName, LoadSceneMode loadSceneMode, List<ulong> clientsCompleted, List<ulong> clientsTimedOut)
-    {
-        networkLoadFinished = true;
+                if (isLoading)
+                    return;
+
+                StopBusyOverlayForSceneLoad();
+                isLoading = true;
+                activeLoadCoroutine = StartCoroutine(NetworkLoadRoutine());
+                break;
+
+            case SceneEventType.LoadComplete:
+                if (!isLocalClient)
+                    return;
+
+                networkLocalSceneLoaded = true;
+                networkAsync = null;
+                break;
+
+            case SceneEventType.Synchronize:
+                if (!isLocalClient)
+                    return;
+
+                networkSyncCompleted = false;
+                if (isBusyOverlayActive)
+                    busyStatusMessage = "Đang đồng bộ phòng...";
+                break;
+
+            case SceneEventType.SynchronizeComplete:
+                if (!isLocalClient)
+                    return;
+
+                networkSyncCompleted = true;
+                break;
+
+            case SceneEventType.LoadEventCompleted:
+                networkLocalSceneLoaded = true;
+                networkSyncCompleted = true;
+                networkLoadFinished = true;
+                if (!string.IsNullOrEmpty(sceneEvent.SceneName))
+                    networkTargetSceneName = sceneEvent.SceneName;
+                break;
+        }
     }
 
     private IEnumerator NetworkLoadRoutine()
     {
-        SetProgress(0f, null);
-        yield return Fade(1f);
+        if (fadeCanvasGroup == null)
+            EnsureOverlay();
+
+        bool alreadyOpaque = fadeCanvasGroup != null && fadeCanvasGroup.alpha >= 0.95f;
+        float initialProgress = alreadyOpaque ? Mathf.Clamp(currentProgress, 0.15f, 0.60f) : 0.10f;
+
+        if (fadeCanvasGroup != null)
+        {
+            fadeCanvasGroup.blocksRaycasts = true;
+            fadeCanvasGroup.interactable = true;
+        }
+
+        SetProgress(initialProgress, "Đang tải bản đồ... " + Mathf.RoundToInt(initialProgress * 100f) + "%");
+        if (!alreadyOpaque)
+        {
+            yield return Fade(1f, 0.2f);
+        }
 
         float elapsed = 0f;
         bool abortedByDisconnect = false;
-        while (!networkLoadFinished && elapsed < 60f)
+
+        // Phase 1: Local async scene loading (10% -> 65%).
+        while (!networkLocalSceneLoaded && !networkLoadFinished && elapsed < 60f)
         {
-            // Abort immediately if the network session drops mid-transition instead of hanging for 60s.
             if (!NetworkSessionActive())
             {
                 abortedByDisconnect = true;
@@ -384,19 +482,48 @@ public class GameSceneManager : MonoBehaviour
             }
 
             elapsed += Time.unscaledDeltaTime;
-            float progress = networkAsync != null ? networkAsync.progress / 0.9f : 0f;
-            SetProgress(progress, null);
+            float sceneNorm = networkAsync != null ? Mathf.Clamp01(networkAsync.progress / 0.9f) : 0f;
+            float mapped = Mathf.Lerp(0.15f, 0.65f, sceneNorm);
+            float display = Mathf.Max(currentProgress, mapped);
+            SetProgress(display, "Đang tải bản đồ... " + Mathf.RoundToInt(display * 100f) + "%");
+            yield return null;
+        }
+
+        // Phase 2: Wait for Netcode scene synchronization / LoadEventCompleted across clients (65% -> 80%).
+        float syncElapsed = 0f;
+        while (!abortedByDisconnect && !networkLoadFinished && !networkSyncCompleted && elapsed < 60f)
+        {
+            if (!NetworkSessionActive())
+            {
+                abortedByDisconnect = true;
+                break;
+            }
+
+            elapsed += Time.unscaledDeltaTime;
+            syncElapsed += Time.unscaledDeltaTime;
+            float mapped = Mathf.Lerp(0.65f, 0.80f, Mathf.Clamp01(syncElapsed / 3f));
+            float display = Mathf.Max(currentProgress, mapped);
+            SetProgress(display, "Đang đồng bộ dữ liệu mạng... " + Mathf.RoundToInt(display * 100f) + "%");
             yield return null;
         }
 
         if (abortedByDisconnect)
         {
-            yield return Fade(0f);
+            yield return Fade(0f, 0.2f);
+            if (fadeCanvasGroup != null)
+                fadeCanvasGroup.interactable = false;
             networkAsync = null;
             activeLoadCoroutine = null;
             isLoading = false;
             yield break;
         }
+
+        // Phase 3: Wait for MapSyncManager.IsMapReady (procedural maze + items + player spawn) & local PlayerObject (80% -> 98%).
+        yield return WaitForMultiplayerMapAndPlayerReady();
+
+        SetProgress(1f, "Sẵn sàng!");
+        // Let 1 frame settle after camera & spawn activation so the first visible frame never flickers.
+        yield return null;
 
         while (elapsed < minimumVisibleTime)
         {
@@ -404,12 +531,56 @@ public class GameSceneManager : MonoBehaviour
             yield return null;
         }
 
-        yield return null;
-        yield return WaitForWorldReady();
-        yield return Fade(0f);
+        yield return Fade(0f, 0.3f);
+        if (fadeCanvasGroup != null)
+            fadeCanvasGroup.interactable = false;
         networkAsync = null;
+        networkTargetSceneName = null;
         activeLoadCoroutine = null;
         isLoading = false;
+    }
+
+    private IEnumerator WaitForMultiplayerMapAndPlayerReady()
+    {
+        // Give newly loaded scene objects one frame to initialize Awake/OnNetworkSpawn.
+        yield return null;
+
+        string activeScene = !string.IsNullOrEmpty(networkTargetSceneName)
+            ? networkTargetSceneName
+            : SceneManager.GetActiveScene().name;
+
+        bool isLobbyScene = activeScene == "Multiplayer" || activeScene == "Multiplayer 1";
+        if (isLobbyScene)
+            yield break;
+
+        float elapsed = 0f;
+        const float timeout = 25f;
+
+        while (elapsed < timeout)
+        {
+            if (!NetworkSessionActive())
+                yield break;
+
+            MapSyncManager mapSync = FindAnyObjectByType<MapSyncManager>();
+            WorldGenerator generator = mapSync == null ? FindAnyObjectByType<WorldGenerator>() : null;
+
+            bool mapReady = mapSync != null
+                ? MapSyncManager.IsMapReady
+                : (generator == null || generator.IsReady);
+
+            bool playerReady = NetworkManager.Singleton != null
+                && NetworkManager.Singleton.LocalClient != null
+                && NetworkManager.Singleton.LocalClient.PlayerObject != null;
+
+            if (mapReady && playerReady)
+                yield break;
+
+            elapsed += Time.unscaledDeltaTime;
+            float mapped = Mathf.Lerp(0.80f, 0.96f, Mathf.Clamp01(elapsed / 4.5f));
+            float display = Mathf.Max(currentProgress, mapped);
+            SetProgress(display, "Đang dựng map & chuẩn bị nhân vật... " + Mathf.RoundToInt(display * 100f) + "%");
+            yield return null;
+        }
     }
 
     private IEnumerator WaitForWorldReady()
@@ -487,6 +658,7 @@ public class GameSceneManager : MonoBehaviour
     private void SetProgress(float progress, string status)
     {
         progress = Mathf.Clamp01(progress);
+        currentProgress = progress;
         if (progressFill != null)
             progressFill.rectTransform.anchorMax = new Vector2(Mathf.Max(progress, 0.02f), 1f);
 

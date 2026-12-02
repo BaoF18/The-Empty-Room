@@ -67,6 +67,14 @@ namespace TER.Services
         [Tooltip("Timeout (ms) applied to UnityTransport so host/client drops are detected quickly.")]
         [SerializeField, Min(3000)] private int disconnectTimeoutMs = 10000;
 
+        [Header("Lobby Multi-Spawn Points (Tùy chọn)")]
+        [Tooltip("Optional 4 lobby standing Transform slots. When unassigned, players are spaced evenly by lobbySlotSpacing.")]
+        [SerializeField] private Transform[] lobbySpawnPoints = new Transform[4];
+        [SerializeField, Min(0.5f)] private float lobbySlotSpacing = 2f;
+
+        private readonly Dictionary<ulong, int> allocatedLobbySlots = new Dictionary<ulong, int>(4);
+        private readonly Dictionary<ulong, float> lobbySlotAllocatedAt = new Dictionary<ulong, float>(4);
+
         public static string[] MapScenes => SceneNames();
 
         public static int RoundCount => Mathf.Clamp(SelectedLevelCount, 1, FloorRecipe.MaxRounds);
@@ -566,11 +574,13 @@ namespace TER.Services
 
         private void HandleNetworkClientDisconnect(ulong clientId)
         {
-            if (isLeavingSession || localInitiatedLeave || NetworkManager.Singleton == null)
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+            {
+                ReleasePlayerSlot(clientId);
                 return;
+            }
 
-            // Server handles remote client drops inside CombatFloorDirector; only handle local client disconnects here.
-            if (NetworkManager.Singleton.IsServer)
+            if (isLeavingSession || localInitiatedLeave || NetworkManager.Singleton == null)
                 return;
 
             if (clientId != NetworkManager.Singleton.LocalClientId)
@@ -591,9 +601,16 @@ namespace TER.Services
             if (isLeavingSession || localInitiatedLeave || wasHost)
                 return;
 
-            string reason = !string.IsNullOrWhiteSpace(receivedHostCloseReason)
-                ? receivedHostCloseReason
-                : "Kết nối tới chủ phòng đã bị ngắt. Bạn đã được đưa về sảnh.";
+            string ngoReason = NetworkManager.Singleton != null ? NetworkManager.Singleton.DisconnectReason : null;
+            if (!string.IsNullOrWhiteSpace(ngoReason))
+                Debug.LogWarning($"[SessionManager] Client stopped with NGO DisconnectReason: {ngoReason}");
+
+            string reason = receivedHostCloseReason;
+            if (string.IsNullOrWhiteSpace(reason) && !string.IsNullOrWhiteSpace(ngoReason))
+                reason = ngoReason;
+
+            if (string.IsNullOrWhiteSpace(reason))
+                reason = "Kết nối tới chủ phòng đã bị ngắt. Bạn đã được đưa về sảnh.";
 
             HandleUnexpectedDisconnect(reason);
         }
@@ -684,6 +701,18 @@ namespace TER.Services
             NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
         }
 
+        private void ConfigureConnectionApprovalForClient()
+        {
+            if (NetworkManager.Singleton == null)
+                return;
+
+            // Keep Client's ConnectionApproval flag aligned with Host so NetworkConfig hash never mismatches.
+            if (NetworkManager.Singleton.NetworkConfig != null)
+                NetworkManager.Singleton.NetworkConfig.ConnectionApproval = true;
+
+            NetworkManager.Singleton.ConnectionApprovalCallback = null;
+        }
+
         private async Task<bool> SetSessionMatchStateAsync(bool inGame)
         {
             if (currentSession == null || !currentSession.IsHost)
@@ -730,6 +759,8 @@ namespace TER.Services
                 IsMatchInProgress = false;
                 isStartingMatch = false;
                 receivedHostCloseReason = null;
+                allocatedLobbySlots.Clear();
+                lobbySlotAllocatedAt.Clear();
                 ApplyTransportDisconnectTimeout();
 
                 // BẮT BUỘC: Bật ConnectionApproval và gắn ApprovalCheck TRƯỚC KHI tạo phòng vì SDK sẽ tự động StartHost()
@@ -796,6 +827,7 @@ namespace TER.Services
                 IsMatchInProgress = false;
                 receivedHostCloseReason = null;
                 ApplyTransportDisconnectTimeout();
+                ConfigureConnectionApprovalForClient();
 
                 JoinSessionOptions joinOptions = new JoinSessionOptions();
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
@@ -803,6 +835,9 @@ namespace TER.Services
                 // Hàm này sẽ tự động tải Relay IP và gọi NetworkManager.Singleton.StartClient()
                 currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
                 HookSessionEvents(currentSession);
+
+                if (isLeavingSession || (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening))
+                    return;
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
@@ -835,12 +870,16 @@ namespace TER.Services
                 IsMatchInProgress = false;
                 receivedHostCloseReason = null;
                 ApplyTransportDisconnectTimeout();
+                ConfigureConnectionApprovalForClient();
 
                 JoinSessionOptions joinOptions = new JoinSessionOptions();
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
 
                 currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
                 HookSessionEvents(currentSession);
+
+                if (isLeavingSession || (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening))
+                    return;
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
@@ -1090,6 +1129,8 @@ namespace TER.Services
             IsMatchInProgress = false;
             isStartingMatch = false;
             receivedHostCloseReason = null;
+            allocatedLobbySlots.Clear();
+            lobbySlotAllocatedAt.Clear();
             ResetRun();
             Time.timeScale = 1f;
             PlayerInteractionLock.ForceInterruptAll();
@@ -1168,13 +1209,111 @@ namespace TER.Services
             response.Approved = true;
             response.CreatePlayerObject = true;
 
-            // Server cung cấp tọa độ ban đầu (Sẽ được PlayerVisibilityController khóa chốt lại trên Client)
-            int playerIndex = (int)(request.ClientNetworkId % (ulong)maxPlayersPerRoom);
-            float spacing = 2f;
-            float xPos = (playerIndex * spacing) - ((maxPlayersPerRoom - 1) * spacing / 2f);
+            // Server allocates the lowest free slot (0..maxPlayersPerRoom-1) so rejoining clients never overlap existing players.
+            int slotIndex = GetOrAllocatePlayerSlot(request.ClientNetworkId);
+            ResolveLobbySlotPose(slotIndex, out Vector3 spawnPos, out Quaternion spawnRot);
+            response.Position = spawnPos;
+            response.Rotation = spawnRot;
+        }
 
-            response.Position = new Vector3(xPos, 0f, 0f);
-            response.Rotation = Quaternion.Euler(0, 180, 0);
+        /// <summary>
+        /// Server-side slot allocator: returns the client's existing slot or assigns the lowest unoccupied slot (0..maxPlayersPerRoom-1).
+        /// Automatically prunes stale entries from disconnected clients.
+        /// </summary>
+        public int GetOrAllocatePlayerSlot(ulong clientId)
+        {
+            PruneDisconnectedSlots(excludeClientId: clientId);
+
+            if (allocatedLobbySlots.TryGetValue(clientId, out int existingSlot))
+            {
+                lobbySlotAllocatedAt[clientId] = Time.unscaledTime;
+                return existingSlot;
+            }
+
+            int capacity = Mathf.Max(1, maxPlayersPerRoom);
+            for (int slot = 0; slot < capacity; slot++)
+            {
+                if (!allocatedLobbySlots.ContainsValue(slot))
+                {
+                    allocatedLobbySlots[clientId] = slot;
+                    lobbySlotAllocatedAt[clientId] = Time.unscaledTime;
+                    return slot;
+                }
+            }
+
+            int fallback = (int)(clientId % (ulong)capacity);
+            allocatedLobbySlots[clientId] = fallback;
+            lobbySlotAllocatedAt[clientId] = Time.unscaledTime;
+            return fallback;
+        }
+
+        /// <summary>
+        /// Frees the lobby/spawn slot held by a disconnecting client so the next joining player can reuse it.
+        /// </summary>
+        public void ReleasePlayerSlot(ulong clientId)
+        {
+            allocatedLobbySlots.Remove(clientId);
+            lobbySlotAllocatedAt.Remove(clientId);
+        }
+
+        private void PruneDisconnectedSlots(ulong excludeClientId)
+        {
+            if (NetworkManager.Singleton == null || allocatedLobbySlots.Count == 0)
+                return;
+
+            float now = Time.unscaledTime;
+            List<ulong> stale = null;
+            foreach (var kv in allocatedLobbySlots)
+            {
+                if (kv.Key == excludeClientId)
+                    continue;
+
+                if (NetworkManager.Singleton.ConnectedClients.ContainsKey(kv.Key))
+                    continue;
+
+                // Protect recently approved clients still completing their Netcode handshake from premature pruning.
+                if (lobbySlotAllocatedAt.TryGetValue(kv.Key, out float reservedAt) && (now - reservedAt) < 15f)
+                    continue;
+
+                stale ??= new List<ulong>();
+                stale.Add(kv.Key);
+            }
+
+            if (stale != null)
+            {
+                for (int i = 0; i < stale.Count; i++)
+                {
+                    allocatedLobbySlots.Remove(stale[i]);
+                    lobbySlotAllocatedAt.Remove(stale[i]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Resolves world position and rotation for a lobby slot index (0..maxPlayers-1).
+        /// Uses Inspector lobbySpawnPoints when assigned, otherwise spaces players symmetrically along X.
+        /// </summary>
+        public static void ResolveLobbySlotPose(int slotIndex, out Vector3 position, out Quaternion rotation)
+        {
+            SessionManager inst = Instance;
+            int maxPlayers = inst != null ? Mathf.Max(1, inst.maxPlayersPerRoom) : 4;
+            int safeSlot = Mathf.Clamp(slotIndex, 0, maxPlayers - 1);
+
+            if (inst != null &&
+                inst.lobbySpawnPoints != null &&
+                safeSlot < inst.lobbySpawnPoints.Length &&
+                inst.lobbySpawnPoints[safeSlot] != null)
+            {
+                Transform point = inst.lobbySpawnPoints[safeSlot];
+                position = point.position;
+                rotation = point.rotation;
+                return;
+            }
+
+            float spacing = inst != null && inst.lobbySlotSpacing > 0.1f ? inst.lobbySlotSpacing : 2f;
+            float xPos = (safeSlot * spacing) - ((maxPlayers - 1) * spacing / 2f);
+            position = new Vector3(xPos, 0f, 0f);
+            rotation = Quaternion.Euler(0f, 180f, 0f);
         }
 
         // --- HÀM BẮT ĐẦU GAME (CHỈ HOST ĐƯỢC CHẠY) ---
@@ -1202,6 +1341,7 @@ namespace TER.Services
             // Lock server-side approval immediately so late joiners cannot sneak in while Cloud updates.
             isStartingMatch = true;
             IsMatchInProgress = true;
+            GameSceneManager.ShowLoadingOverlay("Đang khởi tạo trận đấu...");
 
             try
             {
@@ -1211,6 +1351,7 @@ namespace TER.Services
                 if (isLeavingSession || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer)
                 {
                     IsMatchInProgress = false;
+                    GameSceneManager.HideLoadingOverlay();
                     return;
                 }
 
@@ -1226,8 +1367,16 @@ namespace TER.Services
                 FloorRecipe opening = CurrentRecipe();
                 Debug.Log($"[Host] Bắt đầu {openingScene} | procedural {IsProceduralScene(openingScene)} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
 
-                // 2. Kéo cả phòng sang tầng đầu. Tầng kế do CombatFloorDirector load.
+                // 2. Chuyển liền mạch màn hình Loading sang chế độ đợi Netcode + MapSyncManager rồi kéo cả phòng sang tầng đầu.
+                GameSceneManager.BeginNetworkSceneTransition(openingScene, "Đang tải màn chơi...");
                 NetworkManager.Singleton.SceneManager.LoadScene(openingScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SessionManager] Lỗi khi bắt đầu trận đấu: {ex.Message}");
+                IsMatchInProgress = false;
+                GameSceneManager.HideLoadingOverlay();
+                OnError?.Invoke("Không thể bắt đầu trận đấu. Vui lòng thử lại!");
             }
             finally
             {
