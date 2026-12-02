@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TER.Player.Core;
@@ -7,6 +8,7 @@ using TER.Services;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace TER.Combat
@@ -17,17 +19,43 @@ namespace TER.Combat
     /// </summary>
     public class CombatMatchUI : MonoBehaviour
     {
+        [Serializable]
+        public struct PlayerStatusSlot
+        {
+            [Tooltip("PlayerNContainer. Hidden when this slot has no player.")]
+            public GameObject root;
+            [Tooltip("Player name only. The spectated row gets a ▶ prefix.")]
+            public TMP_Text nameText;
+            [Tooltip("Click target on the row. Keys 1–4 still select a player.")]
+            public Button selectButton;
+            public GameObject live;
+            public GameObject help;
+            public GameObject death;
+            [Tooltip("Seconds remaining while Help is shown.")]
+            public TMP_Text helpTimerText;
+        }
+
         [Header("Director")]
         [Tooltip("Để trống thì tự tìm CombatFloorDirector trong scene.")]
         [SerializeField] private CombatFloorDirector director;
 
         [Header("HUD (Góc trên trái - GDD Mục 4)")]
         [SerializeField] private GameObject hudRoot;
-        [SerializeField] private TMP_Text hudText;
         [SerializeField] private TMP_Text hudTimeText;
         [SerializeField] private TMP_Text hudTeamCoinText;
-        [SerializeField] private string killFormat = "Số quái đã giết: {0}/{1}";
         [SerializeField] private string timeFormat = "Thời gian: {0}";
+
+        [Header("Số quái đã tiêu diệt")]
+        [FormerlySerializedAs("hudText")]
+        [Tooltip("Kill count. Hidden during GoToElevator once an elevator UI is assigned.")]
+        [SerializeField] private TMP_Text hudKillText;
+        [SerializeField] private string killFormat = "Số quái đã giết: {0}/{1}";
+
+        [Header("Thang máy")]
+        [Tooltip("Elevator UI root. Shown only during GoToElevator.")]
+        [SerializeField] private GameObject elevatorPromptRoot;
+        [Tooltip("Optional. When assigned, the script writes elevatorPrompt into it.")]
+        [SerializeField] private TMP_Text elevatorPromptText;
         [SerializeField] private string elevatorPrompt = "Đi đến thang máy để sang tầng tiếp theo";
 
         [Header("Popup luật (Briefing - GDD Mục 2)")]
@@ -57,8 +85,8 @@ namespace TER.Combat
         [SerializeField] private GameObject spectatorBannerRoot;
         [SerializeField] private TMP_Text spectatorTargetText;
         [SerializeField] private GameObject teamStatusPanelRoot;
-        [SerializeField] private Button[] playerSlotButtons = new Button[4];
-        [SerializeField] private TMP_Text[] playerSlotLabels = new TMP_Text[4];
+        [Tooltip("Rows Player1–Player4. Assign each container, name, status objects, and select button.")]
+        [SerializeField] private PlayerStatusSlot[] playerStatusSlots = new PlayerStatusSlot[4];
 
         [Header("Thông báo rời trận & Quyết định Host (Tùy chọn gắn thêm UI)")]
         [SerializeField] private GameObject teammateToastRoot;
@@ -86,6 +114,12 @@ namespace TER.Combat
             defaultVictoryButtonLabel = GetButtonLabel(victoryButton);
 
             SetActive(hudRoot, false);
+            SetActive(elevatorPromptRoot, false);
+            if (elevatorPromptText != null)
+                elevatorPromptText.gameObject.SetActive(false);
+            if (hudKillText != null)
+                hudKillText.gameObject.SetActive(false);
+            HideCustomStatusSlots();
             SetActive(briefingRoot, false);
             SetActive(briefingWaitingText != null ? briefingWaitingText.gameObject : null, false);
             SetActive(gameOverRoot, false);
@@ -110,14 +144,7 @@ namespace TER.Combat
             if (hostCloseRoomButton != null)
                 hostCloseRoomButton.onClick.AddListener(OnHostCloseRoomClicked);
 
-            for (int i = 0; i < playerSlotButtons.Length; i++)
-            {
-                int slotIdx = i;
-                if (playerSlotButtons[i] != null)
-                {
-                    playerSlotButtons[i].onClick.AddListener(() => OnSpectateSlotClicked(slotIdx));
-                }
-            }
+            BindSpectateClicks();
 
             PlayerSurvivalState.OnAnySurvivalStateChanged += RefreshSurvivalUI;
             PlayerSpectatorController.OnSpectatorChanged += RefreshSurvivalUI;
@@ -179,11 +206,7 @@ namespace TER.Combat
             if (hostCloseRoomButton != null)
                 hostCloseRoomButton.onClick.RemoveListener(OnHostCloseRoomClicked);
 
-            for (int i = 0; i < playerSlotButtons.Length; i++)
-            {
-                if (playerSlotButtons[i] != null)
-                    playerSlotButtons[i].onClick.RemoveAllListeners();
-            }
+            UnbindSpectateClicks();
 
             PlayerSurvivalState.OnAnySurvivalStateChanged -= RefreshSurvivalUI;
             PlayerSpectatorController.OnSpectatorChanged -= RefreshSurvivalUI;
@@ -311,26 +334,39 @@ namespace TER.Combat
             bool showBriefing = current == CombatPhase.Briefing && !briefingDismissed && !hostAloneDialogOpen;
             bool waitingTeammates = current == CombatPhase.Briefing && briefingDismissed && !hostAloneDialogOpen;
             bool showHud = current == CombatPhase.Combat || current == CombatPhase.GoToElevator;
+            bool showElevator = current == CombatPhase.GoToElevator;
+            // Existing scenes have no elevator UI yet. Keep the prompt on the kill text until one is assigned.
+            bool hasElevatorUi = elevatorPromptRoot != null || elevatorPromptText != null;
+            bool showKillText = current == CombatPhase.Combat || (showElevator && !hasElevatorUi);
 
             SetActive(hudRoot, showHud);
+            SetActive(elevatorPromptRoot, showElevator);
+            if (elevatorPromptText != null)
+            {
+                elevatorPromptText.gameObject.SetActive(showElevator);
+                if (showElevator)
+                    elevatorPromptText.text = elevatorPrompt;
+            }
+
+            if (hudKillText != null)
+                hudKillText.gameObject.SetActive(showHud && showKillText);
+
             if (showHud)
             {
                 string timeLine = string.Format(timeFormat, FormatTime(director.timeLeftSeconds.Value));
                 if (hudTimeText != null)
                     hudTimeText.text = timeLine;
 
-                if (hudText != null)
+                if (hudKillText != null && showKillText)
                 {
-                    string killLine = current == CombatPhase.GoToElevator
+                    string killLine = showElevator && !hasElevatorUi
                         ? elevatorPrompt
                         : string.Format(killFormat, director.kills.Value, director.requiredKills.Value);
-                    hudText.text = hudTimeText != null ? killLine : killLine + "\n" + timeLine;
+                    hudKillText.text = hudTimeText != null ? killLine : killLine + "\n" + timeLine;
                 }
 
                 if (hudTeamCoinText != null)
-                {
                     hudTeamCoinText.text = $"Xu đội: {director.teamCoins.Value}";
-                }
             }
 
             if (current == CombatPhase.GameOver || current == CombatPhase.Victory)
@@ -387,6 +423,7 @@ namespace TER.Combat
             {
                 SetActive(downedBannerRoot, false);
                 SetActive(spectatorBannerRoot, false);
+                HideCustomStatusSlots();
                 return;
             }
 
@@ -409,49 +446,16 @@ namespace TER.Combat
                 downedTimerText.text = $"BẠN ĐÃ GỤC NGÃ — CHỜ ĐỒNG ĐỘI CỨU ({sec}s)";
             }
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < snapshots.Count; i++)
             {
-                if (i < snapshots.Count)
+                if (snapshots[i].IsBeingSpectated)
                 {
-                    PlayerSlotSnapshot snap = snapshots[i];
-                    if (snap.IsBeingSpectated)
-                        spectatedName = snap.DisplayName;
-
-                    string statusText;
-                    switch (snap.Status)
-                    {
-                        case SurvivalStatus.Downed:
-                            statusText = $"<color=#FFB800>Gục ({Mathf.CeilToInt(snap.BleedOutRemaining)}s)</color>";
-                            break;
-                        case SurvivalStatus.Dead:
-                            statusText = "<color=#FF4D4D>Đã chết</color>";
-                            break;
-                        default:
-                            statusText = "<color=#4DFF73>Sống</color>";
-                            break;
-                    }
-
-                    if (i < playerSlotLabels.Length && playerSlotLabels[i] != null)
-                    {
-                        playerSlotLabels[i].gameObject.SetActive(true);
-                        string prefix = snap.IsBeingSpectated ? "▶ " : "";
-                        playerSlotLabels[i].text = $"{prefix}[{i + 1}] {snap.DisplayName} — {statusText}";
-                    }
-
-                    if (i < playerSlotButtons.Length && playerSlotButtons[i] != null)
-                    {
-                        playerSlotButtons[i].gameObject.SetActive(true);
-                        playerSlotButtons[i].interactable = isLocalDead && !snap.IsLocal && snap.Status != SurvivalStatus.Dead;
-                    }
-                }
-                else
-                {
-                    if (i < playerSlotLabels.Length && playerSlotLabels[i] != null)
-                        playerSlotLabels[i].gameObject.SetActive(false);
-                    if (i < playerSlotButtons.Length && playerSlotButtons[i] != null)
-                        playerSlotButtons[i].gameObject.SetActive(false);
+                    spectatedName = snapshots[i].DisplayName;
+                    break;
                 }
             }
+
+            ApplyStatusSlots(snapshots, isLocalDead);
 
             SetActive(spectatorBannerRoot, isLocalDead);
             if (isLocalDead && spectatorTargetText != null)
@@ -459,6 +463,76 @@ namespace TER.Combat
                 spectatorTargetText.text = string.IsNullOrEmpty(spectatedName)
                     ? "CHẾ ĐỘ KHÁN GIẢ — Giữ góc nhìn tại vị trí tử trận"
                     : $"CHẾ ĐỘ KHÁN GIẢ — Đang xem: {spectatedName} (Nhấn 1–4 hoặc chọn bên cạnh)";
+            }
+        }
+
+        void HideCustomStatusSlots()
+        {
+            if (playerStatusSlots == null)
+                return;
+
+            for (int i = 0; i < playerStatusSlots.Length; i++)
+                SetActive(playerStatusSlots[i].root, false);
+        }
+
+        void ApplyStatusSlots(List<PlayerSlotSnapshot> snapshots, bool isLocalDead)
+        {
+            int count = playerStatusSlots != null ? playerStatusSlots.Length : 0;
+            for (int i = 0; i < count; i++)
+            {
+                PlayerStatusSlot slot = playerStatusSlots[i];
+                bool occupied = i < snapshots.Count;
+                SetActive(slot.root, occupied);
+                if (slot.selectButton != null)
+                    slot.selectButton.gameObject.SetActive(occupied);
+
+                if (!occupied)
+                    continue;
+
+                PlayerSlotSnapshot snap = snapshots[i];
+                if (slot.nameText != null)
+                {
+                    string name = snap.DisplayName ?? string.Empty;
+                    slot.nameText.text = snap.IsBeingSpectated ? "▶ " + name : name;
+                }
+
+                bool downed = snap.Status == SurvivalStatus.Downed;
+                bool dead = snap.Status == SurvivalStatus.Dead;
+                SetActive(slot.live, !downed && !dead);
+                SetActive(slot.help, downed);
+                SetActive(slot.death, dead);
+                if (downed && slot.helpTimerText != null)
+                    slot.helpTimerText.text = Mathf.CeilToInt(snap.BleedOutRemaining).ToString();
+
+                if (slot.selectButton != null)
+                    slot.selectButton.interactable = isLocalDead && !snap.IsLocal && !dead;
+            }
+        }
+
+        void BindSpectateClicks()
+        {
+            if (playerStatusSlots == null)
+                return;
+
+            for (int i = 0; i < playerStatusSlots.Length; i++)
+            {
+                int slotIdx = i;
+                Button button = playerStatusSlots[i].selectButton;
+                if (button != null)
+                    button.onClick.AddListener(() => OnSpectateSlotClicked(slotIdx));
+            }
+        }
+
+        void UnbindSpectateClicks()
+        {
+            if (playerStatusSlots == null)
+                return;
+
+            for (int i = 0; i < playerStatusSlots.Length; i++)
+            {
+                Button button = playerStatusSlots[i].selectButton;
+                if (button != null)
+                    button.onClick.RemoveAllListeners();
             }
         }
 
@@ -489,13 +563,12 @@ namespace TER.Combat
         {
             bool missingBanner = downedBannerRoot == null || downedTimerText == null
                 || spectatorBannerRoot == null || spectatorTargetText == null;
-            bool missingSlots = playerSlotButtons == null || playerSlotButtons.Length == 0 || playerSlotButtons[0] == null;
             bool missingToast = teammateToastRoot == null || teammateToastText == null;
             bool missingHostDialog = hostAloneDialogRoot == null || hostContinueSoloButton == null || hostCloseRoomButton == null;
-            if (!missingBanner && !missingSlots && teamStatusPanelRoot != null && !missingToast && !missingHostDialog)
+            if (!missingBanner && !missingToast && !missingHostDialog)
                 return;
 
-            TMP_FontAsset font = hudText != null ? hudText.font : TMP_Settings.defaultFontAsset;
+            TMP_FontAsset font = hudKillText != null ? hudKillText.font : TMP_Settings.defaultFontAsset;
             if (font == null)
                 font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
 
@@ -509,21 +582,6 @@ namespace TER.Combat
 
                 spectatorBannerRoot = CreateStretchPanel(canvas.transform, "SpectatorBanner", new Vector2(0.15f, 0.08f), new Vector2(0.85f, 0.18f));
                 spectatorTargetText = CreateLabel(spectatorBannerRoot.transform, font, 24, TextAlignmentOptions.Center, Color.white);
-            }
-
-            if (teamStatusPanelRoot == null || missingSlots)
-            {
-                if (teamStatusPanelRoot == null)
-                    teamStatusPanelRoot = CreateStretchPanel(canvas.transform, "TeamStatus", new Vector2(0.02f, 0.28f), new Vector2(0.28f, 0.72f));
-
-                playerSlotButtons = new Button[4];
-                playerSlotLabels = new TMP_Text[4];
-                for (int i = 0; i < 4; i++)
-                {
-                    Button button = CreateSlotButton(teamStatusPanelRoot.transform, font, i);
-                    playerSlotButtons[i] = button;
-                    playerSlotLabels[i] = button.GetComponentInChildren<TMP_Text>(true);
-                }
             }
 
             if (missingToast)
@@ -620,25 +678,6 @@ namespace TER.Combat
             text.raycastTarget = false;
             text.textWrappingMode = TextWrappingModes.Normal;
             return text;
-        }
-
-        static Button CreateSlotButton(Transform parent, TMP_FontAsset font, int index)
-        {
-            GameObject go = new GameObject($"Slot{index + 1}");
-            go.transform.SetParent(parent, false);
-            RectTransform rect = go.AddComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 1f - (index + 1) * 0.25f);
-            rect.anchorMax = new Vector2(1f, 1f - index * 0.25f);
-            rect.offsetMin = new Vector2(0f, 4f);
-            rect.offsetMax = new Vector2(0f, -4f);
-
-            Image image = go.AddComponent<Image>();
-            image.color = new Color(0.08f, 0.08f, 0.08f, 0.82f);
-
-            Button button = go.AddComponent<Button>();
-            TMP_Text label = CreateLabel(go.transform, font, 18, TextAlignmentOptions.Left, Color.white);
-            label.margin = new Vector4(12f, 4f, 8f, 4f);
-            return button;
         }
 
         void SetModal(bool open)
