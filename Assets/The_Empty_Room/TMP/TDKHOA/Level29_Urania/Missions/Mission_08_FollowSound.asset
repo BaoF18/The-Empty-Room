@@ -19,8 +19,10 @@ MonoBehaviour:
   - signal.urania.escaped
   matchMode: 0
   persistProgressAcrossSceneLoads: 0
-  title: "Đi theo âm thanh phát ra"
-  description: "Lắng nghe và lần theo âm thanh kỳ lạ vang vọng từ bên ngoài hành lang để tìm thiết bị radar."
+  title: "\u0110i theo \xE2m thanh ph\xE1t ra"
+  description: "L\u1EAFng nghe v\xE0 l\u1EA7n theo \xE2m thanh k\u1EF3 l\u1EA1 vang
+    v\u1ECDng t\u1EEB b\xEAn ngo\xE0i h\xE0nh lang \u0111\u1EC3 t\xECm thi\u1EBFt
+    b\u1ECB radar."
   category: 0
   sortOrder: 8
   showInJournal: 1
@@ -28,4 +30,5 @@ MonoBehaviour:
   completionMode: 0
   objectives:
   - {fileID: 11400000, guid: 0608f1fa1ee646df897117115662ee3c, type: 2}
+  - {fileID: 11400000, guid: 825fb5c1f54904344a027ff6f8db6143, type: 2}
   completionSignalId: urania_mission_08_completed
