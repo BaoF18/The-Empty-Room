@@ -344,20 +344,10 @@ namespace TER.EnemyAI
         private bool HasLineOfSightToPlayer()
         {
             if (playerTransform == null) return false;
-            if (obstacleMask.value == 0) return true;
 
             Vector3 origin = transform.position + Vector3.up * eyeHeight;
             Vector3 target = playerTransform.position + Vector3.up * eyeHeight;
-
-            if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.transform.IsChildOf(transform) || hit.transform.root == playerTransform.root)
-                    return true;
-
-                return false;
-            }
-
-            return true;
+            return HasBidirectionalLineOfSight(origin, target, obstacleMask, transform, playerTransform);
         }
 
         private void CheckProximityAttack()

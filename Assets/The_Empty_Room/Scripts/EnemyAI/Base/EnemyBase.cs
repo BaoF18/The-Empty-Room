@@ -1355,6 +1355,55 @@ namespace TER.EnemyAI.Base
             }
         }
 
+        /// <summary>
+        /// Checks whether line of sight between two points is unobstructed by the given obstacle mask.
+        /// Casts in both directions so single-sided non-convex MeshCollider walls block vision from either side
+        /// even when Physics.queriesHitBackfaces is disabled.
+        /// </summary>
+        public static bool HasBidirectionalLineOfSight(
+            Vector3 origin,
+            Vector3 target,
+            LayerMask obstacleMask,
+            Transform selfRoot,
+            Transform targetRoot)
+        {
+            if (obstacleMask.value == 0)
+                return true;
+
+            Vector3 delta = target - origin;
+            float dist = delta.magnitude;
+            if (dist <= 0.05f)
+                return true;
+
+            Vector3 dir = delta / dist;
+
+            if (Physics.Raycast(origin, dir, out RaycastHit forwardHit, dist, obstacleMask, QueryTriggerInteraction.Ignore) &&
+                !IsIgnoredLosHit(forwardHit.collider.transform, selfRoot, targetRoot))
+            {
+                return false;
+            }
+
+            // Reverse cast catches single-sided wall meshes whose normals face the opposite direction.
+            if (Physics.Raycast(target, -dir, out RaycastHit reverseHit, dist, obstacleMask, QueryTriggerInteraction.Ignore) &&
+                !IsIgnoredLosHit(reverseHit.collider.transform, selfRoot, targetRoot))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsIgnoredLosHit(Transform hitTransform, Transform selfRoot, Transform targetRoot)
+        {
+            if (selfRoot != null && (hitTransform == selfRoot || hitTransform.IsChildOf(selfRoot)))
+                return true;
+
+            if (targetRoot != null && (hitTransform == targetRoot || hitTransform.IsChildOf(targetRoot) || hitTransform.root == targetRoot.root))
+                return true;
+
+            return false;
+        }
+
         #endregion
     }
 }
