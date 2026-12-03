@@ -677,6 +677,7 @@ GameObject:
   - component: {fileID: 5974209902905839151}
   - component: {fileID: 1421306314683890919}
   - component: {fileID: 323613204029383016}
+  - component: {fileID: 6226263419585865575}
   m_Layer: 0
   m_Name: Celling
   m_TagString: Untagged
@@ -756,6 +757,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &6226263419585865575
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5718169619436429609}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.049707398, y: 0.04970739, z: 0.0000043757527}
+  m_Center: {x: 0, y: 0, z: 0.00005507289}
 --- !u!1 &5763232449451701666
 GameObject:
   m_ObjectHideFlags: 0
