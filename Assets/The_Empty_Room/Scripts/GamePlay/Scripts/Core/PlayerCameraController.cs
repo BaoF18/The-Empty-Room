@@ -32,6 +32,10 @@ namespace TER.Player.Core
         [Header("Focus Look")]
         [SerializeField] private float focusTurnSpeed = 220f;
 
+        [Header("Head Drop Clamp")]
+        [Tooltip("Minimum local Y of MotionPivot relative to Player so crawling never clips through the floor.")]
+        [SerializeField] private float minPivotLocalY = 0.5f;
+
         private PlayerInputReader inputReader;
         private PlayerMovementController movement;
         private LookFocusController focus;
@@ -239,7 +243,9 @@ namespace TER.Player.Core
                 Mathf.Sin(bobCycle) * bobAmountY,
                 0f) * bobWeight * bobScale;
 
-            motionPivot.localPosition = baseLocalPosition + bob + new Vector3(0f, HeadDrop(), 0f);
+            Vector3 nextPivotPos = baseLocalPosition + bob + new Vector3(0f, HeadDrop(), 0f);
+            nextPivotPos.y = Mathf.Max(minPivotLocalY, nextPivotPos.y);
+            motionPivot.localPosition = nextPivotPos;
 
             float targetRoll = 0f;
             if (!PlayerInteractionLock.IsBusy)

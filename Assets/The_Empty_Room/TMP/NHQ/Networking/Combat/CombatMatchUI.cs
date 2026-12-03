@@ -158,6 +158,15 @@ namespace TER.Combat
             if (!bound)
                 TryBind();
 
+            if (modalApplied)
+            {
+                if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                }
+            }
+
             KeepDeadPlayerCursorFree();
             RefreshBleedCountdown();
         }
@@ -594,7 +603,11 @@ namespace TER.Combat
 
             if (missingHostDialog)
             {
-                hostAloneDialogRoot = CreateStretchPanel(canvas.transform, "HostAloneDialog", new Vector2(0f, 0f), new Vector2(1f, 1f));
+                // Place the modal dialog on its own high-order Canvas so HUD/Crosshair canvases cannot render over it or intercept clicks.
+                Canvas dialogCanvas = TER.Interaction.OverlayCanvas.Create("HostAloneDialogCanvas", 200);
+                dialogCanvas.transform.SetParent(transform, false);
+
+                hostAloneDialogRoot = CreateStretchPanel(dialogCanvas.transform, "HostAloneDialog", new Vector2(0f, 0f), new Vector2(1f, 1f));
                 Image dimmer = hostAloneDialogRoot.AddComponent<Image>();
                 dimmer.color = new Color(0f, 0f, 0f, 0.65f);
 
@@ -623,6 +636,7 @@ namespace TER.Combat
             Image image = go.AddComponent<Image>();
             image.color = bgColor;
             Button button = go.AddComponent<Button>();
+            button.targetGraphic = image;
             TMP_Text label = CreateLabel(go.transform, font, 20, TextAlignmentOptions.Center, Color.white);
             label.text = labelText;
             return button;
