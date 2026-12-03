@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -194,8 +194,9 @@ public class AudioManager : MonoBehaviour
     public float GetFinalVolume(AudioType type)
     {
         float master = volumeDict.ContainsKey(AudioType.Master) ? volumeDict[AudioType.Master] : 1f;
-        float channel = volumeDict.ContainsKey(type) ? volumeDict[type] : 1f;
+        if (type == AudioType.Master) return master;
 
+        float channel = volumeDict.ContainsKey(type) ? volumeDict[type] : 1f;
         return master * channel;
     }
 
