@@ -864,6 +864,10 @@ MonoBehaviour:
   machineAudioSource: {fileID: 7956108655194848255}
   maxSoundDistance: 10
   minSoundDistance: 1.5
+  idleAudioType: 4
+  idleBaseVolume: 1
+  spinCueAudioType: 2
+  spinCueBaseVolume: 0.9
   interactPrompt: E - Play
   customBlackBoxPromptUI: {fileID: 0}
 --- !u!65 &3682903880985157068
@@ -908,10 +912,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 1.5
+  MaxDistance: 10
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -944,7 +948,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0

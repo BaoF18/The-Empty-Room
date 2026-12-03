@@ -106,6 +106,14 @@ namespace TER.MiniGame.Casino
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioSource loopAudioSource;
 
+        [Header("Audio Settings Routing")]
+        [Tooltip("AudioManager channel controlling Casino spin & result sound effects (default: SFX).")]
+        [SerializeField] private AudioType sfxAudioType = AudioType.SFX;
+        [Range(0f, 1f)]
+        [SerializeField] private float sfxBaseVolume = 1f;
+        [Range(0f, 1f)]
+        [SerializeField] private float spinningLoopBaseVolume = 1f;
+
         public event Action OnGameClosed;
 
         private int currentCoins;
@@ -133,6 +141,8 @@ namespace TER.MiniGame.Casino
                     audioSource = gameObject.AddComponent<AudioSource>();
                 audioSource.playOnAwake = false;
             }
+            audioSource.spatialBlend = 0f;
+            audioSource.volume = 1f;
 
             if (loopAudioSource == null)
             {
@@ -140,6 +150,8 @@ namespace TER.MiniGame.Casino
                 loopAudioSource.playOnAwake = false;
                 loopAudioSource.loop = true;
             }
+            loopAudioSource.spatialBlend = 0f;
+            UpdateAudioVolumes();
 
             ResolveLeverReference();
 
@@ -287,6 +299,9 @@ namespace TER.MiniGame.Casino
             CombatFloorDirector.OnCasinoSpinApproved += HandleNetworkSpinApproved;
             CombatFloorDirector.OnCasinoSpinRejected += HandleNetworkSpinRejected;
             CombatFloorDirector.OnCasinoRewardDroppedSynced += HandleNetworkRewardSynced;
+            AudioManager.OnVolumeChanged += UpdateAudioVolumes;
+            AudioGameSettingsManager.OnAudioSettingsChanged += UpdateAudioVolumes;
+            UpdateAudioVolumes();
             EnsureDirectorSubscription();
         }
 
@@ -300,6 +315,8 @@ namespace TER.MiniGame.Casino
             CombatFloorDirector.OnCasinoSpinApproved -= HandleNetworkSpinApproved;
             CombatFloorDirector.OnCasinoSpinRejected -= HandleNetworkSpinRejected;
             CombatFloorDirector.OnCasinoRewardDroppedSynced -= HandleNetworkRewardSynced;
+            AudioManager.OnVolumeChanged -= UpdateAudioVolumes;
+            AudioGameSettingsManager.OnAudioSettingsChanged -= UpdateAudioVolumes;
             if (subscribedDirector != null)
             {
                 subscribedDirector.StateChanged -= RefreshCoinsFromDirector;
@@ -560,6 +577,7 @@ namespace TER.MiniGame.Casino
             if (spinningLoopClip != null && loopAudioSource != null)
             {
                 loopAudioSource.clip = spinningLoopClip;
+                loopAudioSource.volume = GetEffectiveSfxVolume(spinningLoopBaseVolume);
                 loopAudioSource.Play();
             }
 
@@ -835,17 +853,45 @@ namespace TER.MiniGame.Casino
             return availableSymbols[UnityEngine.Random.Range(0, availableSymbols.Count)];
         }
 
+        private void UpdateAudioVolumes()
+        {
+            if (loopAudioSource != null)
+            {
+                loopAudioSource.volume = GetEffectiveSfxVolume(spinningLoopBaseVolume);
+            }
+        }
+
+        private float GetEffectiveSfxVolume(float baseVolume)
+        {
+            float clampedBase = Mathf.Clamp01(baseVolume);
+            if (AudioManager.Instance != null)
+            {
+                return AudioManager.Instance.GetFinalVolume(sfxAudioType) * clampedBase;
+            }
+
+            float master = PlayerPrefs.GetFloat("Vol_Master", 1f);
+            float channelVol = sfxAudioType == AudioType.Master
+                ? 1f
+                : PlayerPrefs.GetFloat("Vol_" + sfxAudioType, 1f);
+            return Mathf.Clamp01(master) * Mathf.Clamp01(channelVol) * clampedBase;
+        }
+
         private void PlaySound(AudioClip clip)
         {
             if (clip == null) return;
 
-            if (AudioManager.Instance != null)
+            float volume = GetEffectiveSfxVolume(sfxBaseVolume);
+            if (volume <= 0.0001f) return;
+
+            if (audioSource != null)
             {
-                AudioManager.Instance.PlaySFX_2D(clip);
+                audioSource.spatialBlend = 0f;
+                audioSource.volume = 1f;
+                audioSource.PlayOneShot(clip, volume);
             }
-            else if (audioSource != null)
+            else if (AudioManager.Instance != null)
             {
-                audioSource.PlayOneShot(clip);
+                AudioManager.Instance.PlaySFX_2D(clip, 1f, sfxAudioType);
             }
         }
     }

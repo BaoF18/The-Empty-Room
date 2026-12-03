@@ -12,32 +12,58 @@ namespace TER.TDKHOA.UI.Settings
         [SerializeField] private Slider ambientSlider;
         [SerializeField] private Slider voiceSlider;
 
+        private bool slidersInitialized;
+
         private void Start()
         {
-            // Kiểm tra xem trái tim AudioManager đã đập chưa
+            InitializeSlidersIfNeeded();
+            SyncSlidersFromAudioManager();
+        }
+
+        private void OnEnable()
+        {
+            // Keep sliders synchronized with saved AudioManager volumes whenever the Audio panel reopens.
+            if (slidersInitialized)
+            {
+                SyncSlidersFromAudioManager();
+            }
+        }
+
+        private void InitializeSlidersIfNeeded()
+        {
+            if (slidersInitialized) return;
+
             if (AudioManager.Instance == null)
             {
                 Debug.LogWarning("[AudioSettingsUI] Không tìm thấy AudioManager! Hãy chắc chắn bạn đã đi từ màn hình có AudioManager.");
                 return;
             }
 
-            // 1. Cập nhật vị trí thanh kéo khớp với Data đã lưu trong máy
-            // 2. Móc nối sự kiện kéo Slider -> Gửi lệnh sang AudioManager
             InitializeSlider(masterSlider, AudioType.Master);
             InitializeSlider(bgmSlider, AudioType.BGM);
             InitializeSlider(sfxSlider, AudioType.SFX);
             InitializeSlider(ambientSlider, AudioType.Ambient);
             InitializeSlider(voiceSlider, AudioType.Voice);
+            slidersInitialized = true;
+        }
+
+        private void SyncSlidersFromAudioManager()
+        {
+            if (AudioManager.Instance == null) return;
+
+            masterSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.Master));
+            bgmSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.BGM));
+            sfxSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.SFX));
+            ambientSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.Ambient));
+            voiceSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.Voice));
         }
 
         private void InitializeSlider(Slider slider, AudioType type)
         {
             if (slider == null) return;
 
-            // Set giá trị Value của Slider bằng với Volume đang lưu
-            slider.value = AudioManager.Instance.GetVolume(type);
+            slider.SetValueWithoutNotify(AudioManager.Instance.GetVolume(type));
 
-            // Gắn "Tai nghe": Mỗi lần ông kéo chuột làm thay đổi số, nó sẽ bắn hàm SetVolume
             slider.onValueChanged.AddListener((val) =>
             {
                 AudioManager.Instance.SetVolume(type, val);
