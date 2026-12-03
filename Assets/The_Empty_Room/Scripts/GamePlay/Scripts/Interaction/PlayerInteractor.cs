@@ -29,6 +29,19 @@ namespace TER.Interaction
         private TER.Player.Networking.PlayerNetworkSync netSync;
         private PlayerSurvivalState reviveTarget;
         private float nextRevivePulseTime;
+
+        /// <summary>
+        /// Set by CombatMatchUI while its authored aim panel is assigned and the match is running.
+        /// </summary>
+        public static bool HasCustomReviveAimPanel { get; set; }
+
+        /// <summary>
+        /// Set by CombatMatchUI while its authored progress panel and percent label are assigned.
+        /// </summary>
+        public static bool HasCustomReviveProgressPanel { get; set; }
+
+        public bool IsAimingAtDownedTeammate { get; private set; }
+        public float CurrentReviveProgress { get; private set; }
         private readonly List<IInteractable> interactableBuffer = new List<IInteractable>(4);
 
         private void Awake()
@@ -77,6 +90,8 @@ namespace TER.Interaction
             }
 
             ReleaseReviveHold();
+            current = null;
+            PublishReviveGlance();
         }
 
         private void Update()
@@ -92,6 +107,7 @@ namespace TER.Interaction
             {
                 current = null;
                 ReleaseReviveHold();
+                PublishReviveGlance();
                 promptUi?.Hide();
                 lootGlance?.Hide();
                 return;
@@ -99,6 +115,7 @@ namespace TER.Interaction
 
             current = FindInteractable(out Vector3 glancePoint);
             TickReviveHold();
+            PublishReviveGlance();
 
             ItemPickup pickup = current as ItemPickup;
             if (pickup != null && pickup.CanInteract(context))
@@ -312,14 +329,29 @@ namespace TER.Interaction
             reviveTarget = null;
         }
 
+        void PublishReviveGlance()
+        {
+            PlayerSurvivalState self = GetComponent<PlayerSurvivalState>();
+            CurrentReviveProgress = self != null ? self.ReviveProgress.Value : 0f;
+
+            PlayerSurvivalState downed = current as PlayerSurvivalState;
+            IsAimingAtDownedTeammate = downed != null && downed.CanInteract(context);
+        }
+
         string BuildPrompt(IInteractable interactable)
         {
             if (interactable is PlayerSurvivalState)
             {
-                PlayerSurvivalState self = GetComponent<PlayerSurvivalState>();
-                float progress = self != null ? self.ReviveProgress.Value : 0f;
-                if (progress > 0.01f)
-                    return $"Đang hồi sinh… {Mathf.RoundToInt(progress * 100f)}%";
+                if (CurrentReviveProgress > 0.01f)
+                {
+                    if (HasCustomReviveProgressPanel)
+                        return string.Empty;
+
+                    return $"Đang hồi sinh… {Mathf.RoundToInt(CurrentReviveProgress * 100f)}%";
+                }
+
+                if (HasCustomReviveAimPanel)
+                    return string.Empty;
             }
 
             return interactable.Prompt;
