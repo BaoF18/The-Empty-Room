@@ -2801,6 +2801,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5e2c31c1cd2aebf4fa40324c3dd3f2de, type: 3}
+--- !u!114 &1426616451 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1015961515068845436, guid: 36da7c6e5924fc541b33033907fafd45, type: 3}
+  m_PrefabInstance: {fileID: 4613413610247231807}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8c8d462b0af2424d8dfed5608d122ec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MissionManager
 --- !u!1001 &1433791901
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4520,15 +4531,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9198926106104994109, guid: 5c70c111c34169248931ace0e93fc98d, type: 3}
       propertyPath: hideOnSignalId
-      value: urania_mission_08_completed
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 9198926106104994109, guid: 5c70c111c34169248931ace0e93fc98d, type: 3}
       propertyPath: missionManager
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 1426616451}
     - target: {fileID: 9198926106104994109, guid: 5c70c111c34169248931ace0e93fc98d, type: 3}
       propertyPath: hideIfItemInInventory
       value: R1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9198926106104994109, guid: 5c70c111c34169248931ace0e93fc98d, type: 3}
+      propertyPath: hideIfObjectiveCompleted
+      value: urania_obj_08_pickup_radar
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
