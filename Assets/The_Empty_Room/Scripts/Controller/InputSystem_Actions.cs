@@ -291,6 +291,15 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""initialStateCheck"": false
                 },
                 {
+                    ""name"": ""ThrowBomb"",
+                    ""type"": ""Button"",
+                    ""id"": ""d4b5c6e7-8f90-4a1b-9c2d-3e4f5a6b7c8d"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
+                },
+                {
                     ""name"": ""RadarScreenDistance"",
                     ""type"": ""Button"",
                     ""id"": ""a7e1c0d2-4b6f-4c31-9a10-0d5e6f708192"",
@@ -832,7 +841,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": "";Keyboard&Mouse"",
-                    ""action"": ""UseItem"",
+                    ""action"": ""ThrowBomb"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -1442,6 +1451,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         m_Player_Slot5 = m_Player.FindAction("Slot5", throwIfNotFound: true);
         m_Player_Slot6 = m_Player.FindAction("Slot6", throwIfNotFound: true);
         m_Player_UseItem = m_Player.FindAction("UseItem", throwIfNotFound: true);
+        m_Player_ThrowBomb = m_Player.FindAction("ThrowBomb", throwIfNotFound: true);
         m_Player_RadarScreenDistance = m_Player.FindAction("RadarScreenDistance", throwIfNotFound: true);
         m_Player_RadarScreenMap = m_Player.FindAction("RadarScreenMap", throwIfNotFound: true);
         m_Player_RadarScreenMenu = m_Player.FindAction("RadarScreenMenu", throwIfNotFound: true);
@@ -1560,6 +1570,7 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_Slot5;
     private readonly InputAction m_Player_Slot6;
     private readonly InputAction m_Player_UseItem;
+    private readonly InputAction m_Player_ThrowBomb;
     private readonly InputAction m_Player_RadarScreenDistance;
     private readonly InputAction m_Player_RadarScreenMap;
     private readonly InputAction m_Player_RadarScreenMenu;
@@ -1662,6 +1673,10 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Player/UseItem".
         /// </summary>
         public InputAction @UseItem => m_Wrapper.m_Player_UseItem;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/ThrowBomb".
+        /// </summary>
+        public InputAction @ThrowBomb => m_Wrapper.m_Player_ThrowBomb;
         /// <summary>
         /// Provides access to the underlying input action "Player/RadarScreenDistance".
         /// </summary>
@@ -1766,6 +1781,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @UseItem.started += instance.OnUseItem;
             @UseItem.performed += instance.OnUseItem;
             @UseItem.canceled += instance.OnUseItem;
+            @ThrowBomb.started += instance.OnThrowBomb;
+            @ThrowBomb.performed += instance.OnThrowBomb;
+            @ThrowBomb.canceled += instance.OnThrowBomb;
             @RadarScreenDistance.started += instance.OnRadarScreenDistance;
             @RadarScreenDistance.performed += instance.OnRadarScreenDistance;
             @RadarScreenDistance.canceled += instance.OnRadarScreenDistance;
@@ -1852,6 +1870,9 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
             @UseItem.started -= instance.OnUseItem;
             @UseItem.performed -= instance.OnUseItem;
             @UseItem.canceled -= instance.OnUseItem;
+            @ThrowBomb.started -= instance.OnThrowBomb;
+            @ThrowBomb.performed -= instance.OnThrowBomb;
+            @ThrowBomb.canceled -= instance.OnThrowBomb;
             @RadarScreenDistance.started -= instance.OnRadarScreenDistance;
             @RadarScreenDistance.performed -= instance.OnRadarScreenDistance;
             @RadarScreenDistance.canceled -= instance.OnRadarScreenDistance;
@@ -2315,6 +2336,13 @@ public partial class @InputSystem_Actions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnUseItem(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "ThrowBomb" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnThrowBomb(InputAction.CallbackContext context);
         /// <summary>
         /// Method invoked when associated input action "RadarScreenDistance" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>

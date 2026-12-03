@@ -49,6 +49,7 @@ namespace TER.Player.Input
         public event Func<bool> TryConsumeAttackForThrow;
         public event Action OnAttackReleased;
         public event Action OnUseItemPressed;     // Húp đồ
+        public event Action OnThrowBombPressed;   // Right-Click: activate/arm held bomb
 
         public event Action OnMenuPressed;
 
@@ -275,6 +276,12 @@ namespace TER.Player.Input
         {
             if (IsLobbyScene()) return;
             if (context.started) OnUseItemPressed?.Invoke();
+        }
+
+        public void OnThrowBomb(InputAction.CallbackContext context)
+        {
+            if (IsLobbyScene()) return;
+            if (context.started) OnThrowBombPressed?.Invoke();
         }
 
 

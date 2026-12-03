@@ -75,13 +75,19 @@ namespace TER.Interaction
         private void OnEnable()
         {
             if (inputReader != null)
+            {
                 inputReader.OnInteractPressed += HandleInteract;
+                inputReader.OnThrowBombPressed += HandleActivateBomb;
+            }
         }
 
         private void OnDisable()
         {
             if (inputReader != null)
+            {
                 inputReader.OnInteractPressed -= HandleInteract;
+                inputReader.OnThrowBombPressed -= HandleActivateBomb;
+            }
 
             ReleaseReviveHold();
             current = null;
@@ -170,42 +176,46 @@ namespace TER.Interaction
             if (subtitleUi != null && subtitleUi.TryAdvance())
                 return;
 
-            // 3. XỬ LÝ DÙNG HOẶC KÍCH HOẠT ITEM TRÊN TAY KHI BẤM E
+            // 3. Use non-bomb consumable/utility items on E (bomb activation is bound separately to Right-Click).
             var hotbarComponent = GetComponent<TER.TDKHOA.Items.Inventory>();
-            if (hotbarComponent != null)
+            if (hotbarComponent != null && hotbarComponent.SelectedItem != null)
             {
-                if (hotbarComponent.SelectedItem is BombItemDefinition bombDef)
-                {
-                    // Quả bom: Bấm E để kích hoạt ngòi nổ trên tay (Click Chuột Trái để ném)
-                    var bombHandler = GetComponent<TER.Items.PlayerBombHandler>();
-                    if (bombHandler == null)
-                        bombHandler = gameObject.AddComponent<TER.Items.PlayerBombHandler>();
+                bool isBomb = hotbarComponent.SelectedItem is BombItemDefinition;
+                bool isWeapon = hotbarComponent.SelectedItem is WeaponItemDefinition;
 
-                    bombHandler.ActivateHeldBomb(bombDef);
-                    return;
-                }
-                else if (hotbarComponent.SelectedItem is RestorativeItemDefinition ||
-                         (hotbarComponent.SelectedItem != null && !(hotbarComponent.SelectedItem is WeaponItemDefinition)))
+                if (!isBomb && (hotbarComponent.SelectedItem is RestorativeItemDefinition || !isWeapon))
                 {
                     // Bấm E để sử dụng Medical Kit, Healbottle/Potion, Pin đèn pin, Thuốc tăng tốc...
                     hotbarComponent.UseSelectedItem();
                     return;
                 }
-                else if (hotbarComponent.SelectedItem == null)
-                {
-                    // Nếu đang trống tay mà trong túi có bom, bấm E sẽ chọn bom lên tay
-                    for (int i = 0; i < hotbarComponent.Items.Count; i++)
-                    {
-                        if (hotbarComponent.Items[i] is BombItemDefinition)
-                        {
-                            hotbarComponent.SelectSlot(i);
-                            return;
-                        }
-                    }
-                }
             }
 
             TryInspectSelectedStoryItem();
+        }
+
+        /// <summary>
+        /// Right-Click handler (ThrowBomb action): arms the currently held bomb without affecting E interactions.
+        /// Left-Click (ItemThrowController) remains responsible for charging and throwing the bomb.
+        /// </summary>
+        private void HandleActivateBomb()
+        {
+            if (PlayerInteractionLock.IsBusy)
+                return;
+
+            var survival = GetComponent<PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return;
+
+            var hotbarComponent = GetComponent<TER.TDKHOA.Items.Inventory>();
+            if (hotbarComponent == null || !(hotbarComponent.SelectedItem is BombItemDefinition bombDef))
+                return;
+
+            var bombHandler = GetComponent<TER.Items.PlayerBombHandler>();
+            if (bombHandler == null)
+                bombHandler = gameObject.AddComponent<TER.Items.PlayerBombHandler>();
+
+            bombHandler.ActivateHeldBomb(bombDef);
         }
 
         // Hàm được PlayerNetworkSync gọi sau khi Server xác nhận món đồ chưa bị ai nhặt

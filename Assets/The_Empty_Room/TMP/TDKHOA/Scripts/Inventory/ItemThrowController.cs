@@ -268,9 +268,10 @@ namespace TER.TDKHOA.Items
 
             GetThrowPose(out Vector3 origin, out Quaternion rotation, out Vector3 velocity, charge);
 
+            float cookedRemainingFuse = -1f;
             var bombHandler = GetComponent<TER.Items.PlayerBombHandler>();
             if (bombHandler != null)
-                bombHandler.OnBombThrown();
+                cookedRemainingFuse = bombHandler.ConsumeCookedFuseOnThrow(item);
 
             // Server-authoritative path for registered NetworkObject prefabs in Multiplayer:
             // Client does NOT Instantiate locally; Server spawns and simulates the projectile.
@@ -280,7 +281,7 @@ namespace TER.TDKHOA.Items
                 if (!inventory.RemoveSelectedItem(out ItemDefinition removed) || removed != item)
                     return;
 
-                netSync.RequestThrowNetworkItem(item.Id, origin, rotation, velocity);
+                netSync.RequestThrowNetworkItem(item.Id, origin, rotation, velocity, cookedRemainingFuse);
 
                 if (toolbarUI != null)
                     toolbarUI.ShowTemporarily();
@@ -288,7 +289,7 @@ namespace TER.TDKHOA.Items
             }
 
             int throwId = ++nextThrowId;
-            GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, true);
+            GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, true, cookedRemainingFuse);
             if (thrown == null)
                 return;
 
@@ -314,7 +315,8 @@ namespace TER.TDKHOA.Items
             GameObject prefab,
             Vector3 origin,
             Quaternion rotation,
-            Vector3 velocity)
+            Vector3 velocity,
+            float cookedRemainingFuse = -1f)
         {
             if (prefab == null || !CanThrowPrefab(prefab))
                 return null;
@@ -376,7 +378,7 @@ namespace TER.TDKHOA.Items
 
             if (throwableBomb != null)
             {
-                throwableBomb.ThrowWithVelocity(velocity, playerIgnoreDuration);
+                throwableBomb.ThrowWithVelocity(velocity, playerIgnoreDuration, cookedRemainingFuse);
                 return thrown;
             }
 
@@ -420,7 +422,8 @@ namespace TER.TDKHOA.Items
             Quaternion rotation,
             Vector3 velocity,
             int throwId,
-            bool reportHits)
+            bool reportHits,
+            float cookedRemainingFuse = -1f)
         {
             GameObject thrown = Instantiate(prefab, origin, rotation);
             if (thrown == null)
@@ -473,6 +476,10 @@ namespace TER.TDKHOA.Items
                     throwableBomb.ConfigureStats(bombDef.explosionDamage, bombDef.explosionRadius);
                 }
                 throwableBomb.ArmBomb();
+                if (cookedRemainingFuse > 0f)
+                {
+                    throwableBomb.StartCookedCountdown(cookedRemainingFuse);
+                }
                 if (pickup != null)
                 {
                     pickup.enabled = false;

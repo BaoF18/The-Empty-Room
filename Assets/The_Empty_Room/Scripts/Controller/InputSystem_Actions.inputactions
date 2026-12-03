@@ -205,6 +205,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "ThrowBomb",
+                    "type": "Button",
+                    "id": "d4b5c6e7-8f90-4a1b-9c2d-3e4f5a6b7c8d",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "RadarScreenDistance",
                     "type": "Button",
                     "id": "a7e1c0d2-4b6f-4c31-9a10-0d5e6f708192",
@@ -746,7 +755,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
-                    "action": "UseItem",
+                    "action": "ThrowBomb",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }
