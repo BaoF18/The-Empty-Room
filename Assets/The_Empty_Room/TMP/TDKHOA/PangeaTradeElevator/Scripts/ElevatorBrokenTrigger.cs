@@ -52,7 +52,7 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private Transform leftDoor;
         [SerializeField] private Transform rightDoor;
         [SerializeField] private float doorOpenDistance = 0.6f;
-        [SerializeField] private float doorCloseSpeed = 1.0f;
+        [SerializeField] private float doorCloseSpeed = 0.2f;
         [SerializeField] private float delayAfterClose = 0.5f;
         [Tooltip("Animator mở/đóng cửa thang máy (nếu dùng animator)")]
         [SerializeField] private Animator elevatorDoorAnimator;
@@ -70,10 +70,16 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private float flickerMinDelay = 0.05f;
         [SerializeField] private float flickerMaxDelay = 0.35f;
 
+        [Header("Guidance Indicator (Mũi tên chỉ dẫn trước cửa)")]
+        [Tooltip("Floating arrow indicator shown in front of the exit elevator until the player inspects it.")]
+        [SerializeField] private GameObject floatingIndicator;
+
         public static bool isElevatorRepaired = false;
         public static bool isFirstCheckCompleted = false;
         private bool isRepairing = false;
         private bool isEscaping = false;
+        private bool sealedByThisInstance = false;
+        private GameObject doorwayBarrier;
         private Coroutine flickerCoroutine;
         private Coroutine openDoorsCoroutine;
         private ElevatorInteractRelay interactRelay;
@@ -169,22 +175,23 @@ namespace TER.TDKHOA.PangeaTrade
             if (elevatorTransition == null)
                 elevatorTransition = GetComponentInParent<ElevatorTransition>();
 
-            // Keep ElevatorTransition active for the initial check until it completes or the repair quest is accepted
+            // Keep doors closed and hand interaction directly to ElevatorBrokenTrigger (skip initial ElevatorTransition open/shake).
             if (elevatorTransition != null)
             {
-                elevatorTransition.enabled = true;
+                elevatorTransition.StopAllCoroutines();
+                elevatorTransition.enabled = false;
 
-                // Attach a disabled relay on ElevatorOpen so cabin/door rays forward here once ElevatorTransition is disabled
+                // Attach an active relay on ElevatorOpen so cabin/door rays forward directly to this broken elevator trigger.
                 interactRelay = elevatorTransition.GetComponent<ElevatorInteractRelay>();
                 if (interactRelay == null)
                     interactRelay = elevatorTransition.gameObject.AddComponent<ElevatorInteractRelay>();
                 interactRelay.Bind(this);
-                interactRelay.enabled = false;
+                interactRelay.enabled = true;
             }
 
-            // Reset static flags on scene load
+            // Reset static flags on scene load; doors stay closed until Pangea completes the repair.
             isElevatorRepaired = false;
-            isFirstCheckCompleted = false;
+            isFirstCheckCompleted = true;
 
             // Match ElevatorTransition door slide direction: prefab (-0.4, +0.4) is closed; (+distance, -distance) is open
             if (leftDoor != null && rightDoor != null)
@@ -207,16 +214,35 @@ namespace TER.TDKHOA.PangeaTrade
             TER.Flags.GameFlagStore.FlagSet -= HandleFlagSet;
         }
 
+        private void OnDestroy()
+        {
+            if (sealedByThisInstance)
+            {
+                sealedByThisInstance = false;
+                ElevatorTransition.SetExitElevatorSealed(false);
+            }
+        }
+
         private void HandleFlagSet(string flag)
         {
             if (flag == "pangea_companion_started")
             {
                 hasTriggeredBroken = true;
+                HideFloatingIndicator();
                 OnFirstCheckDone();
             }
             else if (flag == "elevator_quest_accepted")
             {
+                HideFloatingIndicator();
                 OnFirstCheckDone();
+            }
+        }
+
+        private void HideFloatingIndicator()
+        {
+            if (floatingIndicator != null && floatingIndicator.activeSelf)
+            {
+                floatingIndicator.SetActive(false);
             }
         }
 
@@ -278,6 +304,7 @@ namespace TER.TDKHOA.PangeaTrade
             // Skip initial ElevatorTransition phase if the repair quest is already accepted
             if (PangeaElevatorHandler.IsRepairQuestAccepted)
             {
+                HideFloatingIndicator();
                 OnFirstCheckDone();
             }
 
@@ -348,6 +375,7 @@ namespace TER.TDKHOA.PangeaTrade
         private System.Collections.IEnumerator InspectBrokenRoutine(GameObject player = null)
         {
             isCheckingBroken = true;
+            HideFloatingIndicator();
             TER.Flags.GameFlagStore.FindActiveStore()?.Set("elevator_broken_found");
 
             // 1. Âm thanh lỗi chập điện thang máy
@@ -408,6 +436,7 @@ namespace TER.TDKHOA.PangeaTrade
         {
             // Ensure ElevatorTransition cannot run or interfere once repair begins
             hasTriggeredBroken = true;
+            HideFloatingIndicator();
             OnFirstCheckDone();
             if (elevatorTransition != null)
             {
@@ -528,6 +557,9 @@ namespace TER.TDKHOA.PangeaTrade
             // 2. Trượt đóng 2 cánh cửa kín lại
             if (leftDoor != null && rightDoor != null)
             {
+                // Carve NavMesh across the doorway immediately so enemies cannot enter while doors close.
+                ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: false);
+
                 while (Vector3.Distance(leftDoor.localPosition, closedLeftPos) > 0.001f ||
                        Vector3.Distance(rightDoor.localPosition, closedRightPos) > 0.001f)
                 {
@@ -538,7 +570,13 @@ namespace TER.TDKHOA.PangeaTrade
 
                 leftDoor.localPosition = closedLeftPos;
                 rightDoor.localPosition = closedRightPos;
+
+                // Seal with a solid Wall collider once fully closed and mark exit elevator sealed.
+                ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
             }
+
+            sealedByThisInstance = true;
+            ElevatorTransition.SetExitElevatorSealed(true);
 
             yield return new WaitForSeconds(delayAfterClose);
 
