@@ -41006,13 +41006,38 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 765445678272757590, guid: b3e4e87ae3fbd474b8a16b3f5ba0ca81, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1848532919139663684}
   m_SourcePrefab: {fileID: 100100000, guid: b3e4e87ae3fbd474b8a16b3f5ba0ca81, type: 3}
 --- !u!4 &7055288859287088129 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 131933034893960684, guid: b3e4e87ae3fbd474b8a16b3f5ba0ca81, type: 3}
   m_PrefabInstance: {fileID: 6934931767701637613}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &7683910050651551419 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 765445678272757590, guid: b3e4e87ae3fbd474b8a16b3f5ba0ca81, type: 3}
+  m_PrefabInstance: {fileID: 6934931767701637613}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1848532919139663684
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7683910050651551419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 296450535, guid: 1f2b620dbc4eaf847a4b93492c0eeba2, type: 3}
+  iconSize: 15
+  pinWhenOffscreen: 1
 --- !u!1001 &6986586826655826969
 PrefabInstance:
   m_ObjectHideFlags: 0
