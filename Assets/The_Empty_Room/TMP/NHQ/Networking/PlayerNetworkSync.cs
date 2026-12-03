@@ -99,6 +99,7 @@ namespace TER.Player.Networking
         private readonly int crouchHash = Animator.StringToHash("IsCrouching");
         private readonly int jumpHash = Animator.StringToHash("Jump");
         private readonly int backwardHash = Animator.StringToHash("IsMovingBackward");
+        private readonly int downedHash = Animator.StringToHash("IsDowned");
 
         private void Awake()
         {
@@ -315,10 +316,12 @@ namespace TER.Player.Networking
                 bool isGrounded = (state.StateFlags & (1 << 0)) != 0;
                 bool isCrouching = !standUntilLobby && (state.StateFlags & (1 << 1)) != 0;
                 bool isBackward = !standUntilLobby && (state.StateFlags & (1 << 2)) != 0;
+                bool isDowned = !standUntilLobby && movement != null && movement.IsDowned;
 
                 animator.SetBool(groundedHash, isGrounded);
                 animator.SetBool(crouchHash, isCrouching);
                 animator.SetBool(backwardHash, isBackward);
+                animator.SetBool(downedHash, isDowned);
             }
         }
 
@@ -410,6 +413,7 @@ namespace TER.Player.Networking
             {
                 animator.SetBool(crouchHash, false);
                 animator.SetBool(backwardHash, false);
+                animator.SetBool(downedHash, false);
                 animator.SetFloat(speedHash, 0f);
             }
         }

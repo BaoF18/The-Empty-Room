@@ -18,6 +18,7 @@ namespace TER.Player.Animation
         private readonly int crouchHash = Animator.StringToHash("IsCrouching");
         private readonly int jumpHash = Animator.StringToHash("Jump");
         private readonly int backwardHash = Animator.StringToHash("IsMovingBackward");
+        private readonly int downedHash = Animator.StringToHash("IsDowned");
 
         private void Awake()
         {
@@ -42,11 +43,12 @@ namespace TER.Player.Animation
             animator.SetBool(groundedHash, movementController.IsGrounded);
             animator.SetBool(crouchHash, movementController.IsCrouching);
             animator.SetBool(backwardHash, inputReader.MoveForward < -0.1f);
+            animator.SetBool(downedHash, movementController.IsDowned);
         }
 
         private void TriggerJump()
         {
-            if (movementController.IsGrounded && !movementController.IsCrouching)
+            if (movementController.IsGrounded && !movementController.IsCrouching && !movementController.IsDowned)
             {
                 animator.SetTrigger(jumpHash);
             }
