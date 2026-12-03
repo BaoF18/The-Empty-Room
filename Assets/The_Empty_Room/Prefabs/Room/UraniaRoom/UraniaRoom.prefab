@@ -1470,14 +1470,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 983612938268189014}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.00015324116, y: -0.00006351367, z: 0.00025247812}
+  m_LocalRotation: {x: 0, y: -1, z: 0, w: 0}
+  m_LocalPosition: {x: -0.01145, y: -0.00006, z: 0.00025}
   m_LocalScale: {x: 0.69855267, y: 0.69855267, z: 0.69855267}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 3496671260776299679}
+  m_Children: []
   m_Father: {fileID: 2991473727790861277}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -180, z: 0}
 --- !u!33 &2537996038358391392
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -1584,7 +1583,7 @@ MonoBehaviour:
   locked: 1
   blockingCollider: {fileID: 0}
   openAngle: 90
-  openDuration: 0.8
+  openDuration: 0.2
 --- !u!1 &988280751292797663
 GameObject:
   m_ObjectHideFlags: 0
@@ -7462,12 +7461,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3127237964661081391}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.0067, y: -0, z: 0}
-  m_LocalScale: {x: 0.02, y: 0.02, z: 0.02}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.00453, y: -0.00361, z: -0.00892}
+  m_LocalScale: {x: 0.013971053, y: 0.013971053, z: 0.013971053}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 8701413507025420026}
+  m_Father: {fileID: 2991473727790861277}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &5795481058211798094
 BoxCollider:
@@ -7489,7 +7488,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 0.43994218, y: 0.4866311, z: 0.19446684}
-  m_Center: {x: -0.2327065, y: -0.2566845, z: -0.6515991}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1505483061728513369
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15129,6 +15128,7 @@ Transform:
   m_Children:
   - {fileID: 5800320607497617315}
   - {fileID: 8701413507025420026}
+  - {fileID: 3496671260776299679}
   m_Father: {fileID: 2382485510781481240}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7185175392008429690
