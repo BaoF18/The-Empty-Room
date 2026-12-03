@@ -1671,6 +1671,7 @@ GameObject:
   - component: {fileID: 4826813740131150668}
   - component: {fileID: 7629679697196178410}
   - component: {fileID: 3048311922413955135}
+  - component: {fileID: 5160138299957475878}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -2598,6 +2599,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Networking.ChestNetworkSync
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &5160138299957475878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 21300000, guid: 5480333cd5248e846851b2b74acb3875, type: 3}
+  iconSize: 9
+  pinWhenOffscreen: 1
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0
