@@ -43,6 +43,19 @@ namespace TER.UI.Guide
 
         private bool hasTriggered = false;
 
+        private void Awake()
+        {
+            if (triggerOnce && GuideHUD.ShouldSuppressForMinigameReturn(gameObject))
+            {
+                hasTriggered = true;
+                Collider col = GetComponent<Collider>();
+                if (col != null)
+                {
+                    col.enabled = false;
+                }
+            }
+        }
+
         private void Reset()
         {
             Collider col = GetComponent<Collider>();
@@ -55,6 +68,16 @@ namespace TER.UI.Guide
         private void OnTriggerEnter(Collider other)
         {
             if (hasTriggered && triggerOnce) return;
+            if (triggerOnce && GuideHUD.ShouldSuppressForMinigameReturn(gameObject))
+            {
+                hasTriggered = true;
+                Collider col = GetComponent<Collider>();
+                if (col != null)
+                {
+                    col.enabled = false;
+                }
+                return;
+            }
             if (!other.CompareTag(playerTag)) return;
 
             // 1. Locate the GuideHUD (assigned directly, or in parent/children/group)

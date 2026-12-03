@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using TMPro;
 using TER.Player.Input;
 using TER.UI.Effects;
@@ -90,6 +91,34 @@ namespace TER.UI.Guide
         private bool isClosing = false;
         private bool hasTriggered = false;
 
+        // Tracks the scene handle of a minigame-return reload so dynamically spawned triggers are also suppressed.
+        private static int suppressedSceneHandle = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            suppressedSceneHandle = -1;
+        }
+
+        internal static bool ShouldSuppressForMinigameReturn(GameObject target)
+        {
+            int sceneHandle = target != null ? target.scene.handle : SceneManager.GetActiveScene().handle;
+            if (suppressedSceneHandle == sceneHandle)
+                return true;
+
+            bool returning = PlayerPrefs.GetInt("IsReturningFromMinigame", 0) == 1
+                || PlayerPrefs.GetInt("LiveOrDieWin", 0) == 1
+                || PlayerPrefs.GetInt("Sinkhole_Cleared", 0) == 1;
+
+            if (returning)
+            {
+                suppressedSceneHandle = sceneHandle;
+                return true;
+            }
+
+            return false;
+        }
+
         private void Awake()
         {
             if (audioSource == null)
@@ -105,6 +134,17 @@ namespace TER.UI.Guide
 
             // Ensure Canvas / Root starts inactive
             SetCanvasActive(false);
+
+            // Suppress one-time level guide triggers when returning to a scene from the LiveOrDie minigame.
+            if (triggerOnce && ShouldSuppressForMinigameReturn(gameObject))
+            {
+                hasTriggered = true;
+                Collider col = GetComponent<Collider>();
+                if (col != null)
+                {
+                    col.enabled = false;
+                }
+            }
         }
 
         private void OnDisable()
@@ -119,6 +159,16 @@ namespace TER.UI.Guide
         {
             if (!enableBuiltInTrigger) return;
             if (hasTriggered && triggerOnce) return;
+            if (triggerOnce && ShouldSuppressForMinigameReturn(gameObject))
+            {
+                hasTriggered = true;
+                Collider col = GetComponent<Collider>();
+                if (col != null)
+                {
+                    col.enabled = false;
+                }
+                return;
+            }
             if (!other.CompareTag(playerTag)) return;
 
             hasTriggered = true;
