@@ -172,7 +172,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!108 &157207113
 Light:
   m_ObjectHideFlags: 0
@@ -744,14 +744,12 @@ MonoBehaviour:
   storyRoomDefinitions:
   - {fileID: 11400000, guid: 5af1998aeeaba6447b5457f06f853f1c, type: 2}
   - {fileID: 11400000, guid: 80f614073be53eb4ba967a83d066f64a, type: 2}
-  - {fileID: 11400000, guid: e62fa45930dcf4a4ea8c96f0f43b5ea6, type: 2}
   - {fileID: 11400000, guid: 33bdf3450e485ce428d2e7cbc675d5c8, type: 2}
   - {fileID: 11400000, guid: c8a067732cfd0944ab3581c423b4c542, type: 2}
   - {fileID: 11400000, guid: 8fa7fd3a5bad9dc4cba4268601982b9c, type: 2}
   - {fileID: 11400000, guid: 59c1a1c0431da254aac73a8e70614dd6, type: 2}
   - {fileID: 11400000, guid: 2bce33207e0a948478874ed1ec747983, type: 2}
   - {fileID: 11400000, guid: 042a179be7e7b5646b1f95a09774b285, type: 2}
-  - {fileID: 11400000, guid: 733d23dc131505f4ab1149fb223b7a4d, type: 2}
   storyRoomParent: {fileID: 0}
   playerObject: {fileID: 7775170450499031923}
 --- !u!114 &322203108
@@ -5436,6 +5434,9 @@ MonoBehaviour:
   notEnoughCoinsClip: {fileID: 0}
   audioSource: {fileID: 9216045549995299704}
   loopAudioSource: {fileID: 0}
+  sfxAudioType: 2
+  sfxBaseVolume: 1
+  spinningLoopBaseVolume: 1
 --- !u!222 &5305806718162255409
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -5561,6 +5562,10 @@ MonoBehaviour:
   machineAudioSource: {fileID: 9216045549995299704}
   maxSoundDistance: 10
   minSoundDistance: 1.5
+  idleAudioType: 4
+  idleBaseVolume: 1
+  spinCueAudioType: 2
+  spinCueBaseVolume: 0.9
   interactPrompt: E - Play
   customBlackBoxPromptUI: {fileID: 0}
 --- !u!222 &5521000230713713615
