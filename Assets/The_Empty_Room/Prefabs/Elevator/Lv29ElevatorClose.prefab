@@ -364,6 +364,7 @@ MonoBehaviour:
   label: 
   icon: {fileID: 0}
   iconSize: 0
+  pinWhenOffscreen: 0
 --- !u!114 &3021782539610470321
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -761,6 +762,10 @@ MonoBehaviour:
   rotationalShakeIntensity: 1.2
   shakeRoughness: 25
   isOpen: 0
+  usedPrompt: "Thang m\xE1y \u0111\xE3 s\u1EED d\u1EE5ng \u2014 H\xE3y \u0111i t\xECm
+    thang m\xE1y Exit"
+  usedMessage: "Thang m\xE1y n\xE0y \u0111\xE3 s\u1EED d\u1EE5ng r\u1ED3i. H\xE3y
+    \u0111i t\xECm thang m\xE1y Exit!"
 --- !u!114 &4171714784969747010
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -777,6 +782,7 @@ MonoBehaviour:
   label: 
   icon: {fileID: 21300000, guid: b3a0935c0a518674ab3eb9364f9779bd, type: 3}
   iconSize: 15
+  pinWhenOffscreen: 1
 --- !u!1 &4556957651739795658 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2226256450759356391, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}

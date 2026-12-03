@@ -1235,6 +1235,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8391620255460203322}
     m_Modifications:
+    - target: {fileID: 1160717664217501801, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+      propertyPath: iconSize
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 1160717664217501801, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+      propertyPath: pinWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2658710754033938931, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
       propertyPath: m_LocalScale.x
       value: 15133.205
@@ -1291,13 +1299,40 @@ PrefabInstance:
       propertyPath: m_Name
       value: BUTON1
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 517265963588900303, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3435811060693887817, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3695207003108042615}
   m_SourcePrefab: {fileID: 100100000, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
 --- !u!4 &7096104957187790064 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2658710754033938931, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
   m_PrefabInstance: {fileID: 5089013173380785411}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &7580047936652922442 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3435811060693887817, guid: b3c9872ffab8e11448fabf8411f35487, type: 3}
+  m_PrefabInstance: {fileID: 5089013173380785411}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3695207003108042615
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7580047936652922442}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f3a1c8e2b6d4f09a1e5c7d84b2a90f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.MissionRadarMarker
+  missionId: m3_collect_parts
+  objectiveId: 
+  missionManager: {fileID: 0}
+  objectiveManager: {fileID: 0}
+  icon: {fileID: 0}
+  iconSize: 0
