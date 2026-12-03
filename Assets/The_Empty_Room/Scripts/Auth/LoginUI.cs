@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Serialization;
+using UnityEngine.UI;
 using TMPro;
 
 namespace TER.Auth
@@ -32,15 +33,68 @@ namespace TER.Auth
         [SerializeField] private bool loadSceneOnLoginSuccess = true;
         [SerializeField] private string sceneAfterLogin = "Multiplayer 1";
 
+        [Header("Remember Me / Auto-Login (7 Days)")]
+        [Tooltip("Automatically checks for a valid saved session on startup and skips Login if still within 7 days.")]
+        [SerializeField] private bool enableAutoLogin = true;
+        [Tooltip("Optional Remember Me Toggle. When unassigned, sessions are remembered for 7 days by default.")]
+        [SerializeField] private Toggle rememberMeToggle;
+        [Tooltip("Optional Login button disabled temporarily while verifying an existing session.")]
+        [SerializeField] private Button loginButton;
+
         [Header("Unity Events")]
         public UnityEvent<string> OnLoginSuccessEvent;
         public UnityEvent<string> OnErrorEvent;
+
+        private bool _isCheckingSession;
+
+        private void Start()
+        {
+            CheckExistingSession();
+        }
+
+        /// <summary>
+        /// Checks for a persisted 7-day session on startup and silently enters the Lobby if still valid.
+        /// </summary>
+        public void CheckExistingSession()
+        {
+            if (!enableAutoLogin || _isCheckingSession || AuthManager.Instance == null)
+                return;
+
+            // Skip silently with zero UI flicker when no saved session exists.
+            if (!AuthManager.Instance.IsLoggedIn && !AuthManager.Instance.HasPersistedSession())
+                return;
+
+            _isCheckingSession = true;
+            SetLoginInteractable(false);
+            SetMessage("Đang kiểm tra phiên đăng nhập...");
+
+            AuthManager.Instance.TryRestoreSession(
+                onRestored: result =>
+                {
+                    _isCheckingSession = false;
+                    if (this == null) return;
+
+                    NavigateAfterAuthenticated(result, "Auto-Login Successful!");
+                },
+                onNotRestored: reason =>
+                {
+                    _isCheckingSession = false;
+                    if (this == null) return;
+
+                    SetLoginInteractable(true);
+                    SetMessage(string.IsNullOrEmpty(reason) ? string.Empty : reason);
+                }
+            );
+        }
 
         /// <summary>
         /// Action triggered when clicking the Login Button.
         /// </summary>
         public void OnLoginButtonClicked()
         {
+            if (_isCheckingSession)
+                return;
+
             Debug.Log("[LoginUI] OnLoginButtonClicked pressed.");
             string usernameOrEmail = GetUsernameOrEmail();
             string password        = GetPassword();
@@ -58,6 +112,7 @@ namespace TER.Auth
                 return;
             }
 
+            bool rememberMe = rememberMeToggle == null || rememberMeToggle.isOn;
             SetMessage("Logging in...");
 
             AuthManager.Instance.Login(
@@ -65,22 +120,7 @@ namespace TER.Auth
                 password,
                 onSuccess: result =>
                 {
-                    SetMessage("Login Successful!");
-                    OnLoginSuccessEvent?.Invoke(result.id);
-
-                    if (loadSceneOnLoginSuccess && !string.IsNullOrWhiteSpace(sceneAfterLogin))
-                    {
-                        Debug.Log($"[LoginUI] Loading scene after login: {sceneAfterLogin}");
-                        GameSceneManager.Load(sceneAfterLogin);
-                        return;
-                    }
-
-                    // Navigate to Home Panel if scene redirect is disabled
-                    if (homePanel != null)
-                    {
-                        homePanel.SetActive(true);
-                        gameObject.SetActive(false);
-                    }
+                    NavigateAfterAuthenticated(result, "Login Successful!");
                 },
                 onError: errorMessage =>
                 {
@@ -100,8 +140,36 @@ namespace TER.Auth
                         ? verifiedEmail.Trim()
                         : usernameOrEmail.Trim();
                     RouteToVerification(targetEmail);
-                }
+                },
+                rememberMe: rememberMe
             );
+        }
+
+        private void NavigateAfterAuthenticated(AuthResponse result, string statusMessage)
+        {
+            SetMessage(statusMessage);
+            OnLoginSuccessEvent?.Invoke(result != null ? result.id : string.Empty);
+
+            if (loadSceneOnLoginSuccess && !string.IsNullOrWhiteSpace(sceneAfterLogin))
+            {
+                Debug.Log($"[LoginUI] Loading scene after login: {sceneAfterLogin}");
+                GameSceneManager.Load(sceneAfterLogin);
+                return;
+            }
+
+            if (homePanel != null)
+            {
+                homePanel.SetActive(true);
+                gameObject.SetActive(false);
+            }
+        }
+
+        private void SetLoginInteractable(bool interactable)
+        {
+            if (loginButton != null) loginButton.interactable = interactable;
+            if (usernameOrEmailInput != null) usernameOrEmailInput.interactable = interactable;
+            if (passwordInput != null) passwordInput.interactable = interactable;
+            if (rememberMeToggle != null) rememberMeToggle.interactable = interactable;
         }
 
         private void RouteToVerification(string emailCandidate)

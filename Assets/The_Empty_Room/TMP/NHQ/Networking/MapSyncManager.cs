@@ -149,6 +149,8 @@ namespace TER.Generator
                 }
             }
 
+            /*
+
             // Đảm bảo luôn có vùng Base an toàn tuyệt đối quanh mapSpawnCenter (GDD Mục 2)
             if (TER.Combat.BaseSafeZone.ActiveZones.Count == 0)
             {
@@ -158,7 +160,7 @@ namespace TER.Generator
                 box.isTrigger = true;
                 box.size = new Vector3(10f, 4f, 10f);
                 safeObj.AddComponent<TER.Combat.BaseSafeZone>();
-            }
+            }*/
 
             var itemSpawner = GetComponent<TER.Items.Spawning.MapItemSpawner>();
             if (procedural && itemSpawner != null && worldGenerator != null && worldGenerator.IsReady)

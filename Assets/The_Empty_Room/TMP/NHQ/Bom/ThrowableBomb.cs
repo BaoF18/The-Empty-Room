@@ -54,6 +54,15 @@ namespace TER.Items
         private bool hasExploded = false;
         private GameObject throwerObject;
 
+        // Shared non-allocating overlap buffer to avoid per-explosion GC allocations on Server.
+        private static readonly Collider[] OverlapBuffer = new Collider[64];
+
+        private bool IsNetworkSessionActive =>
+            NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+
+        private bool HasServerAuthority =>
+            !IsNetworkSessionActive || (IsSpawned ? IsServer : NetworkManager.Singleton.IsServer);
+
         private void Awake()
         {
             rb = GetComponent<Rigidbody>();
@@ -242,20 +251,21 @@ namespace TER.Items
             if (!isArmed)
                 return;
 
-            // Server-authority guard: only the Server evaluates collisions and damage.
-            if (IsSpawned && !IsServer)
+            // Strict server-authority guard: Clients never evaluate bomb collisions or damage.
+            if (!HasServerAuthority)
                 return;
 
-            if (hasExploded || collision == null) return;
+            if (hasExploded || collision == null || collision.collider == null) return;
 
+            // Ignore collisions with the thrower's own colliders (allow hitting other players).
             if (throwerObject != null && collision.transform.IsChildOf(throwerObject.transform))
                 return;
 
-            if (collision.gameObject.CompareTag("Player") || collision.transform.root.CompareTag("Player"))
-                return;
-
-            // Instant detonation on direct hit against an enemy or damageable target.
-            if (collision.gameObject.CompareTag("Enemy") || collision.gameObject.GetComponentInParent<HealthComponent>() != null)
+            // Instant detonation on direct hit against an enemy or living damageable target.
+            // Avoid CompareTag("Enemy") because "Enemy" is not defined in TagManager.asset and throws UnityException.
+            bool hitEnemy = collision.collider.GetComponentInParent<TER.EnemyAI.Base.EnemyBase>() != null;
+            HealthComponent directHealth = collision.collider.GetComponentInParent<HealthComponent>();
+            if (hitEnemy || (directHealth != null && !directHealth.IsDead))
             {
                 Explode();
                 return;
@@ -298,7 +308,7 @@ namespace TER.Items
                 yield return null;
             }
 
-            if (!IsSpawned || IsServer)
+            if (HasServerAuthority)
             {
                 Explode();
             }
@@ -329,61 +339,193 @@ namespace TER.Items
         private void Explode()
         {
             if (hasExploded) return;
-            if (IsSpawned && !IsServer) return;
+            if (!HasServerAuthority) return;
             hasExploded = true;
 
+            // Stop active fuse/blink routines so indicator lights or beeps cannot fire after detonation.
+            StopAllCoroutines();
+
             Vector3 bombPos = transform.position;
+            GameObject damageSource = throwerObject != null ? throwerObject : gameObject;
 
-            if (IsSpawned && IsServer)
-            {
-                SpawnExplosionEffectsClientRpc(bombPos);
-            }
-            else
-            {
-                SpawnExplosionEffectsLocal(bombPos);
-            }
+            // 1. Server-only spherical AoE damage & physics impulse FIRST (isolated from VFX/SFX).
+            int hitCount = Physics.OverlapSphereNonAlloc(
+                bombPos,
+                damageRadius,
+                OverlapBuffer,
+                damageableLayers,
+                QueryTriggerInteraction.Collide);
 
-            // Server-only spherical AoE damage sweep (deduplicated per HealthComponent to prevent multi-collider double-damage).
-            Collider[] hitColliders = Physics.OverlapSphere(bombPos, damageRadius, damageableLayers);
-            HashSet<HealthComponent> damagedTargets = new HashSet<HealthComponent>();
+            var damagedHealth = new HashSet<HealthComponent>();
+            var damagedInterfaces = new HashSet<IDamageable>();
+            var pushedBodies = new HashSet<Rigidbody>();
 
-            foreach (Collider hit in hitColliders)
+            for (int i = 0; i < hitCount; i++)
             {
+                Collider hit = OverlapBuffer[i];
+                OverlapBuffer[i] = null;
+                if (hit == null || hit.transform.IsChildOf(transform))
+                    continue;
+
                 HealthComponent hc = hit.GetComponentInParent<HealthComponent>();
-                if (hc != null && !damagedTargets.Contains(hc))
+                if (hc != null)
                 {
-                    damagedTargets.Add(hc);
-                    hc.TakeDamage(explosionDamage, throwerObject != null ? throwerObject : gameObject);
+                    if (!hc.IsDead && damagedHealth.Add(hc))
+                    {
+                        hc.TakeDamage(explosionDamage, damageSource);
+                    }
                 }
-                else if (hc == null)
+                else
                 {
                     IDamageable dmgTarget = hit.GetComponentInParent<IDamageable>();
-                    dmgTarget?.TakeDamage(explosionDamage, throwerObject != null ? throwerObject : gameObject);
+                    if (dmgTarget != null && damagedInterfaces.Add(dmgTarget))
+                    {
+                        dmgTarget.TakeDamage(explosionDamage, damageSource);
+                    }
                 }
 
-                if (hit.TryGetComponent<Rigidbody>(out Rigidbody targetRb) && !targetRb.isKinematic)
+                Rigidbody targetRb = hit.attachedRigidbody;
+                if (targetRb != null && !targetRb.isKinematic && targetRb != rb && pushedBodies.Add(targetRb))
                 {
                     targetRb.AddExplosionForce(explosionForce, bombPos, damageRadius, 1.0f, ForceMode.Impulse);
                 }
             }
 
+            // Include remote networked players whose solid CharacterController is disabled on Server.
+            ApplyExplosionDamageToActivePlayers(
+                bombPos,
+                damageRadius,
+                explosionDamage,
+                damageableLayers,
+                damageSource,
+                damagedHealth);
+
+            // 2. Broadcast explosion VFX/SFX to all clients, then hide immediately and defer Despawn
+            // so the ClientRpc flushes cleanly before network object teardown.
             if (IsSpawned && IsServer)
             {
-                NetworkObject netObj = GetComponent<NetworkObject>();
-                if (netObj != null && netObj.IsSpawned)
-                    netObj.Despawn(true);
-                else
-                    Destroy(gameObject);
+                SpawnExplosionEffectsClientRpc(bombPos);
+                HideBombVisualsLocal();
+                StartCoroutine(DespawnAfterRpcFlushRoutine());
             }
             else
             {
+                SpawnExplosionEffectsLocal(bombPos);
                 Destroy(gameObject);
             }
+        }
+
+        /// <summary>
+        /// Server-authoritative blast damage pass over active networked players using exact body-capsule
+        /// distance. Necessary because remote player proxies disable their CharacterController in gameplay
+        /// (PlayerVisibilityController) and therefore cannot be detected by Physics.OverlapSphere alone.
+        /// </summary>
+        public static void ApplyExplosionDamageToActivePlayers(
+            Vector3 explosionCenter,
+            float radius,
+            float damage,
+            LayerMask layerMask,
+            GameObject damageSource,
+            HashSet<HealthComponent> alreadyDamaged)
+        {
+            if (radius <= 0f || damage <= 0f)
+                return;
+
+            var players = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var player = players[i];
+                if (player == null || player.isInLobby || !player.gameObject.activeInHierarchy)
+                    continue;
+
+                if ((layerMask.value & (1 << player.gameObject.layer)) == 0)
+                    continue;
+
+                HealthComponent hc = player.GetComponent<HealthComponent>();
+                if (hc == null || hc.IsDead)
+                    continue;
+
+                if (alreadyDamaged != null && alreadyDamaged.Contains(hc))
+                    continue;
+
+                if (IsPlayerWithinBlastRadius(player.transform, explosionCenter, radius))
+                {
+                    alreadyDamaged?.Add(hc);
+                    hc.TakeDamage(damage, damageSource);
+                }
+            }
+        }
+
+        private static bool IsPlayerWithinBlastRadius(Transform playerTransform, Vector3 explosionCenter, float blastRadius)
+        {
+            Vector3 centerOffset = new Vector3(0f, 0.9f, 0f);
+            float height = 1.8f;
+            float bodyRadius = 0.35f;
+
+            CharacterController cc = playerTransform.GetComponent<CharacterController>();
+            if (cc != null)
+            {
+                centerOffset = cc.center;
+                height = Mathf.Max(cc.height, cc.radius * 2f);
+                bodyRadius = Mathf.Max(cc.radius, 0.25f);
+            }
+
+            Vector3 worldCenter = playerTransform.TransformPoint(centerOffset);
+            float halfSegment = Mathf.Max(0f, height * 0.5f - bodyRadius);
+            Vector3 p0 = worldCenter - Vector3.up * halfSegment;
+            Vector3 p1 = worldCenter + Vector3.up * halfSegment;
+
+            Vector3 seg = p1 - p0;
+            float segLenSq = seg.sqrMagnitude;
+            Vector3 closestPoint = segLenSq > 0.0001f
+                ? p0 + seg * Mathf.Clamp01(Vector3.Dot(explosionCenter - p0, seg) / segLenSq)
+                : worldCenter;
+
+            float effectiveRadius = blastRadius + bodyRadius;
+            return (explosionCenter - closestPoint).sqrMagnitude <= effectiveRadius * effectiveRadius;
+        }
+
+        private void HideBombVisualsLocal()
+        {
+            if (rb != null)
+            {
+                rb.isKinematic = true;
+                rb.detectCollisions = false;
+            }
+
+            Collider[] cols = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] != null)
+                    cols[i].enabled = false;
+            }
+
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                    renderers[i].enabled = false;
+            }
+
+            if (indicatorLight != null)
+                indicatorLight.enabled = false;
+        }
+
+        private IEnumerator DespawnAfterRpcFlushRoutine()
+        {
+            yield return new WaitForSeconds(0.15f);
+
+            NetworkObject netObj = GetComponent<NetworkObject>();
+            if (IsSpawned && IsServer && netObj != null && netObj.IsSpawned)
+                netObj.Despawn(true);
+            else if (this != null && gameObject != null)
+                Destroy(gameObject);
         }
 
         [ClientRpc]
         private void SpawnExplosionEffectsClientRpc(Vector3 bombPos)
         {
+            HideBombVisualsLocal();
             SpawnExplosionEffectsLocal(bombPos);
         }
 

@@ -1232,6 +1232,15 @@ namespace TER.Player.Networking
                 }
             }
 
+            // Include remote networked players whose solid CharacterController is disabled on Server.
+            ThrowableBomb.ApplyExplosionDamageToActivePlayers(
+                serverCenter,
+                safeRadius,
+                safeDamage,
+                ~0,
+                gameObject,
+                damagedTargets);
+
             // Ensure the bomb holder always takes damage even if colliders were excluded.
             if (playerHealth != null && !playerHealth.IsDead && damagedTargets.Add(playerHealth))
             {

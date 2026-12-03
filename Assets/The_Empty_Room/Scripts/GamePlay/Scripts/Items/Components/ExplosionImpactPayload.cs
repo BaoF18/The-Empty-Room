@@ -76,7 +76,7 @@ namespace TER.Items.Network
 
             bool hitDamageable = collision != null
                 && collision.collider != null
-                && (collision.collider.CompareTag("Enemy")
+                && (collision.collider.GetComponentInParent<TER.EnemyAI.Base.EnemyBase>() != null
                     || collision.collider.GetComponentInParent<HealthComponent>() != null);
 
             if (groundFuseDuration <= 0f || (instantDetonateOnEnemyHit && hitDamageable))
@@ -213,6 +213,15 @@ namespace TER.Items.Network
                     targetRb.AddExplosionForce(explosionForce, center, explosionRadius, 1f, ForceMode.Impulse);
                 }
             }
+
+            // Include remote networked players whose solid CharacterController is disabled on Server.
+            ThrowableBomb.ApplyExplosionDamageToActivePlayers(
+                center,
+                explosionRadius,
+                explosionDamage,
+                damageableLayers,
+                source,
+                damagedHealth);
         }
 
         private void OnDrawGizmosSelected()

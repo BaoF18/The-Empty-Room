@@ -1,5 +1,8 @@
 using System;
 using System.Collections;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 
 namespace TER.Auth
@@ -28,9 +31,44 @@ namespace TER.Auth
         public string Token      { get; private set; }
 
         private const float HeartbeatIntervalSeconds = 30f;
+        private const int SessionLifetimeDays = 7;
+        private const long ClockRollbackToleranceSeconds = 300;
+        private const string SessionKeySalt = "TER_AuthSession_v1_#9f3A7c1E";
 
         private bool _isLoggingOut;
         private Coroutine _heartbeatCoroutine;
+
+        [Serializable]
+        private class PersistedAuthSession
+        {
+            public string userId;
+            public string username;
+            public string email;
+            public string token;
+            public long createdUtcUnix;
+            public long expiryUtcUnix;
+            public long lastSeenUtcUnix;
+        }
+
+        [Serializable]
+        private class JwtExpPayload
+        {
+            public long exp;
+        }
+
+        private string SessionFilePath
+        {
+            get
+            {
+                string fileName = "authsession.ter";
+#if UNITY_EDITOR
+                // Isolate persisted sessions per project path when running ParrelSync clones on one machine.
+                string pathHash = Math.Abs(Application.dataPath.GetHashCode()).ToString("X8");
+                fileName = $"authsession_{pathHash}.ter";
+#endif
+                return Path.Combine(Application.persistentDataPath, fileName);
+            }
+        }
 
         // ── Events ───────────────────────────────────────────────────────────
         public event Action<AuthResponse> OnLoginSuccess;
@@ -59,7 +97,8 @@ namespace TER.Auth
             }
 
             string currentToken = Token;
-            ClearSession();
+            // Preserve the persisted 7-day Remember-Me file across app restarts; only clear in-memory state.
+            ClearSession(deletePersisted: false);
 
             AuthHttpClient.PostJsonSync(
                 $"{ApiBaseUrl}/api/Auth/logout",
@@ -261,7 +300,8 @@ namespace TER.Auth
             string password,
             Action<AuthResponse> onSuccess = null,
             Action<string>       onError   = null,
-            Action<string, string> onRequiresVerification = null)
+            Action<string, string> onRequiresVerification = null,
+            bool rememberMe = true)
         {
             var body = new LoginRequest
             {
@@ -300,10 +340,137 @@ namespace TER.Auth
                         return;
                     }
 
-                    CompleteAuthSession(response.data, "Login", onSuccess);
+                    CompleteAuthSession(response.data, "Login", onSuccess, persistSession: rememberMe);
                 },
                 errorMsg => HandleAuthError("Login HTTP", errorMsg, onError)
             ));
+        }
+
+        /// <summary>
+        /// Returns true if an encrypted persisted session file currently exists on disk.
+        /// </summary>
+        public bool HasPersistedSession()
+        {
+            return File.Exists(SessionFilePath);
+        }
+
+        /// <summary>
+        /// Persists the current authenticated session encrypted with AES-256 and a strict 7-day UTC lifetime.
+        /// </summary>
+        public void SaveSession(bool rememberMe = true)
+        {
+            if (!rememberMe || !IsLoggedIn || string.IsNullOrWhiteSpace(Token))
+            {
+                ClearPersistedSession();
+                return;
+            }
+
+            long nowUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long sevenDayExpiry = DateTimeOffset.UtcNow.AddDays(SessionLifetimeDays).ToUnixTimeSeconds();
+            long jwtExp = TryReadJwtExpiryUtcUnix(Token);
+            long finalExpiry = (jwtExp > nowUtc && jwtExp < sevenDayExpiry) ? jwtExp : sevenDayExpiry;
+
+            var payload = new PersistedAuthSession
+            {
+                userId = UserId ?? string.Empty,
+                username = Username ?? string.Empty,
+                email = Email ?? string.Empty,
+                token = Token,
+                createdUtcUnix = nowUtc,
+                expiryUtcUnix = finalExpiry,
+                lastSeenUtcUnix = nowUtc
+            };
+
+            try
+            {
+                byte[] plainBytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
+                File.WriteAllBytes(SessionFilePath, EncryptSessionBytes(plainBytes));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[AuthManager] Failed to save persisted session: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Attempts silent auto-login using a valid persisted 7-day session.
+        /// Validates UTC expiry, detects local clock rollbacks, and confirms the token with the backend server.
+        /// </summary>
+        public void TryRestoreSession(
+            Action<AuthResponse> onRestored,
+            Action<string> onNotRestored = null)
+        {
+            if (IsLoggedIn && !string.IsNullOrEmpty(Token))
+            {
+                onRestored?.Invoke(new AuthResponse
+                {
+                    id = UserId,
+                    username = Username,
+                    email = Email,
+                    token = Token
+                });
+                return;
+            }
+
+            PersistedAuthSession saved = LoadSession();
+            if (saved == null)
+            {
+                onNotRestored?.Invoke(null);
+                return;
+            }
+
+            StartCoroutine(AuthHttpClient.PostJsonWithStatus<SimpleApiResponse>(
+                $"{ApiBaseUrl}/api/Auth/heartbeat",
+                new LogoutRequest { platform = "game" },
+                (statusCode, response) =>
+                {
+                    bool accepted = statusCode >= 200 && statusCode < 300 && (response == null || response.success);
+                    if (!accepted)
+                    {
+                        Debug.LogWarning($"[AuthManager] Auto-login rejected by server (HTTP {statusCode}). Clearing persisted session.");
+                        ClearPersistedSession();
+                        onNotRestored?.Invoke("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+                        return;
+                    }
+
+                    var restored = new AuthResponse
+                    {
+                        id = saved.userId,
+                        username = saved.username,
+                        email = saved.email,
+                        token = saved.token
+                    };
+
+                    CompleteAuthSession(restored, "Auto-Login", onRestored, persistSession: false);
+                },
+                errorMsg =>
+                {
+                    Debug.LogWarning($"[AuthManager] Auto-login server verification failed: {errorMsg}");
+                    onNotRestored?.Invoke(errorMsg);
+                },
+                bearerToken: saved.token
+            ));
+        }
+
+        /// <summary>
+        /// Deletes the persisted 7-day session file and any legacy auth PlayerPrefs keys immediately.
+        /// </summary>
+        public void ClearPersistedSession()
+        {
+            try
+            {
+                if (File.Exists(SessionFilePath))
+                    File.Delete(SessionFilePath);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[AuthManager] Failed to delete persisted session file: {ex.Message}");
+            }
+
+            PlayerPrefs.DeleteKey("Auth_Token");
+            PlayerPrefs.DeleteKey("Auth_Username");
+            PlayerPrefs.DeleteKey("Auth_UserId");
+            PlayerPrefs.Save();
         }
 
         /// <summary>
@@ -311,6 +478,10 @@ namespace TER.Auth
         /// </summary>
         public void Logout(Action onComplete = null)
         {
+            // Synchronously remove persisted Remember-Me data first so immediate scene loads
+            // back to Home 1 cannot race and auto-login with the old session.
+            ClearPersistedSession();
+
             if (_isLoggingOut)
             {
                 return;
@@ -322,7 +493,7 @@ namespace TER.Auth
 
             if (!IsLoggedIn && string.IsNullOrEmpty(currentToken))
             {
-                ClearSession();
+                ClearSession(deletePersisted: true);
                 Debug.Log("[AuthManager] User logged out & auth session cleared.");
                 OnLoggedOut?.Invoke();
                 onComplete?.Invoke();
@@ -431,9 +602,18 @@ namespace TER.Auth
             ));
         }
 
-        private void CompleteAuthSession(AuthResponse authResponse, string actionName, Action<AuthResponse> onSuccess)
+        private void CompleteAuthSession(
+            AuthResponse authResponse,
+            string actionName,
+            Action<AuthResponse> onSuccess,
+            bool persistSession = true)
         {
             ApplySession(authResponse);
+            if (persistSession)
+            {
+                SaveSession(rememberMe: true);
+            }
+
             Debug.Log($"[AuthManager] {actionName} successful. Username: {Username}, Id: {UserId}");
 
             InitializeGameServices(Username);
@@ -462,7 +642,7 @@ namespace TER.Auth
             StartHeartbeat();
         }
 
-        private void ClearSession()
+        private void ClearSession(bool deletePersisted = true)
         {
             StopHeartbeat();
             IsLoggedIn = false;
@@ -471,11 +651,135 @@ namespace TER.Auth
             Email      = null;
             Token      = null;
 
-            // Remove any locally persisted auth keys without wiping player audio/control settings.
-            PlayerPrefs.DeleteKey("Auth_Token");
-            PlayerPrefs.DeleteKey("Auth_Username");
-            PlayerPrefs.DeleteKey("Auth_UserId");
-            PlayerPrefs.Save();
+            if (deletePersisted)
+            {
+                ClearPersistedSession();
+            }
+        }
+
+        private PersistedAuthSession LoadSession()
+        {
+            if (!File.Exists(SessionFilePath))
+                return null;
+
+            try
+            {
+                byte[] encrypted = File.ReadAllBytes(SessionFilePath);
+                byte[] plainBytes = DecryptSessionBytes(encrypted);
+                string json = Encoding.UTF8.GetString(plainBytes);
+                PersistedAuthSession session = JsonUtility.FromJson<PersistedAuthSession>(json);
+
+                if (session == null || string.IsNullOrWhiteSpace(session.token))
+                {
+                    ClearPersistedSession();
+                    return null;
+                }
+
+                long nowUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+                // Detect backwards local clock tampering beyond normal NTP drift.
+                if (session.lastSeenUtcUnix > 0 && nowUtc + ClockRollbackToleranceSeconds < session.lastSeenUtcUnix)
+                {
+                    Debug.LogWarning("[AuthManager] System clock rollback detected. Invalidating persisted session.");
+                    ClearPersistedSession();
+                    return null;
+                }
+
+                long jwtExp = TryReadJwtExpiryUtcUnix(session.token);
+                long effectiveExpiry = (jwtExp > 0 && jwtExp < session.expiryUtcUnix)
+                    ? jwtExp
+                    : session.expiryUtcUnix;
+
+                if (nowUtc >= effectiveExpiry)
+                {
+                    Debug.Log("[AuthManager] Persisted session expired (> 7 days UTC). Clearing session.");
+                    ClearPersistedSession();
+                    return null;
+                }
+
+                if (nowUtc > session.lastSeenUtcUnix)
+                {
+                    session.lastSeenUtcUnix = nowUtc;
+                    byte[] updated = EncryptSessionBytes(Encoding.UTF8.GetBytes(JsonUtility.ToJson(session)));
+                    File.WriteAllBytes(SessionFilePath, updated);
+                }
+
+                return session;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[AuthManager] Failed to load persisted session ({ex.Message}). Clearing.");
+                ClearPersistedSession();
+                return null;
+            }
+        }
+
+        private static long TryReadJwtExpiryUtcUnix(string jwt)
+        {
+            try
+            {
+                string[] parts = jwt.Split('.');
+                if (parts.Length < 2) return 0;
+
+                string payloadB64 = parts[1].Replace('-', '+').Replace('_', '/');
+                switch (payloadB64.Length % 4)
+                {
+                    case 2: payloadB64 += "=="; break;
+                    case 3: payloadB64 += "="; break;
+                }
+
+                string json = Encoding.UTF8.GetString(Convert.FromBase64String(payloadB64));
+                JwtExpPayload parsed = JsonUtility.FromJson<JwtExpPayload>(json);
+                return parsed != null ? parsed.exp : 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static byte[] DeriveSessionAesKey()
+        {
+            using var sha = SHA256.Create();
+            string seed = SessionKeySalt + SystemInfo.deviceUniqueIdentifier;
+            return sha.ComputeHash(Encoding.UTF8.GetBytes(seed));
+        }
+
+        private static byte[] EncryptSessionBytes(byte[] plainBytes)
+        {
+            using var aes = Aes.Create();
+            aes.Key = DeriveSessionAesKey();
+            aes.GenerateIV();
+
+            using var ms = new MemoryStream();
+            ms.Write(aes.IV, 0, aes.IV.Length);
+            using (var cs = new CryptoStream(ms, aes.CreateEncryptor(), CryptoStreamMode.Write))
+            {
+                cs.Write(plainBytes, 0, plainBytes.Length);
+                cs.FlushFinalBlock();
+            }
+            return ms.ToArray();
+        }
+
+        private static byte[] DecryptSessionBytes(byte[] cipherWithIv)
+        {
+            if (cipherWithIv == null || cipherWithIv.Length <= 16)
+                throw new InvalidDataException("Persisted session payload is too short.");
+
+            using var aes = Aes.Create();
+            aes.Key = DeriveSessionAesKey();
+
+            byte[] iv = new byte[16];
+            Buffer.BlockCopy(cipherWithIv, 0, iv, 0, 16);
+            aes.IV = iv;
+
+            using var ms = new MemoryStream();
+            using (var cs = new CryptoStream(ms, aes.CreateDecryptor(), CryptoStreamMode.Write))
+            {
+                cs.Write(cipherWithIv, 16, cipherWithIv.Length - 16);
+                cs.FlushFinalBlock();
+            }
+            return ms.ToArray();
         }
 
         private void StartHeartbeat()
