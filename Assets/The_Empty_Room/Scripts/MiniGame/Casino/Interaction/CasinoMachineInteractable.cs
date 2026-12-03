@@ -34,6 +34,17 @@ namespace TER.MiniGame.Casino
         [Tooltip("Khoảng cách nghe rõ nhất (mét)")]
         [SerializeField] private float minSoundDistance = 1.5f;
 
+        [Header("Audio Settings Routing")]
+        [Tooltip("AudioManager channel controlling the 3D idle attraction loop (Master * channel).")]
+        [SerializeField] private AudioType idleAudioType = AudioType.Ambient;
+        [Range(0f, 1f)]
+        [SerializeField] private float idleBaseVolume = 1f;
+
+        [Tooltip("AudioManager channel controlling the 3D world spin cue when teammates spin.")]
+        [SerializeField] private AudioType spinCueAudioType = AudioType.SFX;
+        [Range(0f, 1f)]
+        [SerializeField] private float spinCueBaseVolume = 0.9f;
+
         [Header("Giao diện tương tác")]
         [Tooltip("Dòng chữ nhắc lệnh của hệ thống Raycast")]
         [SerializeField] private string interactPrompt = "E - Play";
@@ -86,11 +97,16 @@ namespace TER.MiniGame.Casino
         private void OnEnable()
         {
             CombatFloorDirector.OnCasinoSpinApproved += HandleNetworkSpinBroadcast;
+            AudioManager.OnVolumeChanged += UpdateMachineAudioVolume;
+            AudioGameSettingsManager.OnAudioSettingsChanged += UpdateMachineAudioVolume;
+            UpdateMachineAudioVolume();
         }
 
         private void OnDisable()
         {
             CombatFloorDirector.OnCasinoSpinApproved -= HandleNetworkSpinBroadcast;
+            AudioManager.OnVolumeChanged -= UpdateMachineAudioVolume;
+            AudioGameSettingsManager.OnAudioSettingsChanged -= UpdateMachineAudioVolume;
         }
 
         private void Start()
@@ -105,14 +121,41 @@ namespace TER.MiniGame.Casino
             if (casinoGame != null && casinoGame.IsGameOpen) return;
 
             AudioClip cueClip = casinoGame != null ? casinoGame.WorldSpinCueClip : null;
-            if (machineAudioSource != null && cueClip != null)
+            if (cueClip == null) return;
+
+            float volume = GetEffectiveVolume(spinCueAudioType, spinCueBaseVolume);
+            if (volume <= 0.0001f) return;
+
+            // Play the 3D spin cue independently from machineAudioSource so Ambient mute does not silence SFX cues.
+            TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(
+                cueClip,
+                transform.position,
+                volume,
+                minSoundDistance,
+                maxSoundDistance);
+        }
+
+        private void UpdateMachineAudioVolume()
+        {
+            if (machineAudioSource != null)
             {
-                machineAudioSource.spatialBlend = 1f;
-                machineAudioSource.minDistance = minSoundDistance;
-                machineAudioSource.maxDistance = maxSoundDistance;
-                machineAudioSource.rolloffMode = AudioRolloffMode.Linear;
-                machineAudioSource.PlayOneShot(cueClip, 0.9f);
+                machineAudioSource.volume = GetEffectiveVolume(idleAudioType, idleBaseVolume);
             }
+        }
+
+        private static float GetEffectiveVolume(AudioType channel, float baseVolume)
+        {
+            float clampedBase = Mathf.Clamp01(baseVolume);
+            if (AudioManager.Instance != null)
+            {
+                return AudioManager.Instance.GetFinalVolume(channel) * clampedBase;
+            }
+
+            float master = PlayerPrefs.GetFloat("Vol_Master", 1f);
+            float channelVol = channel == AudioType.Master
+                ? 1f
+                : PlayerPrefs.GetFloat("Vol_" + channel, 1f);
+            return Mathf.Clamp01(master) * Mathf.Clamp01(channelVol) * clampedBase;
         }
 
         private void ResolveReferences()
@@ -244,6 +287,7 @@ namespace TER.MiniGame.Casino
             machineAudioSource.maxDistance = maxSoundDistance;
             machineAudioSource.rolloffMode = AudioRolloffMode.Linear;
             machineAudioSource.playOnAwake = false;
+            machineAudioSource.volume = GetEffectiveVolume(idleAudioType, idleBaseVolume);
 
             if (!machineAudioSource.isPlaying)
             {
