@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using TER.Interaction;
 using TER.Player.Core;
 using TER.Player.Survival;
 using TER.Player.Visibility;
@@ -87,6 +88,12 @@ namespace TER.Combat
         [SerializeField] private GameObject teamStatusPanelRoot;
         [Tooltip("Rows Player1–Player4. Assign each container, name, status objects, and select button.")]
         [SerializeField] private PlayerStatusSlot[] playerStatusSlots = new PlayerStatusSlot[4];
+        [Tooltip("Shown while the local player looks at a downed teammate. Label text stays as authored.")]
+        [SerializeField] private GameObject reviveAimRoot;
+        [Tooltip("Shown while the local player is holding revive. Label text stays as authored.")]
+        [SerializeField] private GameObject reviveProgressRoot;
+        [Tooltip("Receives the percent only, for example 34%.")]
+        [SerializeField] private TMP_Text revivePercentText;
 
         [Header("Thông báo rời trận & Quyết định Host (Tùy chọn gắn thêm UI)")]
         [SerializeField] private GameObject teammateToastRoot;
@@ -127,6 +134,8 @@ namespace TER.Combat
             SetActive(downedBannerRoot, false);
             SetActive(spectatorBannerRoot, false);
             SetActive(teamStatusPanelRoot, false);
+            SetActive(reviveAimRoot, false);
+            SetActive(reviveProgressRoot, false);
             SetActive(teammateToastRoot, false);
             SetActive(hostAloneDialogRoot, false);
         }
@@ -233,6 +242,10 @@ namespace TER.Combat
             if (modalApplied)
                 SetModal(false);
 
+            PlayerInteractor.HasCustomReviveAimPanel = false;
+            PlayerInteractor.HasCustomReviveProgressPanel = false;
+            SetActive(reviveAimRoot, false);
+            SetActive(reviveProgressRoot, false);
             bound = false;
         }
 
@@ -433,6 +446,7 @@ namespace TER.Combat
                 SetActive(downedBannerRoot, false);
                 SetActive(spectatorBannerRoot, false);
                 HideCustomStatusSlots();
+                ApplyRevivePanels(null, false);
                 return;
             }
 
@@ -473,6 +487,29 @@ namespace TER.Combat
                     ? "CHẾ ĐỘ KHÁN GIẢ — Giữ góc nhìn tại vị trí tử trận"
                     : $"CHẾ ĐỘ KHÁN GIẢ — Đang xem: {spectatedName} (Nhấn 1–4 hoặc chọn bên cạnh)";
             }
+
+            ApplyRevivePanels(localSurvival, true);
+        }
+
+        void ApplyRevivePanels(PlayerSurvivalState localSurvival, bool inMatch)
+        {
+            bool customAim = inMatch && reviveAimRoot != null;
+            bool customProgress = inMatch && reviveProgressRoot != null && revivePercentText != null;
+            PlayerInteractor.HasCustomReviveAimPanel = customAim;
+            PlayerInteractor.HasCustomReviveProgressPanel = customProgress;
+
+            PlayerInteractor interactor = localSurvival != null
+                ? localSurvival.GetComponent<PlayerInteractor>()
+                : null;
+            float progress = interactor != null ? interactor.CurrentReviveProgress : 0f;
+            bool reviving = customProgress && progress > 0.01f;
+            bool aiming = customAim && interactor != null && interactor.IsAimingAtDownedTeammate && !reviving;
+
+            SetActive(reviveProgressRoot, reviving);
+            if (reviving)
+                revivePercentText.text = Mathf.RoundToInt(progress * 100f) + "%";
+
+            SetActive(reviveAimRoot, aiming);
         }
 
         void HideCustomStatusSlots()
