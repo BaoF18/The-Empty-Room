@@ -36,19 +36,7 @@ namespace TER.Networking.UI
             if (btnOneLevel != null) btnOneLevel.onClick.AddListener(() => AdjustRounds(-1));
             if (btnTwoLevels != null) btnTwoLevels.onClick.AddListener(() => AdjustRounds(1));
 
-            FitSummary();
             RefreshUI();
-        }
-
-        private void FitSummary()
-        {
-            if (txtConfigSummary == null)
-                return;
-
-            txtConfigSummary.fontSize = 18f;
-            RectTransform rect = txtConfigSummary.rectTransform;
-            rect.sizeDelta = new Vector2(Mathf.Max(rect.sizeDelta.x, 900f), 96f);
-            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -150f);
         }
 
         private void OnEnable()
