@@ -1542,6 +1542,12 @@ MonoBehaviour:
   minPlayersToStart: 2
   allowSoloTestInEditor: 1
   disconnectTimeoutMs: 10000
+  lobbySpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  lobbySlotSpacing: 2
   maxPlayersPerRoom: 4
   roundRules:
     maxRounds: 20
@@ -7420,11 +7426,13 @@ MonoBehaviour:
   usernameOrEmailInput: {fileID: 2748198133786114919}
   passwordInput: {fileID: 1930162331226556051}
   registerPanel: {fileID: 6029935528030266490}
-  homePanel: {fileID: 0}
   enterEmailPanel: {fileID: 1968721887107860011}
   otpPanel: {fileID: 5151625871617694586}
   loadSceneOnLoginSuccess: 1
   sceneAfterLogin: Multiplayer 1
+  enableAutoLogin: 1
+  rememberMeToggle: {fileID: 0}
+  loginButton: {fileID: 0}
   OnLoginSuccessEvent:
     m_PersistentCalls:
       m_Calls: []
@@ -10527,8 +10535,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Auth.RegisterOtpUI
   returnToLoginButton: {fileID: 9143419571682334395}
-  homePanel: {fileID: 0}
   loginPanel: {fileID: 5756150027950911210}
+  loadSceneOnVerifySuccess: 1
+  sceneAfterVerify: Multiplayer 1
+  OnVerifySuccessEvent:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!222 &6941451780015075589
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -11291,8 +11303,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.0000033379, y: -122.98}
-  m_SizeDelta: {x: 242.7984, y: 58.8596}
+  m_AnchoredPosition: {x: 1.2973, y: -145.87486}
+  m_SizeDelta: {x: 555.69, y: 70.6494}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &7579104941210244699
 GameObject:
@@ -12287,7 +12299,6 @@ MonoBehaviour:
   passwordInput: {fileID: 465601634235917234}
   confirmPasswordInput: {fileID: 5119044300467700890}
   loginPanel: {fileID: 5756150027950911210}
-  homePanel: {fileID: 0}
   otpPanel: {fileID: 5151625871617694586}
   OnRegisterSuccessEvent:
     m_PersistentCalls:
