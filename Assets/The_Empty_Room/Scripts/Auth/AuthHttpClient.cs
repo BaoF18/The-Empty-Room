@@ -15,6 +15,58 @@ namespace TER.Auth
     public static class AuthHttpClient
     {
         /// <summary>
+        /// Sends a GET request with an optional Bearer token and provides both HTTP status code and parsed TResponse.
+        /// </summary>
+        public static IEnumerator GetJson<TResponse>(
+            string url,
+            Action<long, TResponse> onResponse,
+            Action<string> onError,
+            string bearerToken = null)
+        {
+            using var request = UnityWebRequest.Get(url);
+            request.SetRequestHeader("Accept", "application/json");
+
+            if (!string.IsNullOrEmpty(bearerToken))
+            {
+                request.SetRequestHeader("Authorization", $"Bearer {bearerToken}");
+            }
+
+            yield return request.SendWebRequest();
+
+            string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
+            Debug.Log($"[AuthHttpClient] GET {url} code {request.responseCode}. Response: {responseText}");
+
+            if (request.result == UnityWebRequest.Result.ConnectionError ||
+                request.result == UnityWebRequest.Result.DataProcessingError)
+            {
+                string connErr = $"Network Connection Error: {request.error}";
+                Debug.LogError($"[AuthHttpClient] {connErr}");
+                onError?.Invoke(connErr);
+                yield break;
+            }
+
+            if (string.IsNullOrEmpty(responseText))
+            {
+                string httpErr = $"HTTP {request.responseCode} {request.error}";
+                Debug.LogError($"[AuthHttpClient] Empty response body: {httpErr}");
+                onError?.Invoke(httpErr);
+                yield break;
+            }
+
+            try
+            {
+                TResponse parsed = JsonUtility.FromJson<TResponse>(responseText);
+                onResponse?.Invoke(request.responseCode, parsed);
+            }
+            catch (Exception ex)
+            {
+                string parseErr = $"Failed to parse response: {ex.Message} (HTTP {request.responseCode})";
+                Debug.LogError($"[AuthHttpClient] {parseErr}");
+                onError?.Invoke(parseErr);
+            }
+        }
+
+        /// <summary>
         /// Sends a POST request with a JSON serialized body and parses the response into TResponse.
         /// </summary>
         public static IEnumerator PostJson<TResponse>(

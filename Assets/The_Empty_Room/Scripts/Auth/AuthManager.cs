@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -70,11 +71,19 @@ namespace TER.Auth
             }
         }
 
+        // ── Owned Characters / Profile Cache ─────────────────────────────────
+        private readonly List<string> _ownedCharacters = new List<string>();
+        private readonly HashSet<string> _ownedCharacterSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public IReadOnlyList<string> CurrentOwnedCharacters => _ownedCharacters;
+        public bool HasLoadedUserProfile { get; private set; }
+
         // ── Events ───────────────────────────────────────────────────────────
         public event Action<AuthResponse> OnLoginSuccess;
         public event Action<string>       OnRegisterSuccess;
         public event Action<string>       OnAuthError;
         public event Action               OnLoggedOut;
+        public event Action               OnOwnedCharactersUpdated;
 
         // ── Lifecycle ────────────────────────────────────────────────────────
         private void Awake()
@@ -453,6 +462,64 @@ namespace TER.Auth
         }
 
         /// <summary>
+        /// Fetches the authenticated user's profile via GET /api/Users/me and caches ownedItemKeys.
+        /// </summary>
+        public void FetchUserProfile(
+            Action<UserProfileData> onSuccess = null,
+            Action<string> onError = null)
+        {
+            if (!IsLoggedIn || string.IsNullOrEmpty(Token))
+            {
+                onError?.Invoke("User is not logged in.");
+                return;
+            }
+
+            StartCoroutine(AuthHttpClient.GetJson<UserProfileResponse>(
+                $"{ApiBaseUrl}/api/Users/me",
+                (statusCode, response) =>
+                {
+                    if (statusCode < 200 || statusCode >= 300 || response == null || !response.success || response.data == null)
+                    {
+                        string err = response != null ? response.GetErrorMessage() : $"HTTP {statusCode}";
+                        Debug.LogWarning($"[AuthManager] FetchUserProfile failed: {err}");
+                        onError?.Invoke(err);
+                        return;
+                    }
+
+                    HasLoadedUserProfile = true;
+                    ApplyOwnedCharacters(response.data.ownedItemKeys);
+
+                    Debug.Log($"[AuthManager] Loaded {CurrentOwnedCharacters.Count} owned items for {response.data.username}.");
+                    onSuccess?.Invoke(response.data);
+                },
+                errorMsg =>
+                {
+                    Debug.LogWarning($"[AuthManager] FetchUserProfile HTTP error: {errorMsg}");
+                    onError?.Invoke(errorMsg);
+                },
+                bearerToken: Token
+            ));
+        }
+
+        /// <summary>
+        /// Returns true if the given characterId is the free default character or is present in ownedItemKeys.
+        /// </summary>
+        public bool IsCharacterOwned(string characterId, string defaultCharacterId = "kane")
+        {
+            if (string.IsNullOrWhiteSpace(characterId))
+                return false;
+
+            string normalized = characterId.Trim();
+            if (!string.IsNullOrWhiteSpace(defaultCharacterId) &&
+                string.Equals(normalized, defaultCharacterId.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return _ownedCharacterSet.Contains(normalized);
+        }
+
+        /// <summary>
         /// Deletes the persisted 7-day session file and any legacy auth PlayerPrefs keys immediately.
         /// </summary>
         public void ClearPersistedSession()
@@ -616,6 +683,7 @@ namespace TER.Auth
 
             Debug.Log($"[AuthManager] {actionName} successful. Username: {Username}, Id: {UserId}");
 
+            FetchUserProfile();
             InitializeGameServices(Username);
 
             onSuccess?.Invoke(authResponse);
@@ -639,7 +707,42 @@ namespace TER.Auth
             Username   = data.username;
             Email      = data.email;
             Token      = data.token;
+            HasLoadedUserProfile = false;
+
+            // Pre-populate owned characters immediately if the login response already included them.
+            if (data.user != null && data.user.ownedItemKeys != null)
+            {
+                ApplyOwnedCharacters(data.user.ownedItemKeys);
+            }
+            else
+            {
+                ApplyOwnedCharacters(null);
+            }
+
             StartHeartbeat();
+        }
+
+        private void ApplyOwnedCharacters(IEnumerable<string> keys)
+        {
+            _ownedCharacters.Clear();
+            _ownedCharacterSet.Clear();
+
+            if (keys != null)
+            {
+                foreach (string rawKey in keys)
+                {
+                    if (string.IsNullOrWhiteSpace(rawKey))
+                        continue;
+
+                    string normalized = rawKey.Trim();
+                    if (_ownedCharacterSet.Add(normalized))
+                    {
+                        _ownedCharacters.Add(normalized);
+                    }
+                }
+            }
+
+            OnOwnedCharactersUpdated?.Invoke();
         }
 
         private void ClearSession(bool deletePersisted = true)
@@ -650,6 +753,8 @@ namespace TER.Auth
             Username   = null;
             Email      = null;
             Token      = null;
+            HasLoadedUserProfile = false;
+            ApplyOwnedCharacters(null);
 
             if (deletePersisted)
             {

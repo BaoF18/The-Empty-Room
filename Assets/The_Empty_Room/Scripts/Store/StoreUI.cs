@@ -291,6 +291,7 @@ namespace TER.Auth
                         statusCoroutine = null;
                         ClosePaymentWebView();
                         SetStatus("Payment successful. Your item is now available in the Store.");
+                        AuthManager.Instance?.FetchUserProfile();
                         LoadCatalog(false);
                         yield break;
                     }

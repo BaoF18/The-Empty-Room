@@ -52,8 +52,26 @@ namespace TER.Player.Character
 
         public CharacterDefinition Step(string currentId, int direction)
         {
-            if (direction == 0 || characters.Count == 0)
+            return StepFiltered(currentId, direction, null);
+        }
+
+        /// <summary>
+        /// Steps to the next or previous character that satisfies <paramref name="isAllowed"/>.
+        /// Skips locked/unowned characters and falls back to the default character if none match.
+        /// </summary>
+        public CharacterDefinition StepFiltered(string currentId, int direction, System.Func<string, bool> isAllowed)
+        {
+            if (characters.Count == 0)
                 return GetOrDefault(currentId);
+
+            if (direction == 0)
+            {
+                CharacterDefinition current = GetOrDefault(currentId);
+                if (current != null && (isAllowed == null || isAllowed(current.characterId)))
+                    return current;
+
+                return GetOrDefault(DefaultId);
+            }
 
             int index = IndexOf(currentId);
             if (index < 0)
@@ -68,11 +86,30 @@ namespace TER.Player.Character
                 if (index < 0)
                     index += count;
 
-                if (characters[index] != null)
-                    return characters[index];
+                CharacterDefinition candidate = characters[index];
+                if (candidate != null && (isAllowed == null || isAllowed(candidate.characterId)))
+                    return candidate;
             }
 
-            return null;
+            return GetOrDefault(DefaultId);
+        }
+
+        /// <summary>
+        /// Counts how many non-null characters in the catalog satisfy <paramref name="isAllowed"/>.
+        /// </summary>
+        public int CountAllowed(System.Func<string, bool> isAllowed)
+        {
+            if (isAllowed == null)
+                return Count;
+
+            int allowed = 0;
+            for (int i = 0; i < characters.Count; i++)
+            {
+                if (characters[i] != null && isAllowed(characters[i].characterId))
+                    allowed++;
+            }
+
+            return allowed;
         }
 
         CharacterDefinition Find(string characterId)

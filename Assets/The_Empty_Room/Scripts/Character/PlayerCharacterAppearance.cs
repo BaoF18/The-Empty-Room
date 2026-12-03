@@ -57,13 +57,16 @@ namespace TER.Player.Character
         {
             get
             {
-                CharacterDefinition definition = Resolve(CharacterSelection.SelectedId);
+                string effectiveId = ResolveEffectiveLocalCharacterId();
+                CharacterDefinition definition = Resolve(effectiveId);
                 if (definition != null && !string.IsNullOrWhiteSpace(definition.displayName))
                     return definition.displayName;
 
-                return CharacterSelection.SelectedId;
+                return effectiveId;
             }
         }
+
+        public int AllowedCharacterCount => catalog != null ? catalog.CountAllowed(IsCharacterAllowed) : 0;
 
         public bool IsLocalPlayer
         {
@@ -98,11 +101,17 @@ namespace TER.Player.Character
         {
             if (!Active.Contains(this))
                 Active.Add(this);
+
+            if (TER.Auth.AuthManager.Instance != null)
+                TER.Auth.AuthManager.Instance.OnOwnedCharactersUpdated += HandleOwnedCharactersUpdated;
         }
 
         void OnDisable()
         {
             Active.Remove(this);
+
+            if (TER.Auth.AuthManager.Instance != null)
+                TER.Auth.AuthManager.Instance.OnOwnedCharactersUpdated -= HandleOwnedCharactersUpdated;
         }
 
         void Awake()
@@ -131,7 +140,7 @@ namespace TER.Player.Character
                 }
             }
 
-            ApplyCharacter(CharacterSelection.SelectedId);
+            ApplyCharacter(ResolveEffectiveLocalCharacterId());
         }
 
         public override void OnNetworkSpawn()
@@ -139,7 +148,7 @@ namespace TER.Player.Character
             netCharacterId.OnValueChanged += HandleCharacterChanged;
 
             if (IsOwner)
-                netCharacterId.Value = ToNetId(CharacterSelection.SelectedId);
+                netCharacterId.Value = ToNetId(ResolveEffectiveLocalCharacterId());
 
             ApplyCharacter(netCharacterId.Value.ToString());
         }
@@ -159,13 +168,66 @@ namespace TER.Player.Character
             SelectStep(-1);
         }
 
+        /// <summary>
+        /// Returns true if the local user is allowed to select this character based on backend ownedItemKeys
+        /// (the free default character is always permitted).
+        /// </summary>
+        public bool IsCharacterAllowed(string characterId)
+        {
+            string defaultId = catalog != null ? catalog.DefaultId : CharacterSelection.DefaultId;
+            if (!string.IsNullOrWhiteSpace(characterId) &&
+                string.Equals(characterId.Trim(), defaultId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (TER.Auth.AuthManager.Instance != null && TER.Auth.AuthManager.Instance.IsLoggedIn)
+            {
+                return TER.Auth.AuthManager.Instance.IsCharacterOwned(characterId, defaultId);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Re-validates the local player's active character against the latest ownedItemKeys from /api/Users/me.
+        /// Reverts unauthorized PlayerPrefs selections to the default character and restores valid ones once loaded.
+        /// </summary>
+        public void EnforceOwnedSelection()
+        {
+            if (!IsLocalPlayer || catalog == null)
+                return;
+
+            string effectiveId = ResolveEffectiveLocalCharacterId();
+
+            if (IsNetworkSession && IsSpawned)
+            {
+                if (IsOwner)
+                {
+                    FixedString32Bytes targetNetId = ToNetId(effectiveId);
+                    if (!netCharacterId.Value.Equals(targetNetId))
+                        netCharacterId.Value = targetNetId;
+                }
+            }
+            else
+            {
+                ApplyCharacter(effectiveId);
+            }
+
+            AppearanceChanged?.Invoke(CurrentDisplayName);
+        }
+
         public void SelectStep(int direction)
         {
             if (!CanChangeAppearance)
                 return;
 
-            CharacterDefinition definition = catalog.Step(CharacterSelection.SelectedId, direction);
+            string currentEffectiveId = ResolveEffectiveLocalCharacterId();
+            CharacterDefinition definition = catalog.StepFiltered(currentEffectiveId, direction, IsCharacterAllowed);
             if (definition == null || string.IsNullOrWhiteSpace(definition.characterId))
+                return;
+
+            if (string.Equals(definition.characterId, currentEffectiveId, StringComparison.OrdinalIgnoreCase))
                 return;
 
             CharacterSelection.SelectedId = definition.characterId;
@@ -181,6 +243,31 @@ namespace TER.Player.Character
             }
 
             AppearanceChanged?.Invoke(CurrentDisplayName);
+        }
+
+        private void HandleOwnedCharactersUpdated()
+        {
+            EnforceOwnedSelection();
+        }
+
+        private string ResolveEffectiveLocalCharacterId()
+        {
+            string defaultId = catalog != null ? catalog.DefaultId : CharacterSelection.DefaultId;
+            string selectedId = CharacterSelection.SelectedId;
+
+            if (IsCharacterAllowed(selectedId))
+                return selectedId;
+
+            // Only overwrite persisted PlayerPrefs once /api/Users/me has finished loading so an
+            // in-flight auto-login fetch does not discard a validly owned selection prematurely.
+            if (TER.Auth.AuthManager.Instance != null &&
+                TER.Auth.AuthManager.Instance.IsLoggedIn &&
+                TER.Auth.AuthManager.Instance.HasLoadedUserProfile)
+            {
+                CharacterSelection.SelectedId = defaultId;
+            }
+
+            return defaultId;
         }
 
         void HandleCharacterChanged(FixedString32Bytes previousValue, FixedString32Bytes newValue)

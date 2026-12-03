@@ -124,7 +124,27 @@ namespace TER.Auth
         public string displayName;
         public bool isWebOnline;
         public bool isGameOnline;
+        public List<string> ownedItemKeys = new List<string>();
     }
+
+    /// <summary>
+    /// User profile payload returned by GET /api/Users/me.
+    /// </summary>
+    [Serializable]
+    public class UserProfileData
+    {
+        public string id;
+        public string username;
+        public string displayName;
+        public string email;
+        public List<string> ownedItemKeys = new List<string>();
+    }
+
+    /// <summary>
+    /// Closed generic response wrapper for GET /api/Users/me (Unity JsonUtility compatible).
+    /// </summary>
+    [Serializable]
+    public class UserProfileResponse : ApiResponse<UserProfileData> { }
 
     [Serializable]
     public class VerifyOtpData
