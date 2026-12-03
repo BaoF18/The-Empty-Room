@@ -327,10 +327,14 @@ namespace TER.UI
                 // 4. Sign out of Unity Authentication so the next login gets a fresh PlayerId and display name.
                 Services.UnityServicesManager.Instance?.SignOutCleanly();
 
-                // 5. Clear local backend auth credentials (JWT token, user ID, username).
+                // 5. Clear local backend auth credentials (JWT token, user ID, username) and wait briefly for API logout.
                 if (TER.Auth.AuthManager.Instance != null)
                 {
-                    TER.Auth.AuthManager.Instance.Logout();
+                    var logoutDone = new System.Threading.Tasks.TaskCompletionSource<bool>();
+                    TER.Auth.AuthManager.Instance.Logout(() => logoutDone.TrySetResult(true));
+                    await System.Threading.Tasks.Task.WhenAny(
+                        logoutDone.Task,
+                        System.Threading.Tasks.Task.Delay(3000));
                 }
 
                 // 6. Reset cursor/input/timeScale cleanly and transition to the Login scene.
