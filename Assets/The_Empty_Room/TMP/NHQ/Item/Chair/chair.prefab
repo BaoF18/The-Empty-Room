@@ -147,10 +147,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a30df8239887de4eb4fc4c14b65c7e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemPickup
-  item: {fileID: 11400000, guid: 27898f15b0be1e84c8e2d2fd04f1aaf7, type: 2}
+  item: {fileID: 11400000, guid: 5d892295c675fda429da1da91fa74281, type: 2}
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!54 &3026311122008011228
 Rigidbody:
   m_ObjectHideFlags: 0
