@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace TER.Auth
 {
@@ -11,8 +12,15 @@ namespace TER.Auth
     {
         [Header("UI & Panel Navigation")]
         [SerializeField] private GameObject returnToLoginButton;
-        [SerializeField] private GameObject homePanel;
         [SerializeField] private GameObject loginPanel;
+
+        [Header("Scene Navigation")]
+        [Tooltip("When enabled, successful OTP verification loads this scene directly.")]
+        [SerializeField] private bool loadSceneOnVerifySuccess = true;
+        [SerializeField] private string sceneAfterVerify = "Multiplayer 1";
+
+        [Header("Unity Events")]
+        public UnityEvent OnVerifySuccessEvent;
 
         private OtpUI _otpUI;
 
@@ -59,8 +67,20 @@ namespace TER.Auth
                         _otpUI.SetStatus("XÁC THỰC THÀNH CÔNG! Đang chuyển vào sảnh game...", "#00FF88");
                     }
 
-                    if (homePanel != null) homePanel.SetActive(true);
-                    if (_otpUI != null) _otpUI.gameObject.SetActive(false);
+                    OnVerifySuccessEvent?.Invoke();
+
+                    if (loadSceneOnVerifySuccess && !string.IsNullOrWhiteSpace(sceneAfterVerify))
+                    {
+                        Debug.Log($"[RegisterOtpUI] Loading scene after OTP verification: {sceneAfterVerify}");
+                        GameSceneManager.Load(sceneAfterVerify);
+                        return;
+                    }
+
+                    if (loginPanel != null)
+                    {
+                        loginPanel.SetActive(true);
+                        if (_otpUI != null) _otpUI.gameObject.SetActive(false);
+                    }
                 },
                 onError: err => onError?.Invoke(err)
             );

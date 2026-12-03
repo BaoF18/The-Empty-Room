@@ -21,7 +21,6 @@ namespace TER.Auth
 
         [Header("Panel Navigation")]
         [SerializeField] private GameObject loginPanel;
-        [SerializeField] private GameObject homePanel;
         [Tooltip("OTP Verification panel to open upon successful registration")]
         [SerializeField] private GameObject otpPanel;
 
@@ -93,11 +92,6 @@ namespace TER.Auth
                     else if (otpPanel != null)
                     {
                         otpPanel.SetActive(true);
-                        gameObject.SetActive(false);
-                    }
-                    else if (homePanel != null)
-                    {
-                        homePanel.SetActive(true);
                         gameObject.SetActive(false);
                     }
                     else if (loginPanel != null)

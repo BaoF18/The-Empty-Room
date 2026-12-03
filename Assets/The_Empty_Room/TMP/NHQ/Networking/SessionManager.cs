@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Threading.Tasks;
 using TER.Player.Core;
 using TER.Player.Networking;
@@ -74,6 +75,7 @@ namespace TER.Services
 
         private readonly Dictionary<ulong, int> allocatedLobbySlots = new Dictionary<ulong, int>(4);
         private readonly Dictionary<ulong, float> lobbySlotAllocatedAt = new Dictionary<ulong, float>(4);
+        private readonly Dictionary<ulong, string> connectedAccountIds = new Dictionary<ulong, string>(4);
 
         public static string[] MapScenes => SceneNames();
 
@@ -689,6 +691,16 @@ namespace TER.Services
             }
         }
 
+        private static byte[] BuildAccountConnectionPayload()
+        {
+            string accountId = TER.Auth.AuthManager.Instance != null
+                ? TER.Auth.AuthManager.Instance.UserId
+                : null;
+            return string.IsNullOrWhiteSpace(accountId)
+                ? Array.Empty<byte>()
+                : Encoding.UTF8.GetBytes(accountId.Trim());
+        }
+
         private void ConfigureConnectionApprovalForHost()
         {
             if (NetworkManager.Singleton == null)
@@ -696,7 +708,10 @@ namespace TER.Services
 
             // Enforce ConnectionApproval at runtime even if unchecked on a scene's NetworkManager Inspector.
             if (NetworkManager.Singleton.NetworkConfig != null)
+            {
                 NetworkManager.Singleton.NetworkConfig.ConnectionApproval = true;
+                NetworkManager.Singleton.NetworkConfig.ConnectionData = BuildAccountConnectionPayload();
+            }
 
             NetworkManager.Singleton.ConnectionApprovalCallback = ApprovalCheck;
         }
@@ -708,7 +723,10 @@ namespace TER.Services
 
             // Keep Client's ConnectionApproval flag aligned with Host so NetworkConfig hash never mismatches.
             if (NetworkManager.Singleton.NetworkConfig != null)
+            {
                 NetworkManager.Singleton.NetworkConfig.ConnectionApproval = true;
+                NetworkManager.Singleton.NetworkConfig.ConnectionData = BuildAccountConnectionPayload();
+            }
 
             NetworkManager.Singleton.ConnectionApprovalCallback = null;
         }
@@ -761,6 +779,7 @@ namespace TER.Services
                 receivedHostCloseReason = null;
                 allocatedLobbySlots.Clear();
                 lobbySlotAllocatedAt.Clear();
+                connectedAccountIds.Clear();
                 ApplyTransportDisconnectTimeout();
 
                 // BẮT BUỘC: Bật ConnectionApproval và gắn ApprovalCheck TRƯỚC KHI tạo phòng vì SDK sẽ tự động StartHost()
@@ -1131,6 +1150,7 @@ namespace TER.Services
             receivedHostCloseReason = null;
             allocatedLobbySlots.Clear();
             lobbySlotAllocatedAt.Clear();
+            connectedAccountIds.Clear();
             ResetRun();
             Time.timeScale = 1f;
             PlayerInteractionLock.ForceInterruptAll();
@@ -1182,6 +1202,17 @@ namespace TER.Services
             bool isLocalHostApproval = NetworkManager.Singleton != null
                 && request.ClientNetworkId == NetworkManager.Singleton.LocalClientId;
 
+            string incomingAccountId = (request.Payload != null && request.Payload.Length > 0)
+                ? Encoding.UTF8.GetString(request.Payload).Trim()
+                : string.Empty;
+
+            if (isLocalHostApproval && string.IsNullOrEmpty(incomingAccountId) && TER.Auth.AuthManager.Instance != null)
+            {
+                incomingAccountId = (TER.Auth.AuthManager.Instance.UserId ?? string.Empty).Trim();
+            }
+
+            PruneDisconnectedSlots(excludeClientId: request.ClientNetworkId);
+
             if (!isLocalHostApproval)
             {
                 string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
@@ -1204,6 +1235,27 @@ namespace TER.Services
                     response.Reason = "Phòng đã đầy!";
                     return;
                 }
+
+                if (!string.IsNullOrEmpty(incomingAccountId))
+                {
+                    foreach (var kv in connectedAccountIds)
+                    {
+                        if (kv.Key != request.ClientNetworkId &&
+                            string.Equals(kv.Value, incomingAccountId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            response.Approved = false;
+                            response.CreatePlayerObject = false;
+                            response.Reason = "Tài khoản này đang có mặt trong phòng chơi!";
+                            Debug.LogWarning($"[SessionManager] Rejected duplicate account Client {request.ClientNetworkId} (AccountId={incomingAccountId}).");
+                            return;
+                        }
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(incomingAccountId))
+            {
+                connectedAccountIds[request.ClientNetworkId] = incomingAccountId;
             }
 
             response.Approved = true;
@@ -1254,6 +1306,7 @@ namespace TER.Services
         {
             allocatedLobbySlots.Remove(clientId);
             lobbySlotAllocatedAt.Remove(clientId);
+            connectedAccountIds.Remove(clientId);
         }
 
         private void PruneDisconnectedSlots(ulong excludeClientId)
@@ -1285,6 +1338,7 @@ namespace TER.Services
                 {
                     allocatedLobbySlots.Remove(stale[i]);
                     lobbySlotAllocatedAt.Remove(stale[i]);
+                    connectedAccountIds.Remove(stale[i]);
                 }
             }
         }
