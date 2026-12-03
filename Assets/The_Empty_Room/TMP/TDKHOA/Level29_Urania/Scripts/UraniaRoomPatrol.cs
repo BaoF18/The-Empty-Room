@@ -73,9 +73,11 @@ namespace TER.TDKHOA.Level29_Urania
         private float moveStartTime = 0f;
         private bool isWaiting = false;
         private bool isPatrolling = false;
+        private bool isPatrolLocked = false;
         private bool wasInteracting = false;
 
         public bool IsPatrolling => isPatrolling;
+        public bool IsPatrolLocked => isPatrolLocked;
 
         // Quản lý animation tại điểm dừng
         private string currentPlayingState = "";
@@ -444,6 +446,8 @@ namespace TER.TDKHOA.Level29_Urania
 
         public void StartPatrol()
         {
+            // Prevent onConversationEnded from restarting patrol while locked at the door or already patrolling.
+            if (isPatrolLocked || isPatrolling) return;
             if (!HasAnyValidTarget()) return;
             isPatrolling = true;
             enabled = true;
@@ -451,8 +455,27 @@ namespace TER.TDKHOA.Level29_Urania
             GoToNextTarget();
         }
 
+        public void LockPatrol()
+        {
+            isPatrolLocked = true;
+        }
+
+        public void UnlockPatrol()
+        {
+            isPatrolLocked = false;
+        }
+
         public void StopPatrol()
         {
+            StopPatrol(false);
+        }
+
+        public void StopPatrol(bool lockPatrol)
+        {
+            if (lockPatrol)
+            {
+                isPatrolLocked = true;
+            }
             isPatrolling = false;
             enabled = false;
             isWaiting = false;
@@ -473,6 +496,7 @@ namespace TER.TDKHOA.Level29_Urania
         /// </summary>
         public void ResumePatrol()
         {
+            if (isPatrolLocked) return;
             if (!HasAnyValidTarget()) return;
             isPatrolling = true;
             enabled = true;

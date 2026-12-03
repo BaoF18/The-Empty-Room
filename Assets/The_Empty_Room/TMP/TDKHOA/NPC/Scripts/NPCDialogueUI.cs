@@ -104,11 +104,13 @@ namespace TER.TDKHOA.NPC
                     {
                         Button button = Instantiate(optionButtonTemplate, optionsRoot.transform);
                         button.onClick = new Button.ButtonClickedEvent();
-                        int buttonIndex = index;
-                        button.onClick.AddListener(() => SelectChoice(buttonIndex));
                         optionButtons.Add(button);
                     }
                     Button option = optionButtons[index];
+                    // Always re-bind onClick because ShowOptions shares this button pool and replaces listeners.
+                    option.onClick.RemoveAllListeners();
+                    int buttonIndex = index;
+                    option.onClick.AddListener(() => SelectChoice(buttonIndex));
                     option.GetComponentInChildren<TMP_Text>(true).text = choice.Option.DisplayName;
                     option.interactable = true;
                     option.transform.SetAsLastSibling();
@@ -303,7 +305,11 @@ namespace TER.TDKHOA.NPC
                 nameText.gameObject.SetActive(false);
             foreach (var btn in optionButtons)
             {
-                if (btn != null) btn.gameObject.SetActive(false);
+                if (btn != null)
+                {
+                    btn.onClick.RemoveAllListeners();
+                    btn.gameObject.SetActive(false);
+                }
             }
             if (exitButton != null) exitButton.gameObject.SetActive(false);
             if (optionsRoot != null)
@@ -421,7 +427,11 @@ namespace TER.TDKHOA.NPC
             // Ẩn tất cả các nút cũ để không lưu vết các nút từ Node trước đó
             foreach (var btn in optionButtons)
             {
-                if (btn != null) btn.gameObject.SetActive(false);
+                if (btn != null)
+                {
+                    btn.onClick.RemoveAllListeners();
+                    btn.gameObject.SetActive(false);
+                }
             }
             if (exitButton != null) exitButton.gameObject.SetActive(false);
 
@@ -460,6 +470,7 @@ namespace TER.TDKHOA.NPC
                 if (i >= optionButtons.Count)
                 {
                     Button newBtn = Instantiate(optionButtonTemplate, optionsRoot.transform);
+                    newBtn.onClick = new Button.ButtonClickedEvent();
                     optionButtons.Add(newBtn);
                 }
 

@@ -208,7 +208,7 @@ namespace TER.TDKHOA.Level29_Urania
             // 1. TẮT HOÀN TOÀN TRẠNG THÁI PATROL
             if (uraniaPatrol != null)
             {
-                uraniaPatrol.StopPatrol();
+                uraniaPatrol.StopPatrol(true);
             }
 
             if (uraniaMovement != null)
@@ -301,12 +301,19 @@ namespace TER.TDKHOA.Level29_Urania
             // 1. Urania tiếp tục đi tuần (ResumePatrol)
             if (uraniaPatrol != null)
             {
+                uraniaPatrol.UnlockPatrol();
                 uraniaPatrol.ResumePatrol();
             }
 
             // 2. Hội thoại chuyển về lại Conversation 2 (Patrol Idle)
             if (uraniaInteraction != null)
             {
+                // Allow Conversation 3 triggers to fire again if the player triggers the door block again.
+                if (choiceConversation != null)
+                {
+                    uraniaInteraction.ResetConversationTriggers(choiceConversation);
+                }
+
                 NPCConversationDefinition patrolConv = patrolConversation;
                 if (patrolConv == null && uraniaInteraction.Conversations != null)
                 {
@@ -348,6 +355,11 @@ namespace TER.TDKHOA.Level29_Urania
             AutoFindReferences();
 
             Debug.Log("<color=green><b>[UraniaStopPointTrigger]</b> Người chơi đã chọn 'TIẾP TỤC'! Urania đứng yên tại chỗ. Khóa vĩnh viễn tương tác với Urania...</color>");
+
+            if (uraniaPatrol != null)
+            {
+                uraniaPatrol.StopPatrol(true);
+            }
 
             if (uraniaInteraction != null)
             {
