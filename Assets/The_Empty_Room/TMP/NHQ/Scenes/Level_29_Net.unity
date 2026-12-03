@@ -1321,7 +1321,7 @@ MonoBehaviour:
   victoryButton: {fileID: 1903469518}
   victoryKillsFormat: "T\u1ED5ng qu\xE1i di\u1EC7t: {0}"
   victoryTimeFormat: "T\u1ED5ng th\u1EDDi gian: {0}"
-  downedBannerRoot: {fileID: 824085198}
+  downedBannerRoot: {fileID: 1103855034}
   downedTimerText: {fileID: 1678425330}
   spectatorBannerRoot: {fileID: 824085196}
   spectatorTargetText: {fileID: 824085195}
@@ -1756,6 +1756,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 6768575202551088329, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
+      propertyPath: m_fontColor.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768575202551088329, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
+      propertyPath: m_fontColor.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768575202551088329, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
+      propertyPath: m_fontColor.r
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7316976530863425537, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -1990,11 +2002,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 222508754757054342, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
   m_PrefabInstance: {fileID: 824085173}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &824085198 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 414861506403259677, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
-  m_PrefabInstance: {fileID: 824085173}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1021489055
 GameObject:
   m_ObjectHideFlags: 0
@@ -2026,6 +2033,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1103855034 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8476264718187446638, guid: 58cf8f2a62405294388d70ca2f0b6f25, type: 3}
+  m_PrefabInstance: {fileID: 824085173}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1311144668
 PrefabInstance:
   m_ObjectHideFlags: 0
