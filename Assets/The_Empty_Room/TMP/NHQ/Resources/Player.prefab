@@ -1825,6 +1825,7 @@ MonoBehaviour:
   maxRoll: 4
   tiltSmooth: 8
   focusTurnSpeed: 220
+  minPivotLocalY: 0.5
 --- !u!114 &242894723760940608
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2321,7 +2322,7 @@ MonoBehaviour:
   requiredItemId: flashlight
   mustHoldItem: 1
   maxCharge: 100
-  drainPerSecond: 0.1
+  drainPerSecond: 0.7
   minChargeToTurnOn: 4
   hudRoot: {fileID: 0}
   chargeSlider: {fileID: 0}
