@@ -7,7 +7,8 @@ namespace TER.TDKHOA.NPC
     {
         None = 0,
         FollowPlayer = 1,
-        StayInPlace = 2
+        StayInPlace = 2,
+        EndConversation = 3
     }
 
     // public enum NPCDialogueEmotion { None, Happy, Sad, Angry }

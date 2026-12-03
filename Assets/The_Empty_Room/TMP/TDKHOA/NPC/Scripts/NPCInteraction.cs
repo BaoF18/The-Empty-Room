@@ -273,6 +273,15 @@ namespace TER.TDKHOA.NPC
             NPCConversationTrigger trigger = activeConversation != null
                 ? activeConversation.FindTrigger(choice.Option)
                 : null;
+
+            if (choice.Action == NPCDialogueChoiceAction.EndConversation)
+            {
+                if (trigger != null)
+                    QueueTrigger(trigger);
+                EndInteraction();
+                return;
+            }
+
             NPCDialogueNode nextNode = choice.NextNode;
 
             if (nextNode == null)
@@ -425,6 +434,21 @@ namespace TER.TDKHOA.NPC
         public void ClearOverrideConversation()
         {
             overrideConversation = null;
+        }
+
+        /// <summary>
+        /// Clears fired trigger history for a repeatable conversation so its triggers can fire again.
+        /// </summary>
+        public void ResetConversationTriggers(NPCConversationDefinition conversation)
+        {
+            if (conversation == null || conversation.Triggers == null)
+                return;
+
+            foreach (NPCConversationTrigger trigger in conversation.Triggers)
+            {
+                if (trigger != null)
+                    firedTriggerKeys.Remove(GetTriggerKey(conversation, trigger));
+            }
         }
 
         private NPCConversationDefinition GetConversationForNextInteraction()
