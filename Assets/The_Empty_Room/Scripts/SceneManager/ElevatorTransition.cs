@@ -13,6 +13,8 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [Header("Scene Settings")]
     [SerializeField] private string targetSceneName;
 
+    public string TargetSceneName => targetSceneName;
+
     [Header("Door References")]
     [SerializeField] private Transform leftDoor;
     [SerializeField] private Transform rightDoor;
@@ -35,12 +37,6 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private bool locked;
     [Tooltip("Flag / Signal sẽ được bật khi sử dụng thang máy thành công (dùng để hoàn thành Task).")]
     [SerializeField] private string usedFlag;
-
-    [Header("Repair Settings")]
-    [SerializeField] private bool isRepair = false;
-    [SerializeField] private string textBeforeRepair = "Hình như có tiếng động đập vào thang máy - [E tiếp tục]";
-    [SerializeField] private string textAfterRepair = "Sửa thang máy thôi [E để sửa]";
-    [SerializeField] private string textDuringRepair = "Thay thế 3 nút thang máy";
 
     [Header("Elevator Audio Settings")]
     [SerializeField] private AudioSource elevatorAudioSource;
@@ -80,6 +76,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     
     private bool isTransitioning = false;
     private bool isUsed = false;
+    private ElevatorRepairTransition repairExtension;
     private bool sealedByThisInstance = false;
     private GameObject doorwayBarrier;
     Vector3 leftTargetPos;
@@ -253,8 +250,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             playLiveOrDie = -1;
         }
 
+        repairExtension = GetComponent<ElevatorRepairTransition>();
+
         // Only pre-open and mark as used on entry elevators when returning from LiveOrDie.
-        if (isOpen && !isRepair && playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
+        bool hasRepairExtension = repairExtension != null && repairExtension.enabled;
+        if (isOpen && !hasRepairExtension && playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
         {
             leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
@@ -296,11 +296,13 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                     : usedPrompt;
             }
 
-            if (locked){
+            if (locked)
+            {
                 return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
             }
-            if (isRepair)
-                return textBeforeRepair;
+
+            if (repairExtension != null && repairExtension.enabled && isOpen)
+                return repairExtension.TextBeforeRepair;
 
             return "Nhấn E — Đi thang máy";
         }
@@ -338,9 +340,6 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 StoryFeedback.Notify(
                     context,
                     requirement.ResolveFailMessage("Thang máy đang khóa."));
-                    if(isOpen){
-                        requirement.ResolveFailMessage(textDuringRepair);
-                    }
                 return;
             }
 
@@ -515,11 +514,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         {
             StopCameraShake();
 
-            if (isRepair)
+            if (repairExtension != null && repairExtension.enabled)
             {
                 locked = true;
-                requirement.ResolveLockedPrompt(textDuringRepair);
-                requirement.lockedPrompt = textDuringRepair;
+                requirement.lockedPrompt = repairExtension.TextDuringRepair;
                 isOpen = false;
             }
             else
