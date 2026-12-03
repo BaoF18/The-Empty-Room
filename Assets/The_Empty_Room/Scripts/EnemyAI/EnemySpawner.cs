@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using Unity.AI.Navigation;
 using TER.Generator;
 using TER.Data;
@@ -24,6 +25,17 @@ namespace TER.EnemyAI
         [Header("Spawn Configuration")]
         [SerializeField] private float cellSize = 5f;
         [SerializeField] private float floorHeight = 5f;
+
+        [Tooltip("Minimum horizontal distance from the player on the same floor when spawning enemies.")]
+        [Min(0f)]
+        [SerializeField] private float minDistanceFromPlayer = 20f;
+
+        [Tooltip("Require candidate spawn positions to exist on a baked NavMesh surface (excludes Not Walkable areas such as elevator cabins).")]
+        [SerializeField] private bool requireBakedNavMesh = true;
+
+        [Tooltip("Search radius for NavMesh.SamplePosition around each walkable cell center.")]
+        [Min(0.1f)]
+        [SerializeField] private float navSampleRadius = 1.5f;
 
         [Tooltip("Enemy Config")]
         [SerializeField] private List<EnemySpawnConfig> enemiesToSpawn = new List<EnemySpawnConfig>();
@@ -88,9 +100,9 @@ namespace TER.EnemyAI
                 return;
             }
 
-            List<Vector3> validPositions = GetWalkablePositions(world);
+            List<Vector3> validPositions = GetWalkablePositions(world, out List<Vector3> fallbackPositions);
 
-            if (validPositions.Count == 0)
+            if (validPositions.Count == 0 && fallbackPositions.Count == 0)
             {
                 Debug.LogWarning("[EnemySpawner] No walkable positions found for spawning.");
                 return;
@@ -106,26 +118,32 @@ namespace TER.EnemyAI
 
                 for (int i = 0; i < config.spawnCount; i++)
                 {
-                    if (validPositions.Count == 0)
+                    List<Vector3> pool = validPositions.Count > 0 ? validPositions : fallbackPositions;
+                    if (pool.Count == 0)
                     {
                         Debug.LogWarning("[EnemySpawner] Ran out of walkable positions. Stopping spawn.");
                         return;
                     }
 
-                    int randomIndex = Random.Range(0, validPositions.Count);
-                    Vector3 spawnPosition = validPositions[randomIndex];
+                    int randomIndex = Random.Range(0, pool.Count);
+                    Vector3 spawnPosition = pool[randomIndex];
 
                     Instantiate(config.enemyPrefab, spawnPosition, Quaternion.identity, transform);
 
-                    validPositions.RemoveAt(randomIndex);
+                    pool.RemoveAt(randomIndex);
                 }
             }
         }
 
-        private List<Vector3> GetWalkablePositions(WorldData world)
+        private List<Vector3> GetWalkablePositions(WorldData world, out List<Vector3> fallbackPositions)
         {
-            List<Vector3> positions = new List<Vector3>();
+            List<Vector3> safePositions = new List<Vector3>();
+            fallbackPositions = new List<Vector3>();
             float halfCell = cellSize * 0.5f;
+            float minDistSqr = minDistanceFromPlayer * minDistanceFromPlayer;
+            float maxYDelta = Mathf.Max(0.5f, floorHeight * 0.45f);
+
+            bool hasPlayerPos = TryGetPlayerPosition(out Vector3 playerPos);
 
             foreach (FloorData floor in world.Floors)
             {
@@ -149,14 +167,55 @@ namespace TER.EnemyAI
                                     cell.CellY * cellSize + halfCell
                                 );
 
-                                positions.Add(cellPosition);
+                                Vector3 resolvedPosition = cellPosition;
+                                if (requireBakedNavMesh)
+                                {
+                                    // Skip cells without a baked NavMesh surface (e.g. inside Not Walkable elevator cabins).
+                                    if (!NavMesh.SamplePosition(cellPosition, out NavMeshHit hit, navSampleRadius, NavMesh.AllAreas))
+                                        continue;
+
+                                    if (Mathf.Abs(hit.position.y - cellPosition.y) > maxYDelta)
+                                        continue;
+
+                                    resolvedPosition = hit.position;
+                                }
+
+                                bool tooCloseToPlayer = false;
+                                if (hasPlayerPos && minDistanceFromPlayer > 0f && Mathf.Abs(resolvedPosition.y - playerPos.y) <= maxYDelta)
+                                {
+                                    float dx = resolvedPosition.x - playerPos.x;
+                                    float dz = resolvedPosition.z - playerPos.z;
+                                    tooCloseToPlayer = (dx * dx + dz * dz) < minDistSqr;
+                                }
+
+                                if (tooCloseToPlayer)
+                                {
+                                    fallbackPositions.Add(resolvedPosition);
+                                }
+                                else
+                                {
+                                    safePositions.Add(resolvedPosition);
+                                }
                             }
                         }
                     }
                 }
             }
 
-            return positions;
+            return safePositions;
+        }
+
+        private static bool TryGetPlayerPosition(out Vector3 playerPos)
+        {
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null)
+            {
+                playerPos = player.transform.position;
+                return true;
+            }
+
+            playerPos = Vector3.zero;
+            return false;
         }
     }
 }

@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 7322850407619614267}
   - component: {fileID: 8647936922497406687}
   - component: {fileID: -3604842007325742111}
+  - component: {fileID: 6407219999906425705}
   m_Layer: 0
   m_Name: StaticDistance_Enemy_Net
   m_TagString: Things
@@ -285,6 +286,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9e603c1d4f0b4a8c1e2d3f4051627384, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Combat.EnemyDeathReporter
+--- !u!114 &6407219999906425705
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6675329951467434226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 0
+  label: 
+  icon: {fileID: 21300000, guid: 58b0983e4e0ccec44adec3280ad8b23f, type: 3}
+  iconSize: 5
+  pinWhenOffscreen: 1
 --- !u!1001 &308491306779472659
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -53,6 +53,56 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.4380829, y: 2.0024664, z: 1.5041541}
   m_Center: {x: -0.1446843, y: 1.1783, z: 0.7981839}
+--- !u!1 &7300000000000100001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7300000000000100002}
+  - component: {fileID: 7300000000000100003}
+  m_Layer: 0
+  m_Name: NavMesh_NoBakeVolume
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7300000000000100002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300000000000100001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8819706035112609230}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7300000000000100003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300000000000100001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35e95dc5ff2b64380880dd7ac5922847, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifierVolume
+  m_SerializedVersion: 0
+  m_Size: {x: 2, y: 3, z: 2.7}
+  m_Center: {x: 0, y: 1, z: 0.5}
+  m_Area: 1
+  m_AffectedAgents:
+  - -1
 --- !u!1 &428417327841856054
 GameObject:
   m_ObjectHideFlags: 0
@@ -1711,6 +1761,7 @@ Transform:
   - {fileID: 3578065308433305295}
   - {fileID: 3999387080598190049}
   - {fileID: 580704144486686197}
+  - {fileID: 7300000000000100002}
   m_Father: {fileID: 6527133990785761587}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &510402119144144759
@@ -1761,6 +1812,10 @@ MonoBehaviour:
   rotationalShakeIntensity: 1.2
   shakeRoughness: 10
   isOpen: 1
+  usedPrompt: "Thang m\xE1y \u0111\xE3 s\u1EED d\u1EE5ng \u2014 H\xE3y \u0111i t\xECm
+    thang m\xE1y Exit"
+  usedMessage: "Thang m\xE1y n\xE0y \u0111\xE3 s\u1EED d\u1EE5ng r\u1ED3i. H\xE3y
+    \u0111i t\xECm thang m\xE1y Exit!"
 --- !u!114 &4151962317426468530
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1777,6 +1832,7 @@ MonoBehaviour:
   label: 
   icon: {fileID: 21300000, guid: e57f51de45061984a9cd0b97a3688936, type: 3}
   iconSize: 0
+  pinWhenOffscreen: 0
 --- !u!1 &5454358496237111454
 GameObject:
   m_ObjectHideFlags: 0

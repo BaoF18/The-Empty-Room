@@ -1281,103 +1281,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
---- !u!1 &816637670
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 816637672}
-  - component: {fileID: 816637671}
-  m_Layer: 0
-  m_Name: NightParadeSystem
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &816637671
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 816637670}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bd9bb8f8643b7ac4a877ebb36c6fb406, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.NightParadeDirector
-  worldGenerator: {fileID: 322203107}
-  suspendStoryDirectorDuringEvent: 1
-  pauseTriggerWhenPlayerBusyOrDead: 1
-  missionEventChannel: {fileID: 0}
-  stopEventSignalId: t05_computer_hacked
-  waitForTriggerZone: 0
-  triggerImmediatelyOnEnter: 1
-  playerTag: Player
-  disableTriggerCollidersAfterActivation: 1
-  initialDelay: 90
-  eventInterval: 90
-  matchWarningToAudioClip: 1
-  warningDuration: 5
-  blackoutDuration: 30
-  enemyPrefab: {fileID: 2377636472019138444, guid: c1ec873464ee5034a83e79d1055e1d68, type: 3}
-  extraEnemyPrefabs: []
-  spawnCount: 12
-  focusPlayerFloorOnly: 1
-  cellSize: 5
-  floorHeight: 5
-  minDistanceFromPlayer: 12
-  maxDistanceFromPlayer: 0
-  minSpacingBetweenEnemies: 8
-  navSampleRadius: 2.5
-  splitSwarmIntoHuntersAndRoamers: 1
-  hunterCount: 2
-  navMeshReadyTimeout: 10
-  navMeshCheckInterval: 0.25
-  navMeshProbeCount: 12
-  mapLightLayer:
-    serializedVersion: 2
-    m_Bits: 512
-  controlEmissiveMeshes: 1
-  flickerSpeed: 14
-  flickerMinMultiplier: 0.05
-  enforceBlackoutInterval: 0.25
-  sfxSource: {fileID: 0}
-  blackoutAmbienceSource: {fileID: 0}
-  warningClip: {fileID: 8300000, guid: 8578505c6efc613469a8d846d95e6c2e, type: 3}
-  blackoutSnapClip: {fileID: 8300000, guid: 01c1e0498fe0642468c05d0704b68a93, type: 3}
-  blackoutAmbienceLoopClip: {fileID: 8300000, guid: 2a322ff1041f79b48b72b11e6c0daafd, type: 3}
-  lightsRestoreClip: {fileID: 8300000, guid: 01c1e0498fe0642468c05d0704b68a93, type: 3}
-  chaseMusicSource: {fileID: 0}
-  chaseMusicLoopClip: {fileID: 8300000, guid: 6025ba47d4314454a826e9dff1201e47, type: 3}
-  chaseMusicVolume: 0.75
-  chaseMusicFadeInDuration: 0.35
-  chaseMusicFadeOutDuration: 1.6
-  chaseMusicHoldAfterLostSight: 1.75
-  maxSimultaneousVocals: 2
-  globalVocalIntervalMin: 2.2
-  globalVocalIntervalMax: 4.5
-  maxVocalDistanceFromPlayer: 28
-  vocalCandidatePoolSize: 3
---- !u!4 &816637672
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 816637670}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1024022249
 GameObject:
   m_ObjectHideFlags: 0
@@ -2435,6 +2338,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1996235652
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4628017458542513594, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: worldGenerator
+      value: 
+      objectReference: {fileID: 322203107}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 17.19
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.23
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 12.28
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5166169731951174165, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7982790306335256449, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
+      propertyPath: m_Name
+      value: NightParadeSystem
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 60ea668269e3b1d409d9fbd5b354080e, type: 3}
 --- !u!1 &2013410473
 GameObject:
   m_ObjectHideFlags: 1
@@ -2838,7 +2802,7 @@ SceneRoots:
   - {fileID: 1766983426}
   - {fileID: 1863861932}
   - {fileID: 1871704434}
-  - {fileID: 816637672}
+  - {fileID: 1996235652}
   - {fileID: 1695363753}
   - {fileID: 27916990}
   - {fileID: 235911636}
