@@ -517,20 +517,7 @@ namespace TER.EnemyAI
 
             Vector3 origin = transform.position + Vector3.up * eyeHeight;
             Vector3 target = playerTransform.position + Vector3.up * eyeHeight;
-            Vector3 toTarget = target - origin;
-            float dist = toTarget.magnitude;
-            if (dist < 0.05f) return true;
-
-            if (Physics.Raycast(origin, toTarget / dist, out RaycastHit hit, dist, obstacleMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider.transform.IsChildOf(transform) || hit.collider.transform.root == playerTransform.root)
-                {
-                    return true;
-                }
-                return false;
-            }
-
-            return true;
+            return HasBidirectionalLineOfSight(origin, target, obstacleMask, transform, playerTransform);
         }
 
         private void ProcessWandering()
@@ -574,21 +561,7 @@ namespace TER.EnemyAI
             // Verify if the enemy is in front of the camera and within the center tolerance zone
             if (vp.z > 0 && Mathf.Abs(vp.x - 0.5f) < centerScreenTolerance && Mathf.Abs(vp.y - 0.5f) < centerScreenTolerance)
             {
-                Vector3 dir = (targetPos - startPos).normalized;
-
-                if (Physics.Raycast(startPos, dir, out RaycastHit hit, dist, obstacleMask))
-                {
-                    // Ignore collisions with the enemy itself or its children
-                    if (hit.collider.transform.IsChildOf(this.transform) || hit.collider.gameObject == this.gameObject) return true;
-                    // Ignore collisions originating from the player/camera hierarchy
-                    if (hit.collider.transform.root == mainCam.transform.root) return true;
-
-                    // The line of sight is obstructed by the environment
-                    return false;
-                }
-
-                // Clear path to the enemy
-                return true;
+                return HasBidirectionalLineOfSight(startPos, targetPos, obstacleMask, transform, mainCam.transform);
             }
             return false;
         }

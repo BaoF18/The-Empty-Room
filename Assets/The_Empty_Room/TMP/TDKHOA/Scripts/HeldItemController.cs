@@ -266,12 +266,30 @@ namespace TER.TDKHOA.Items
 
         private void BuildTemplateCatalog()
         {
+            // Prefer canonical prefabs configured on ItemDropController for core held tools
+            // so legacy/placeholder pickups in other scenes cannot override their mesh or grip.
+            RegisterCanonicalDropTemplate(RadarItemId);
+            RegisterCanonicalDropTemplate("flashlight");
+
             ItemPickup[] pickups = FindObjectsByType<ItemPickup>(
                 FindObjectsInactive.Include,
                 FindObjectsSortMode.None);
 
             for (int i = 0; i < pickups.Length; i++)
                 RegisterTemplate(pickups[i]);
+        }
+
+        private void RegisterCanonicalDropTemplate(string itemId)
+        {
+            if (dropController == null || string.IsNullOrWhiteSpace(itemId))
+                return;
+
+            if (templates.ContainsKey(itemId) && templates[itemId] != null)
+                return;
+
+            GameObject canonicalPrefab = dropController.GetPickupPrefabById(itemId);
+            if (canonicalPrefab != null)
+                RegisterTemplateFromPrefab(itemId, canonicalPrefab);
         }
 
         private void EnsureHoldPoint()

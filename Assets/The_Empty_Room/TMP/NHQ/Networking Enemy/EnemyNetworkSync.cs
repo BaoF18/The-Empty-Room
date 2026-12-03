@@ -1046,6 +1046,25 @@ namespace TER.EnemyAI.Networking
 
                     return false;
                 }
+
+                // Reverse cast catches single-sided wall MeshColliders when queriesHitBackfaces is disabled.
+                int reverseHitCount = Physics.RaycastNonAlloc(
+                    target,
+                    -dir,
+                    sensorRayHits,
+                    rayDist,
+                    obstacleMask,
+                    QueryTriggerInteraction.Ignore);
+
+                for (int i = 0; i < reverseHitCount; i++)
+                {
+                    Collider col = sensorRayHits[i].collider;
+                    if (col == null) continue;
+                    if (col.transform.IsChildOf(transform) || col.transform.root == playerObj.transform)
+                        continue;
+
+                    return false;
+                }
             }
 
             validPlayerTransform = playerObj.transform;

@@ -772,21 +772,7 @@ namespace TER.EnemyAI
 
             Vector3 origin = transform.position + Vector3.up * eyeHeight;
             Vector3 target = playerTransform.position + Vector3.up * eyeHeight;
-            Vector3 dir = target - origin;
-            float dist = dir.magnitude;
-            if (dist <= 0.05f) return true;
-
-            if (Physics.Raycast(origin, dir / dist, out RaycastHit hit, dist, obstacleMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider.transform.IsChildOf(transform) || hit.collider.transform == transform)
-                    return true;
-                if (hit.collider.transform.IsChildOf(playerTransform) || hit.collider.transform == playerTransform)
-                    return true;
-
-                return false;
-            }
-
-            return true;
+            return HasBidirectionalLineOfSight(origin, target, obstacleMask, transform, playerTransform);
         }
 
         #endregion

@@ -344,6 +344,13 @@ namespace TER.EnemyAI
         {
             if (agent == null || !agent.isOnNavMesh) return;
 
+            // Halt pursuit once the player is safely sealed inside a departing exit elevator.
+            if (ElevatorTransition.IsAnyExitElevatorSealed)
+            {
+                agent.isStopped = true;
+                return;
+            }
+
             agent.speed = chaseMoveSpeed;
             agent.acceleration = chaseAcceleration;
             agent.stoppingDistance = 0f;
@@ -359,6 +366,15 @@ namespace TER.EnemyAI
 
             if (toPlayer.magnitude <= killDistance)
             {
+                // Require unobstructed line of sight so ThatThing cannot jumpscare through closed elevator doors or walls.
+                LayerMask losMask = obstacleMask.value != 0
+                    ? obstacleMask
+                    : LayerMask.GetMask("Wall", "Door", "Wardrobes");
+                Vector3 origin = transform.position + Vector3.up * 1.4f;
+                Vector3 target = playerTransform.position + Vector3.up * 1.4f;
+                if (!HasBidirectionalLineOfSight(origin, target, losMask, transform, playerTransform))
+                    return;
+
                 TransitionToPhase(ThatThingPhase.Jumpscaring);
                 activeAttackCoroutine = StartCoroutine(KillJumpscareSequence());
             }

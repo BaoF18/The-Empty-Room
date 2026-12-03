@@ -379,11 +379,7 @@ namespace TER.EnemyAI
         private bool HasLineOfSight(IDraggable candidate)
         {
             Vector3 aim = candidate.Transform.position + Vector3.up * targetAimHeight;
-            if (!Physics.Linecast(EyePosition, aim, out RaycastHit hit, obstacleMask, QueryTriggerInteraction.Ignore))
-                return true;
-
-            // The target's own collider is not an obstacle.
-            return hit.transform.IsChildOf(candidate.Transform);
+            return HasBidirectionalLineOfSight(EyePosition, aim, obstacleMask, transform, candidate.Transform);
         }
 
         private bool IsGrabBlocked(IDraggable candidate)

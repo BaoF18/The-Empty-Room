@@ -6,6 +6,7 @@ using TER.Story;
 using Unity.Netcode;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class ElevatorTransition : MonoBehaviour, IInteractable
 {
@@ -67,6 +68,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
 
     [Header("Elevator Open/Close Settings")]
     [SerializeField] private bool isOpen = false;
+    [Tooltip("Prompt shown when this elevator has already been used.")]
+    [SerializeField] private string usedPrompt = "Thang máy đã sử dụng — Hãy đi tìm thang máy Exit";
+    [Tooltip("Notification shown if the player interacts again with an already-used elevator.")]
+    [SerializeField] private string usedMessage = "Thang máy này đã sử dụng rồi. Hãy đi tìm thang máy Exit!";
 
     private Coroutine cameraShakeCoroutine;
     private Transform cachedCameraTransform;
@@ -74,8 +79,167 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     private Quaternion cachedOriginalLocalRot;
     
     private bool isTransitioning = false;
+    private bool isUsed = false;
+    private bool sealedByThisInstance = false;
+    private GameObject doorwayBarrier;
     Vector3 leftTargetPos;
     Vector3 rightTargetPos;
+
+    /// <summary>
+    /// True while any exit elevator has closed its doors and is departing the level.
+    /// </summary>
+    public static bool IsAnyExitElevatorSealed { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticSealState()
+    {
+        IsAnyExitElevatorSealed = false;
+    }
+
+    public static void SetExitElevatorSealed(bool sealedState)
+    {
+        IsAnyExitElevatorSealed = sealedState;
+    }
+
+    /// <summary>
+    /// Creates or refreshes an invisible doorway barrier aligned to the elevator doors.
+    /// Carves the NavMesh immediately to keep NavMeshAgent enemies out, and optionally enables a solid Wall collider once closed.
+    /// </summary>
+    public static void EnsureDoorwayBarrier(
+        Transform leftDoorTransform,
+        Transform rightDoorTransform,
+        ref GameObject barrier,
+        bool enableSolidCollider)
+    {
+        if (leftDoorTransform == null || rightDoorTransform == null)
+            return;
+
+        Transform parent = leftDoorTransform.parent != null ? leftDoorTransform.parent : leftDoorTransform;
+
+        if (!TryComputeDoorwayLocalBounds(parent, leftDoorTransform, rightDoorTransform, out Bounds localBounds))
+        {
+            Vector3 midpoint = (leftDoorTransform.localPosition + rightDoorTransform.localPosition) * 0.5f;
+            localBounds = new Bounds(midpoint + Vector3.up * 1.25f, new Vector3(2.0f, 2.5f, 0.6f));
+        }
+
+        Vector3 localSize = localBounds.size;
+        Vector3 parentScale = parent.lossyScale;
+        float absScaleX = Mathf.Max(0.01f, Mathf.Abs(parentScale.x));
+        float absScaleY = Mathf.Max(0.01f, Mathf.Abs(parentScale.y));
+        float absScaleZ = Mathf.Max(0.01f, Mathf.Abs(parentScale.z));
+
+        // Enforce minimum world thickness along the thinner of Y/Z so fast NavMeshAgents cannot tunnel through.
+        float worldY = localSize.y * absScaleY;
+        float worldZ = localSize.z * absScaleZ;
+        if (worldZ <= worldY)
+        {
+            localSize.z = Mathf.Max(localSize.z, 0.6f / absScaleZ);
+            localSize.y = Mathf.Max(localSize.y, 2.2f / absScaleY);
+        }
+        else
+        {
+            localSize.y = Mathf.Max(localSize.y, 0.6f / absScaleY);
+            localSize.z = Mathf.Max(localSize.z, 2.2f / absScaleZ);
+        }
+        localSize.x = Mathf.Max(localSize.x, 1.4f / absScaleX);
+
+        if (barrier == null)
+        {
+            barrier = new GameObject("ElevatorDoorwaySeal");
+            barrier.transform.SetParent(parent, false);
+
+            int wallLayer = LayerMask.NameToLayer("Wall");
+            if (wallLayer >= 0)
+                barrier.layer = wallLayer;
+        }
+
+        barrier.transform.localPosition = localBounds.center;
+        barrier.transform.localRotation = Quaternion.identity;
+        barrier.transform.localScale = Vector3.one;
+
+        NavMeshObstacle obstacle = barrier.GetComponent<NavMeshObstacle>();
+        if (obstacle == null)
+            obstacle = barrier.AddComponent<NavMeshObstacle>();
+        obstacle.shape = NavMeshObstacleShape.Box;
+        obstacle.center = Vector3.zero;
+        obstacle.size = localSize;
+        obstacle.carving = true;
+        obstacle.carveOnlyStationary = false;
+        obstacle.carvingMoveThreshold = 0.1f;
+        obstacle.carvingTimeToStationary = 0f;
+        obstacle.enabled = true;
+
+        BoxCollider box = barrier.GetComponent<BoxCollider>();
+        if (box == null)
+            box = barrier.AddComponent<BoxCollider>();
+        box.isTrigger = false;
+        box.center = Vector3.zero;
+        box.size = localSize;
+        box.enabled = enableSolidCollider;
+
+        barrier.SetActive(true);
+    }
+
+    private static bool TryComputeDoorwayLocalBounds(
+        Transform parent,
+        Transform leftDoorTransform,
+        Transform rightDoorTransform,
+        out Bounds localBounds)
+    {
+        localBounds = default;
+        bool hasAny = false;
+
+        EncapsulateDoorWorldBounds(parent, leftDoorTransform, ref localBounds, ref hasAny);
+        EncapsulateDoorWorldBounds(parent, rightDoorTransform, ref localBounds, ref hasAny);
+        return hasAny;
+    }
+
+    private static void EncapsulateDoorWorldBounds(
+        Transform parent,
+        Transform doorTransform,
+        ref Bounds localBounds,
+        ref bool hasAny)
+    {
+        Bounds worldBounds;
+        Renderer rend = doorTransform.GetComponentInChildren<Renderer>();
+        if (rend != null)
+        {
+            worldBounds = rend.bounds;
+        }
+        else
+        {
+            Collider col = doorTransform.GetComponentInChildren<Collider>();
+            if (col == null) return;
+            worldBounds = col.bounds;
+        }
+
+        Vector3 min = worldBounds.min;
+        Vector3 max = worldBounds.max;
+
+        for (int ix = 0; ix < 2; ix++)
+        {
+            for (int iy = 0; iy < 2; iy++)
+            {
+                for (int iz = 0; iz < 2; iz++)
+                {
+                    Vector3 worldCorner = new Vector3(
+                        ix == 0 ? min.x : max.x,
+                        iy == 0 ? min.y : max.y,
+                        iz == 0 ? min.z : max.z);
+                    Vector3 localCorner = parent.InverseTransformPoint(worldCorner);
+                    if (!hasAny)
+                    {
+                        localBounds = new Bounds(localCorner, Vector3.zero);
+                        hasAny = true;
+                    }
+                    else
+                    {
+                        localBounds.Encapsulate(localCorner);
+                    }
+                }
+            }
+        }
+    }
 
     private void Start()
     {
@@ -89,8 +253,8 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             playLiveOrDie = -1;
         }
 
-
-        if(playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
+        // Only pre-open and mark as used on entry elevators when returning from LiveOrDie.
+        if (isOpen && !isRepair && playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
         {
             leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
@@ -98,10 +262,16 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             leftDoor.localPosition = leftTargetPos;
             rightDoor.localPosition = rightTargetPos;
 
-            PlayerPrefs.SetInt("LiveOrDieWin", 0);
-            isOpen = false;
-            locked = true;
+            isUsed = true;
+            StartCoroutine(ResetLiveOrDieFlagNextFrame());
         }
+    }
+
+    private IEnumerator ResetLiveOrDieFlagNextFrame()
+    {
+        // Delay clearing the flag by one frame so other Start() listeners can read it.
+        yield return null;
+        PlayerPrefs.SetInt("LiveOrDieWin", 0);
     }
 
     public string Prompt
@@ -117,6 +287,13 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                     return "Nhấn E — Đi thang máy";
 
                 return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
+            }
+
+            if (isUsed)
+            {
+                return string.IsNullOrEmpty(usedPrompt)
+                    ? "Thang máy đã sử dụng — Hãy đi tìm thang máy Exit"
+                    : usedPrompt;
             }
 
             if (locked){
@@ -142,6 +319,15 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         if (IsNetworkSession())
         {
             HandleNetworkInteract(context);
+            return;
+        }
+
+        if (isUsed)
+        {
+            string message = string.IsNullOrEmpty(usedMessage)
+                ? "Thang máy này đã sử dụng rồi. Hãy đi tìm thang máy Exit!"
+                : usedMessage;
+            StoryFeedback.Notify(context, message);
             return;
         }
 
@@ -232,7 +418,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 yield return new WaitForSeconds(delayAfterOpen - elapsed);
             }
 
-            elevatorAudioSource.Stop();
+            if (elevatorAudioSource != null)
+            {
+                elevatorAudioSource.Stop();
+            }
             HandleMovingDoorAudio();
             
         }else
@@ -247,6 +436,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
 
         }else{
+            // Carve NavMesh across the doorway immediately so NavMeshAgent enemies cannot enter while doors close.
+            EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: false);
+
             // Calculate door open position
             leftTargetPos = new Vector3(leftDoor.localPosition.x - movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
             rightTargetPos = new Vector3(rightDoor.localPosition.x + movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
@@ -266,6 +458,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         rightDoor.localPosition = rightTargetPos;
 
         if(!isOpen){
+            // Doors are now fully closed: seal with a solid Wall collider + NavMeshObstacle and mark exit sealed.
+            EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
+            sealedByThisInstance = true;
+            SetExitElevatorSealed(true);
+
             yield return new WaitForSeconds(delayAfterClose);
 
             // 2. Chạy âm thanh thang máy di chuyển dựa trên AudioType đã chọn từ Dropdown
@@ -286,6 +483,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
 
         if (!isOpen)
         {
+            // Prevent re-triggering the exit elevator while/after transitioning scenes.
+            isUsed = true;
+
             // =========================================================================
             // ĐOẠN CODE THÊM MỚI VÀO ĐÂY:
             // 1. Tự động gọi lệnh lưu game hiện tại trước khi đổi cảnh
@@ -311,33 +511,24 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
             }
         }
-
-        /*
-        if (!isOpen)
+        else
         {
-            // 3. Load Scene
-            if (GameSceneManager.Instance != null)
+            StopCameraShake();
+
+            if (isRepair)
             {
-                GameSceneManager.Instance.LoadScene(targetSceneName);
+                locked = true;
+                requirement.ResolveLockedPrompt(textDuringRepair);
+                requirement.lockedPrompt = textDuringRepair;
+                isOpen = false;
             }
             else
             {
-                Debug.LogError("Không tìm thấy GameSceneManager trong Scene!");
+                // Entry elevator can only be opened once; direct the player to find the Exit elevator.
+                isUsed = true;
             }
-        }*/
 
-
-        else
-        {
             isTransitioning = false;
-        }
-
-        if (isRepair == true && isOpen == true)
-        {
-            locked = true;
-            requirement.ResolveLockedPrompt(textDuringRepair);
-            requirement.lockedPrompt = textDuringRepair;
-            isOpen = false;
         }
     }
 
@@ -483,5 +674,14 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     private void OnDisable()
     {
         StopCameraShake();
+    }
+
+    private void OnDestroy()
+    {
+        if (sealedByThisInstance)
+        {
+            sealedByThisInstance = false;
+            SetExitElevatorSealed(false);
+        }
     }
 }
