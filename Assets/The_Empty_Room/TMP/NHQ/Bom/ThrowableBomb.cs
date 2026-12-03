@@ -124,9 +124,10 @@ namespace TER.Items
 
         /// <summary>
         /// Launches the bomb with an exact server-authoritative velocity vector calculated by ItemThrowController.
-        /// Mirrors ThrownItemImpact physics (ContinuousDynamic, Interpolate, IgnoreThrower).
+        /// If <paramref name="cookedRemainingFuse"/> is greater than 0 (pre-armed via Right-Click),
+        /// the countdown begins immediately in mid-air with the remaining time; otherwise it starts on impact.
         /// </summary>
-        public void ThrowWithVelocity(Vector3 velocity, float ignoreSeconds = 0.2f)
+        public void ThrowWithVelocity(Vector3 velocity, float ignoreSeconds = 0.2f, float cookedRemainingFuse = -1f)
         {
             ArmBomb();
             ApplyThrowVelocity(velocity);
@@ -139,6 +140,28 @@ namespace TER.Items
                 else
                     SyncThrowVelocityClientRpc(transform.position, velocity);
             }
+
+            if (cookedRemainingFuse > 0f && HasServerAuthority)
+            {
+                StartCookedCountdown(cookedRemainingFuse);
+            }
+        }
+
+        /// <summary>
+        /// Immediately starts the fuse countdown with a pre-cooked remaining duration (carried over from Right-Click).
+        /// </summary>
+        public void StartCookedCountdown(float remainingSeconds)
+        {
+            if (hasExploded || hasTouchedGround)
+                return;
+
+            float safeDuration = Mathf.Max(0.05f, remainingSeconds);
+            hasTouchedGround = true;
+
+            if (IsSpawned && IsServer)
+                StartCountdownClientRpc(safeDuration);
+
+            StartCoroutine(CountdownRoutine(safeDuration));
         }
 
         private void StartIgnoreThrower(float ignoreSeconds)
@@ -275,28 +298,31 @@ namespace TER.Items
             hasTouchedGround = true;
 
             if (IsSpawned && IsServer)
-                StartCountdownClientRpc();
+                StartCountdownClientRpc(countdownTime);
 
-            StartCoroutine(CountdownRoutine());
+            StartCoroutine(CountdownRoutine(countdownTime));
         }
 
         [ClientRpc]
-        private void StartCountdownClientRpc()
+        private void StartCountdownClientRpc(float duration)
         {
             if (IsServer || hasTouchedGround) return;
             hasTouchedGround = true;
-            StartCoroutine(CountdownRoutine());
+            StartCoroutine(CountdownRoutine(duration));
         }
 
-        private IEnumerator CountdownRoutine()
+        private IEnumerator CountdownRoutine(float duration)
         {
+            float safeDuration = Mathf.Max(0.05f, duration);
+            float referenceTotal = Mathf.Max(countdownTime, safeDuration);
+            float baseElapsedOffset = Mathf.Max(0f, referenceTotal - safeDuration);
             float elapsed = 0f;
             float nextBeepTime = 0f;
 
-            while (elapsed < countdownTime)
+            while (elapsed < safeDuration)
             {
                 elapsed += Time.deltaTime;
-                float progress = Mathf.Clamp01(elapsed / countdownTime);
+                float progress = Mathf.Clamp01((baseElapsedOffset + elapsed) / referenceTotal);
 
                 if (elapsed >= nextBeepTime)
                 {

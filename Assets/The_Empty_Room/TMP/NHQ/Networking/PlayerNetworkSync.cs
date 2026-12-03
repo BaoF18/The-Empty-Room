@@ -987,6 +987,7 @@ namespace TER.Player.Networking
             if (netObj != null)
                 netObj.Spawn(true);
 
+            obj.GetComponent<NetworkItemSync>()?.SetLifecycleOnServer(NetworkItemLifecycle.ThrownProjectile);
             bomb?.Throw(safeForward);
         }
 
@@ -1156,14 +1157,19 @@ namespace TER.Player.Networking
             }
         }
 
-        public void RequestThrowNetworkItem(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        public void RequestThrowNetworkItem(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity, float cookedRemainingFuse = -1f)
         {
             if (!IsSpawned || string.IsNullOrWhiteSpace(itemId)) return;
-            RequestThrowNetworkItemServerRpc(itemId, origin, rotation, velocity);
+            RequestThrowNetworkItemServerRpc(itemId, origin, rotation, velocity, cookedRemainingFuse);
         }
 
         [Rpc(SendTo.Server)]
-        private void RequestThrowNetworkItemServerRpc(FixedString32Bytes itemId, Vector3 origin, Quaternion rotation, Vector3 velocity)
+        private void RequestThrowNetworkItemServerRpc(
+            FixedString32Bytes itemId,
+            Vector3 origin,
+            Quaternion rotation,
+            Vector3 velocity,
+            float cookedRemainingFuse = -1f)
         {
             if (!CanPerformServerAction()) return;
 
@@ -1183,14 +1189,15 @@ namespace TER.Player.Networking
                 return;
             }
 
-            // Clamp throw origin and velocity on Server for sanity / anti-cheat protection.
+            // Clamp throw origin, velocity, and optional cooked fuse on Server for anti-cheat safety.
             Vector3 safeOrigin = ClampOriginNearPlayer(origin, 2.5f);
             Vector3 safeVelocity = Vector3.ClampMagnitude(velocity, 35f);
+            float safeCookedFuse = cookedRemainingFuse > 0f ? Mathf.Clamp(cookedRemainingFuse, 0.05f, 10f) : -1f;
 
             var throwCtrl = GetComponent<ItemThrowController>();
             if (throwCtrl != null)
             {
-                throwCtrl.SpawnNetworkedProjectileOnServer(itemDef, prefab, safeOrigin, rotation, safeVelocity);
+                throwCtrl.SpawnNetworkedProjectileOnServer(itemDef, prefab, safeOrigin, rotation, safeVelocity, safeCookedFuse);
             }
         }
 

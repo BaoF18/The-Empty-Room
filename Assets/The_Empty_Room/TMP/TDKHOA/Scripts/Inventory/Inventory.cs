@@ -121,6 +121,9 @@ namespace TER.TDKHOA.Items
         /// </summary>
         public void UseSelectedItem()
         {
+            if (TER.Player.Core.PlayerInteractionLock.IsBusy)
+                return;
+
             var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
             if (survival != null && !survival.IsAlive)
                 return;

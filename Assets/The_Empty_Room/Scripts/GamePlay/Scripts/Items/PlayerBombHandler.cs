@@ -13,15 +13,21 @@ namespace TER.Items
     [DisallowMultipleComponent]
     public class PlayerBombHandler : MonoBehaviour
     {
+        [Header("Cooking Settings")]
+        [Tooltip("Total fuse duration (seconds) counted from the moment Right-Click arms the bomb in hand.")]
+        [SerializeField, Min(0.5f)] private float cookedFuseDuration = 5.0f;
+
         private TER.TDKHOA.Items.Inventory inventory;
         private HeldItemController heldController;
         private HealthComponent healthComponent;
 
         private Coroutine armCountdownRoutine;
         private bool isBombArmed = false;
+        private float cookElapsed = 0f;
         private BombItemDefinition activeBombDef;
 
         public bool IsBombArmed => isBombArmed;
+        public float RemainingCookTime => isBombArmed ? Mathf.Max(0.05f, cookedFuseDuration - cookElapsed) : -1f;
 
         private void Awake()
         {
@@ -53,6 +59,23 @@ namespace TER.Items
         }
 
         /// <summary>
+        /// Called when the player throws an item with Left-Click (ItemThrowController).
+        /// Returns remaining fuse seconds (> 0) if this exact bomb was pre-armed via Right-Click,
+        /// or -1 if thrown uncooked (fuse will start on ground collision).
+        /// </summary>
+        public float ConsumeCookedFuseOnThrow(ItemDefinition thrownItem)
+        {
+            float remaining = -1f;
+            if (isBombArmed && activeBombDef != null && thrownItem == activeBombDef)
+            {
+                remaining = Mathf.Max(0.05f, cookedFuseDuration - cookElapsed);
+            }
+
+            CancelBombArming();
+            return remaining;
+        }
+
+        /// <summary>
         /// Gọi khi người chơi ném quả bom đi bằng Click Chuột Trái (ItemThrowController).
         /// </summary>
         public void OnBombThrown()
@@ -71,13 +94,14 @@ namespace TER.Items
                 armCountdownRoutine = null;
             }
             isBombArmed = false;
+            cookElapsed = 0f;
             activeBombDef = null;
         }
 
         private IEnumerator BombCookingRoutine(BombItemDefinition bombDef)
         {
-            float totalTime = 5.0f; // Thời gian tối đa giữ bom trên tay trước khi nổ
-            float elapsed = 0f;
+            float totalTime = Mathf.Max(0.5f, cookedFuseDuration);
+            cookElapsed = 0f;
             float beepInterval = 0.6f;
             float nextBeepTime = 0f;
 
@@ -97,9 +121,9 @@ namespace TER.Items
                 }
             }
 
-            Debug.Log("<color=yellow>[BOMB]</color> Ngòi nổ đã được kích hoạt! Nhấn Chuột Trái để ném trước khi phát nổ!");
+            Debug.Log("<color=yellow>[BOMB]</color> Ngòi nổ đã được kích hoạt! Giữ Chuột Trái để gồng ném trước khi phát nổ!");
 
-            while (elapsed < totalTime)
+            while (cookElapsed < totalTime)
             {
                 // Kiểm tra xem người chơi có còn cầm quả bom này trên tay không
                 if (inventory == null || inventory.SelectedItem != bombDef)
@@ -108,22 +132,24 @@ namespace TER.Items
                     yield break;
                 }
 
-                float progress = elapsed / totalTime;
+                float progress = cookElapsed / totalTime;
 
-                if (elapsed >= nextBeepTime)
+                if (cookElapsed >= nextBeepTime)
                 {
                     PlayHeldFeedback(progress, beepClip);
                     float currentInterval = Mathf.Lerp(beepInterval, 0.12f, progress * progress);
-                    nextBeepTime = elapsed + currentInterval;
+                    nextBeepTime = cookElapsed + currentInterval;
                 }
 
-                elapsed += Time.deltaTime;
+                cookElapsed += Time.deltaTime;
                 yield return null;
             }
 
-            // HẾT 5 GIÂY MÀ NGƯỜI CHƠI KHÔNG NÉM: PHÁT NỔ NGAY TRÊN TAY!
+            // HẾT THỜI GIAN MÀ NGƯỜI CHƠI KHÔNG NÉM: PHÁT NỔ NGAY TRÊN TAY!
             isBombArmed = false;
+            cookElapsed = 0f;
             armCountdownRoutine = null;
+            GetComponent<ItemThrowController>()?.CancelCharge();
             ExplodeInHands(bombDef, explodeClip, vfxPrefab);
         }
 
