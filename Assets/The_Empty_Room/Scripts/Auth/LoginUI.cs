@@ -23,13 +23,12 @@ namespace TER.Auth
 
         [Header("Panel Navigation")]
         [SerializeField] private GameObject registerPanel;
-        [SerializeField] private GameObject homePanel;
         [SerializeField] private GameObject enterEmailPanel;
         [Tooltip("OTP Verification panel for unverified accounts")]
         [SerializeField] private GameObject otpPanel;
 
         [Header("Scene Navigation")]
-        [Tooltip("When enabled, successful login loads this scene directly instead of activating homePanel.")]
+        [Tooltip("When enabled, successful login loads this scene directly.")]
         [SerializeField] private bool loadSceneOnLoginSuccess = true;
         [SerializeField] private string sceneAfterLogin = "Multiplayer 1";
 
@@ -46,6 +45,15 @@ namespace TER.Auth
         public UnityEvent<string> OnErrorEvent;
 
         private bool _isCheckingSession;
+
+        private void OnEnable()
+        {
+            string sessionNotice = AuthManager.ConsumePendingSessionNotice();
+            if (!string.IsNullOrWhiteSpace(sessionNotice))
+            {
+                SetMessage("Error: " + sessionNotice);
+            }
+        }
 
         private void Start()
         {
@@ -154,13 +162,6 @@ namespace TER.Auth
             {
                 Debug.Log($"[LoginUI] Loading scene after login: {sceneAfterLogin}");
                 GameSceneManager.Load(sceneAfterLogin);
-                return;
-            }
-
-            if (homePanel != null)
-            {
-                homePanel.SetActive(true);
-                gameObject.SetActive(false);
             }
         }
 

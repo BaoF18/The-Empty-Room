@@ -32,9 +32,19 @@ namespace TER.Auth
         public string Token      { get; private set; }
 
         private const float HeartbeatIntervalSeconds = 30f;
+        private const string DefaultLoginSceneName = "Home 1";
         private const int SessionLifetimeDays = 7;
         private const long ClockRollbackToleranceSeconds = 300;
         private const string SessionKeySalt = "TER_AuthSession_v1_#9f3A7c1E";
+
+        public static string PendingSessionNotice { get; private set; }
+
+        public static string ConsumePendingSessionNotice()
+        {
+            string notice = PendingSessionNotice;
+            PendingSessionNotice = null;
+            return notice;
+        }
 
         private bool _isLoggingOut;
         private Coroutine _heartbeatCoroutine;
@@ -83,6 +93,7 @@ namespace TER.Auth
         public event Action<string>       OnRegisterSuccess;
         public event Action<string>       OnAuthError;
         public event Action               OnLoggedOut;
+        public event Action<string>       OnSessionRevoked;
         public event Action               OnOwnedCharactersUpdated;
 
         // ── Lifecycle ────────────────────────────────────────────────────────
@@ -914,13 +925,117 @@ namespace TER.Auth
                     yield break;
                 }
 
-                yield return AuthHttpClient.PostJson<SimpleApiResponse>(
+                bool sessionRevoked = false;
+                string revokedReason = null;
+
+                yield return AuthHttpClient.PostJsonWithStatus<SimpleApiResponse>(
                     $"{ApiBaseUrl}/api/Auth/heartbeat",
                     new LogoutRequest { platform = "game" },
-                    _ => { },
-                    errorMsg => Debug.LogWarning($"[AuthManager] Heartbeat warning: {errorMsg}"),
+                    (statusCode, response) =>
+                    {
+                        if (statusCode == 401)
+                        {
+                            sessionRevoked = true;
+                            revokedReason = response != null && !string.IsNullOrEmpty(response.message)
+                                ? response.message
+                                : "Phiên đăng nhập đã hết hạn hoặc tài khoản đang được sử dụng trên thiết bị khác.";
+                        }
+                    },
+                    errorMsg =>
+                    {
+                        if (!string.IsNullOrEmpty(errorMsg) && errorMsg.StartsWith("HTTP 401", StringComparison.OrdinalIgnoreCase))
+                        {
+                            sessionRevoked = true;
+                            revokedReason = "Phiên đăng nhập đã hết hạn hoặc tài khoản đang được sử dụng trên thiết bị khác.";
+                            return;
+                        }
+
+                        Debug.LogWarning($"[AuthManager] Heartbeat warning: {errorMsg}");
+                    },
                     bearerToken: Token
                 );
+
+                if (sessionRevoked)
+                {
+                    HandleSessionRevoked(revokedReason);
+                    yield break;
+                }
+            }
+        }
+
+        private void HandleSessionRevoked(string reason)
+        {
+            if (_isLoggingOut)
+            {
+                return;
+            }
+
+            _isLoggingOut = true;
+            try
+            {
+                Debug.LogWarning($"[AuthManager] Game session revoked: {reason}");
+                StopAllCoroutines();
+                _heartbeatCoroutine = null;
+                ClearSession(deletePersisted: true);
+
+                PendingSessionNotice = reason;
+                OnSessionRevoked?.Invoke(reason);
+                OnLoggedOut?.Invoke();
+
+                try
+                {
+                    if (Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsListening)
+                    {
+                        if (TER.Services.SessionManager.Instance != null)
+                        {
+                            _ = TER.Services.SessionManager.Instance.LeaveSessionAsync(reason, returnToMultiplayerScene: false);
+                        }
+                        else
+                        {
+                            Unity.Netcode.NetworkManager.Singleton.Shutdown();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[AuthManager] Error disconnecting multiplayer on session revoke: {ex.Message}");
+                }
+
+                try
+                {
+                    TER.Voice.VivoxManager.Instance?.LeaveCurrentChannel();
+                    TER.Services.UnityServicesManager.Instance?.SignOutCleanly();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[AuthManager] Error cleaning up services on session revoke: {ex.Message}");
+                }
+
+                Time.timeScale = 1f;
+                TER.Player.Core.PlayerInteractionLock.ForceInterruptAll();
+                TER.Player.Core.PlayerCameraController.LookLocked = false;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+
+                string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                if (!string.Equals(activeScene, DefaultLoginSceneName, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(activeScene, "Home", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (GameSceneManager.Instance != null)
+                    {
+                        GameSceneManager.Instance.ForceLoadScene(DefaultLoginSceneName);
+                    }
+                    else
+                    {
+                        UnityEngine.SceneManagement.SceneManager.LoadScene(
+                            DefaultLoginSceneName,
+                            UnityEngine.SceneManagement.LoadSceneMode.Single);
+                    }
+                }
+            }
+            finally
+            {
+                _isLoggingOut = false;
             }
         }
 
