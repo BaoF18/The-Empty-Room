@@ -531,6 +531,94 @@ namespace TER.Player.Networking
             }
         }
 
+        public void RequestUseHealItem(string itemId, float healAmount)
+        {
+            if (!IsSpawned || !IsOwner) return;
+            if (string.IsNullOrEmpty(itemId) || healAmount <= 0f) return;
+
+            RequestUseHealItemServerRpc(itemId, healAmount);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestUseHealItemServerRpc(FixedString32Bytes itemId, float requestedHealAmount)
+        {
+            if (!CanPerformServerAction() || playerHealth == null || playerHealth.IsDead)
+            {
+                RejectHealItemOwnerRpc();
+                return;
+            }
+
+            // Server-side validation: reject if already at full health.
+            if (playerHealth.CurrentHealth >= playerHealth.MaxHealth - 0.01f)
+            {
+                RejectHealItemOwnerRpc();
+                return;
+            }
+
+            string idStr = itemId.ToString();
+            float authoritativeHealAmount = ResolveAuthoritativeHealAmount(idStr, requestedHealAmount);
+            float safeAmount = Mathf.Clamp(authoritativeHealAmount, 0f, playerHealth.MaxHealth);
+            if (safeAmount <= 0f)
+            {
+                RejectHealItemOwnerRpc();
+                return;
+            }
+
+            float beforeHp = playerHealth.CurrentHealth;
+            // Updates Server HP and triggers OnServerHealthModified -> netPlayerHealth sync.
+            playerHealth.Heal(safeAmount);
+            float actualHealed = Mathf.Max(0f, playerHealth.CurrentHealth - beforeHp);
+
+            if (actualHealed <= 0.001f)
+            {
+                RejectHealItemOwnerRpc();
+                return;
+            }
+
+            // Send strictly to the owning player (Host-Owner or Client-Owner) to consume item & trigger green flash VFX.
+            ConfirmHealItemOwnerRpc(itemId, actualHealed, playerHealth.CurrentHealth);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void ConfirmHealItemOwnerRpc(FixedString32Bytes itemId, float actualHealed, float authoritativeHealth)
+        {
+            var consumer = GetComponent<TER.Player.Systems.PlayerItemConsumer>();
+            if (consumer != null)
+            {
+                consumer.HandleServerHealConfirmed(itemId.ToString(), actualHealed, authoritativeHealth);
+                return;
+            }
+
+            if (playerHealth != null)
+            {
+                if (!IsServer)
+                    playerHealth.ApplyNetworkHealth(authoritativeHealth);
+                playerHealth.RaiseLocalHealFeedback(actualHealed);
+            }
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void RejectHealItemOwnerRpc()
+        {
+            var consumer = GetComponent<TER.Player.Systems.PlayerItemConsumer>();
+            consumer?.HandleServerHealRejected();
+        }
+
+        private static float ResolveAuthoritativeHealAmount(string itemId, float fallbackAmount)
+        {
+            if (!string.IsNullOrEmpty(itemId))
+            {
+                var defs = Resources.FindObjectsOfTypeAll<TER.Items.RestorativeItemDefinition>();
+                for (int i = 0; i < defs.Length; i++)
+                {
+                    if (defs[i] != null && defs[i].Id == itemId && defs[i].healAmount > 0f)
+                        return defs[i].healAmount;
+                }
+            }
+
+            return fallbackAmount;
+        }
+
         private void HandleLocalDamageRequested(float amount)
         {
             if (IsSpawned && IsOwner)
@@ -849,7 +937,9 @@ namespace TER.Player.Networking
             {
                 if (def != null && def.Id == itemId)
                 {
-                    inv.Add(def);
+                    if (!inv.TryAdd(def))
+                        return;
+
                     var held = GetComponent<TER.TDKHOA.Items.HeldItemController>();
                     held?.PlayPickupAnimation();
                     break;

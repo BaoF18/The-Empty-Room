@@ -28,6 +28,8 @@ namespace TER.Items
         public static event Action<string, int, Sprite, string> OnItemPickedUp;
         public static event Action<ItemDefinition, int> OnAnyItemPickedUp;
 
+        public bool AddToInventory => addToInventory;
+
         public ItemDefinition Item
         {
             get => item;
@@ -69,10 +71,33 @@ namespace TER.Items
 
             if (addToInventory)
             {
+                TER.TDKHOA.Items.Inventory hotbar = context.Inventory as TER.TDKHOA.Items.Inventory;
+                if (hotbar != null && hotbar.IsFull)
+                {
+                    if (context.Player != null)
+                    {
+                        var warningUi = context.Player.GetComponentInChildren<TER.TDKHOA.Items.InventoryWarningUI>(true);
+                        warningUi?.ShowInventoryFullWarning();
+                        var toolbarUi = context.Player.GetComponent<TER.TDKHOA.Items.InventoryToolbarUI>();
+                        toolbarUi?.ShowTemporarily();
+                    }
+                    return;
+                }
+
                 TER.TDKHOA.Items.HeldItemController held =
                     context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>();
                 held?.RegisterTemplate(this);
-                context.Inventory.Add(item);
+
+                if (hotbar != null)
+                {
+                    if (!hotbar.TryAdd(item))
+                        return;
+                }
+                else
+                {
+                    context.Inventory.Add(item);
+                }
+
                 held?.PlayPickupAnimation();
             }
 

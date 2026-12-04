@@ -116,14 +116,20 @@ namespace TER.Auth
                 return;
             }
 
+            bool keepPersistedSession = HasPersistedSession();
             string currentToken = Token;
             // Preserve the persisted 7-day Remember-Me file across app restarts; only clear in-memory state.
             ClearSession(deletePersisted: false);
 
-            AuthHttpClient.PostJsonSync(
-                $"{ApiBaseUrl}/api/Auth/logout",
-                new LogoutRequest { platform = "game" },
-                currentToken);
+            // Do not revoke the backend session on app exit when 7-day Remember Me is active;
+            // otherwise the next launch's auto-login heartbeat would be rejected with HTTP 401.
+            if (!keepPersistedSession)
+            {
+                AuthHttpClient.PostJsonSync(
+                    $"{ApiBaseUrl}/api/Auth/logout",
+                    new LogoutRequest { platform = "game" },
+                    currentToken);
+            }
         }
 
         // ── Public Authentication APIs ───────────────────────────────────────
@@ -420,6 +426,12 @@ namespace TER.Auth
             Action<AuthResponse> onRestored,
             Action<string> onNotRestored = null)
         {
+            if (_isLoggingOut)
+            {
+                onNotRestored?.Invoke(null);
+                return;
+            }
+
             if (IsLoggedIn && !string.IsNullOrEmpty(Token))
             {
                 onRestored?.Invoke(new AuthResponse
@@ -465,6 +477,14 @@ namespace TER.Auth
                 },
                 errorMsg =>
                 {
+                    if (IsUnauthorized(0, errorMsg))
+                    {
+                        Debug.LogWarning("[AuthManager] Auto-login rejected with HTTP 401 (empty body). Clearing persisted session.");
+                        ClearPersistedSession();
+                        onNotRestored?.Invoke("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+                        return;
+                    }
+
                     Debug.LogWarning($"[AuthManager] Auto-login server verification failed: {errorMsg}");
                     onNotRestored?.Invoke(errorMsg);
                 },
@@ -489,6 +509,16 @@ namespace TER.Auth
                 $"{ApiBaseUrl}/api/Users/me",
                 (statusCode, response) =>
                 {
+                    if (IsUnauthorized(statusCode))
+                    {
+                        string revokedReason = response != null && !string.IsNullOrEmpty(response.message)
+                            ? response.message
+                            : "Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.";
+                        HandleSessionRevoked(revokedReason);
+                        onError?.Invoke(revokedReason);
+                        return;
+                    }
+
                     if (statusCode < 200 || statusCode >= 300 || response == null || !response.success || response.data == null)
                     {
                         string err = response != null ? response.GetErrorMessage() : $"HTTP {statusCode}";
@@ -505,6 +535,14 @@ namespace TER.Auth
                 },
                 errorMsg =>
                 {
+                    if (IsUnauthorized(0, errorMsg))
+                    {
+                        const string revokedReason = "Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.";
+                        HandleSessionRevoked(revokedReason);
+                        onError?.Invoke(revokedReason);
+                        return;
+                    }
+
                     Debug.LogWarning($"[AuthManager] FetchUserProfile HTTP error: {errorMsg}");
                     onError?.Invoke(errorMsg);
                 },
@@ -556,22 +594,24 @@ namespace TER.Auth
         /// </summary>
         public void Logout(Action onComplete = null)
         {
-            // Synchronously remove persisted Remember-Me data first so immediate scene loads
-            // back to Home 1 cannot race and auto-login with the old session.
-            ClearPersistedSession();
-
             if (_isLoggingOut)
             {
+                ClearSession(deletePersisted: true);
                 return;
             }
 
             string currentToken = Token;
+            bool hadSession = IsLoggedIn || !string.IsNullOrEmpty(currentToken);
+
             StopAllCoroutines();
             _heartbeatCoroutine = null;
 
-            if (!IsLoggedIn && string.IsNullOrEmpty(currentToken))
+            // Synchronously clear BOTH disk and in-memory session state BEFORE sending the logout request
+            // so returning to Home 1 on a slow network can never auto-login from stale RAM state.
+            ClearSession(deletePersisted: true);
+
+            if (!hadSession)
             {
-                ClearSession(deletePersisted: true);
                 Debug.Log("[AuthManager] User logged out & auth session cleared.");
                 OnLoggedOut?.Invoke();
                 onComplete?.Invoke();
@@ -623,14 +663,24 @@ namespace TER.Auth
                 return;
             }
 
-            StartCoroutine(AuthHttpClient.PostJson<SsoCodeApiResponse>(
+            StartCoroutine(AuthHttpClient.PostJsonWithStatus<SsoCodeApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/sso-code",
                 new EmptyRequest(),
-                response =>
+                (statusCode, response) =>
                 {
-                    if (response == null || !response.success || response.data == null || string.IsNullOrEmpty(response.data.code))
+                    if (IsUnauthorized(statusCode))
                     {
-                        string msg = response != null ? response.GetErrorMessage() : "Empty SSO response.";
+                        string revokedReason = response != null && !string.IsNullOrEmpty(response.message)
+                            ? response.message
+                            : "Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.";
+                        HandleSessionRevoked(revokedReason);
+                        onError?.Invoke(revokedReason);
+                        return;
+                    }
+
+                    if (statusCode < 200 || statusCode >= 300 || response == null || !response.success || response.data == null || string.IsNullOrEmpty(response.data.code))
+                    {
+                        string msg = response != null ? response.GetErrorMessage() : $"HTTP {statusCode}";
                         Debug.LogWarning($"[AuthManager] RequestStoreSsoCode failed: {msg}");
                         onError?.Invoke(msg);
                         return;
@@ -640,11 +690,25 @@ namespace TER.Auth
                 },
                 errorMsg =>
                 {
+                    if (IsUnauthorized(0, errorMsg))
+                    {
+                        const string revokedReason = "Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.";
+                        HandleSessionRevoked(revokedReason);
+                        onError?.Invoke(revokedReason);
+                        return;
+                    }
+
                     Debug.LogWarning($"[AuthManager] RequestStoreSsoCode error: {errorMsg}");
                     onError?.Invoke(errorMsg);
                 },
                 bearerToken: Token
             ));
+        }
+
+        private static bool IsUnauthorized(long statusCode, string errorMsg = null)
+        {
+            return statusCode == 401 ||
+                   (!string.IsNullOrEmpty(errorMsg) && errorMsg.StartsWith("HTTP 401", StringComparison.OrdinalIgnoreCase));
         }
 
         // ── Private Helpers ──────────────────────────────────────────────────

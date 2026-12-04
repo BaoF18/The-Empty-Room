@@ -1,9 +1,11 @@
 using System;
+using TMPro;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
-using TMPro;
 
 namespace TER.Auth
 {
@@ -37,14 +39,37 @@ namespace TER.Auth
         [SerializeField] private bool enableAutoLogin = true;
         [Tooltip("Optional Remember Me Toggle. When unassigned, sessions are remembered for 7 days by default.")]
         [SerializeField] private Toggle rememberMeToggle;
-        [Tooltip("Optional Login button disabled temporarily while verifying an existing session.")]
+        [Tooltip("Optional Login button disabled while verifying a saved session or submitting login.")]
         [SerializeField] private Button loginButton;
+        [Tooltip("Optional container wrapping Login inputs/buttons, hidden while verifying a saved 7-day session to prevent UI flicker.")]
+        [SerializeField] private GameObject loginFormContainer;
+        [Tooltip("Optional loading overlay shown while verifying a saved 7-day session.")]
+        [SerializeField] private GameObject autoLoginLoadingOverlay;
+        [Tooltip("Optional Register button disabled while auto-login or manual login is in progress.")]
+        [SerializeField] private Button goToRegisterButton;
+        [Tooltip("Optional Forgot Password button disabled while auto-login or manual login is in progress.")]
+        [SerializeField] private Button forgotPasswordButton;
 
         [Header("Unity Events")]
         public UnityEvent<string> OnLoginSuccessEvent;
         public UnityEvent<string> OnErrorEvent;
 
         private bool _isCheckingSession;
+        private bool _isSubmittingLogin;
+
+        private void Awake()
+        {
+            // Hide the login form before the first frame renders when a persisted 7-day session exists.
+            if (enableAutoLogin && AuthManager.Instance != null &&
+                (AuthManager.Instance.IsLoggedIn || AuthManager.Instance.HasPersistedSession()))
+            {
+                SetAutoLoginVisualState(isChecking: true);
+            }
+            else if (autoLoginLoadingOverlay != null)
+            {
+                autoLoginLoadingOverlay.SetActive(false);
+            }
+        }
 
         private void OnEnable()
         {
@@ -53,6 +78,11 @@ namespace TER.Auth
             {
                 SetMessage("Error: " + sessionNotice);
             }
+        }
+
+        private void OnDisable()
+        {
+            _isSubmittingLogin = false;
         }
 
         private void Start()
@@ -66,14 +96,20 @@ namespace TER.Auth
         public void CheckExistingSession()
         {
             if (!enableAutoLogin || _isCheckingSession || AuthManager.Instance == null)
+            {
+                SetAutoLoginVisualState(isChecking: false);
                 return;
+            }
 
             // Skip silently with zero UI flicker when no saved session exists.
             if (!AuthManager.Instance.IsLoggedIn && !AuthManager.Instance.HasPersistedSession())
+            {
+                SetAutoLoginVisualState(isChecking: false);
                 return;
+            }
 
             _isCheckingSession = true;
-            SetLoginInteractable(false);
+            SetAutoLoginVisualState(isChecking: true);
             SetMessage("Đang kiểm tra phiên đăng nhập...");
 
             AuthManager.Instance.TryRestoreSession(
@@ -89,7 +125,7 @@ namespace TER.Auth
                     _isCheckingSession = false;
                     if (this == null) return;
 
-                    SetLoginInteractable(true);
+                    SetAutoLoginVisualState(isChecking: false);
                     SetMessage(string.IsNullOrEmpty(reason) ? string.Empty : reason);
                 }
             );
@@ -100,7 +136,7 @@ namespace TER.Auth
         /// </summary>
         public void OnLoginButtonClicked()
         {
-            if (_isCheckingSession)
+            if (_isCheckingSession || _isSubmittingLogin)
                 return;
 
             Debug.Log("[LoginUI] OnLoginButtonClicked pressed.");
@@ -121,6 +157,8 @@ namespace TER.Auth
             }
 
             bool rememberMe = rememberMeToggle == null || rememberMeToggle.isOn;
+            _isSubmittingLogin = true;
+            SetLoginInteractable(false);
             SetMessage("Logging in...");
 
             AuthManager.Instance.Login(
@@ -128,10 +166,17 @@ namespace TER.Auth
                 password,
                 onSuccess: result =>
                 {
+                    _isSubmittingLogin = false;
+                    if (this == null) return;
+
                     NavigateAfterAuthenticated(result, "Login Successful!");
                 },
                 onError: errorMessage =>
                 {
+                    _isSubmittingLogin = false;
+                    if (this == null) return;
+
+                    SetLoginInteractable(true);
                     SetMessage("Error: " + errorMessage);
                     OnErrorEvent?.Invoke(errorMessage);
 
@@ -143,6 +188,10 @@ namespace TER.Auth
                 },
                 onRequiresVerification: (verifiedEmail, message) =>
                 {
+                    _isSubmittingLogin = false;
+                    if (this == null) return;
+
+                    SetLoginInteractable(true);
                     SetMessage(message);
                     string targetEmail = !string.IsNullOrWhiteSpace(verifiedEmail)
                         ? verifiedEmail.Trim()
@@ -165,12 +214,21 @@ namespace TER.Auth
             }
         }
 
+        private void SetAutoLoginVisualState(bool isChecking)
+        {
+            if (loginFormContainer != null) loginFormContainer.SetActive(!isChecking);
+            if (autoLoginLoadingOverlay != null) autoLoginLoadingOverlay.SetActive(isChecking);
+            SetLoginInteractable(!isChecking);
+        }
+
         private void SetLoginInteractable(bool interactable)
         {
             if (loginButton != null) loginButton.interactable = interactable;
             if (usernameOrEmailInput != null) usernameOrEmailInput.interactable = interactable;
             if (passwordInput != null) passwordInput.interactable = interactable;
             if (rememberMeToggle != null) rememberMeToggle.interactable = interactable;
+            if (goToRegisterButton != null) goToRegisterButton.interactable = interactable;
+            if (forgotPasswordButton != null) forgotPasswordButton.interactable = interactable;
         }
 
         private void RouteToVerification(string emailCandidate)
@@ -204,6 +262,9 @@ namespace TER.Auth
         /// </summary>
         public void OnGoToRegisterButtonClicked()
         {
+            if (_isCheckingSession || _isSubmittingLogin)
+                return;
+
             Debug.Log("[LoginUI] OnGoToRegisterButtonClicked pressed.");
             if (registerPanel != null)
             {
@@ -222,6 +283,9 @@ namespace TER.Auth
         /// </summary>
         public void OnForgotPasswordButtonClicked()
         {
+            if (_isCheckingSession || _isSubmittingLogin)
+                return;
+
             Debug.Log("[LoginUI] OnForgotPasswordButtonClicked pressed.");
             if (enterEmailPanel != null)
             {
@@ -267,6 +331,11 @@ namespace TER.Auth
         private string GetPassword()
         {
             return passwordInput != null ? passwordInput.text : string.Empty;
+        }
+
+        public void LoadScene(string sceneName)
+        {
+            SceneManager.LoadScene(sceneName);
         }
     }
 }
