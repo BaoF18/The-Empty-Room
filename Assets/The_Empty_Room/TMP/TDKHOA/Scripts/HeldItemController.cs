@@ -276,7 +276,12 @@ namespace TER.TDKHOA.Items
                 FindObjectsSortMode.None);
 
             for (int i = 0; i < pickups.Length; i++)
+            {
+                if (pickups[i] != null && pickups[i].transform.IsChildOf(transform))
+                    continue;
+
                 RegisterTemplate(pickups[i]);
+            }
         }
 
         private void RegisterCanonicalDropTemplate(string itemId)
@@ -465,12 +470,13 @@ namespace TER.TDKHOA.Items
                 pickups[i].enabled = false;
 
             // Strip radar beacons from held item visuals so equipped items do not ping on the player's hand.
+            // Remove MissionRadarMarker immediately before RadarPing so RequireComponent(typeof(RadarPing)) is satisfied.
             TER.Radar.MissionRadarMarker[] missionMarkers =
                 visual.GetComponentsInChildren<TER.Radar.MissionRadarMarker>(true);
             for (int i = 0; i < missionMarkers.Length; i++)
             {
                 missionMarkers[i].enabled = false;
-                Destroy(missionMarkers[i]);
+                DestroyImmediate(missionMarkers[i]);
             }
 
             TER.Radar.RadarPing[] radarPings =
@@ -478,7 +484,7 @@ namespace TER.TDKHOA.Items
             for (int i = 0; i < radarPings.Length; i++)
             {
                 radarPings[i].enabled = false;
-                Destroy(radarPings[i]);
+                DestroyImmediate(radarPings[i]);
             }
         }
 

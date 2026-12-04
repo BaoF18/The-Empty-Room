@@ -319,6 +319,13 @@ public class SinkholeController : MonoBehaviour
 
     private static void RemoveStartingKeyPickups()
     {
+        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        Transform playerTransform = playerObject != null ? playerObject.transform : null;
+        TER.TDKHOA.Items.HeldItemController heldItemController = playerObject != null
+            ? (playerObject.GetComponent<TER.TDKHOA.Items.HeldItemController>()
+                ?? playerObject.GetComponentInChildren<TER.TDKHOA.Items.HeldItemController>(true))
+            : Object.FindFirstObjectByType<TER.TDKHOA.Items.HeldItemController>();
+
         TER.Items.ItemPickup[] pickups = Object.FindObjectsByType<TER.Items.ItemPickup>(
             FindObjectsInactive.Include,
             FindObjectsSortMode.None);
@@ -328,9 +335,16 @@ public class SinkholeController : MonoBehaviour
             if (pickup == null || pickup.Item == null)
                 continue;
 
+            // Never destroy cached held-item templates or active held visuals attached to the player.
+            if (playerTransform != null && pickup.transform.IsChildOf(playerTransform))
+                continue;
+
             string itemId = pickup.Item.Id;
             if (itemId != "key_1" && itemId != "key_2")
                 continue;
+
+            // Cache the scene-scaled held visual template before removing the world pickup.
+            heldItemController?.RegisterTemplate(pickup);
 
             pickup.gameObject.SetActive(false);
             Destroy(pickup.gameObject);
