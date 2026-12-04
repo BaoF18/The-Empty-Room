@@ -739,17 +739,14 @@ MonoBehaviour:
   minLightOffDuration: 0.4
   maxLightOffDuration: 3
   requirement:
-    requiredItem: {fileID: 0}
+    requiredItem: {fileID: 11400000, guid: 6791d9b90d08bca4a87844a489891e19, type: 2}
     requiredFlag: 
-    lockedPrompt: 
-    failMessage: 
-  locked: 0
+    lockedPrompt: "Nh\u1EA5n E \u2014 \u0110i thang m\xE1y"
+    failMessage: "M\xECnh v\u1EABn thi\u1EBFu m\u1ED9t thi\u1EBFt b\u1ECB h\u1ED7
+      tr\u1EE3 c\u1EA7n thi\u1EBFt cho nh\u1EEFng nguy hi\u1EC3m tr\u01B0\u1EDBc
+      m\u1EB7t. M\xECnh n\xEAn t\xECm k\u1EF9 l\u1EA1i xung quanh."
+  locked: 1
   usedFlag: 
-  isRepair: 0
-  textBeforeRepair: "H\xECnh nh\u01B0 c\xF3 ti\u1EBFng \u0111\u1ED9ng \u0111\u1EADp
-    v\xE0o thang m\xE1y - [E ti\u1EBFp t\u1EE5c]"
-  textAfterRepair: "S\u1EEDa thang m\xE1y th\xF4i [E \u0111\u1EC3 s\u1EEDa]"
-  textDuringRepair: "Thay th\u1EBF 3 n\xFAt thang m\xE1y"
   elevatorAudioSource: {fileID: 3529522977064680010}
   doorCloseSound: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   doorCloseAudioType: 2
