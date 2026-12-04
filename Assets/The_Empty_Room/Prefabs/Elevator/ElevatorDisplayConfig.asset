@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f8b2c4e1a9d4f73b5e82d1c9a407e3b, type: 3}
+  m_Name: ElevatorDisplayConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ElevatorDisplayConfig
+  ledFont: {fileID: 11400000, guid: a1e395621578d5848996b94d9f016aa9, type: 2}
+  textColor: {r: 1, g: 0.96, b: 0.88, a: 1}
+  updateInterval: 0.25
+  overheadLayout:
+    enabled: 1
+    localPosition: {x: 0.005, y: 2.34, z: -0.884}
+    localEulerAngles: {x: 0, y: 180, z: 0}
+    localScale: {x: 0.055, y: 0.055, z: 0.055}
+    boxSize: {x: 24, y: 5}
+    fontSize: 18
+    lineSpacing: 0
+  panelLayout:
+    enabled: 1
+    localPosition: {x: -0.72, y: 1.4, z: -0.884}
+    localEulerAngles: {x: 0, y: 180, z: 0}
+    localScale: {x: 0.025, y: 0.025, z: 0.025}
+    boxSize: {x: 18, y: 12}
+    fontSize: 16
+    lineSpacing: 8
+  floorPrefix: 'FL '
+  negativeFloorPrefix: FL -
+  floorNumberFormat: 00
+  arrivedTitle: ARRIVED
+  idleDotsText: ---
+  travelRoutes:
+  - headerText: LEVEL 29 -> 0
+    directionLabel: DOWN
+    startFloor: 1
+    endFloor: 2
+    useNegativeSign: 0
+    targetSceneMatch: DUNGTHEHOLE
+  - headerText: LEVEL 0 -> FLOOR 2 LV0
+    directionLabel: DOWN
+    startFloor: 2
+    endFloor: 3
+    useNegativeSign: 0
+    targetSceneMatch: DUNGTHEHOLE 1
+  - headerText: LEVEL 0 FLOOR 2-> EXIT
+    directionLabel: DOWN
+    startFloor: 3
+    endFloor: -666
+    useNegativeSign: 0
+    targetSceneMatch: TestUI
+  arrivalLabels:
+  - sceneNameMatch: DUNGTHEHOLE 1
+    label: LEVEL 0 FLOOR 2
+  - sceneNameMatch: DUNGTHEHOLE
+    label: LEVEL 0
+  - sceneNameMatch: Level_29
+    label: LEVEL 29
+  fallbackTravelRoute:
+    headerText: MOVING DOWN
+    directionLabel: DOWN
+    startFloor: 10
+    endFloor: 0
+    useNegativeSign: 0
+  fallbackArrivalLabel: ARRIVED
