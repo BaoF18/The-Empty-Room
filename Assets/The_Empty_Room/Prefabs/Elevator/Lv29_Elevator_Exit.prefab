@@ -610,7 +610,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       propertyPath: m_Name
-      value: Lv29ElevatorClose
+      value: Lv29_Elevator_Exit
       objectReference: {fileID: 0}
     - target: {fileID: 984552616213599366, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       propertyPath: m_ConstrainProportionsScale
@@ -675,6 +675,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4988566204924500496}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7300000000000300001}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 21530a6f834ba9848b2103855d7df3c4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4171714784969747010}
@@ -745,27 +748,54 @@ MonoBehaviour:
     failMessage: 
   locked: 0
   usedFlag: 
-  isRepair: 0
-  textBeforeRepair: "H\xECnh nh\u01B0 c\xF3 ti\u1EBFng \u0111\u1ED9ng \u0111\u1EADp
-    v\xE0o thang m\xE1y - [E ti\u1EBFp t\u1EE5c]"
-  textAfterRepair: "S\u1EEDa thang m\xE1y th\xF4i [E \u0111\u1EC3 s\u1EEDa]"
-  textDuringRepair: "Thay th\u1EBF 3 n\xFAt thang m\xE1y"
   elevatorAudioSource: {fileID: 3529522977064680010}
   doorCloseSound: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   doorCloseAudioType: 2
-  elevatorMovingLoopSound: {fileID: 8300000, guid: 6b985d4429cf01645996f459154d1578, type: 3}
+  elevatorMovingLoopSound: {fileID: 8300000, guid: 0d9f8043222cb6c46a09e0b46470825a, type: 3}
   elevatorErrorLoopSound: {fileID: 0}
   movingLoopAudioType: 2
-  movingSoundDuration: 8
+  movingSoundDuration: 16.5
   shakeDuration: 5
   shakeIntensity: 0.04
   rotationalShakeIntensity: 1.2
   shakeRoughness: 25
   isOpen: 0
+  autoOpenOnArrival: 1
+  arrivalOpenDelay: 0.8
   usedPrompt: "Thang m\xE1y \u0111\xE3 s\u1EED d\u1EE5ng \u2014 H\xE3y \u0111i t\xECm
     thang m\xE1y Exit"
   usedMessage: "Thang m\xE1y n\xE0y \u0111\xE3 s\u1EED d\u1EE5ng r\u1ED3i. H\xE3y
     \u0111i t\xECm thang m\xE1y Exit!"
+  requirePlayerInsideToDepart: 1
+  cabinInteriorCenter: {x: 0, y: 1.15, z: 0.5}
+  cabinInteriorSize: {x: 1.75, y: 2.4, z: 2.25}
+  stepInsidePrompt: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y"
+  stepInsideMessage: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y \u0111\u1EC3
+    kh\u1EDFi h\xE0nh!"
+  cabinDisplay: {fileID: 7300000000000300001}
+--- !u!114 &7300000000000300001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3249832516442468988}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ac48640e006254abdd33018287a288, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElevatorCabinDisplay
+  config: {fileID: 11400000, guid: 9c3e7a1f5b824d6ea10f4c8b2d75e914, type: 2}
+  useCustomTravelOverride: 0
+  customTravelOverride:
+    headerText: LEVEL 29 -> 0
+    directionLabel: DOWN
+    startFloor: 1
+    endFloor: 2
+    useNegativeSign: 0
+  customArrivalLabel: 
+  overheadText: {fileID: 0}
+  panelText: {fileID: 0}
 --- !u!114 &4171714784969747010
 MonoBehaviour:
   m_ObjectHideFlags: 0

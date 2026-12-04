@@ -1225,10 +1225,19 @@ MonoBehaviour:
   delayAfterClose: 0.5
   elevatorDoorAnimator: {fileID: 0}
   elevatorFixedClip: {fileID: 0}
-  targetSceneName: TestUI
   doorCloseClip: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   elevatorMovingClip: {fileID: 8300000, guid: 6b985d4429cf01645996f459154d1578, type: 3}
-  movingSoundDuration: 3
+  movingSoundDuration: 5
+  shakeIntensity: 0.05
+  rotationalShakeIntensity: 1.2
+  shakeRoughness: 18
+  cabinInteriorCenter: {x: 0, y: 1.15, z: 0.5}
+  cabinInteriorSize: {x: 1.75, y: 2.4, z: 2.25}
+  stepInsidePrompt: "B\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y \u0111\u1EC3
+    tho\xE1t hi\u1EC3m"
+  stepInsideMessage: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y \u0111\u1EC3
+    \u0111\xF3ng c\u1EEDa & tho\xE1t hi\u1EC3m!"
+  cabinDisplay: {fileID: 7300000000000300005}
   elevatorPointLight: {fileID: 9085127545567552557}
   flickerMinDelay: 0.05
   flickerMaxDelay: 0.35
@@ -1360,7 +1369,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6527133990785761587}
   m_Layer: 0
-  m_Name: Lv4ElevatorBroken
+  m_Name: Lv0_2_Elevator_Exit_Broken
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1759,6 +1768,7 @@ GameObject:
   - component: {fileID: 510402119144144759}
   - component: {fileID: 4151962317426468530}
   - component: {fileID: 1235353427262036228}
+  - component: {fileID: 7300000000000300005}
   m_Layer: 0
   m_Name: ElevatorOpen
   m_TagString: Untagged
@@ -1854,19 +1864,28 @@ MonoBehaviour:
   elevatorAudioSource: {fileID: 2295711286224708222}
   doorCloseSound: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   doorCloseAudioType: 2
-  elevatorMovingLoopSound: {fileID: 8300000, guid: 6b985d4429cf01645996f459154d1578, type: 3}
+  elevatorMovingLoopSound: {fileID: 8300000, guid: 0d9f8043222cb6c46a09e0b46470825a, type: 3}
   elevatorErrorLoopSound: {fileID: 8300000, guid: 0d9f8043222cb6c46a09e0b46470825a, type: 3}
   movingLoopAudioType: 2
-  movingSoundDuration: 8
+  movingSoundDuration: 16.5
   shakeDuration: 14
   shakeIntensity: 0.07
   rotationalShakeIntensity: 1.2
   shakeRoughness: 10
   isOpen: 1
+  autoOpenOnArrival: 1
+  arrivalOpenDelay: 0.8
   usedPrompt: "Thang m\xE1y \u0111\xE3 s\u1EED d\u1EE5ng \u2014 H\xE3y \u0111i t\xECm
     thang m\xE1y Exit"
   usedMessage: "Thang m\xE1y n\xE0y \u0111\xE3 s\u1EED d\u1EE5ng r\u1ED3i. H\xE3y
     \u0111i t\xECm thang m\xE1y Exit!"
+  requirePlayerInsideToDepart: 1
+  cabinInteriorCenter: {x: 0, y: 1.15, z: 0.5}
+  cabinInteriorSize: {x: 1.75, y: 2.4, z: 2.25}
+  stepInsidePrompt: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y"
+  stepInsideMessage: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y \u0111\u1EC3
+    kh\u1EDFi h\xE0nh!"
+  cabinDisplay: {fileID: 0}
 --- !u!114 &4151962317426468530
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1900,6 +1919,29 @@ MonoBehaviour:
     v\xE0o thang m\xE1y - [E ti\u1EBFp t\u1EE5c]"
   textDuringRepair: "Thang m\xE1y \u0111ang b\u1ECB h\u1ECFng, c\u1EA7n Pangea s\u1EEDa
     ch\u1EEFa"
+--- !u!114 &7300000000000300005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5446619296468590704}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ac48640e006254abdd33018287a288, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElevatorCabinDisplay
+  config: {fileID: 11400000, guid: 9c3e7a1f5b824d6ea10f4c8b2d75e914, type: 2}
+  useCustomTravelOverride: 0
+  customTravelOverride:
+    headerText: LEVEL 0 -> EXIT
+    directionLabel: DOWN
+    startFloor: 3
+    endFloor: -666
+    useNegativeSign: 0
+  customArrivalLabel: 
+  overheadText: {fileID: 0}
+  panelText: {fileID: 0}
 --- !u!1 &5454358496237111454
 GameObject:
   m_ObjectHideFlags: 0

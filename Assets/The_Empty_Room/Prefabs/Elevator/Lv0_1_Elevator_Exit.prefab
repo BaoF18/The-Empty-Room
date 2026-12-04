@@ -53,56 +53,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.4380829, y: 2.0024664, z: 1.5041541}
   m_Center: {x: -0.1446843, y: 1.1783, z: 0.7981839}
---- !u!1 &7300000000000100001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7300000000000100002}
-  - component: {fileID: 7300000000000100003}
-  m_Layer: 0
-  m_Name: NavMesh_NoBakeVolume
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7300000000000100002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300000000000100001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8819706035112609230}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7300000000000100003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300000000000100001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 35e95dc5ff2b64380880dd7ac5922847, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifierVolume
-  m_SerializedVersion: 0
-  m_Size: {x: 2, y: 3, z: 2.7}
-  m_Center: {x: 0, y: 1, z: 0.5}
-  m_Area: 1
-  m_AffectedAgents:
-  - -1
 --- !u!1 &428417327841856054
 GameObject:
   m_ObjectHideFlags: 0
@@ -131,7 +81,7 @@ Transform:
   m_GameObject: {fileID: 428417327841856054}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
-  m_LocalPosition: {x: -0.4, y: 0, z: 0}
+  m_LocalPosition: {x: 0.2, y: 0, z: 0}
   m_LocalScale: {x: 100, y: 100, z: 100}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -808,7 +758,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ENTER
+  m_text: EXIT
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -1278,7 +1228,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6527133990785761587}
   m_Layer: 0
-  m_Name: Lv0ElevatorOpenRound2
+  m_Name: Lv0_1_Elevator_Exit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1312,7 +1262,7 @@ GameObject:
   - component: {fileID: 1875834707980970125}
   - component: {fileID: 5171769078798979920}
   - component: {fileID: 3032159715485297021}
-  - component: {fileID: 6401000000000000001}
+  - component: {fileID: 6402000000000000001}
   m_Layer: 3
   m_Name: ElevatorDoor1.001
   m_TagString: Untagged
@@ -1392,7 +1342,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &6401000000000000001
+--- !u!64 &6402000000000000001
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1605,7 +1555,7 @@ GameObject:
   - component: {fileID: 5644250622772275570}
   - component: {fileID: 3982965635132048209}
   - component: {fileID: 1683071016480032332}
-  - component: {fileID: 6401000000000000002}
+  - component: {fileID: 6402000000000000002}
   m_Layer: 3
   m_Name: ElevatorFront.004
   m_TagString: Untagged
@@ -1685,7 +1635,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &6401000000000000002
+--- !u!64 &6402000000000000002
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1718,6 +1668,7 @@ GameObject:
   - component: {fileID: 8819706035112609230}
   - component: {fileID: 510402119144144759}
   - component: {fileID: 4151962317426468530}
+  - component: {fileID: 7300000000000300002}
   m_Layer: 0
   m_Name: ElevatorOpen
   m_TagString: Untagged
@@ -1760,8 +1711,7 @@ Transform:
   - {fileID: 6186251144323819593}
   - {fileID: 3578065308433305295}
   - {fileID: 3999387080598190049}
-  - {fileID: 580704144486686197}
-  - {fileID: 7300000000000100002}
+  - {fileID: 7300000000000200002}
   m_Father: {fileID: 6527133990785761587}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &510402119144144759
@@ -1776,7 +1726,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b83174ce30239d14291820732076de48, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElevatorTransition
-  targetSceneName: TestUI
+  targetSceneName: DUNGTHEHOLE 1
   leftDoor: {fileID: 782124737138352720}
   rightDoor: {fileID: 403200068755757427}
   movingDistance: 0.6
@@ -1789,33 +1739,38 @@ MonoBehaviour:
   minLightOffDuration: 0.4
   maxLightOffDuration: 3
   requirement:
-    requiredItem: {fileID: 0}
+    requiredItem: {fileID: 11400000, guid: 71946b9474906a044bf3bcc86ed25d97, type: 2}
     requiredFlag: 
     lockedPrompt: 
-    failMessage: "C\xE2\u0300n 3 n\xFAt th\xE1y th\u1EBF"
-  locked: 0
+    failMessage: "C\xE2\u0300n th\u1EBB th\xF4ng h\xE0nh \u0111\u1EC3 ti\u1EBFp t\u1EE5c
+      s\u1EED d\u1EE5ng"
+  locked: 1
   usedFlag: 
-  isRepair: 0
-  textBeforeRepair: "H\xECnh nh\u01B0 c\xF3 ti\u1EBFng \u0111\u1ED9ng \u0111\u1EADp
-    v\xE0o thang m\xE1y - [E ti\u1EBFp t\u1EE5c]"
-  textAfterRepair: "S\u1EEDa thang m\xE1y th\xF4i [E \u0111\u1EC3 s\u1EEDa]"
-  textDuringRepair: "Thay th\u1EBF 3 n\xFAt thang m\xE1y"
   elevatorAudioSource: {fileID: 2295711286224708222}
   doorCloseSound: {fileID: 8300000, guid: 3de5109c29bb40f498baf7b7c6661c85, type: 3}
   doorCloseAudioType: 2
-  elevatorMovingLoopSound: {fileID: 8300000, guid: 6b985d4429cf01645996f459154d1578, type: 3}
+  elevatorMovingLoopSound: {fileID: 8300000, guid: 0d9f8043222cb6c46a09e0b46470825a, type: 3}
   elevatorErrorLoopSound: {fileID: 8300000, guid: 0d9f8043222cb6c46a09e0b46470825a, type: 3}
   movingLoopAudioType: 2
-  movingSoundDuration: 8
+  movingSoundDuration: 16.5
   shakeDuration: 14
   shakeIntensity: 0.07
   rotationalShakeIntensity: 1.2
   shakeRoughness: 10
-  isOpen: 1
+  isOpen: 0
+  autoOpenOnArrival: 1
+  arrivalOpenDelay: 0.8
   usedPrompt: "Thang m\xE1y \u0111\xE3 s\u1EED d\u1EE5ng \u2014 H\xE3y \u0111i t\xECm
     thang m\xE1y Exit"
   usedMessage: "Thang m\xE1y n\xE0y \u0111\xE3 s\u1EED d\u1EE5ng r\u1ED3i. H\xE3y
     \u0111i t\xECm thang m\xE1y Exit!"
+  requirePlayerInsideToDepart: 1
+  cabinInteriorCenter: {x: 0, y: 1.15, z: 0.5}
+  cabinInteriorSize: {x: 1.75, y: 2.4, z: 2.25}
+  stepInsidePrompt: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y"
+  stepInsideMessage: "H\xE3y b\u01B0\u1EDBc v\xE0o b\xEAn trong thang m\xE1y \u0111\u1EC3
+    kh\u1EDFi h\xE0nh!"
+  cabinDisplay: {fileID: 7300000000000300002}
 --- !u!114 &4151962317426468530
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1833,6 +1788,29 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: e57f51de45061984a9cd0b97a3688936, type: 3}
   iconSize: 0
   pinWhenOffscreen: 0
+--- !u!114 &7300000000000300002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5446619296468590704}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ac48640e006254abdd33018287a288, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElevatorCabinDisplay
+  config: {fileID: 11400000, guid: 9c3e7a1f5b824d6ea10f4c8b2d75e914, type: 2}
+  useCustomTravelOverride: 1
+  customTravelOverride:
+    headerText: Lv0 -> FLOOR 2 Lv0
+    directionLabel: DOWN
+    startFloor: 2
+    endFloor: 3
+    useNegativeSign: 0
+  customArrivalLabel: 
+  overheadText: {fileID: 0}
+  panelText: {fileID: 0}
 --- !u!1 &5454358496237111454
 GameObject:
   m_ObjectHideFlags: 0
@@ -2083,7 +2061,7 @@ GameObject:
   - component: {fileID: 8060546862191024754}
   - component: {fileID: 3910979774154884516}
   - component: {fileID: 3165354105440804172}
-  - component: {fileID: 6401000000000000003}
+  - component: {fileID: 6402000000000000003}
   m_Layer: 3
   m_Name: ElevatorFront.003
   m_TagString: Untagged
@@ -2163,7 +2141,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &6401000000000000003
+--- !u!64 &6402000000000000003
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2196,7 +2174,7 @@ GameObject:
   - component: {fileID: 7588927160298770077}
   - component: {fileID: 4623378122214901536}
   - component: {fileID: 8004179289156349246}
-  - component: {fileID: 6401000000000000004}
+  - component: {fileID: 6402000000000000004}
   m_Layer: 3
   m_Name: ElevatorFront.002
   m_TagString: Untagged
@@ -2277,7 +2255,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &6401000000000000004
+--- !u!64 &6402000000000000004
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2327,7 +2305,7 @@ Transform:
   m_GameObject: {fileID: 6934352311549395911}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
-  m_LocalPosition: {x: 0.4, y: 0, z: 0}
+  m_LocalPosition: {x: -0.2, y: 0, z: 0}
   m_LocalScale: {x: 100, y: 100, z: 100}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -2652,6 +2630,55 @@ MonoBehaviour:
   m_ObsoleteUseShadowQualitySettings: 0
   m_ObsoleteCustomShadowResolution: 512
   m_ObsoleteContactShadows: 0
+--- !u!1 &7300000000000200001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7300000000000200002}
+  - component: {fileID: 7300000000000200003}
+  m_Layer: 0
+  m_Name: NavMesh_NoBakeVolume
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7300000000000200002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300000000000200001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8819706035112609230}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7300000000000200003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300000000000200001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35e95dc5ff2b64380880dd7ac5922847, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifierVolume
+  m_SerializedVersion: 0
+  m_Size: {x: 2, y: 3, z: 2.7}
+  m_Center: {x: 0, y: 1, z: 0.5}
+  m_Area: 1
+  m_AffectedAgents: ffffffff
 --- !u!1 &7366713264582349784
 GameObject:
   m_ObjectHideFlags: 0
@@ -2833,103 +2860,3 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &9152549667875007087
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 580704144486686197}
-  - component: {fileID: 7492519731289723965}
-  - component: {fileID: 5783816837907552077}
-  - component: {fileID: 1485026933358173810}
-  m_Layer: 0
-  m_Name: T06_near_elevator_trigger
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &580704144486686197
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9152549667875007087}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.1361655, y: 0.04443448, z: -1.2995379}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 8819706035112609230}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &7492519731289723965
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9152549667875007087}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 7.017823, y: 0.9999999, z: 1.9515778}
-  m_Center: {x: -0.06455931, y: 0, z: -0.4757903}
---- !u!54 &5783816837907552077
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9152549667875007087}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 0
-  m_IsKinematic: 1
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
---- !u!114 &1485026933358173810
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9152549667875007087}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 39d760aed74915243a1653cf891c83e8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SignalOnTrigger
-  eventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
-  requiredSignal: 
-  signalId: t06_near_elevator
-  requiredTag: Player
-  triggerOnce: 1
-  triggerAudio: {fileID: 0}

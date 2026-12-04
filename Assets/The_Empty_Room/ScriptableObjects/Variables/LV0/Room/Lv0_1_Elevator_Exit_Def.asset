@@ -10,23 +10,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 52a28ef41444a924b9935abdc30be8b3, type: 3}
-  m_Name: Lv29Elavator
+  m_Name: Lv0_1_Elevator_Exit_Def
   m_EditorClassIdentifier: Assembly-CSharp::TER.Definitions.StoryRoomDefinition
-  id: 
+  id: Elevator
   width: 5
   height: 5
   minSpawnCount: 1
   maxSpawnCount: 1
-  randomPosition: 1
-  cellX: 1
+  randomPosition: 0
+  cellX: 13
   cellY: 13
   targetFloor: 0
-  randomChunk: 1
+  randomChunk: 0
   chunkX: 0
   chunkY: 0
   type: 0
-  prefab: {fileID: 3249832516442468988, guid: d51c89c979771d64d862d4f1cb27d4c5, type: 3}
-  spawnOnlyOnce: 0
-  lockRotation: 0
+  prefab: {fileID: 4104794819873161169, guid: ee0c3b516e80b5a419e4e85b8a822c85, type: 3}
+  spawnOnlyOnce: 1
+  lockRotation: 1
   replaceFloorAndCeiling: 0
   removeInternalWalls: 1
