@@ -529,15 +529,9 @@ public sealed class MissionJournalController : MonoBehaviour
 
     private int CompareMissions(MissionProgress left, MissionProgress right)
     {
-        MissionDefinition leftDefinition = missionManager.GetDefinition(left.MissionId);
-        MissionDefinition rightDefinition = missionManager.GetDefinition(right.MissionId);
-        if (leftDefinition == null || rightDefinition == null)
-            return 0;
-
-        int categoryOrder = leftDefinition.Category.CompareTo(rightDefinition.Category);
-        return categoryOrder != 0
-            ? categoryOrder
-            : leftDefinition.SortOrder.CompareTo(rightDefinition.SortOrder);
+        return missionManager != null
+            ? missionManager.CompareMissionsByPriority(left, right)
+            : 0;
     }
 
     private static void ClearEntries(Transform container)

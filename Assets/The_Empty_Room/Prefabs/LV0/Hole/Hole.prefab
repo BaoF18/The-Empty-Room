@@ -885,6 +885,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2273573505373437259}
     m_Modifications:
+    - target: {fileID: -6904131711482892688, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
+      propertyPath: iconSize
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: -6904131711482892688, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
+      propertyPath: pinWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: -6848364398168844961, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
       propertyPath: m_Size.x
       value: 0.004
@@ -968,7 +976,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3435811060693887817, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 692879202575527503}
   m_SourcePrefab: {fileID: 100100000, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
 --- !u!4 &7350946646730611844 stripped
 Transform:
@@ -980,6 +991,24 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 3435811060693887817, guid: f3d40fcac257f0443ab9787bdd85a532, type: 3}
   m_PrefabInstance: {fileID: 4820659606953799031}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &692879202575527503
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7874578770500929086}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f3a1c8e2b6d4f09a1e5c7d84b2a90f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.MissionRadarMarker
+  missionId: m3_collect_parts
+  objectiveId: 
+  missionManager: {fileID: 0}
+  objectiveManager: {fileID: 0}
+  icon: {fileID: 0}
+  iconSize: 0
 --- !u!1001 &4878688040466374173
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -21,7 +21,6 @@ public sealed class MissionDefinition : ScriptableObject
     [TextArea(3, 8)]
     [SerializeField] private string description;
     [SerializeField] private MissionCategory category = MissionCategory.Main;
-    [SerializeField] private int sortOrder = 0;
 
     [Header("Journal & Notification")]
     [SerializeField] private bool showInJournal = true;
@@ -43,7 +42,6 @@ public sealed class MissionDefinition : ScriptableObject
     public string Title => title;
     public string Description => description;
     public MissionCategory Category => category;
-    public int SortOrder => sortOrder;
     public bool ShowInJournal => showInJournal;
     public bool NotifyWhenAvailable => notifyWhenAvailable;
     public MissionCompletionMode CompletionMode => completionMode;

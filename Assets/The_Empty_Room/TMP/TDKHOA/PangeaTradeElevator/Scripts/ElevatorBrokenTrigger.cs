@@ -45,7 +45,7 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private PangeaElevatorHandler elevatorHandler;
         [Tooltip("Đèn xanh bật sáng khi sửa xong")]
         [SerializeField] private GameObject greenLight;
-        [Tooltip("Script ElevatorTransition trên ElevatorOpen (nếu có sẽ bị khóa khi hỏng)")]
+        [Tooltip("Script ElevatorTransition (hoặc ElevatorRepairTransition) trên ElevatorOpen (sẽ bị khóa khi hỏng)")]
         [SerializeField] private ElevatorTransition elevatorTransition;
 
         [Header("Door Controls (Mở sẵn lúc đầu, bấm E để đóng & thoát sau khi sửa)")]
@@ -59,7 +59,6 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private AudioClip elevatorFixedClip;
 
         [Header("Escape Settings (Thoát Hiểm Kết Màn)")]
-        [SerializeField] private string targetSceneName = "TestUI";
         [SerializeField] private AudioClip doorCloseClip;
         [SerializeField] private AudioClip elevatorMovingClip;
         [SerializeField] private float movingSoundDuration = 3.0f;
@@ -76,6 +75,13 @@ namespace TER.TDKHOA.PangeaTrade
 
         public static bool isElevatorRepaired = false;
         public static bool isFirstCheckCompleted = false;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            isElevatorRepaired = false;
+            isFirstCheckCompleted = false;
+        }
         private bool isRepairing = false;
         private bool isEscaping = false;
         private bool sealedByThisInstance = false;
@@ -144,6 +150,17 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (isRepairing || isEscaping || isCheckingBroken) return false;
             if (hasTriggeredBroken && !PangeaElevatorHandler.IsRepairQuestAccepted && !isElevatorRepaired) return false;
+
+            if (!isElevatorRepaired && PangeaElevatorHandler.IsRepairQuestAccepted)
+            {
+                var pangea = GetCompanionHandler();
+                if (pangea != null && pangea.IsCompanionFollowActive &&
+                    Vector3.Distance(transform.position, pangea.transform.position) > 5.0f)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -175,7 +192,7 @@ namespace TER.TDKHOA.PangeaTrade
             if (elevatorTransition == null)
                 elevatorTransition = GetComponentInParent<ElevatorTransition>();
 
-            // Keep doors closed and hand interaction directly to ElevatorBrokenTrigger (skip initial ElevatorTransition open/shake).
+            // Keep doors closed and hand interaction directly to ElevatorBrokenTrigger (skip initial open/shake).
             if (elevatorTransition != null)
             {
                 elevatorTransition.StopAllCoroutines();
@@ -598,10 +615,12 @@ namespace TER.TDKHOA.PangeaTrade
                 TER.TDKHOA.SaveSystem.LocalSaveSystem.LoadInventoryOnly = true;
             }
 
-            // 5. Chuyển scene mục tiêu
-            if (!string.IsNullOrEmpty(targetSceneName) && GameSceneManager.Instance != null)
+            // 5. Chuyển scene mục tiêu (lấy từ ElevatorTransition)
+            string destinationScene = elevatorTransition != null ? elevatorTransition.TargetSceneName : string.Empty;
+
+            if (!string.IsNullOrEmpty(destinationScene) && GameSceneManager.Instance != null)
             {
-                GameSceneManager.Instance.LoadScene(targetSceneName);
+                GameSceneManager.Instance.LoadScene(destinationScene);
             }
             else
             {
