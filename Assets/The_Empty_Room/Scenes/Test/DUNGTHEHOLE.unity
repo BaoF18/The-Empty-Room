@@ -783,6 +783,66 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!1 &374220172
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 374220173}
+  - component: {fileID: 374220175}
+  - component: {fileID: 374220174}
+  m_Layer: 0
+  m_Name: Point_3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &374220173
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 374220172}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 77.7, y: 0, z: 25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1072395288}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &374220174
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 374220172}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e5013d6f8150a4d3e2f7c109192633, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StorySpawnPoint
+  floorIndexOverride: -1
+  available: 1
+--- !u!114 &374220175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 374220172}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f008632c1a1be0044be5241b73b585e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
+  role: 0
 --- !u!1 &432432459
 GameObject:
   m_ObjectHideFlags: 0
@@ -1360,6 +1420,43 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &1072395287
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1072395288}
+  m_Layer: 0
+  m_Name: EnemySpawnStoryPoints
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1072395288
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072395287}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2096086051}
+  - {fileID: 1964776584}
+  - {fileID: 374220173}
+  - {fileID: 1919007772}
+  - {fileID: 1801209043}
+  - {fileID: 2036554329}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1113006102
 GameObject:
   m_ObjectHideFlags: 0
@@ -2031,56 +2128,20 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: worldGenerator
       value: 
       objectReference: {fileID: 322203107}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.size
-      value: 4
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[0].enemyName
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[1].enemyName
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[2].enemyName
-      value: 
-      objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[3].enemyName
       value: 
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[0].spawnCount
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[1].spawnCount
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[2].spawnCount
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[3].spawnCount
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[0].enemyPrefab
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[1].enemyPrefab
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
-      propertyPath: enemiesToSpawn.Array.data[2].enemyPrefab
-      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 675304210698044906, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemiesToSpawn.Array.data[3].enemyPrefab
@@ -2136,7 +2197,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: startDelay
@@ -2147,12 +2208,24 @@ PrefabInstance:
       value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: enemies.Array.data[1].weight
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: enemies.Array.data[2].weight
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemies.Array.data[0].maxAliveOfThisType
-      value: 3
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
+      propertyPath: enemies.Array.data[1].maxAliveOfThisType
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5847362910473826150, guid: 92e63fcfd7f00a54f965301a70531211, type: 3}
       propertyPath: enemies.Array.data[2].maxAliveOfThisType
-      value: 2
+      value: 5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2208,6 +2281,66 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1801209042
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1801209043}
+  - component: {fileID: 1801209045}
+  - component: {fileID: 1801209044}
+  m_Layer: 0
+  m_Name: Point_5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1801209043
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1801209042}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 50, y: 0, z: 45.39}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1072395288}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1801209044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1801209042}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e5013d6f8150a4d3e2f7c109192633, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StorySpawnPoint
+  floorIndexOverride: -1
+  available: 1
+--- !u!114 &1801209045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1801209042}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f008632c1a1be0044be5241b73b585e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
+  role: 0
 --- !u!1 &1863861929
 GameObject:
   m_ObjectHideFlags: 0
@@ -2358,6 +2491,126 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1919007771
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1919007772}
+  - component: {fileID: 1919007774}
+  - component: {fileID: 1919007773}
+  m_Layer: 0
+  m_Name: Point_4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1919007772
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1919007771}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 23.1, y: 0, z: 75}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1072395288}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1919007773
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1919007771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e5013d6f8150a4d3e2f7c109192633, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StorySpawnPoint
+  floorIndexOverride: -1
+  available: 1
+--- !u!114 &1919007774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1919007771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f008632c1a1be0044be5241b73b585e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
+  role: 0
+--- !u!1 &1964776583
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1964776584}
+  - component: {fileID: 1964776586}
+  - component: {fileID: 1964776585}
+  m_Layer: 0
+  m_Name: Point_2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1964776584
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1964776583}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 50, y: 0, z: 25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1072395288}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1964776585
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1964776583}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e5013d6f8150a4d3e2f7c109192633, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StorySpawnPoint
+  floorIndexOverride: -1
+  available: 1
+--- !u!114 &1964776586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1964776583}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f008632c1a1be0044be5241b73b585e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
+  role: 0
 --- !u!1001 &1996235652
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2468,6 +2721,126 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2036554328
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2036554329}
+  - component: {fileID: 2036554331}
+  - component: {fileID: 2036554330}
+  m_Layer: 0
+  m_Name: Point_6
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2036554329
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2036554328}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 75, y: 0, z: 70.93}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1072395288}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2036554330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2036554328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e5013d6f8150a4d3e2f7c109192633, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StorySpawnPoint
+  floorIndexOverride: -1
+  available: 1
+--- !u!114 &2036554331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2036554328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f008632c1a1be0044be5241b73b585e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
+  role: 2
+--- !u!1 &2096086050
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2096086051}
+  - component: {fileID: 2096086053}
+  - component: {fileID: 2096086052}
+  m_Layer: 0
+  m_Name: Point_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2096086051
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2096086050}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 25, y: 0, z: 25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1072395288}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2096086052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2096086050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9e5013d6f8150a4d3e2f7c109192633, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.StorySpawnPoint
+  floorIndexOverride: -1
+  available: 1
+--- !u!114 &2096086053
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2096086050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f008632c1a1be0044be5241b73b585e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
+  role: 0
 --- !u!1 &2123346713
 GameObject:
   m_ObjectHideFlags: 0
@@ -2826,3 +3199,4 @@ SceneRoots:
   - {fileID: 1695363753}
   - {fileID: 27916990}
   - {fileID: 235911636}
+  - {fileID: 1072395288}
