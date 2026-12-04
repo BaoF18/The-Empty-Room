@@ -4,6 +4,23 @@ using UnityEngine;
 using UnityEngine.Events;
 
 /// <summary>
+/// Carries damage amount and optional world-space attacker position for local feedback UI.
+/// </summary>
+public readonly struct DamageFeedbackInfo
+{
+    public readonly float DamageAmount;
+    public readonly bool HasSourcePosition;
+    public readonly Vector3 SourcePosition;
+
+    public DamageFeedbackInfo(float damageAmount, bool hasSourcePosition, Vector3 sourcePosition)
+    {
+        DamageAmount = damageAmount;
+        HasSourcePosition = hasSourcePosition;
+        SourcePosition = sourcePosition;
+    }
+}
+
+/// <summary>
 /// Manages entity health and broadcasts health changes via UnityEvents.
 /// Can be attached to Players, Enemies, or destructible environment objects.
 /// </summary>
@@ -40,6 +57,16 @@ public class HealthComponent : MonoBehaviour, IDamageable
     public event Action<float> OnLocalHealRequested;
     public event Action<float> OnLocalDamageRequested;
     public event Action<float> OnServerHealthModified;
+
+    /// <summary>
+    /// Fired locally whenever damage is applied (single-player, host, or via owner RPC on clients).
+    /// </summary>
+    public event Action<DamageFeedbackInfo> OnDamageFeedback;
+
+    /// <summary>
+    /// Fired on the authoritative server when damage is applied, used to replicate directional feedback to owning clients.
+    /// </summary>
+    public event Action<DamageFeedbackInfo> OnServerDamageApplied;
 
     /// <summary>
     /// Cho phép PlayerSurvivalState chặn cái chết trực tiếp để chuyển sang trạng thái Gục ngã (Downed).
@@ -99,9 +126,29 @@ public class HealthComponent : MonoBehaviour, IDamageable
 
         currentHealth = Mathf.Clamp(currentHealth - amount, 0f, maxHealth);
 
+        bool hasSourcePos = damageSource != null
+            && damageSource != gameObject
+            && (damageSource.transform.position - transform.position).sqrMagnitude > 0.0001f;
+        Vector3 sourcePos = hasSourcePos ? damageSource.transform.position : Vector3.zero;
+        DamageFeedbackInfo feedbackInfo = new DamageFeedbackInfo(amount, hasSourcePos, sourcePos);
+
         OnTakeDamage?.Invoke();
         OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
         OnServerHealthModified?.Invoke(currentHealth);
+        OnServerDamageApplied?.Invoke(feedbackInfo);
+
+        // Isolate optional UI feedback listeners so they can never interrupt damage sync or enemy attack coroutines.
+        if (OnDamageFeedback != null)
+        {
+            try
+            {
+                OnDamageFeedback.Invoke(feedbackInfo);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex, this);
+            }
+        }
 
         if (currentHealth <= 0f)
         {
@@ -184,6 +231,22 @@ public class HealthComponent : MonoBehaviour, IDamageable
         OnHeal?.Invoke();
         OnHealthPercentChanged?.Invoke(currentHealth / maxHealth);
         OnServerHealthModified?.Invoke(currentHealth);
+    }
+
+    /// <summary>
+    /// Dispatches server-authoritative directional damage feedback on an owning client.
+    /// </summary>
+    public void RaiseRemoteDamageFeedback(float damageAmount, bool hasSourcePosition, Vector3 sourcePosition)
+    {
+        if (damageAmount <= 0f || OnDamageFeedback == null) return;
+        try
+        {
+            OnDamageFeedback.Invoke(new DamageFeedbackInfo(damageAmount, hasSourcePosition, sourcePosition));
+        }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex, this);
+        }
     }
 
     /// <summary>

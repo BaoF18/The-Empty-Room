@@ -406,13 +406,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3621974163096102105}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 1, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7980478344137979241}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 180}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0.3}
@@ -446,7 +446,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 6b7551c0532947845a1cb6f137e8db69, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1672,6 +1672,7 @@ GameObject:
   - component: {fileID: 7629679697196178410}
   - component: {fileID: 3048311922413955135}
   - component: {fileID: 5160138299957475878}
+  - component: {fileID: 4223907181588986971}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1958,7 +1959,7 @@ MonoBehaviour:
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -2616,6 +2617,58 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 5480333cd5248e846851b2b74acb3875, type: 3}
   iconSize: 9
   pinWhenOffscreen: 1
+--- !u!114 &4223907181588986971
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2608ae1af8484f499024d6a15f7e603, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.PlayerDamageFeedbackUI
+  healthComponent: {fileID: 0}
+  survivalState: {fileID: 0}
+  playerCamera: {fileID: 0}
+  bloodVignetteSprite: {fileID: 21300000, guid: 3a9e302e81ec2034dac1b8a8fcff994c, type: 3}
+  bloodSplatterSprite: {fileID: 21300000, guid: d820a21755e2e444694af2a59f7a94c0, type: 3}
+  directionIndicatorSprite: {fileID: 21300000, guid: a8bfa4dadedb1004d8165a3fb996af5d, type: 3}
+  canvasSortingOrder: 89
+  vignetteColor: {r: 0.88, g: 0.06, b: 0.08, a: 1}
+  splatterColor: {r: 0.75, g: 0.04, b: 0.06, a: 1}
+  referenceMaxHitDamage: 35
+  minHitVignetteAlpha: 0.45
+  maxHitVignetteAlpha: 0.9
+  hitFlashFadeDuration: 0.55
+  minHitSplatterAlpha: 0.35
+  maxHitSplatterAlpha: 0.85
+  splatterHoldDuration: 0.18
+  splatterFadeDuration: 1.65
+  triggerCameraShakeOnHit: 0
+  indicatorColor: {r: 0.95, g: 0.1, b: 0.1, a: 1}
+  indicatorPoolSize: 5
+  indicatorDiameter: 520
+  indicatorDuration: 1.35
+  indicatorFadeInDuration: 0.06
+  indicatorHoldDuration: 0.35
+  lowHealthThreshold: 0.6
+  lowHealthBaseAlpha: 0.476
+  lowHealthMaxPulseAlpha: 0.808
+  minHeartbeatBps: 1.05
+  maxHeartbeatBps: 2.1
+  heartbeatScaleAmount: 0.035
+  downedVignetteAlpha: 0.82
+  downedSplatterAlpha: 0.45
+  hitSoundClip: {fileID: 8300000, guid: b8b85fe2cdaa7fd40ade44e95880e5d6, type: 3}
+  hitSoundVolume: 0.85
+  heartbeatClip: {fileID: 8300000, guid: c25118ed57d755544a242349b988362e, type: 3}
+  loopHeartbeatClip: 1
+  minHeartbeatVolume: 0.3
+  maxHeartbeatVolume: 0.9
+  minHeartbeatPitch: 0.95
+  maxHeartbeatPitch: 1.38
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0

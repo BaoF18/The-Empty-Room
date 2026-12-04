@@ -81,8 +81,8 @@ namespace TER.Interaction
                 TextAnchor.LowerCenter);
 
             RectTransform rect = uiLabel.rectTransform;
-            rect.anchorMin = new Vector2(0.2f, 0.08f);
-            rect.anchorMax = new Vector2(0.8f, 0.18f);
+            rect.anchorMin = new Vector2(0.2f, 0.16f);
+            rect.anchorMax = new Vector2(0.8f, 0.26f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
         }
