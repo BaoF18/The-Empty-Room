@@ -82,6 +82,7 @@ namespace TER.TDKHOA.PangeaTrade
         private CursorLockMode savedCursorLock;
         private bool savedCursorVisible;
         private bool ownsLock;
+        private bool pendingCompanionFollowAfterDialogue;
 
         private void Awake()
         {
@@ -127,6 +128,11 @@ namespace TER.TDKHOA.PangeaTrade
             if (companionHandler != null)
             {
                 companionHandler.CompanionFollowStateChanged -= HandleCompanionFollowStateChanged;
+            }
+
+            if (npcInteraction != null)
+            {
+                npcInteraction.OnConversationEnded.RemoveListener(HandlePendingCompanionFollowOnConversationEnded);
             }
 
             ReleasePlayerInteractionLock();
@@ -275,6 +281,14 @@ namespace TER.TDKHOA.PangeaTrade
                     elevatorHandler.AcceptRepairQuest();
                 }
 
+                if (choice.NextNode != null && npcInteraction != null)
+                {
+                    pendingCompanionFollowAfterDialogue = true;
+                    npcInteraction.OnConversationEnded.RemoveListener(HandlePendingCompanionFollowOnConversationEnded);
+                    npcInteraction.OnConversationEnded.AddListener(HandlePendingCompanionFollowOnConversationEnded);
+                    return;
+                }
+
                 if (npcInteraction != null)
                 {
                     npcInteraction.EndInteraction();
@@ -282,6 +296,20 @@ namespace TER.TDKHOA.PangeaTrade
 
                 StartCompanionFollow(snapNearPlayer: true);
             }
+        }
+
+        private void HandlePendingCompanionFollowOnConversationEnded()
+        {
+            if (npcInteraction != null)
+            {
+                npcInteraction.OnConversationEnded.RemoveListener(HandlePendingCompanionFollowOnConversationEnded);
+            }
+
+            if (!pendingCompanionFollowAfterDialogue)
+                return;
+
+            pendingCompanionFollowAfterDialogue = false;
+            StartCompanionFollow(snapNearPlayer: true);
         }
 
         private void ResolvePlayerReferences()
