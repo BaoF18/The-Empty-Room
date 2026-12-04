@@ -24,7 +24,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
 
     [Header("Cycle Timers")]
     public float cycleTime = 30f;
-    private float idleTimer = 0f;
+    private int lastTriggeredCycle = 0;
 
     // Tracks if the player has been idle for more than one cycle (60+ seconds)
     private bool isPlayerLingering = false;
@@ -43,6 +43,8 @@ public class MonsterLiveOrDieManager : MonoBehaviour
     public void InitializeMonsters(List<RoomNode> allRooms, RoomNode playerStartRoom)
     {
         activeMonsters.Clear();
+        lastTriggeredCycle = 0;
+        isPlayerLingering = false;
         List<RoomNode> availableRooms = allRooms.Where(r => r != playerStartRoom && !r.isExitRoom).ToList();
 
         for (int i = 0; i < initialMonsterCount; i++)
@@ -61,17 +63,19 @@ public class MonsterLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Manages the 30-second logic cycles for monster movement.
+    /// Manages the 30-second logic cycles for monster movement, driven by GameLiveOrDieManager's
+    /// DSP-synchronized stay timer so monster steps never drift from the HUD countdown or ticking OST.
     /// </summary>
     private void HandleMonsterCycle()
     {
-        idleTimer += Time.deltaTime;
+        float safeCycle = Mathf.Max(1f, cycleTime);
+        int completedCycles = Mathf.FloorToInt(gameManager.PlayerStayElapsed / safeCycle);
 
-        if (idleTimer >= cycleTime)
+        if (completedCycles > lastTriggeredCycle)
         {
-            idleTimer = 0f;
+            lastTriggeredCycle = completedCycles;
 
-            // If the timer hits 30s again without player movement, they are lingering.
+            // Once the first 30s cycle elapses without room transition, the player is lingering.
             // Monsters are now permitted to enter the player's room.
             if (!isPlayerLingering)
             {
@@ -87,7 +91,7 @@ public class MonsterLiveOrDieManager : MonoBehaviour
     /// </summary>
     public void OnPlayerMovedRoom()
     {
-        idleTimer = 0f;
+        lastTriggeredCycle = 0;
         isPlayerLingering = false; // Reset to strict rule: Monsters cannot enter player's room
 
         ExecuteMonsterMovement();
@@ -216,8 +220,9 @@ public class MonsterLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Instantiates the monster near the player's guaranteed NavMesh position.
-    /// Completely bypasses the need for room pivots or manual SpawnPoints.
+    /// Instantiates the monster inside the player's current room on a valid NavMesh point.
+    /// Uses the room's per-room pivot when available so monsters spawn cleanly inside the room
+    /// across from the player, falling back to a player-relative offset on legacy shared-origin maps.
     /// </summary>
     private void UpdatePhysicalMonsterInstance(MonsterGridState monster, RoomNode playerRoom)
     {
@@ -225,17 +230,42 @@ public class MonsterLiveOrDieManager : MonoBehaviour
         {
             if (monster.physicalInstance == null)
             {
-                // Utilize the player's coordinates as an absolute safe reference point
                 GameObject player = GameObject.FindGameObjectWithTag("Player");
-                Vector3 safePos = player != null ? player.transform.position : Vector3.zero;
+                Vector3 playerPos = player != null ? player.transform.position : Vector3.zero;
+                Vector3 safePos = playerPos;
 
-                // Offset spawn by 4 units (e.g., dropping from behind)
-                Vector3 spawnOffset = safePos + new Vector3(4f, 0, 4f);
-
-                // Snap precisely to the NavMesh surface
-                if (UnityEngine.AI.NavMesh.SamplePosition(spawnOffset, out UnityEngine.AI.NavMeshHit hit, 10f, UnityEngine.AI.NavMesh.AllAreas))
+                bool spawnedFromRoomPivot = false;
+                if (playerRoom != null)
                 {
-                    safePos = hit.position;
+                    Vector3 roomPivot = playerRoom.transform.position;
+                    Vector3 flatDelta = playerPos - roomPivot;
+                    flatDelta.y = 0f;
+
+                    // When the room has a real per-room pivot near the player, spawn on the opposite side inside the room.
+                    if (flatDelta.sqrMagnitude <= 25f)
+                    {
+                        Vector3 awayFromPlayer = flatDelta.sqrMagnitude > 0.04f
+                            ? -flatDelta.normalized
+                            : (player != null ? -player.transform.forward : Vector3.forward);
+                        awayFromPlayer.y = 0f;
+                        awayFromPlayer.Normalize();
+
+                        Vector3 desiredPos = roomPivot + awayFromPlayer * 1.6f;
+                        if (UnityEngine.AI.NavMesh.SamplePosition(desiredPos, out UnityEngine.AI.NavMeshHit roomHit, 3f, UnityEngine.AI.NavMesh.AllAreas))
+                        {
+                            safePos = roomHit.position;
+                            spawnedFromRoomPivot = true;
+                        }
+                    }
+                }
+
+                if (!spawnedFromRoomPivot)
+                {
+                    Vector3 spawnOffset = playerPos + new Vector3(4f, 0f, 4f);
+                    if (UnityEngine.AI.NavMesh.SamplePosition(spawnOffset, out UnityEngine.AI.NavMeshHit hit, 10f, UnityEngine.AI.NavMesh.AllAreas))
+                    {
+                        safePos = hit.position;
+                    }
                 }
 
                 monster.physicalInstance = Instantiate(monsterPrefab, safePos, Quaternion.identity);

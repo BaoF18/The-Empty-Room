@@ -102,6 +102,7 @@ public class MonsterNavMeshAI : MonoBehaviour
     private IEnumerator ExecuteJumpscareRoutine()
     {
         hasCaughtPlayer = true;
+        FindFirstObjectByType<GameLiveOrDieManager>()?.StopLingeringOst();
 
         // 1. Safely halt pathfinding and lock player controls during the jumpscare
         if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
