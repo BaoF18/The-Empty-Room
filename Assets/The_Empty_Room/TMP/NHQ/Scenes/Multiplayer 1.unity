@@ -257,7 +257,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &10817310
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4890,7 +4890,12 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 
+  m_text: "- \u0110\u1ED9 kh\xF3: <b>{Easy}</b> | <b>{1}</b> v\xF2ng (v\xF2ng 1 l\xE0
+    m\xE0n cu\u1ED1i)\r\n\r\n - V\xF2ng 1: chunk <b>{16}</b>, l\u1ED1i \u0111i m\u1EDF
+    <b>{20}%</b>, <b>{5}</b> kill, Qu\xE1i c\xF3 th\u1EC3 t\u1ED3n t\u1EA1i <b>{3}</b>
+    | M\xE1u x{6:0.0}\r\n\r\n - Sau m\u1ED7i v\xF2ng map s\u1EBD to h\u01A1n, m\xEA
+    cung ph\u1EE9c t\u1EA1p h\u01A1n v\xE0 nhi\u1EC1u qu\xE1i h\u01A1n. M\u1ED7i
+    v\xF2ng 800 gi\xE2y."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -4917,8 +4922,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 34
-  m_fontSizeBase: 34
+  m_fontSize: 26
+  m_fontSizeBase: 26
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -4956,7 +4961,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 0, y: 4.373474, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0

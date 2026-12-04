@@ -120,10 +120,12 @@ namespace TER.Networking.UI
             {
                 float mult = SessionManager.GetDifficultyStatMultiplier();
                 int loopPercent = Mathf.RoundToInt(opening.LoopChance * 100f);
+                txtConfigSummary.alignment = TextAlignmentOptions.Justified;
+                txtConfigSummary.margin = new Vector4(12f, 0f, 12f, 0f);
                 txtConfigSummary.text =
-                    $"Độ khó: <b>{diff}</b> | <b>{rounds}</b> vòng (vòng {rounds} là màn cuối)\n" +
-                    $"Vòng 1: chunk <b>{opening.ChunkSize}</b>, đục tường <b>{loopPercent}%</b>, <b>{opening.KillQuota}</b> kill, Quái có thể tồn tại<b>{opening.AliveCap}</b> | Máu x{mult:0.0}\n" +
-                    "Sau mỗi vòng map sẽ to hơn, mê cung phức tạp hơn và nhiều quái hơn. Mỗi vòng 800 giây.";
+                    $"- Độ khó: <b>{diff}</b> | <b>{rounds}</b> vòng (vòng {rounds} là màn cuối)\n\n" +
+                    $"- Vòng 1: chunk <b>{opening.ChunkSize}</b>, lối đi mở <b>{loopPercent}%</b>, <b>{opening.KillQuota}</b> kill, Quái có thể tồn tại <b>{opening.AliveCap}</b> | Máu x{mult:0.0}\n\n" +
+                    "- Sau mỗi vòng map sẽ to hơn, mê cung phức tạp hơn và nhiều quái hơn. Mỗi vòng 800 giây.";
             }
         }
 
