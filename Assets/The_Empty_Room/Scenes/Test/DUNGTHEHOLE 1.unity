@@ -669,7 +669,7 @@ MonoBehaviour:
   floorCount: 1
   cellSize: 5
   floorHeight: 5
-  loopChance: 0.5
+  loopChance: 0.2
   chunkSize: 20
   chunkCountX: 1
   chunkCountY: 1
@@ -1135,6 +1135,18 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3242659695779630259, guid: 3d6ceaaa40f35eb448f2ea7e568c159a, type: 3}
+      propertyPath: dropMappings.Array.size
+      value: 24
+      objectReference: {fileID: 0}
+    - target: {fileID: 3242659695779630259, guid: 3d6ceaaa40f35eb448f2ea7e568c159a, type: 3}
+      propertyPath: dropMappings.Array.data[23].item
+      value: 
+      objectReference: {fileID: 11400000, guid: 71946b9474906a044bf3bcc86ed25d97, type: 2}
+    - target: {fileID: 3242659695779630259, guid: 3d6ceaaa40f35eb448f2ea7e568c159a, type: 3}
+      propertyPath: dropMappings.Array.data[23].pickupPrefab
+      value: 
+      objectReference: {fileID: 5583344867082941691, guid: a77116d3a30fdfd4da1f0437a3acf71d, type: 3}
     - target: {fileID: 3933927306220780905, guid: 3d6ceaaa40f35eb448f2ea7e568c159a, type: 3}
       propertyPath: blindnessVolume
       value: 

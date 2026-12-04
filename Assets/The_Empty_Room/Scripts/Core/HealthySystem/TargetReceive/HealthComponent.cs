@@ -113,8 +113,9 @@ public class HealthComponent : MonoBehaviour, IDamageable
             return;
         }
 
-        // Player đứng trong khu vực Base an toàn tuyệt đối -> miễn nhiễm sát thương
-        if (CompareTag("Player") && TER.Combat.BaseSafeZone.IsPositionSafe(transform.position))
+        // Player đứng trong khu vực Base an toàn tuyệt đối hoặc thang máy Exit đã khóa khởi hành -> miễn nhiễm sát thương
+        if (CompareTag("Player") &&
+            (TER.Combat.BaseSafeZone.IsPositionSafe(transform.position) || ElevatorTransition.IsAnyExitElevatorSealed))
             return;
 
         if (damageSource != null)

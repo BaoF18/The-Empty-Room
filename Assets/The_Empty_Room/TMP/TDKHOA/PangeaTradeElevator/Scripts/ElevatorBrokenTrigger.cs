@@ -621,11 +621,14 @@ namespace TER.TDKHOA.PangeaTrade
                 elevatorDoorAnimator.SetTrigger("Close");
             }
 
+            // Seal immediately when the player initiates departure so enemies cannot enter or attack through closing doors.
+            sealedByThisInstance = true;
+            ElevatorTransition.SetExitElevatorSealed(true);
+
             // 2. Trượt đóng 2 cánh cửa kín lại
             if (leftDoor != null && rightDoor != null)
             {
-                // Carve NavMesh across the doorway immediately so enemies cannot enter while doors close.
-                ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: false);
+                ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
 
                 while (Vector3.Distance(leftDoor.localPosition, closedLeftPos) > 0.001f ||
                        Vector3.Distance(rightDoor.localPosition, closedRightPos) > 0.001f)
@@ -638,12 +641,9 @@ namespace TER.TDKHOA.PangeaTrade
                 leftDoor.localPosition = closedLeftPos;
                 rightDoor.localPosition = closedRightPos;
 
-                // Seal with a solid Wall collider once fully closed and mark exit elevator sealed.
+                // Refresh doorway seal bounds once the doors reach their final closed positions.
                 ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
             }
-
-            sealedByThisInstance = true;
-            ElevatorTransition.SetExitElevatorSealed(true);
 
             yield return new WaitForSeconds(delayAfterClose);
 

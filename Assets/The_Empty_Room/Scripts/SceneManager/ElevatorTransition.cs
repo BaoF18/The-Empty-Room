@@ -106,19 +106,29 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     Vector3 rightTargetPos;
 
     /// <summary>
-    /// True while any exit elevator has closed its doors and is departing the level.
+    /// True while any exit elevator has begun sealing/closing its doors to depart the level.
     /// </summary>
     public static bool IsAnyExitElevatorSealed { get; private set; }
+
+    /// <summary>
+    /// Broadcast whenever <see cref="IsAnyExitElevatorSealed"/> changes state.
+    /// </summary>
+    public static event System.Action<bool> ExitElevatorSealChanged;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticSealState()
     {
         IsAnyExitElevatorSealed = false;
+        ExitElevatorSealChanged = null;
     }
 
     public static void SetExitElevatorSealed(bool sealedState)
     {
+        if (IsAnyExitElevatorSealed == sealedState)
+            return;
+
         IsAnyExitElevatorSealed = sealedState;
+        ExitElevatorSealChanged?.Invoke(sealedState);
     }
 
     /// <summary>
@@ -580,8 +590,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
 
         }else{
-            // Carve NavMesh across the doorway immediately so NavMeshAgent enemies cannot enter while doors close.
-            EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: false);
+            // Seal immediately when the player initiates departure so enemies cannot enter or jumpscare through closing doors.
+            EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
+            sealedByThisInstance = true;
+            SetExitElevatorSealed(true);
 
             // Calculate door open position
             leftTargetPos = new Vector3(leftDoor.localPosition.x - movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
@@ -602,10 +614,8 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         rightDoor.localPosition = rightTargetPos;
 
         if(!isOpen){
-            // Doors are now fully closed: seal with a solid Wall collider + NavMeshObstacle and mark exit sealed.
+            // Refresh doorway seal bounds once the doors reach their final closed positions.
             EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
-            sealedByThisInstance = true;
-            SetExitElevatorSealed(true);
 
             yield return new WaitForSeconds(delayAfterClose);
 
