@@ -74,7 +74,8 @@ public class ObjectiveManager : MonoBehaviour
         if (item == null || missionManager == null)
             return;
 
-        foreach (var mission in missionManager.Progress.Values)
+        var missionsSnapshot = new List<MissionProgress>(missionManager.Progress.Values);
+        foreach (var mission in missionsSnapshot)
         {
             if (mission == null || mission.State != MissionState.Active || mission.Objectives == null)
                 continue;
@@ -99,6 +100,8 @@ public class ObjectiveManager : MonoBehaviour
                 }
             }
         }
+
+        EvaluateNonActiveMissions(signalId: null, addedItem: item, inventory: inv);
     }
 
     // ---------- Mission activation ----------
@@ -240,16 +243,151 @@ public class ObjectiveManager : MonoBehaviour
 
     private void HandleSignal(string signalId)
     {
-        if (string.IsNullOrEmpty(signalId)) return;
+        if (string.IsNullOrEmpty(signalId) || missionManager == null) return;
 
         // Duyệt mọi mission Active — không chỉ mission focus
-        foreach (var mission in missionManager.Progress.Values)
+        var missionsSnapshot = new List<MissionProgress>(missionManager.Progress.Values);
+        foreach (var mission in missionsSnapshot)
         {
             if (mission.State != MissionState.Active) continue;
             if (mission.Objectives == null || mission.Objectives.Count == 0) continue;
 
             CheckSignalsForMission(mission, signalId);
         }
+
+        EvaluateNonActiveMissions(signalId: signalId, addedItem: null, inventory: null);
+    }
+
+    private void EvaluateNonActiveMissions(
+        string signalId,
+        TER.Items.ItemDefinition addedItem,
+        TER.Items.Inventory inventory)
+    {
+        if (missionManager == null || !missionManager.AllowCompleteLockedMissions)
+            return;
+
+        GameFlagStore store = ResolveFlagStore();
+        var missionsSnapshot = new List<MissionProgress>(missionManager.Progress.Values);
+
+        foreach (var mission in missionsSnapshot)
+        {
+            if (mission == null ||
+                (mission.State != MissionState.Locked && mission.State != MissionState.Available))
+                continue;
+
+            var def = missionManager.GetDefinition(mission.MissionId);
+            if (def == null || def.Objectives == null || def.Objectives.Count == 0)
+                continue;
+
+            if (AreRequiredObjectivesSatisfied(def, signalId, addedItem, ref inventory, store))
+                missionManager.CompleteMission(mission.MissionId, allowNonActive: true);
+        }
+    }
+
+    private bool AreRequiredObjectivesSatisfied(
+        MissionDefinition missionDef,
+        string currentSignalId,
+        TER.Items.ItemDefinition addedItem,
+        ref TER.Items.Inventory inventory,
+        GameFlagStore store)
+    {
+        bool hasRequiredObjective = false;
+        bool touchedByCurrentEvent = false;
+
+        foreach (var objDef in missionDef.Objectives)
+        {
+            if (objDef == null || objDef.IsOptional)
+                continue;
+
+            hasRequiredObjective = true;
+
+            if (objDef.ConditionType == ObjectiveConditionType.InventoryContains)
+            {
+                if (string.IsNullOrEmpty(objDef.RequiredItemId))
+                    return false;
+
+                bool matchesAddedItem = addedItem != null &&
+                    string.Equals(objDef.RequiredItemId, addedItem.Id, StringComparison.OrdinalIgnoreCase);
+                if (matchesAddedItem)
+                {
+                    touchedByCurrentEvent = true;
+                    continue;
+                }
+
+                if (inventory == null)
+                    inventory = FindFirstObjectByType<TER.Items.Inventory>();
+
+                if (inventory == null || !inventory.HasId(objDef.RequiredItemId))
+                    return false;
+
+                continue;
+            }
+
+            if (MatchesCurrentOrStoredSignals(objDef.FailSignals, objDef.FailMatchMode, currentSignalId, store))
+                return false;
+
+            if (!MatchesCurrentOrStoredSignals(objDef.CompletionSignals, objDef.CompletionMatchMode, currentSignalId, store))
+                return false;
+
+            if (!string.IsNullOrEmpty(currentSignalId) && ContainsToken(objDef.CompletionSignals, currentSignalId))
+                touchedByCurrentEvent = true;
+        }
+
+        return hasRequiredObjective && touchedByCurrentEvent;
+    }
+
+    private bool MatchesCurrentOrStoredSignals(
+        IReadOnlyList<string> required,
+        SignalMatchMode mode,
+        string currentSignalId,
+        GameFlagStore store)
+    {
+        if (required == null || required.Count == 0)
+            return false;
+
+        if (mode == SignalMatchMode.Any)
+        {
+            foreach (string token in required)
+            {
+                if (HasTokenSatisfied(token, currentSignalId, store))
+                    return true;
+            }
+            return false;
+        }
+
+        foreach (string token in required)
+        {
+            if (!HasTokenSatisfied(token, currentSignalId, store))
+                return false;
+        }
+        return true;
+    }
+
+    private bool HasTokenSatisfied(string token, string currentSignalId, GameFlagStore store)
+    {
+        if (string.IsNullOrEmpty(token))
+            return false;
+
+        if (string.Equals(token, currentSignalId, StringComparison.Ordinal))
+            return true;
+
+        if (store != null && store.Has(token))
+            return true;
+
+        return missionManager != null && missionManager.HasReceivedSignal(token);
+    }
+
+    private static bool ContainsToken(IReadOnlyList<string> tokens, string target)
+    {
+        if (tokens == null || string.IsNullOrEmpty(target))
+            return false;
+
+        foreach (string token in tokens)
+        {
+            if (string.Equals(token, target, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
     }
 
     private void CheckSignalsForMission(MissionProgress mission, string signalId)

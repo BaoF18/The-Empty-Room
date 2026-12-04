@@ -29,6 +29,8 @@ public sealed class MissionManager : MonoBehaviour
     [Header("Progression")]
     [Tooltip("When completing a mission, automatically skip earlier uncompleted missions in the same category.")]
     [SerializeField] private bool skipEarlierMissionsOnComplete = true;
+    [Tooltip("Allow completing locked or available missions out of order when their objectives are satisfied.")]
+    [SerializeField] private bool allowCompleteLockedMissions = true;
 
     [Header("Debug")]
     [SerializeField] private bool logStateChanges = true;
@@ -60,6 +62,7 @@ public sealed class MissionManager : MonoBehaviour
     // ---------- Public accessors ----------
 
     public IReadOnlyDictionary<string, MissionProgress> Progress => _progress;
+    public bool AllowCompleteLockedMissions => allowCompleteLockedMissions;
 
     public bool HasReceivedSignal(string signalId)
     {
@@ -371,8 +374,14 @@ public sealed class MissionManager : MonoBehaviour
 
     public void CompleteMission(string missionId)
     {
+        CompleteMission(missionId, allowNonActive: false);
+    }
+
+    public void CompleteMission(string missionId, bool allowNonActive)
+    {
         if (!_progress.TryGetValue(missionId, out var progress)) return;
-        if (progress.State != MissionState.Active) return;
+        if (progress.State == MissionState.Completed || progress.State == MissionState.Failed) return;
+        if (!allowNonActive && progress.State != MissionState.Active) return;
 
         progress.CompletedAt = Time.time;
         SetState(progress, MissionState.Completed, MissionStateChangeReason.Completed);
@@ -401,13 +410,18 @@ public sealed class MissionManager : MonoBehaviour
         if (catalog == null || catalog.Missions == null)
             return;
 
+        List<(string Id, MissionDefinition Definition)> skippedMissions = null;
+
+        // Follow the order in MissionCatalog.Missions and stop at the completed mission.
         foreach (MissionDefinition candidate in catalog.Missions)
         {
-            if (candidate == null || candidate.Id == completedDefinition.Id)
+            if (candidate == null)
                 continue;
 
-            if (candidate.Category != completedDefinition.Category ||
-                candidate.SortOrder >= completedDefinition.SortOrder)
+            if (candidate == completedDefinition || candidate.Id == completedDefinition.Id)
+                break;
+
+            if (candidate.Category != completedDefinition.Category)
                 continue;
 
             if (!_progress.TryGetValue(candidate.Id, out var candidateProgress))
@@ -419,7 +433,24 @@ public sealed class MissionManager : MonoBehaviour
 
             candidateProgress.CompletedAt = Time.time;
             SetState(candidateProgress, MissionState.Completed, MissionStateChangeReason.Skipped);
-            RecordCompletionFlags(candidate.Id, candidate);
+            skippedMissions ??= new List<(string, MissionDefinition)>();
+            skippedMissions.Add((candidate.Id, candidate));
+        }
+
+        if (skippedMissions == null)
+            return;
+
+        // Defer unlock evaluation while recording skipped flags so intermediate missions do not flash unlocked.
+        bool wasDeferred = _deferMissionUnlockEvaluation;
+        _deferMissionUnlockEvaluation = true;
+        try
+        {
+            foreach (var skipped in skippedMissions)
+                RecordCompletionFlags(skipped.Id, skipped.Definition);
+        }
+        finally
+        {
+            _deferMissionUnlockEvaluation = wasDeferred;
         }
     }
 
@@ -531,7 +562,7 @@ public sealed class MissionManager : MonoBehaviour
     public string GetPinnedMissionId() => _pinnedMissionId;
 
     /// Trả về mission mà HUD nên hiển thị khi queue rỗng.
-    /// Ưu tiên Pinned, nếu không có thì chọn theo priority (Main > Side > Secret, sortOrder nhỏ trước).
+    /// Ưu tiên Pinned, nếu không có thì chọn theo priority (Main > Side > Secret, thứ tự trong MissionCatalog).
     public MissionProgress GetDefaultFocusMission()
     {
         // Pinned còn Active → dùng
@@ -562,10 +593,25 @@ public sealed class MissionManager : MonoBehaviour
         return best;
     }
 
-    private static bool IsHigherPriority(MissionDefinition a, MissionDefinition b)
+    private bool IsHigherPriority(MissionDefinition a, MissionDefinition b)
     {
         if (a.Category != b.Category) return a.Category < b.Category;
-        return a.SortOrder < b.SortOrder;
+        return GetCatalogIndex(a) < GetCatalogIndex(b);
+    }
+
+    private int GetCatalogIndex(MissionDefinition definition)
+    {
+        if (catalog == null || catalog.Missions == null || definition == null)
+            return int.MaxValue;
+
+        for (int i = 0; i < catalog.Missions.Count; i++)
+        {
+            MissionDefinition entry = catalog.Missions[i];
+            if (entry != null && (entry == definition || entry.Id == definition.Id))
+                return i;
+        }
+
+        return int.MaxValue;
     }
 
     // ---------- UI helpers ----------
@@ -602,13 +648,13 @@ public sealed class MissionManager : MonoBehaviour
         return result;
     }
 
-    private int CompareMissionsByPriority(MissionProgress x, MissionProgress y)
+    public int CompareMissionsByPriority(MissionProgress x, MissionProgress y)
     {
         var dx = GetDefinition(x.MissionId);
         var dy = GetDefinition(y.MissionId);
         if (dx == null || dy == null) return 0;
         if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
-        return dx.SortOrder.CompareTo(dy.SortOrder);
+        return GetCatalogIndex(dx).CompareTo(GetCatalogIndex(dy));
     }
 
     // ---------- Debug ----------

@@ -95,6 +95,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &-6848364398168844961
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -114,7 +116,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 187.55284, y: 658.42096, z: 94.74642}
+  m_Size: {x: 0.004, y: 0.001, z: 0.005}
   m_Center: {x: -4.4118485, y: -173.17583, z: -0.21316628}
 --- !u!114 &-6904131711482892688
 MonoBehaviour:
@@ -132,3 +134,4 @@ MonoBehaviour:
   label: 
   icon: {fileID: 21300000, guid: 6317a709d55993c4d963cf990820c35e, type: 3}
   iconSize: 3
+  pinWhenOffscreen: 0

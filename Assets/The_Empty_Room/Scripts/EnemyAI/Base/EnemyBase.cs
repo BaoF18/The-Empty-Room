@@ -396,6 +396,8 @@ namespace TER.EnemyAI.Base
                 healthComponent.OnDie.AddListener(HandleDeath);
             }
 
+            ElevatorTransition.ExitElevatorSealChanged += HandleExitElevatorSealChanged;
+
             if (ParticipatesInPatrolSeparation && !ActiveEnemies.Contains(this))
             {
                 ActiveEnemies.Add(this);
@@ -404,6 +406,8 @@ namespace TER.EnemyAI.Base
 
         protected virtual void OnDisable()
         {
+            ElevatorTransition.ExitElevatorSealChanged -= HandleExitElevatorSealChanged;
+
             if (healthComponent != null)
             {
                 healthComponent.OnTakeDamage.RemoveListener(HandleTakeDamage);
@@ -803,6 +807,40 @@ namespace TER.EnemyAI.Base
                 return true;
 
             return cachedPlayerHealth != null && (cachedPlayerHealth.IsDead || cachedPlayerHealth.IsRespawnProtected);
+        }
+
+        /// <summary>
+        /// Returns true while the player is sealed inside a departing exit elevator.
+        /// </summary>
+        protected bool IsPlayerSealedInExitElevator => ElevatorTransition.IsAnyExitElevatorSealed;
+
+        /// <summary>
+        /// Unified targetability guard covering player death, post-respawn protection, and sealed exit elevators.
+        /// </summary>
+        protected bool IsPlayerUntargetable()
+        {
+            return IsPlayerDead() || IsPlayerSealedInExitElevator;
+        }
+
+        private void HandleExitElevatorSealChanged(bool isSealed)
+        {
+            if (!isSealed || currentState == EnemyState.Dead)
+                return;
+
+            OnPlayerSealedInExitElevator();
+        }
+
+        /// <summary>
+        /// Virtual hook invoked on all active enemies the moment the player seals an exit elevator to depart.
+        /// Subclasses with active jumpscare or attack coroutines should override this to abort cleanly.
+        /// </summary>
+        protected virtual void OnPlayerSealedInExitElevator()
+        {
+            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+            {
+                agent.isStopped = true;
+                agent.ResetPath();
+            }
         }
 
         /// <summary>

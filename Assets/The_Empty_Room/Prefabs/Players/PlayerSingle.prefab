@@ -2368,7 +2368,7 @@ MonoBehaviour:
     pickupPrefab: {fileID: 2793782464490940052, guid: a07b94d4da9703544b6ebc700f59b287, type: 3}
   - item: {fileID: 11400000, guid: 75d3afa2d52ade84bb4028a7a72d74e1, type: 2}
     pickupPrefab: {fileID: 7426898583531918575, guid: bc6fe30b62fc0024583a9871944f4617, type: 3}
-  - item: {fileID: 11400000, guid: 27898f15b0be1e84c8e2d2fd04f1aaf7, type: 2}
+  - item: {fileID: 11400000, guid: 5d892295c675fda429da1da91fa74281, type: 2}
     pickupPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
   - item: {fileID: 11400000, guid: f7ef7d47529b30c4fbf5dd8bafd728c4, type: 2}
     pickupPrefab: {fileID: 416906068534311926, guid: cbf90b58477b21f409b041e6a374458b, type: 3}
@@ -2402,6 +2402,10 @@ MonoBehaviour:
     pickupPrefab: {fileID: 6255070620485524998, guid: 600dd2ff69d8f5b4bacca852fcd568bd, type: 3}
   - item: {fileID: 11400000, guid: 324bfbdc34b173247b250173463436ea, type: 2}
     pickupPrefab: {fileID: 7230429892936289158, guid: 685d8051dab993947a21e601c272362b, type: 3}
+  - item: {fileID: 11400000, guid: b6a04f154c815624aafe5034166ecdfa, type: 2}
+    pickupPrefab: {fileID: 4678088215757964073, guid: b9e6fcfc59f433544995360f8f43e4b5, type: 3}
+  - item: {fileID: 11400000, guid: 71946b9474906a044bf3bcc86ed25d97, type: 2}
+    pickupPrefab: {fileID: 5583344867082941691, guid: a77116d3a30fdfd4da1f0437a3acf71d, type: 3}
   releaseNormalizedTime: 0.5
 --- !u!114 &7563207588286272952
 MonoBehaviour:
@@ -2467,6 +2471,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 989167bac88968845b236d03ff076edd, type: 2}
   - {fileID: 11400000, guid: 87ed9133080886349942a40fedf21d53, type: 2}
   - {fileID: 11400000, guid: 71946b9474906a044bf3bcc86ed25d97, type: 2}
+  - {fileID: 11400000, guid: 9602435edf1e9514495d45ab0442af78, type: 2}
 --- !u!114 &4023967204929089093
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2479,7 +2484,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1601719599
+  GlobalObjectIdHash: 2883901189
   InScenePlacedSourceGlobalObjectIdHash: 3566494361
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0

@@ -21,6 +21,23 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private ItemDefinition secretKnifeReward;
         [SerializeField] private PangeaQuizFallbackProvider fallbackProvider;
 
+        [Header("Reward Option Settings")]
+        [Tooltip("Display label for the desk-item reward option shown after winning the quiz.")]
+        [SerializeField] private string deskRewardOptionName = "Chọn 1 trong 3 vật phẩm trên bàn";
+        [TextArea(2, 4)]
+        [Tooltip("Reply line shown after choosing the desk-item reward.")]
+        [SerializeField] private string deskRewardReplyLine = "Được thôi! Các lồng kính chắn trên bàn đã được mở ra. Hãy ra bàn và chọn đúng 1 món ngươi muốn!";
+        [Tooltip("Exit button label shown after the desk-item reply line.")]
+        [SerializeField] private string deskRewardExitOption = "Tôi sẽ ra bàn lấy (Rời đi)";
+
+        [Tooltip("Display label for the secret reward option shown after winning the quiz.")]
+        [SerializeField] private string secretRewardOptionName = "[ĐẶC BIỆT] Tôi muốn con dao trên tay cậu!";
+        [TextArea(2, 4)]
+        [Tooltip("Reply line shown after choosing the secret reward. Supports {itemName} placeholder.")]
+        [SerializeField] private string secretRewardReplyLine = "Cầm lấy {itemName} này đi. Cuộc giao dịch hoàn tất!";
+        [Tooltip("Exit button label shown after the secret reward reply line.")]
+        [SerializeField] private string secretRewardExitOption = "Cảm ơn! (Rời đi)";
+
         [Header("Quiz Timer Settings")]
         [Tooltip("Thời gian tối đa để trả lời mỗi câu đố (giây)")]
         [SerializeField] private float questionTimeLimit = 15f;
@@ -348,10 +365,18 @@ namespace TER.TDKHOA.PangeaTrade
             string baseWin = !string.IsNullOrEmpty(winRewardLine) ? winRewardLine : "Ngươi làm ta bất ngờ đấy! Giữ đúng lời hứa, hãy chọn một phần thưởng:";
             string winText = $"{baseWin} (Đúng {correctAnswersCount}/3 câu)";
 
+            string deskOption = !string.IsNullOrWhiteSpace(deskRewardOptionName)
+                ? deskRewardOptionName
+                : "Chọn 1 trong 3 vật phẩm trên bàn";
+
+            string secretOption = !string.IsNullOrWhiteSpace(secretRewardOptionName)
+                ? secretRewardOptionName
+                : "[ĐẶC BIỆT] Tôi muốn con dao trên tay cậu!";
+
             List<string> rewardOptions = new List<string>
             {
-                "Chọn 1 trong 3 vật phẩm trên bàn",
-                "[ĐẶC BIỆT] Tôi muốn con dao trên tay cậu!"
+                deskOption,
+                secretOption
             };
 
             if (dialogueUI != null)
@@ -384,12 +409,20 @@ namespace TER.TDKHOA.PangeaTrade
                 Debug.Log($"[PANGEA QUIZ] Đã trao thưởng con dao: {chosen.DisplayName} cho Player.");
             }
 
-            string line = $"Cầm lấy {chosen?.DisplayName ?? "con dao"} này đi. Cuộc giao dịch hoàn tất!";
+            string itemName = chosen?.DisplayName ?? "con dao";
+            string replyTemplate = !string.IsNullOrWhiteSpace(secretRewardReplyLine)
+                ? secretRewardReplyLine
+                : "Cầm lấy {itemName} này đi. Cuộc giao dịch hoàn tất!";
+            string line = replyTemplate.Replace("{itemName}", itemName);
+            string exitLabel = !string.IsNullOrWhiteSpace(secretRewardExitOption)
+                ? secretRewardExitOption
+                : "Cảm ơn! (Rời đi)";
+
             if (dialogueUI != null)
             {
                 dialogueUI.SetLine(line, () =>
                 {
-                    dialogueUI.ShowOptions(new string[] { "Cảm ơn! (Rời đi)" }, (c) =>
+                    dialogueUI.ShowOptions(new string[] { exitLabel }, (c) =>
                     {
                         CloseDialogueAndEndQuiz(true);
                     }, "");
@@ -401,18 +434,25 @@ namespace TER.TDKHOA.PangeaTrade
         {
             hasCompletedTradeQuiz = true;
 
-            string line = "Được thôi! Các lồng kính chắn trên bàn đã được mở ra. Hãy ra bàn và chọn đúng 1 món ngươi muốn!";
+            string line = !string.IsNullOrWhiteSpace(deskRewardReplyLine)
+                ? deskRewardReplyLine
+                : "Được thôi! Các lồng kính chắn trên bàn đã được mở ra. Hãy ra bàn và chọn đúng 1 món ngươi muốn!";
+            string exitLabel = !string.IsNullOrWhiteSpace(deskRewardExitOption)
+                ? deskRewardExitOption
+                : "Tôi sẽ ra bàn lấy (Rời đi)";
+
             if (dialogueUI != null)
             {
                 dialogueUI.SetLine(line, () =>
                 {
-                    dialogueUI.ShowOptions(new string[] { "Tôi sẽ ra bàn lấy (Rời đi)" }, (c) =>
+                    dialogueUI.ShowOptions(new string[] { exitLabel }, (c) =>
                     {
                         CloseDialogueAndEndQuiz(true);
 
-                        if (tradingDesk != null)
+                        TradingDesk desk = tradingDesk != null ? tradingDesk : TradingDesk.Instance;
+                        if (desk != null)
                         {
-                            tradingDesk.UnlockDeskForReward(() =>
+                            desk.UnlockDeskForReward(() =>
                             {
                                 Debug.Log("[PANGEA QUIZ] Người chơi đã nhặt xong 1 món -> Đã khóa các món còn lại.");
                             });

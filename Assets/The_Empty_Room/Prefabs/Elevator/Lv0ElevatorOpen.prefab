@@ -1623,6 +1623,7 @@ GameObject:
   - component: {fileID: 8819706035112609230}
   - component: {fileID: 510402119144144759}
   - component: {fileID: 4151962317426468530}
+  - component: {fileID: 7300000000000300004}
   m_Layer: 0
   m_Name: ElevatorOpen
   m_TagString: Untagged
@@ -1734,6 +1735,20 @@ MonoBehaviour:
   rotationalShakeIntensity: 1.2
   shakeRoughness: 10
   isOpen: 1
+  cabinDisplay: {fileID: 7300000000000300004}
+--- !u!114 &7300000000000300004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5446619296468590704}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ac48640e006254abdd33018287a288, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ElevatorCabinDisplay
+  config: {fileID: 11400000, guid: 9c3e7a1f5b824d6ea10f4c8b2d75e914, type: 2}
 --- !u!114 &4151962317426468530
 MonoBehaviour:
   m_ObjectHideFlags: 0

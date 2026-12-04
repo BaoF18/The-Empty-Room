@@ -67,6 +67,19 @@ public class RoomNode : MonoBehaviour
     }
 
     /// <summary>
+    /// Returns the room's logical center. Prefers the room's own Transform pivot on maps with
+    /// per-room pivots, falling back to mesh bounds center for legacy shared-origin maps.
+    /// </summary>
+    public Vector3 GetLogicalCenter(bool preferTransformPivot)
+    {
+        if (preferTransformPivot)
+            return transform.position;
+
+        Renderer roomRenderer = GetComponent<Renderer>();
+        return roomRenderer != null ? roomRenderer.bounds.center : transform.position;
+    }
+
+    /// <summary>
     /// Calculates the true physical center of the room based on its nested meshes, 
     /// completely bypassing any inaccurate transform origin values of the parent folder.
     /// </summary>
