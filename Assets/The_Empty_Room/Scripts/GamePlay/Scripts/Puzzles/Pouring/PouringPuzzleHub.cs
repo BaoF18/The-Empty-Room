@@ -10,10 +10,23 @@ namespace TER.Puzzles.Pouring
             new Dictionary<string, PouringPuzzleSession>();
 
         private GameFlagStore flags;
+        private PouringPuzzleAudio puzzleAudio;
 
         private void Awake()
         {
-            flags = GetComponent<GameFlagStore>();
+            flags = GameFlagStore.FindActiveStore(GetComponent<GameFlagStore>());
+            puzzleAudio = GetComponent<PouringPuzzleAudio>();
+        }
+
+        public PouringPuzzleAudio GetAudio()
+        {
+            if (puzzleAudio == null)
+                puzzleAudio = GetComponent<PouringPuzzleAudio>();
+
+            if (puzzleAudio == null)
+                puzzleAudio = gameObject.AddComponent<PouringPuzzleAudio>();
+
+            return puzzleAudio;
         }
 
         public PouringPuzzleSession GetOrCreate(PouringPuzzleDefinition definition)
@@ -23,6 +36,9 @@ namespace TER.Puzzles.Pouring
 
             if (sessions.TryGetValue(definition.Id, out PouringPuzzleSession existing))
                 return existing;
+
+            if (flags == null)
+                flags = GameFlagStore.FindActiveStore();
 
             PouringPuzzleSession session = new PouringPuzzleSession(definition);
             session.BindFlags(flags);
