@@ -136,6 +136,7 @@ namespace TER.Player.Networking
                     playerHealth.isServerAuthority = true;
                     netPlayerHealth.Value = playerHealth.CurrentHealth;
                     playerHealth.OnServerHealthModified += HandleServerPlayerHealthModified;
+                    playerHealth.OnServerDamageApplied += HandleServerPlayerDamageApplied;
                 }
             }
             else
@@ -174,7 +175,10 @@ namespace TER.Player.Networking
             if (IsServer)
             {
                 if (playerHealth != null)
+                {
                     playerHealth.OnServerHealthModified -= HandleServerPlayerHealthModified;
+                    playerHealth.OnServerDamageApplied -= HandleServerPlayerDamageApplied;
+                }
             }
             else
             {
@@ -486,6 +490,20 @@ namespace TER.Player.Networking
         {
             if (IsServer && IsSpawned)
                 netPlayerHealth.Value = currentHp;
+        }
+
+        private void HandleServerPlayerDamageApplied(DamageFeedbackInfo info)
+        {
+            // Host's own player already receives OnDamageFeedback locally in TakeDamage.
+            if (!IsServer || !IsSpawned || IsOwner) return;
+            NotifyDamageFeedbackOwnerRpc(info.DamageAmount, info.HasSourcePosition, info.SourcePosition);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void NotifyDamageFeedbackOwnerRpc(float damageAmount, bool hasSourcePosition, Vector3 sourcePosition)
+        {
+            if (IsServer || playerHealth == null) return;
+            playerHealth.RaiseRemoteDamageFeedback(damageAmount, hasSourcePosition, sourcePosition);
         }
 
         private void HandleClientPlayerHealthChanged(float previous, float current)
