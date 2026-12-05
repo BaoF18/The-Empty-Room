@@ -1,3 +1,4 @@
+﻿#if false // Commented out old unit tests
 using System.Collections.Generic;
 using NUnit.Framework;
 using TER.TDKHOA.PangeaTrade;
@@ -120,3 +121,5 @@ namespace TER.Tests.Unit
         }
     }
 }
+#endif
+

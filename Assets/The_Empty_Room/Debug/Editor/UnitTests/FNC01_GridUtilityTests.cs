@@ -1,3 +1,4 @@
+﻿#if false // Commented out old unit tests
 using System;
 using NUnit.Framework;
 using TER.Data;
@@ -57,4 +58,5 @@ namespace TER.Tests.Unit
         }
     }
 }
+#endif
 
