@@ -51,11 +51,22 @@ namespace TER.TDKHOA.Pangea
             }));
         }
 
+        private string lastUsedModelName = string.Empty;
+
+        private const string QuizJsonSystemPrompt =
+            "You are a strict JSON generator for the game The Empty Room. " +
+            "Return ONLY a valid JSON array containing exactly 3 concise Vietnamese multiple-choice quiz objects in this exact schema: " +
+            "[{\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"correctIndex\":0}]. " +
+            "Keep every question and option short on a single line. " +
+            "Do not output markdown code fences, explanations, raw line breaks inside strings, or double quotes inside text values (use single quotes if needed).";
+
         private IEnumerator CallBackendPangeaDetailedRoutine(
             string userMessage,
             IReadOnlyList<ChatMessage> history,
             int maxOutputTokens,
-            Action<bool, string, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onComplete)
+            Action<bool, string, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onComplete,
+            string systemPromptOverride = null,
+            float temperature = 0.7f)
         {
             if (Application.internetReachability == NetworkReachability.NotReachable)
             {
@@ -88,12 +99,14 @@ namespace TER.TDKHOA.Pangea
             var requestPayload = new PangeaChatRequestPayload
             {
                 userMessage = userMessage,
-                systemPrompt = config != null ? config.SystemPrompt : string.Empty,
+                systemPrompt = systemPromptOverride != null
+                    ? systemPromptOverride
+                    : (config != null ? config.SystemPrompt : string.Empty),
                 modelName = config != null && !string.IsNullOrWhiteSpace(config.ModelName)
                     ? config.ModelName
                     : "gemini-flash-lite-latest",
                 history = historyList,
-                temperature = 0.7f,
+                temperature = temperature,
                 maxOutputTokens = maxOutputTokens
             };
 
@@ -125,6 +138,9 @@ namespace TER.TDKHOA.Pangea
                         var parsed = JsonUtility.FromJson<PangeaChatApiResponse>(responseText);
                         if (parsed != null && parsed.success && parsed.data != null && !string.IsNullOrWhiteSpace(parsed.data.reply))
                         {
+                            lastUsedModelName = !string.IsNullOrWhiteSpace(parsed.data.modelUsed)
+                                ? parsed.data.modelUsed
+                                : requestPayload.modelName;
                             onComplete?.Invoke(true, parsed.data.reply.Trim(), TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
                             yield break;
                         }
@@ -279,27 +295,44 @@ namespace TER.TDKHOA.Pangea
         public void GenerateTradeQuiz(
             Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
         {
-            string prompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt) ? tradeQuizPrompt : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
+            string basePrompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt)
+                ? tradeQuizPrompt
+                : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
 
-            StartCoroutine(CallBackendPangeaDetailedRoutine(prompt, null, 700, (success, reply, failureReason) =>
-            {
-                if (!success)
-                {
-                    onCompleted?.Invoke(null, failureReason);
-                    return;
-                }
+            // Append strict formatting constraints at runtime so serialized prefab prompts also stay valid JSON.
+            string prompt = basePrompt +
+                "\nLưu ý quan trọng: Mỗi câu hỏi và đáp án phải ngắn gọn trên 1 dòng, tuyệt đối không xuống dòng hoặc dùng dấu ngoặc kép (\") bên trong nội dung chữ (hãy dùng dấu nháy đơn nếu cần). Chỉ trả về đúng mảng JSON hợp lệ gồm 3 phần tử.";
 
-                var questions = ParseQuizJson(reply);
-                if (questions != null && questions.Count >= 3)
+            StartCoroutine(CallBackendPangeaDetailedRoutine(
+                prompt,
+                null,
+                2048,
+                (success, reply, failureReason) =>
                 {
-                    onCompleted?.Invoke(questions.GetRange(0, 3), TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
-                }
-                else
-                {
-                    Debug.LogWarning("[PANGEA AI] Lỗi parse JSON đố vui từ Gemini.");
-                    onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse);
-                }
-            }));
+                    if (!success)
+                    {
+                        onCompleted?.Invoke(null, failureReason);
+                        return;
+                    }
+
+                    var questions = ParseQuizJson(reply);
+                    if (questions != null && questions.Count >= 3)
+                    {
+                        var selectedQuestions = questions.GetRange(0, 3);
+                        string modelLabel = !string.IsNullOrWhiteSpace(lastUsedModelName)
+                            ? lastUsedModelName
+                            : (config != null && !string.IsNullOrWhiteSpace(config.ModelName) ? config.ModelName : "gemini-flash-lite-latest");
+                        Debug.Log($"[PANGEA AI] Successfully fetched {selectedQuestions.Count} quiz questions from Gemini API (model={modelLabel}, endpoint={TER.Auth.AuthConfig.ApiBaseUrl}/api/Pangea/chat).");
+                        onCompleted?.Invoke(selectedQuestions, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[PANGEA AI] Lỗi parse JSON đố vui từ Gemini.");
+                        onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse);
+                    }
+                },
+                QuizJsonSystemPrompt,
+                0.4f));
         }
 
         private List<TER.TDKHOA.PangeaTrade.TradeQuizItem> ParseQuizJson(string rawReply)
@@ -309,8 +342,8 @@ namespace TER.TDKHOA.Pangea
                 if (string.IsNullOrWhiteSpace(rawReply)) return null;
 
                 string cleaned = rawReply.Trim();
-                if (cleaned.StartsWith("```json")) cleaned = cleaned.Substring(7);
-                if (cleaned.StartsWith("```")) cleaned = cleaned.Substring(3);
+                if (cleaned.StartsWith("```json", StringComparison.OrdinalIgnoreCase)) cleaned = cleaned.Substring(7);
+                else if (cleaned.StartsWith("```")) cleaned = cleaned.Substring(3);
                 if (cleaned.EndsWith("```")) cleaned = cleaned.Substring(0, cleaned.Length - 3);
                 cleaned = cleaned.Trim();
 
@@ -321,16 +354,86 @@ namespace TER.TDKHOA.Pangea
                     cleaned = cleaned.Substring(startIdx, endIdx - startIdx + 1);
                 }
 
+                cleaned = SanitizeJsonControlChars(cleaned);
+
                 string wrappedJson = "{\"questions\":" + cleaned + "}";
                 var pkg = JsonUtility.FromJson<TER.TDKHOA.PangeaTrade.TradeQuizPackage>(wrappedJson);
-                if (pkg != null && pkg.questions != null && pkg.questions.Count >= 3)
-                    return pkg.questions;
+                if (pkg != null && pkg.questions != null)
+                {
+                    var validQuestions = new List<TER.TDKHOA.PangeaTrade.TradeQuizItem>();
+                    for (int i = 0; i < pkg.questions.Count; i++)
+                    {
+                        var item = pkg.questions[i];
+                        if (item == null || string.IsNullOrWhiteSpace(item.question) || item.options == null || item.options.Length < 2)
+                            continue;
+
+                        if (item.correctIndex < 0 || item.correctIndex >= item.options.Length)
+                            item.correctIndex = 0;
+
+                        validQuestions.Add(item);
+                    }
+
+                    if (validQuestions.Count >= 3)
+                        return validQuestions;
+                }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[PANGEA AI] Parse quiz exception: {ex.Message}");
+                string preview = rawReply != null && rawReply.Length > 400
+                    ? rawReply.Substring(0, 200) + " ... " + rawReply.Substring(rawReply.Length - 200)
+                    : rawReply;
+                Debug.LogWarning($"[PANGEA AI] Parse quiz exception: {ex.Message} | rawLen={(rawReply != null ? rawReply.Length : 0)} | raw={preview}");
             }
             return null;
+        }
+
+        private static string SanitizeJsonControlChars(string json)
+        {
+            var sb = new StringBuilder(json.Length);
+            bool inString = false;
+            bool escaped = false;
+
+            for (int i = 0; i < json.Length; i++)
+            {
+                char c = json[i];
+                if (inString)
+                {
+                    if (escaped)
+                    {
+                        sb.Append(c);
+                        escaped = false;
+                        continue;
+                    }
+
+                    if (c == '\\')
+                    {
+                        sb.Append(c);
+                        escaped = true;
+                        continue;
+                    }
+
+                    if (c == '"')
+                    {
+                        inString = false;
+                        sb.Append(c);
+                        continue;
+                    }
+
+                    if (c == '\r' || c == '\n' || c == '\t')
+                    {
+                        sb.Append(' ');
+                        continue;
+                    }
+                }
+                else if (c == '"')
+                {
+                    inString = true;
+                }
+
+                sb.Append(c);
+            }
+
+            return sb.ToString();
         }
 
         #endregion

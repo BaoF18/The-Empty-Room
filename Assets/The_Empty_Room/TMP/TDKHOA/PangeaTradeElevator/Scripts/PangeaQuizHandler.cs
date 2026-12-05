@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using TER.Items;
 using TER.TDKHOA.Pangea;
@@ -17,6 +18,8 @@ namespace TER.TDKHOA.PangeaTrade
         [Header("References (Kéo thả từ Inspector)")]
         [SerializeField] private PangeaTraderController controller;
         [SerializeField] private NPCDialogueUI dialogueUI;
+        [Tooltip("Optional dedicated TMP_Text pinned at the bottom of DialoguePanel for the quiz countdown.")]
+        [SerializeField] private TMP_Text quizTimerText;
         [SerializeField] private TradingDesk tradingDesk;
         [SerializeField] private ItemDefinition secretKnifeReward;
         [SerializeField] private PangeaQuizFallbackProvider fallbackProvider;
@@ -74,6 +77,24 @@ namespace TER.TDKHOA.PangeaTrade
         private Transform playerTransform;
         private TER.TDKHOA.Items.Inventory playerInventory;
         private Action<bool> onQuizCompletedCallback;
+
+        private void Awake()
+        {
+            HideQuizTimerText();
+        }
+
+        private void OnEnable()
+        {
+            if (dialogueUI != null)
+                dialogueUI.Closed += StopQuestionTimer;
+        }
+
+        private void OnDisable()
+        {
+            if (dialogueUI != null)
+                dialogueUI.Closed -= StopQuestionTimer;
+            StopQuestionTimer();
+        }
 
         /// <summary>
         /// Bắt đầu Minigame Đố Vui
@@ -291,6 +312,17 @@ namespace TER.TDKHOA.PangeaTrade
                 StopCoroutine(timerCoroutine);
                 timerCoroutine = null;
             }
+
+            HideQuizTimerText();
+        }
+
+        private void HideQuizTimerText()
+        {
+            if (quizTimerText != null)
+            {
+                quizTimerText.text = string.Empty;
+                quizTimerText.gameObject.SetActive(false);
+            }
         }
 
         private IEnumerator QuestionTimerRoutine(string baseText)
@@ -298,10 +330,18 @@ namespace TER.TDKHOA.PangeaTrade
             remainingTimer = questionTimeLimit;
             while (remainingTimer > 0f)
             {
-                if (dialogueUI != null)
+                string timerMarkup = $"<color=#FF4444><b>[Thời gian còn lại: {Mathf.CeilToInt(remainingTimer)}s]</b></color>";
+                if (quizTimerText != null)
                 {
-                    dialogueUI.UpdateDialogueText($"{baseText}\n\n⏱️ <color=#FF4444><b>[Thời gian còn lại: {Mathf.CeilToInt(remainingTimer)}s]</b></color>");
+                    if (!quizTimerText.gameObject.activeSelf)
+                        quizTimerText.gameObject.SetActive(true);
+                    quizTimerText.text = timerMarkup;
                 }
+                else if (dialogueUI != null)
+                {
+                    dialogueUI.UpdateDialogueText($"{baseText}\n{timerMarkup}");
+                }
+
                 yield return new WaitForSeconds(1f);
                 remainingTimer -= 1f;
             }
@@ -483,6 +523,8 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void CloseDialogueAndEndQuiz(bool isWin)
         {
+            StopQuestionTimer();
+
             if (dialogueUI != null)
             {
                 dialogueUI.AllowExit = true;

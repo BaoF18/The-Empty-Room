@@ -33,6 +33,8 @@ namespace TER.LiveOrDie.EditorTools
         private const string ElevatorLedFontGuid = "a1e395621578d5848996b94d9f016aa9";
         private const string LingeringOstAssetPath = "Assets/The_Empty_Room/Audio/Minigame/LiveOrDie/LiveOrDie_Ost.ogg";
         private const string LingeringOstGuid = "6dd4aacaa822e8e42943bceedee860c8";
+        private const string DoorOpenAudioAssetPath = "Assets/The_Empty_Room/Audio/Minigame/LiveOrDie/LiveOrDieDoorOpen.mp3";
+        private const string DoorSlamAudioAssetPath = "Assets/The_Empty_Room/Audio/Minigame/LiveOrDie/LiveOrDieDoorSlamming.mp3";
         private static readonly Color FallbackElevatorLedColor = new Color(1f, 0.96f, 0.88f, 1f);
 
         private const float HexNeighborMaxDistance = 8.5f;
@@ -340,6 +342,37 @@ namespace TER.LiveOrDie.EditorTools
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
 
             Debug.Log($"<color=green>[LiveOrDie] Assigned '{ostClip.name}' to GameLiveOrDieManager.lingeringAmbienceOst.</color>");
+        }
+
+        [MenuItem("Tools/LiveOrDie/Assign Door Open & Slam Audio To GameManager")]
+        public static void AssignDoorAudioToGameManager()
+        {
+            GameLiveOrDieManager gameManager = UnityEngine.Object.FindFirstObjectByType<GameLiveOrDieManager>();
+            if (gameManager == null)
+            {
+                EditorUtility.DisplayDialog("LiveOrDie", "Could not find GameLiveOrDieManager in the active scene.", "OK");
+                return;
+            }
+
+            AudioClip openClip = AssetDatabase.LoadAssetAtPath<AudioClip>(DoorOpenAudioAssetPath);
+            AudioClip slamClip = AssetDatabase.LoadAssetAtPath<AudioClip>(DoorSlamAudioAssetPath);
+
+            if (openClip == null && slamClip == null)
+            {
+                EditorUtility.DisplayDialog(
+                    "LiveOrDie",
+                    $"Could not find door audio clips:\n- {DoorOpenAudioAssetPath}\n- {DoorSlamAudioAssetPath}",
+                    "OK");
+                return;
+            }
+
+            Undo.RecordObject(gameManager, "Assign LiveOrDie Door Audio");
+            if (openClip != null) gameManager.doorOpenSound = openClip;
+            if (slamClip != null) gameManager.doorSlamSound = slamClip;
+            EditorUtility.SetDirty(gameManager);
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+
+            Debug.Log($"<color=green>[LiveOrDie] Assigned door audio on GameManager: Open='{(openClip != null ? openClip.name : "missing")}', Slam='{(slamClip != null ? slamClip.name : "missing")}'.</color>");
         }
 
         [MenuItem("Tools/LiveOrDie/Restore LiveOrDieMinigameScreen HUD")]

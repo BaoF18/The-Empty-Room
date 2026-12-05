@@ -90,24 +90,39 @@ public class AudioManager : MonoBehaviour
     // =========================================================
     private void InitializeSFXPool()
     {
-        if (sfxPrefab == null)
-        {
-            Debug.LogError("[AudioManager] Thiếu sfxPrefab! Hãy kéo 1 Prefab AudioSource vào Inspector.");
-            return;
-        }
-
         for (int i = 0; i < initialPoolSize; i++)
         {
-            CreateNewAudioSource();
+            AudioSource source = CreateNewAudioSource();
+            if (source != null)
+                sfxPool.Enqueue(source);
         }
     }
 
     private AudioSource CreateNewAudioSource()
     {
-        GameObject sfxObj = Instantiate(sfxPrefab, transform);
-        sfxObj.SetActive(false); 
-        AudioSource source = sfxObj.GetComponent<AudioSource>();
-        sfxPool.Enqueue(source);
+        GameObject sfxObj;
+        AudioSource source;
+        if (sfxPrefab != null)
+        {
+            sfxObj = Instantiate(sfxPrefab, transform);
+            source = sfxObj.GetComponent<AudioSource>();
+            if (source == null)
+                source = sfxObj.AddComponent<AudioSource>();
+        }
+        else
+        {
+            sfxObj = new GameObject("PooledSFX");
+            sfxObj.transform.SetParent(transform, false);
+            source = sfxObj.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = 2f;
+            source.maxDistance = 25f;
+            source.dopplerLevel = 0f;
+        }
+
+        sfxObj.SetActive(false);
         return source;
     }
 
@@ -239,6 +254,27 @@ public class AudioManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Ensures an active AudioManager singleton exists (auto-creating a DontDestroyOnLoad fallback
+    /// when launching directly into a gameplay/test scene without passing through the main menu).
+    /// </summary>
+    public static AudioManager EnsureInstance()
+    {
+        if (Instance != null)
+            return Instance;
+
+        AudioManager existing = FindFirstObjectByType<AudioManager>();
+        if (existing != null)
+        {
+            Instance = existing;
+            return existing;
+        }
+
+        GameObject go = new GameObject("AudioManager");
+        AudioManager created = go.AddComponent<AudioManager>();
+        return created;
+    }
+
+    /// <summary>
     /// Returns the effective Master * Channel volume even if AudioManager has not initialized yet.
     /// </summary>
     public static float GetChannelVolume(AudioType type)
@@ -253,6 +289,14 @@ public class AudioManager : MonoBehaviour
         float defaultChannel = type == AudioType.BGM ? 0.8f : (type == AudioType.Ambient ? 0.7f : 1f);
         float channel = Mathf.Clamp01(PlayerPrefs.GetFloat("Vol_" + type, defaultChannel));
         return master * channel;
+    }
+
+    /// <summary>
+    /// Returns true if the given AudioSource is already registered with AudioManager.
+    /// </summary>
+    public static bool IsManagedSource(AudioSource source)
+    {
+        return source != null && managedSources.ContainsKey(source);
     }
 
     /// <summary>

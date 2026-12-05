@@ -59,6 +59,25 @@ public class GameLiveOrDieManager : MonoBehaviour
     public AudioClip audioVictory;
     public AudioClip audioTenSecondsLeft;
 
+    [Header("Door Audio (Shared Across All Maze Doors)")]
+    [Tooltip("3D sound played whenever the player opens a maze door.")]
+    public AudioClip doorOpenSound;
+    [Tooltip("3D sound played when the previous room door slams shut behind the player.")]
+    public AudioClip doorSlamSound;
+    [Tooltip("Optional separate clip for Josephus distant exit locking (falls back to Door Slam Sound if empty).")]
+    public AudioClip josephusLockSound;
+    [Range(0f, 1f)]
+    public float doorSfxVolume = 1f;
+    [Tooltip("Play a subtle distant echo slam when Josephus seals an outer exit door.")]
+    public bool playJosephusDistantSlam = true;
+    [Min(0f)]
+    [Tooltip("Delay (seconds) after room transition so the distant Josephus lock sound does not overlap the room door slamming right behind you.")]
+    public float josephusSlamDelay = 0.35f;
+    [Range(0f, 1f)]
+    public float josephusSlamVolume = 0.45f;
+    [Range(0.5f, 1.5f)]
+    public float josephusSlamPitch = 0.82f;
+
     [Header("Lingering Countdown Ambience OST")]
     [Tooltip("Ticking ambience OST played in sync with the lingering countdown clock.")]
     public AudioClip lingeringAmbienceOst;
@@ -135,11 +154,24 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     private void Start()
     {
+        if (audioSource == null)
+            audioSource = GetComponent<AudioSource>();
         AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
+
+        if (triggerRuleObject != null)
+        {
+            AudioSource[] ruleSources = triggerRuleObject.GetComponentsInChildren<AudioSource>(true);
+            for (int i = 0; i < ruleSources.Length; i++)
+            {
+                AudioManager.RegisterManagedSource(ruleSources[i], AudioType.Voice);
+            }
+        }
+
         PreloadLingeringOst();
         LocateCountdownUI();
         InitializeMazeGrid();
         InitializeMonstersManager();
+        RegisterRemainingSceneAudioSources();
         SubscribeDeathAndRespawnEvents();
 
         if (currentRoom != null)
@@ -956,6 +988,62 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Plays the shared door open SFX in 3D at the interacted door, routed through AudioManager (SFX).
+    /// </summary>
+    public void PlayDoorOpenSound(Vector3 worldPosition)
+    {
+        if (doorOpenSound == null) return;
+        TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(doorOpenSound, worldPosition, doorSfxVolume, 2.5f, 20f, AudioType.SFX);
+    }
+
+    /// <summary>
+    /// Plays the shared door slam SFX in 3D when the previous room door seals behind the player.
+    /// </summary>
+    public void PlayDoorSlamSound(Vector3 worldPosition)
+    {
+        if (doorSlamSound == null) return;
+        TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(doorSlamSound, worldPosition, doorSfxVolume, 3f, 24f, AudioType.SFX);
+    }
+
+    /// <summary>
+    /// Plays a delayed, slightly lower-pitched distant slam echo when Josephus locks an outer exit door.
+    /// </summary>
+    private void PlayJosephusLockSlamSound(Vector3 doorWorldPosition)
+    {
+        if (!playJosephusDistantSlam) return;
+        AudioClip clip = josephusLockSound != null ? josephusLockSound : doorSlamSound;
+        if (clip == null) return;
+
+        StartCoroutine(PlayJosephusSlamDelayedRoutine(clip, doorWorldPosition));
+    }
+
+    private IEnumerator PlayJosephusSlamDelayedRoutine(AudioClip clip, Vector3 doorWorldPosition)
+    {
+        if (josephusSlamDelay > 0f)
+            yield return new WaitForSeconds(josephusSlamDelay);
+
+        if (clip == null) yield break;
+
+        GameObject tempObj = new GameObject("TempJosephusDoorSlam");
+        tempObj.transform.position = doorWorldPosition;
+        AudioSource src = tempObj.AddComponent<AudioSource>();
+        src.clip = clip;
+        src.playOnAwake = false;
+        src.loop = false;
+        src.spatialBlend = 0.35f; // Subtle directional cue while remaining audible across the whole maze.
+        src.rolloffMode = AudioRolloffMode.Linear;
+        src.minDistance = 8f;
+        src.maxDistance = 80f;
+        src.dopplerLevel = 0f;
+        src.pitch = Mathf.Clamp(josephusSlamPitch, 0.5f, 1.5f);
+        AudioManager.RegisterManagedSource(src, AudioType.SFX, Mathf.Clamp01(josephusSlamVolume * doorSfxVolume));
+        src.Play();
+
+        float lifeTime = (clip.length / Mathf.Max(0.1f, src.pitch)) + 0.15f;
+        Destroy(tempObj, lifeTime);
+    }
+
+    /// <summary>
     /// Temporarily locks or unlocks all doors in the current room. 
     /// Used to trap the player during the introductory rules audio.
     /// </summary>
@@ -1133,6 +1221,7 @@ public class GameLiveOrDieManager : MonoBehaviour
         {
             lockedDoor.LockByJosephus();
             RefreshRoomExitStatus(lockedDoor);
+            PlayJosephusLockSlamSound(lockedDoor.transform.position);
         }
 
         if (remainingExitDoors.Count > 0)
@@ -1307,6 +1396,59 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Ensures every remaining standalone AudioSource inside the LiveOrDie scene is registered
+    /// with AudioManager so UI Settings sliders control all scene audio without leaving stray sources out.
+    /// </summary>
+    private void RegisterRemainingSceneAudioSources()
+    {
+        UnityEngine.SceneManagement.Scene activeScene = gameObject.scene;
+        Transform audioManagerRoot = AudioManager.Instance != null ? AudioManager.Instance.transform : null;
+
+        AudioSource[] sceneSources = FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < sceneSources.Length; i++)
+        {
+            AudioSource src = sceneSources[i];
+            if (src == null || src.gameObject.scene != activeScene)
+                continue;
+
+            if (audioManagerRoot != null && src.transform.IsChildOf(audioManagerRoot))
+                continue;
+
+            if (src.GetComponent<AmbientSoundController>() != null)
+                continue;
+
+            if (AudioManager.IsManagedSource(src))
+                continue;
+
+            AudioType inferredType = InferSceneAudioType(src);
+            AudioManager.RegisterManagedSource(src, inferredType);
+        }
+    }
+
+    private static AudioType InferSceneAudioType(AudioSource src)
+    {
+        string objName = src.gameObject.name;
+        string clipName = src.clip != null ? src.clip.name : string.Empty;
+
+        if (ContainsIgnoreCase(objName, "voice") || ContainsIgnoreCase(objName, "rule") || ContainsIgnoreCase(clipName, "rule"))
+            return AudioType.Voice;
+
+        if (ContainsIgnoreCase(objName, "bgm") || ContainsIgnoreCase(objName, "music") || ContainsIgnoreCase(clipName, "bgm") || ContainsIgnoreCase(clipName, "music"))
+            return AudioType.BGM;
+
+        if (ContainsIgnoreCase(objName, "ambient") || ContainsIgnoreCase(objName, "ost") || (src.loop && src.spatialBlend < 0.5f))
+            return AudioType.Ambient;
+
+        return AudioType.SFX;
+    }
+
+    private static bool ContainsIgnoreCase(string source, string value)
+    {
+        return !string.IsNullOrEmpty(source)
+            && source.IndexOf(value, System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>
     /// Plays the victory audio and loads the target scene after the audio finishes.
     /// </summary>
     public void PlayVictoryAudio()
@@ -1315,6 +1457,7 @@ public class GameLiveOrDieManager : MonoBehaviour
 
         if (audioVictory != null && audioSource != null)
         {
+            AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
             audioSource.clip = audioVictory;
             audioSource.Play();
             Debug.Log("<color=green>VICTORY AUDIO PLAYING: Awaiting player to jump into the void...</color>");

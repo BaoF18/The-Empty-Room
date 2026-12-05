@@ -33,9 +33,10 @@ namespace TER.TDKHOA.UI.Settings
         {
             if (slidersInitialized) return;
 
-            if (AudioManager.Instance == null)
+            AudioManager manager = AudioManager.EnsureInstance();
+            if (manager == null)
             {
-                Debug.LogWarning("[AudioSettingsUI] Không tìm thấy AudioManager! Hãy chắc chắn bạn đã đi từ màn hình có AudioManager.");
+                Debug.LogWarning("[AudioSettingsUI] Không thể khởi tạo AudioManager!");
                 return;
             }
 
@@ -49,24 +50,28 @@ namespace TER.TDKHOA.UI.Settings
 
         private void SyncSlidersFromAudioManager()
         {
-            if (AudioManager.Instance == null) return;
+            AudioManager manager = AudioManager.EnsureInstance();
+            if (manager == null) return;
 
-            masterSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.Master));
-            bgmSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.BGM));
-            sfxSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.SFX));
-            ambientSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.Ambient));
-            voiceSlider?.SetValueWithoutNotify(AudioManager.Instance.GetVolume(AudioType.Voice));
+            masterSlider?.SetValueWithoutNotify(manager.GetVolume(AudioType.Master));
+            bgmSlider?.SetValueWithoutNotify(manager.GetVolume(AudioType.BGM));
+            sfxSlider?.SetValueWithoutNotify(manager.GetVolume(AudioType.SFX));
+            ambientSlider?.SetValueWithoutNotify(manager.GetVolume(AudioType.Ambient));
+            voiceSlider?.SetValueWithoutNotify(manager.GetVolume(AudioType.Voice));
         }
 
         private void InitializeSlider(Slider slider, AudioType type)
         {
             if (slider == null) return;
 
-            slider.SetValueWithoutNotify(AudioManager.Instance.GetVolume(type));
+            AudioManager manager = AudioManager.EnsureInstance();
+            if (manager == null) return;
+
+            slider.SetValueWithoutNotify(manager.GetVolume(type));
 
             slider.onValueChanged.AddListener((val) =>
             {
-                AudioManager.Instance.SetVolume(type, val);
+                AudioManager.EnsureInstance()?.SetVolume(type, val);
             });
         }
 

@@ -173,4 +173,32 @@ namespace TER.Auth
 
     [Serializable]
     public class SsoCodeApiResponse : ApiResponse<SsoCodeData> { }
+
+    /// <summary>
+    /// Pending cross-platform game action returned by POST /api/Auth/heartbeat.
+    /// </summary>
+    [Serializable]
+    public class PendingGameActionData
+    {
+        public string type;
+        public long orderCode;
+        public string itemKey;
+        public string requestedAt;
+        public List<string> ownedItemKeys;
+    }
+
+    /// <summary>
+    /// Payload wrapped inside POST /api/Auth/heartbeat responses.
+    /// </summary>
+    [Serializable]
+    public class HeartbeatData
+    {
+        public PendingGameActionData pendingGameAction;
+    }
+
+    /// <summary>
+    /// Closed generic response wrapper for POST /api/Auth/heartbeat (Unity JsonUtility compatible).
+    /// </summary>
+    [Serializable]
+    public class HeartbeatApiResponse : ApiResponse<HeartbeatData> { }
 }

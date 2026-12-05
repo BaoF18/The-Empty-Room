@@ -10,7 +10,7 @@ namespace TER.Auth
     /// </summary>
     public static class AuthConfig
     {
-        public const string DefaultApiBaseUrl = "https://be-the-empty-room-7mz2.onrender.com";
+        public const string DefaultApiBaseUrl = "https://be-the-empty-room-1.onrender.com";
         public const string DefaultWebsiteUrl = "https://the-empty-room-client.onrender.com";
 
         private static string _cachedApiBaseUrl;

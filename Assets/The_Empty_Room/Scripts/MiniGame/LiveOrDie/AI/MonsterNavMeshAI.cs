@@ -44,6 +44,14 @@ public class MonsterNavMeshAI : MonoBehaviour
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
         AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
 
+        AudioSource[] allMonsterSources = GetComponentsInChildren<AudioSource>(true);
+        for (int i = 0; i < allMonsterSources.Length; i++)
+        {
+            AudioSource src = allMonsterSources[i];
+            if (src != null && !AudioManager.IsManagedSource(src))
+                AudioManager.RegisterManagedSource(src, AudioType.SFX);
+        }
+
         // HYPER-SPEED TUNING: Eliminate inertia and wide turns for instant snapping
         agent.acceleration = 9999f;
         agent.angularSpeed = 9999f;
