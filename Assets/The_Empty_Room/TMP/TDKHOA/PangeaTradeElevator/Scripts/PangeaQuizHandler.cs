@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using TER.Items;
 using TER.TDKHOA.Pangea;
 using TER.TDKHOA.NPC;
@@ -21,7 +22,12 @@ namespace TER.TDKHOA.PangeaTrade
         [Tooltip("Optional dedicated TMP_Text pinned at the bottom of DialoguePanel for the quiz countdown.")]
         [SerializeField] private TMP_Text quizTimerText;
         [SerializeField] private TradingDesk tradingDesk;
-        [SerializeField] private ItemDefinition secretKnifeReward;
+        [FormerlySerializedAs("secretKnifeReward")]
+        [SerializeField] private ItemDefinition secretReward;
+        [Tooltip("Optional world pickup prefab used when dropping the secret reward if the player's inventory is full. Auto-resolved from ItemDropController / DefaultNetworkPrefabs when left empty.")]
+        [SerializeField] private GameObject secretRewardPickupPrefab;
+        [Tooltip("Optional world drop point for the secret reward when inventory is full. Defaults to the floor in front of the player.")]
+        [SerializeField] private Transform secretRewardDropPoint;
         [SerializeField] private PangeaQuizFallbackProvider fallbackProvider;
 
         [Header("Reward Option Settings")]
@@ -431,28 +437,58 @@ namespace TER.TDKHOA.PangeaTrade
                         }
                         else if (choiceIndex == 1)
                         {
-                            ClaimKnifeReward();
+                            ClaimSecretReward();
                         }
                     }, "");
                 });
             }
         }
 
-        private void ClaimKnifeReward()
+        private void ClaimSecretReward()
         {
-            hasCompletedTradeQuiz = true;
-
-            ItemDefinition chosen = secretKnifeReward;
-            if (chosen != null && playerInventory != null)
+            ItemDefinition chosen = secretReward;
+            if (playerInventory == null && playerTransform != null)
             {
-                playerInventory.Add(chosen);
-                Debug.Log($"[PANGEA QUIZ] Đã trao thưởng con dao: {chosen.DisplayName} cho Player.");
+                playerInventory = playerTransform.GetComponent<TER.TDKHOA.Items.Inventory>()
+                    ?? playerTransform.GetComponentInChildren<TER.TDKHOA.Items.Inventory>()
+                    ?? playerTransform.GetComponentInParent<TER.TDKHOA.Items.Inventory>();
             }
 
-            string itemName = chosen?.DisplayName ?? "con dao";
+            string itemName = chosen != null && !string.IsNullOrWhiteSpace(chosen.DisplayName)
+                ? chosen.DisplayName
+                : "vật phẩm đặc biệt";
+
+            if (chosen == null)
+            {
+                Debug.LogWarning("[PANGEA QUIZ] Secret reward ItemDefinition is not assigned in Inspector.");
+                ShowSecretRewardUnavailableFallback();
+                return;
+            }
+
+            bool addedToInventory = playerInventory != null && playerInventory.TryAdd(chosen);
+            if (addedToInventory)
+            {
+                Debug.Log($"[PANGEA QUIZ] Granted secret reward to inventory: {itemName}.");
+            }
+            else
+            {
+                bool droppedToWorld = TryDropSecretRewardToWorld(chosen);
+                if (!droppedToWorld)
+                {
+                    Debug.LogWarning($"[PANGEA QUIZ] Inventory is full and no pickup prefab could be resolved for secret reward '{itemName}' (Id='{chosen.Id}').");
+                    ShowSecretRewardUnavailableFallback();
+                    return;
+                }
+
+                Debug.Log($"[PANGEA QUIZ] Inventory full; dropped secret reward '{itemName}' to ground for player pickup.");
+            }
+
+            hasCompletedTradeQuiz = true;
+
             string replyTemplate = !string.IsNullOrWhiteSpace(secretRewardReplyLine)
                 ? secretRewardReplyLine
                 : "Cầm lấy {itemName} này đi. Cuộc giao dịch hoàn tất!";
+
             string line = replyTemplate.Replace("{itemName}", itemName);
             string exitLabel = !string.IsNullOrWhiteSpace(secretRewardExitOption)
                 ? secretRewardExitOption
@@ -468,6 +504,140 @@ namespace TER.TDKHOA.PangeaTrade
                     }, "");
                 });
             }
+        }
+
+        private bool TryDropSecretRewardToWorld(ItemDefinition item)
+        {
+            GameObject pickupPrefab = ResolveSecretRewardPickupPrefab(item);
+            if (pickupPrefab == null)
+                return false;
+
+            Vector3 dropPosition = ResolveSecretRewardDropPosition();
+            var netSync = playerTransform != null
+                ? playerTransform.GetComponent<TER.Player.Networking.PlayerNetworkSync>()
+                : null;
+
+            bool isNetworked = netSync != null && netSync.IsSpawned;
+            if (isNetworked && TER.Player.Networking.PlayerNetworkSync.IsRegisteredNetworkPrefab(pickupPrefab))
+            {
+                netSync.RequestDropNetworkItem(item.Id, dropPosition, pickupPrefab.transform.rotation);
+                return true;
+            }
+
+            GameObject spawned = Instantiate(pickupPrefab, dropPosition, pickupPrefab.transform.rotation);
+            if (spawned == null)
+                return false;
+
+            ItemPickup pickup = spawned.GetComponentInChildren<ItemPickup>(true);
+            if (pickup == null)
+                pickup = spawned.AddComponent<ItemPickup>();
+            if (pickup.Item == null)
+                pickup.Item = item;
+
+            if (item.DropItemSound != null && AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySFX_3D(item.DropItemSound, dropPosition, 1f, AudioType.SFX);
+            }
+
+            return true;
+        }
+
+        private GameObject ResolveSecretRewardPickupPrefab(ItemDefinition item)
+        {
+            if (item == null)
+                return null;
+
+            if (secretRewardPickupPrefab != null)
+                return secretRewardPickupPrefab;
+
+            var dropController = playerTransform != null
+                ? playerTransform.GetComponent<TER.TDKHOA.Items.ItemDropController>()
+                : null;
+            if (dropController == null && playerInventory != null)
+                dropController = playerInventory.GetComponent<TER.TDKHOA.Items.ItemDropController>();
+
+            if (dropController != null)
+            {
+                GameObject mappedPrefab = dropController.GetDropPrefab(item);
+                if (mappedPrefab != null)
+                    return mappedPrefab;
+            }
+
+            if (TER.Player.Networking.PlayerNetworkSync.TryFindRegisteredItemPrefabById(item.Id, out _, out GameObject netPrefab) && netPrefab != null)
+                return netPrefab;
+
+            if (item is BombItemDefinition bombDef && bombDef.bombPrefab != null)
+                return bombDef.bombPrefab;
+
+            return null;
+        }
+
+        private Vector3 ResolveSecretRewardDropPosition()
+        {
+            Vector3 candidate;
+            if (secretRewardDropPoint != null)
+            {
+                candidate = secretRewardDropPoint.position;
+            }
+            else if (playerTransform != null)
+            {
+                Vector3 toPangea = Vector3.ProjectOnPlane(transform.position - playerTransform.position, Vector3.up);
+                float horizontalDist = toPangea.magnitude;
+                Vector3 dir = horizontalDist > 0.05f
+                    ? toPangea / horizontalDist
+                    : Vector3.ProjectOnPlane(playerTransform.forward, Vector3.up).normalized;
+                if (dir.sqrMagnitude < 0.001f)
+                    dir = Vector3.forward;
+
+                float dropDistance = horizontalDist > 0.05f
+                    ? Mathf.Clamp(horizontalDist * 0.5f, 0.6f, 1.1f)
+                    : 1.0f;
+                candidate = playerTransform.position + dir * dropDistance;
+            }
+            else
+            {
+                Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+                if (forward.sqrMagnitude < 0.001f)
+                    forward = Vector3.forward;
+                candidate = transform.position + forward * 1.2f;
+            }
+
+            // Snap to the nearest non-character floor/surface beneath the candidate position.
+            Vector3 rayStart = candidate + Vector3.up * 1.5f;
+            RaycastHit[] hits = Physics.RaycastAll(rayStart, Vector3.down, 5f, ~0, QueryTriggerInteraction.Ignore);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform hitTransform = hits[i].collider.transform;
+                if (playerTransform != null && hitTransform.IsChildOf(playerTransform))
+                    continue;
+                if (hitTransform.IsChildOf(transform))
+                    continue;
+                if (hits[i].collider.GetComponentInParent<GlassBarrierBlocker>() != null)
+                    continue;
+
+                return hits[i].point + hits[i].normal * 0.05f;
+            }
+
+            return candidate;
+        }
+
+        private void ShowSecretRewardUnavailableFallback()
+        {
+            if (dialogueUI == null)
+                return;
+
+            string deskOption = !string.IsNullOrWhiteSpace(deskRewardOptionName)
+                ? deskRewardOptionName
+                : "Chọn 1 trong 3 vật phẩm trên bàn";
+
+            dialogueUI.SetLine("Túi đồ của ngươi đã đầy và ta chưa thể đặt vật phẩm này xuống! Hãy chọn phần thưởng trên bàn.", () =>
+            {
+                dialogueUI.ShowOptions(new string[] { deskOption }, (choiceIndex) =>
+                {
+                    ClaimDeskItemReward();
+                }, "");
+            });
         }
 
         private void ClaimDeskItemReward()

@@ -487,20 +487,23 @@ namespace TER.TDKHOA.PangeaTrade
         public void Interact(InteractionContext context)
         {
             if (!CanInteract(context)) return;
+
+            TER.Items.Inventory targetInventory = context?.Inventory;
+            if (targetInventory == null && context?.Player != null)
+            {
+                targetInventory = context.Player.GetComponent<TER.TDKHOA.Items.Inventory>();
+            }
+
+            // Abort before claiming or closing the desk if the player's inventory cannot accept the item.
+            if (targetInventory == null || itemDef == null || !targetInventory.TryAdd(itemDef))
+            {
+                return;
+            }
+
             isClaimed = true;
 
-            // Thêm vật phẩm vào kho đồ người chơi
-            if (context != null && context.Inventory != null && itemDef != null)
-            {
-                var held = context.Player != null ? context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>() : null;
-                held?.PlayPickupAnimation();
-                context.Inventory.Add(itemDef);
-            }
-            else if (context != null && context.Player != null && itemDef != null)
-            {
-                var inv = context.Player.GetComponent<TER.TDKHOA.Items.Inventory>();
-                if (inv != null) inv.Add(itemDef);
-            }
+            var held = context.Player != null ? context.Player.GetComponent<TER.TDKHOA.Items.HeldItemController>() : null;
+            held?.PlayPickupAnimation();
 
             // Ẩn mô hình vật phẩm đã nhặt
             gameObject.SetActive(false);

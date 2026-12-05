@@ -1622,9 +1622,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.PangeaTrade.PangeaQuizHandler
   controller: {fileID: 3910746887030165670}
   dialogueUI: {fileID: 269725081999541476}
+  quizTimerText: {fileID: 474080795591803367}
   tradingDesk: {fileID: 0}
-  secretKnifeReward: {fileID: 11400000, guid: d1caad3b8ee796746a9fbf1112f96530, type: 2}
+  secretReward: {fileID: 11400000, guid: b6a04f154c815624aafe5034166ecdfa, type: 2}
+  secretRewardPickupPrefab: {fileID: 4678088215757964073, guid: b9e6fcfc59f433544995360f8f43e4b5, type: 3}
+  secretRewardDropPoint: {fileID: 0}
   fallbackProvider: {fileID: 5227024989327935248}
+  deskRewardOptionName: "Ch\u1ECDn 1 trong 3 v\u1EADt ph\u1EA9m tr\xEAn b\xE0n"
+  deskRewardReplyLine: "\u0110\u01B0\u1EE3c th\xF4i! C\xE1c l\u1ED3ng k\xEDnh ch\u1EAFn
+    tr\xEAn b\xE0n \u0111\xE3 \u0111\u01B0\u1EE3c m\u1EDF ra. H\xE3y ra b\xE0n v\xE0
+    ch\u1ECDn \u0111\xFAng 1 m\xF3n ng\u01B0\u01A1i mu\u1ED1n!"
+  deskRewardExitOption: "T\xF4i s\u1EBD ra b\xE0n l\u1EA5y (R\u1EDDi \u0111i)"
+  secretRewardOptionName: "[\u0110\u1EB6C BI\u1EC6T] T\xF4i mu\u1ED1n m\u1ED9t c\xE1i
+    m\xF3n \u0111\u1ED3 kh\xE1c "
+  secretRewardReplyLine: "C\u1EA7m l\u1EA5y {itemName} n\xE0y \u0111i. Cu\u1ED9c
+    giao d\u1ECBch \u0111\xE3 ho\xE0n t\u1EA5t! "
+  secretRewardExitOption: "C\u1EA3m \u01A1n! (R\u1EDDi \u0111i)"
   questionTimeLimit: 15
   fetchTimeoutBufferSeconds: 3
   quizRulesLine: "Lu\u1EADt ch\u01A1i r\u1EA5t \u0111\u01A1n gi\u1EA3n: Tr\u1EA3
@@ -1656,10 +1669,14 @@ MonoBehaviour:
   stateAnimation: {fileID: 8905541312921081119}
   animator: {fileID: 5164482002676814500}
   knifeInHand: {fileID: 683557073577124086}
-  walkSpeed: 2
+  walkSpeed: 10
   chaseSpeed: 5
   attackRange: 1.8
   attackDamage: 35
+  returnStoppingDistance: 0.2
+  returnArrivalDistance: 0.6
+  returnStuckTimeout: 3.5
+  maxReturnDuration: 15
 --- !u!114 &1707707985747944016
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1904,6 +1921,143 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.EnemyAI.AbductorInterestPoint
   role: 1
+--- !u!1 &1710573595356225648
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2781653156131613654}
+  - component: {fileID: 4449195718798576969}
+  - component: {fileID: 474080795591803367}
+  m_Layer: 5
+  m_Name: QuizTimerText
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2781653156131613654
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1710573595356225648}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4227254371565911568}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: -38.9}
+  m_SizeDelta: {x: 600, y: 15}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &4449195718798576969
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1710573595356225648}
+  m_CullTransparentMesh: 1
+--- !u!114 &474080795591803367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1710573595356225648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: QuizTime
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 13
+  m_fontSizeBase: 13
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 1
+  m_VerticalAlignment: 256
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656b
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &1711505207429034123
 GameObject:
   m_ObjectHideFlags: 0
@@ -3024,6 +3178,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 847400039122385962, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
+      propertyPath: m_fontSizeMin
+      value: 10
+      objectReference: {fileID: 0}
     - target: {fileID: 1669945109757769627, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -3051,6 +3209,10 @@ PrefabInstance:
     - target: {fileID: 3806098586159863249, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5310778306852213153, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 60
       objectReference: {fileID: 0}
     - target: {fileID: 6860955957696447910, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
       propertyPath: m_Pivot.x
@@ -3134,7 +3296,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 5123608902332413629, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2781653156131613654}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
 --- !u!114 &269725081999541476 stripped
@@ -3151,5 +3316,10 @@ MonoBehaviour:
 --- !u!224 &2488112646670421259 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6860955957696447910, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
+  m_PrefabInstance: {fileID: 9056895336566114477}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &4227254371565911568 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 5123608902332413629, guid: 1ef359e1311cf10459b441ea379e07df, type: 3}
   m_PrefabInstance: {fileID: 9056895336566114477}
   m_PrefabAsset: {fileID: 0}

@@ -95,7 +95,14 @@ namespace TER.Interaction
             }
 
             if (hotbarInventory != null)
+            {
                 hotbarInventory.OnItemAdded += HandleInventoryItemAdded;
+                hotbarInventory.OnInventoryFull += HandleInventoryFull;
+            }
+            else if (inventory != null)
+            {
+                inventory.OnInventoryFull += HandleInventoryFull;
+            }
         }
 
         private void OnDisable()
@@ -107,7 +114,14 @@ namespace TER.Interaction
             }
 
             if (hotbarInventory != null)
+            {
                 hotbarInventory.OnItemAdded -= HandleInventoryItemAdded;
+                hotbarInventory.OnInventoryFull -= HandleInventoryFull;
+            }
+            else if (inventory != null)
+            {
+                inventory.OnInventoryFull -= HandleInventoryFull;
+            }
 
             pendingPickupExpiries.Clear();
             ReleaseReviveHold();
@@ -294,6 +308,14 @@ namespace TER.Interaction
         {
             if (pendingPickupExpiries.Count > 0)
                 pendingPickupExpiries.RemoveAt(0);
+        }
+
+        private void HandleInventoryFull(ItemDefinition _)
+        {
+            if (netSync != null && netSync.IsSpawned && !netSync.IsOwner)
+                return;
+
+            NotifyInventoryFull();
         }
 
         private void NotifyInventoryFull()
