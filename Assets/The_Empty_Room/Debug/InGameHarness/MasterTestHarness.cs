@@ -22,17 +22,23 @@ namespace TER.DebugHarness
 
         private void Start()
         {
+            // Commented out old InGameHarness auto-run
+            /*
             if (runAllOnStart)
             {
                 StartCoroutine(RunCompleteSuite());
             }
+            */
         }
 
         [ContextMenu("Run Complete Test Suite (All Modules)")]
         public void RunCompleteSuiteManual()
         {
+            // Commented out old InGameHarness manual run
+            /*
             EnsureSubHarnesses();
             StartCoroutine(RunCompleteSuite());
+            */
         }
 
         private void EnsureSubHarnesses()

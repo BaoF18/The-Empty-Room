@@ -128,12 +128,12 @@ namespace TER.Builder
             HashSet<GridPoint> connectionPoints =
                 FindConnectionPoints(pointWalls);
 
-            Debug.Log(
-                $"WallBuilder: " +
-                $"Grid ({grid.GridWidth}x{grid.GridHeight}) " +
-                $"Chunk ({chunkX},{chunkY}) " +
-                $"ConnectionPoints={connectionPoints.Count}"
-            );
+            //Debug.Log(
+            //    $"WallBuilder: " +
+            //    $"Grid ({grid.GridWidth}x{grid.GridHeight}) " +
+            //    $"Chunk ({chunkX},{chunkY}) " +
+            //    $"ConnectionPoints={connectionPoints.Count}"
+            //);
 
             //==================================================
             // Build every individual wall.
