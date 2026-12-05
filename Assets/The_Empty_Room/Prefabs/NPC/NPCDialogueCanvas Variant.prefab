@@ -34,8 +34,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 4.3, y: -0.17259979}
-  m_SizeDelta: {x: 581.6882, y: 55.5012}
+  m_AnchoredPosition: {x: 0, y: -1.7850037}
+  m_SizeDelta: {x: 600, y: 70}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2424145915478855847
 CanvasRenderer:
@@ -95,9 +95,9 @@ MonoBehaviour:
   m_fontSize: 14
   m_fontSizeBase: 14
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 9
+  m_fontSizeMax: 14
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -620,6 +620,9 @@ MonoBehaviour:
   exitButton: {fileID: 6298274104428290190}
   exitOption: {fileID: 11400000, guid: 643db021860f4f4590346774a105820b, type: 2}
   charactersPerSecond: 35
+  minButtonWidth: 150
+  maxButtonWidth: 500
+  horizontalPadding: 60
 --- !u!1 &2592815113719046386
 GameObject:
   m_ObjectHideFlags: 0

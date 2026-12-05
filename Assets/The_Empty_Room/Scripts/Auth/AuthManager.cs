@@ -32,6 +32,8 @@ namespace TER.Auth
         public string Token      { get; private set; }
 
         private const float HeartbeatIntervalSeconds = 30f;
+        private const float FocusRefreshCooldownSeconds = 5f;
+        private const string ReturnFromStoreActionType = "RETURN_FROM_STORE";
         private const string DefaultLoginSceneName = "Home 1";
         private const int SessionLifetimeDays = 7;
         private const long ClockRollbackToleranceSeconds = 300;
@@ -48,6 +50,11 @@ namespace TER.Auth
 
         private bool _isLoggingOut;
         private Coroutine _heartbeatCoroutine;
+        private float _lastFocusRefreshRealtime = -999f;
+        private bool _isRefreshingOwnedItems;
+        private bool _queuedOwnedItemsRefresh;
+        private Action<IReadOnlyList<string>> _queuedOwnedItemsSuccess;
+        private Action<string> _queuedOwnedItemsError;
 
         [Serializable]
         private class PersistedAuthSession
@@ -95,6 +102,7 @@ namespace TER.Auth
         public event Action               OnLoggedOut;
         public event Action<string>       OnSessionRevoked;
         public event Action               OnOwnedCharactersUpdated;
+        public event Action<PendingGameActionData> OnReturnFromStore;
 
         // ── Lifecycle ────────────────────────────────────────────────────────
         private void Awake()
@@ -107,6 +115,21 @@ namespace TER.Auth
 
             Instance = this;
             DontDestroyOnLoad(gameObject);
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus || !IsLoggedIn || _isLoggingOut || string.IsNullOrEmpty(Token))
+            {
+                return;
+            }
+
+            if (Time.realtimeSinceStartup - _lastFocusRefreshRealtime < FocusRefreshCooldownSeconds)
+            {
+                return;
+            }
+
+            RefreshOwnedItems();
         }
 
         private void OnApplicationQuit()
@@ -451,7 +474,7 @@ namespace TER.Auth
                 return;
             }
 
-            StartCoroutine(AuthHttpClient.PostJsonWithStatus<SimpleApiResponse>(
+            StartCoroutine(AuthHttpClient.PostJsonWithStatus<HeartbeatApiResponse>(
                 $"{ApiBaseUrl}/api/Auth/heartbeat",
                 new LogoutRequest { platform = "game" },
                 (statusCode, response) =>
@@ -548,6 +571,46 @@ namespace TER.Auth
                 },
                 bearerToken: Token
             ));
+        }
+
+        /// <summary>
+        /// Refreshes the player's owned item keys via GET /api/Users/me and notifies character UI listeners.
+        /// Coalesces concurrent triggers from deep links, heartbeats, and window focus return events.
+        /// </summary>
+        public void RefreshOwnedItems(
+            Action<IReadOnlyList<string>> onSuccess = null,
+            Action<string> onError = null)
+        {
+            if (!IsLoggedIn || string.IsNullOrEmpty(Token) || _isLoggingOut)
+            {
+                onError?.Invoke("User is not logged in.");
+                return;
+            }
+
+            _lastFocusRefreshRealtime = Time.realtimeSinceStartup;
+
+            if (_isRefreshingOwnedItems)
+            {
+                _queuedOwnedItemsRefresh = true;
+                if (onSuccess != null) _queuedOwnedItemsSuccess += onSuccess;
+                if (onError != null) _queuedOwnedItemsError += onError;
+                return;
+            }
+
+            _isRefreshingOwnedItems = true;
+            FetchUserProfile(
+                _ =>
+                {
+                    _isRefreshingOwnedItems = false;
+                    onSuccess?.Invoke(CurrentOwnedCharacters);
+                    DrainQueuedOwnedItemsRefresh();
+                },
+                err =>
+                {
+                    _isRefreshingOwnedItems = false;
+                    onError?.Invoke(err);
+                    DrainQueuedOwnedItemsRefresh();
+                });
         }
 
         /// <summary>
@@ -829,6 +892,11 @@ namespace TER.Auth
             Email      = null;
             Token      = null;
             HasLoadedUserProfile = false;
+            _lastFocusRefreshRealtime = -999f;
+            _isRefreshingOwnedItems = false;
+            _queuedOwnedItemsRefresh = false;
+            _queuedOwnedItemsSuccess = null;
+            _queuedOwnedItemsError = null;
             ApplyOwnedCharacters(null);
 
             if (deletePersisted)
@@ -991,8 +1059,9 @@ namespace TER.Auth
 
                 bool sessionRevoked = false;
                 string revokedReason = null;
+                PendingGameActionData pendingReturnAction = null;
 
-                yield return AuthHttpClient.PostJsonWithStatus<SimpleApiResponse>(
+                yield return AuthHttpClient.PostJsonWithStatus<HeartbeatApiResponse>(
                     $"{ApiBaseUrl}/api/Auth/heartbeat",
                     new LogoutRequest { platform = "game" },
                     (statusCode, response) =>
@@ -1003,6 +1072,18 @@ namespace TER.Auth
                             revokedReason = response != null && !string.IsNullOrEmpty(response.message)
                                 ? response.message
                                 : "Phiên đăng nhập đã hết hạn hoặc tài khoản đang được sử dụng trên thiết bị khác.";
+                            return;
+                        }
+
+                        if (statusCode >= 200 && statusCode < 300 && response != null && response.success && response.data != null)
+                        {
+                            PendingGameActionData action = response.data.pendingGameAction;
+                            if (action != null &&
+                                !string.IsNullOrEmpty(action.type) &&
+                                string.Equals(action.type, ReturnFromStoreActionType, StringComparison.OrdinalIgnoreCase))
+                            {
+                                pendingReturnAction = action;
+                            }
                         }
                     },
                     errorMsg =>
@@ -1024,6 +1105,51 @@ namespace TER.Auth
                     HandleSessionRevoked(revokedReason);
                     yield break;
                 }
+
+                if (pendingReturnAction != null)
+                {
+                    HandlePendingReturnFromStore(pendingReturnAction);
+                }
+            }
+        }
+
+        private void HandlePendingReturnFromStore(PendingGameActionData action)
+        {
+            Debug.Log($"[AuthManager] Received {ReturnFromStoreActionType} from heartbeat (orderCode={action.orderCode}, itemKey={action.itemKey}).");
+
+            // Update focus refresh timestamp so regaining window focus does not immediately issue a duplicate profile fetch.
+            _lastFocusRefreshRealtime = Time.realtimeSinceStartup;
+
+            if (action.ownedItemKeys != null && action.ownedItemKeys.Count > 0)
+            {
+                HasLoadedUserProfile = true;
+                ApplyOwnedCharacters(action.ownedItemKeys);
+            }
+            else
+            {
+                RefreshOwnedItems();
+            }
+
+            OnReturnFromStore?.Invoke(action);
+            GameDeepLinkBridge.BringCurrentWindowToForeground();
+        }
+
+        private void DrainQueuedOwnedItemsRefresh()
+        {
+            if (!_queuedOwnedItemsRefresh)
+            {
+                return;
+            }
+
+            _queuedOwnedItemsRefresh = false;
+            Action<IReadOnlyList<string>> queuedSuccess = _queuedOwnedItemsSuccess;
+            Action<string> queuedError = _queuedOwnedItemsError;
+            _queuedOwnedItemsSuccess = null;
+            _queuedOwnedItemsError = null;
+
+            if (IsLoggedIn && !string.IsNullOrEmpty(Token) && !_isLoggingOut)
+            {
+                RefreshOwnedItems(queuedSuccess, queuedError);
             }
         }
 
