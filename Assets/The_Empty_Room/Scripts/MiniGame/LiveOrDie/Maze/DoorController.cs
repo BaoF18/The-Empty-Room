@@ -59,6 +59,8 @@ public class DoorController : MonoBehaviour, IInteractable
 
     public void Interact(InteractionContext context)
     {
+        bool willOpen = !isLocked && !isLogicallyOpen && (physicalDoor == null || !physicalDoor.Locked);
+
         // 1. Chạy logic chuyển phòng, đóng sập cửa cũ, kích hoạt quái vật...
         ExecuteDoorLogicalTransition();
 
@@ -66,6 +68,12 @@ public class DoorController : MonoBehaviour, IInteractable
         if (physicalDoor != null)
         {
             physicalDoor.Interact(context);
+        }
+
+        // 3. Phát tiếng mở cửa 3D tại cánh cửa (quản lý tập trung qua GameLiveOrDieManager + AudioManager)
+        if (willOpen && gameManager != null)
+        {
+            gameManager.PlayDoorOpenSound(transform.position);
         }
     }
     // =========================================================================
@@ -153,6 +161,11 @@ public class DoorController : MonoBehaviour, IInteractable
         {
             isLogicallyOpen = false;
             isLocked = true; // Permanently seal the door behind the player
+
+            if (gameManager != null)
+            {
+                gameManager.PlayDoorSlamSound(transform.position);
+            }
 
             StartCoroutine(CloseRoutine());
             Debug.Log($"<color=white>DOOR: {gameObject.name} physically sealed and locked behind player.</color>");

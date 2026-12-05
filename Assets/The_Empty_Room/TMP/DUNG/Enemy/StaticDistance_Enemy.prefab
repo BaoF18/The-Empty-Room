@@ -125,8 +125,10 @@ MonoBehaviour:
   runAnimReferenceSpeed: 4.2
   minLocomotionAnimSpeed: 0.6
   maxLocomotionAnimSpeed: 2.3
-  hitClips: []
-  deathClips: []
+  hitClips:
+  - {fileID: 8300000, guid: 6f444608a16a857479a2fb19c3a1adb0, type: 3}
+  deathClips:
+  - {fileID: 8300000, guid: 7ea0e72dd9f98f64fb4ec56fdee5a591, type: 3}
   hitAudioVolume: 1
   deathAudioVolume: 1
   reactionAudioMinDistance: 2.5
