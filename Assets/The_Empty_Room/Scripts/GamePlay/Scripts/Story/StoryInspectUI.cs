@@ -33,6 +33,7 @@ namespace TER.Story
             if (voiceSource == null)
                 voiceSource = gameObject.AddComponent<AudioSource>();
             voiceSource.playOnAwake = false;
+            AudioManager.RegisterManagedSource(voiceSource, AudioType.Voice);
 
             if (!HasAssignedBody() && createDefaultIfUnassigned)
                 CreateDefault();

@@ -154,11 +154,24 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     private void Start()
     {
+        if (audioSource == null)
+            audioSource = GetComponent<AudioSource>();
         AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
+
+        if (triggerRuleObject != null)
+        {
+            AudioSource[] ruleSources = triggerRuleObject.GetComponentsInChildren<AudioSource>(true);
+            for (int i = 0; i < ruleSources.Length; i++)
+            {
+                AudioManager.RegisterManagedSource(ruleSources[i], AudioType.Voice);
+            }
+        }
+
         PreloadLingeringOst();
         LocateCountdownUI();
         InitializeMazeGrid();
         InitializeMonstersManager();
+        RegisterRemainingSceneAudioSources();
         SubscribeDeathAndRespawnEvents();
 
         if (currentRoom != null)
@@ -1383,6 +1396,59 @@ public class GameLiveOrDieManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Ensures every remaining standalone AudioSource inside the LiveOrDie scene is registered
+    /// with AudioManager so UI Settings sliders control all scene audio without leaving stray sources out.
+    /// </summary>
+    private void RegisterRemainingSceneAudioSources()
+    {
+        UnityEngine.SceneManagement.Scene activeScene = gameObject.scene;
+        Transform audioManagerRoot = AudioManager.Instance != null ? AudioManager.Instance.transform : null;
+
+        AudioSource[] sceneSources = FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < sceneSources.Length; i++)
+        {
+            AudioSource src = sceneSources[i];
+            if (src == null || src.gameObject.scene != activeScene)
+                continue;
+
+            if (audioManagerRoot != null && src.transform.IsChildOf(audioManagerRoot))
+                continue;
+
+            if (src.GetComponent<AmbientSoundController>() != null)
+                continue;
+
+            if (AudioManager.IsManagedSource(src))
+                continue;
+
+            AudioType inferredType = InferSceneAudioType(src);
+            AudioManager.RegisterManagedSource(src, inferredType);
+        }
+    }
+
+    private static AudioType InferSceneAudioType(AudioSource src)
+    {
+        string objName = src.gameObject.name;
+        string clipName = src.clip != null ? src.clip.name : string.Empty;
+
+        if (ContainsIgnoreCase(objName, "voice") || ContainsIgnoreCase(objName, "rule") || ContainsIgnoreCase(clipName, "rule"))
+            return AudioType.Voice;
+
+        if (ContainsIgnoreCase(objName, "bgm") || ContainsIgnoreCase(objName, "music") || ContainsIgnoreCase(clipName, "bgm") || ContainsIgnoreCase(clipName, "music"))
+            return AudioType.BGM;
+
+        if (ContainsIgnoreCase(objName, "ambient") || ContainsIgnoreCase(objName, "ost") || (src.loop && src.spatialBlend < 0.5f))
+            return AudioType.Ambient;
+
+        return AudioType.SFX;
+    }
+
+    private static bool ContainsIgnoreCase(string source, string value)
+    {
+        return !string.IsNullOrEmpty(source)
+            && source.IndexOf(value, System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>
     /// Plays the victory audio and loads the target scene after the audio finishes.
     /// </summary>
     public void PlayVictoryAudio()
@@ -1391,6 +1457,7 @@ public class GameLiveOrDieManager : MonoBehaviour
 
         if (audioVictory != null && audioSource != null)
         {
+            AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
             audioSource.clip = audioVictory;
             audioSource.Play();
             Debug.Log("<color=green>VICTORY AUDIO PLAYING: Awaiting player to jump into the void...</color>");
