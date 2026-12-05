@@ -249,14 +249,16 @@ namespace TER.EnemyAI.Base
         }
 
         /// <summary>
-        /// Finds or creates a child GameObject at head height (Y = 1.5m) with a 3D-configured AudioSource.
+        /// Finds or creates a child GameObject at head height (Y = 1.5m) with a 3D-configured AudioSource
+        /// registered with AudioManager so UI Settings volume sliders control it live.
         /// </summary>
         protected AudioSource GetOrCreateChild3DAudioSource(
             string childName,
             float minDistance = 2.5f,
             float maxDistance = 22f,
             bool loop = false,
-            float spread = 30f)
+            float spread = 30f,
+            AudioType audioType = AudioType.SFX)
         {
             Transform child = transform.Find(childName);
             if (child == null)
@@ -270,19 +272,21 @@ namespace TER.EnemyAI.Base
             AudioSource source = child.GetComponent<AudioSource>();
             if (source == null) source = child.gameObject.AddComponent<AudioSource>();
             Configure3DAudioSource(source, minDistance, maxDistance, loop, spread);
+            AudioManager.RegisterManagedSource(source, audioType);
             return source;
         }
 
         /// <summary>
         /// Plays a one-shot 3D audio clip at a fixed world position with strict Linear rolloff
-        /// (replaces AudioSource.PlayClipAtPoint which uses 500m Logarithmic rolloff).
+        /// and AudioManager channel scaling (replaces unmanaged AudioSource.PlayClipAtPoint).
         /// </summary>
         public static void PlayClipAtPoint3D(
             AudioClip clip,
             Vector3 worldPosition,
             float volume = 1f,
             float minDistance = 3f,
-            float maxDistance = 24f)
+            float maxDistance = 24f,
+            AudioType audioType = AudioType.SFX)
         {
             if (clip == null) return;
 
@@ -291,7 +295,7 @@ namespace TER.EnemyAI.Base
             AudioSource src = tempObj.AddComponent<AudioSource>();
             Configure3DAudioSource(src, minDistance, maxDistance, loop: false);
             src.clip = clip;
-            src.volume = Mathf.Clamp01(volume);
+            AudioManager.RegisterManagedSource(src, audioType, Mathf.Clamp01(volume));
             src.Play();
             Object.Destroy(tempObj, clip.length + 0.1f);
         }
@@ -1393,10 +1397,13 @@ namespace TER.EnemyAI.Base
             }
         }
 
+        private static readonly RaycastHit[] losHitBuffer = new RaycastHit[16];
+
         /// <summary>
         /// Checks whether line of sight between two points is unobstructed by the given obstacle mask.
-        /// Casts in both directions so single-sided non-convex MeshCollider walls block vision from either side
-        /// even when Physics.queriesHitBackfaces is disabled.
+        /// Casts in both directions using RaycastNonAlloc so single-sided non-convex MeshCollider walls
+        /// block vision from either side even when Physics.queriesHitBackfaces is disabled, and ignored
+        /// self/target colliders never mask walls behind them.
         /// </summary>
         public static bool HasBidirectionalLineOfSight(
             Vector3 origin,
@@ -1415,20 +1422,36 @@ namespace TER.EnemyAI.Base
 
             Vector3 dir = delta / dist;
 
-            if (Physics.Raycast(origin, dir, out RaycastHit forwardHit, dist, obstacleMask, QueryTriggerInteraction.Ignore) &&
-                !IsIgnoredLosHit(forwardHit.collider.transform, selfRoot, targetRoot))
-            {
+            if (HasBlockingHitAlongRay(origin, dir, dist, obstacleMask, selfRoot, targetRoot))
                 return false;
-            }
 
             // Reverse cast catches single-sided wall meshes whose normals face the opposite direction.
-            if (Physics.Raycast(target, -dir, out RaycastHit reverseHit, dist, obstacleMask, QueryTriggerInteraction.Ignore) &&
-                !IsIgnoredLosHit(reverseHit.collider.transform, selfRoot, targetRoot))
-            {
+            if (HasBlockingHitAlongRay(target, -dir, dist, obstacleMask, selfRoot, targetRoot))
                 return false;
-            }
 
             return true;
+        }
+
+        private static bool HasBlockingHitAlongRay(
+            Vector3 origin,
+            Vector3 dir,
+            float dist,
+            LayerMask obstacleMask,
+            Transform selfRoot,
+            Transform targetRoot)
+        {
+            int hitCount = Physics.RaycastNonAlloc(origin, dir, losHitBuffer, dist, obstacleMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = losHitBuffer[i].collider;
+                if (col == null)
+                    continue;
+
+                if (!IsIgnoredLosHit(col.transform, selfRoot, targetRoot))
+                    return true;
+            }
+
+            return false;
         }
 
         private static bool IsIgnoredLosHit(Transform hitTransform, Transform selfRoot, Transform targetRoot)

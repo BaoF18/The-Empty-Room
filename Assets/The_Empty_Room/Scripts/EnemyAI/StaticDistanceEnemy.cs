@@ -137,14 +137,20 @@ namespace TER.EnemyAI
         public void ConfigureMultiplayerAudio()
         {
             if (voice3DSource == null)
-                voice3DSource = GetOrCreateChild3DAudioSource("StaticVoice3D", voiceMinDistance, voiceMaxDistance, loop: false);
+                voice3DSource = GetOrCreateChild3DAudioSource("StaticVoice3D", voiceMinDistance, voiceMaxDistance, loop: false, audioType: AudioType.SFX);
             else
+            {
                 Configure3DAudioSource(voice3DSource, voiceMinDistance, voiceMaxDistance, loop: false);
+                AudioManager.RegisterManagedSource(voice3DSource, AudioType.SFX);
+            }
 
             if (chase3DSource == null)
-                chase3DSource = GetOrCreateChild3DAudioSource("StaticChase3D", chaseMinDistance, chaseMaxDistance, loop: true);
+                chase3DSource = GetOrCreateChild3DAudioSource("StaticChase3D", chaseMinDistance, chaseMaxDistance, loop: true, audioType: AudioType.BGM);
             else
+            {
                 Configure3DAudioSource(chase3DSource, chaseMinDistance, chaseMaxDistance, loop: true);
+                AudioManager.RegisterManagedSource(chase3DSource, AudioType.BGM);
+            }
         }
 
         private void UpdateMultiplayer3DAudio(bool isAttacking)
@@ -232,10 +238,12 @@ namespace TER.EnemyAI
                 globalVoiceSource = audioObj.AddComponent<AudioSource>();
                 globalVoiceSource.spatialBlend = 0f;
                 globalVoiceSource.loop = false;
+                AudioManager.RegisterManagedSource(globalVoiceSource, AudioType.SFX, 1f);
 
                 globalMusicSource = audioObj.AddComponent<AudioSource>();
                 globalMusicSource.spatialBlend = 0f;
                 globalMusicSource.loop = true;
+                AudioManager.RegisterManagedSource(globalMusicSource, AudioType.BGM, 1f);
             }
 
             if (activeAttackers > 0)
