@@ -1976,7 +1976,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a06cd5f379074364b95ae4f2e28c7d75, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ElevatorMenuOption
-  action: 2
+  action: 4
   highlightLeft: {fileID: 831701711}
   highlightRight: {fileID: 186778980}
   audioSource: {fileID: 1473877584}
@@ -2003,7 +2003,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 10.768308, y: 7.0490456, z: 0}
+  m_Size: {x: 10.768308, y: 7.0490456, z: 1}
   m_Center: {x: -0.102458596, y: 0.025906563, z: 0}
 --- !u!114 &747506489
 MonoBehaviour:
@@ -5005,7 +5005,7 @@ GameObject:
   - component: {fileID: 1452037682}
   - component: {fileID: 1452037681}
   m_Layer: 8
-  m_Name: Option
+  m_Name: Continue
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5051,7 +5051,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 10.930161, y: 7.419896, z: 1.1269116}
+  m_Size: {x: 13.5, y: 7.419896, z: 1.1269116}
   m_Center: {x: -0.13579845, y: -0.047175884, z: -0.5634558}
 --- !u!114 &1452037682
 MonoBehaviour:
@@ -5093,7 +5093,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Option
+  m_text: Continue
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: a1e395621578d5848996b94d9f016aa9, type: 2}
   m_sharedMaterial: {fileID: -2554656876343156823, guid: a1e395621578d5848996b94d9f016aa9, type: 2}
@@ -5120,8 +5120,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 25
-  m_fontSizeBase: 25
+  m_fontSize: 18.66
+  m_fontSizeBase: 18.66
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -6294,7 +6294,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 10.768308, y: 7.0490456, z: 0}
+  m_Size: {x: 10.768308, y: 7.0490456, z: 1}
   m_Center: {x: -0.102458596, y: 0.025906563, z: 0}
 --- !u!114 &1754596493
 MonoBehaviour:

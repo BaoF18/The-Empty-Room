@@ -38,6 +38,23 @@ public class AudioManager : MonoBehaviour
     [Tooltip("Số lượng loa tạo sẵn lúc mới vào game")]
     [SerializeField] private int initialPoolSize = 20;
 
+    private struct ManagedSourceEntry
+    {
+        public AudioType type;
+        public float baseVolume;
+    }
+
+    private static readonly Dictionary<AudioSource, ManagedSourceEntry> managedSources =
+        new Dictionary<AudioSource, ManagedSourceEntry>();
+    private static readonly List<AudioSource> staleManagedSources = new List<AudioSource>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetManagedAudioState()
+    {
+        managedSources.Clear();
+        staleManagedSources.Clear();
+    }
+
     private Queue<AudioSource> sfxPool = new Queue<AudioSource>();
     private AudioSource currentVoiceSource;
     private Coroutine currentVoiceCoroutine;
@@ -64,6 +81,8 @@ public class AudioManager : MonoBehaviour
             float savedVol = PlayerPrefs.GetFloat("Vol_" + setting.type.ToString(), setting.volume);
             volumeDict[setting.type] = savedVol;
         }
+
+        ApplyVolumeToManagedSources();
     }
 
     // =========================================================
@@ -123,8 +142,8 @@ public class AudioManager : MonoBehaviour
     {
         source.gameObject.SetActive(true);
         source.clip = clip;
-        source.pitch = pitch; 
-        source.volume = GetFinalVolume(type);
+        source.pitch = pitch;
+        SetManagedSourceVolume(source, 1f, type);
         source.Play();
 
         Coroutine coroutine = StartCoroutine(ReturnToPool(source, clip.length));
@@ -210,11 +229,102 @@ public class AudioManager : MonoBehaviour
         PlayerPrefs.SetFloat("Vol_" + type.ToString(), value);
         PlayerPrefs.Save();
 
+        ApplyVolumeToManagedSources();
         OnVolumeChanged?.Invoke();
     }
 
     public float GetVolume(AudioType type)
     {
         return volumeDict.ContainsKey(type) ? volumeDict[type] : 1f;
+    }
+
+    /// <summary>
+    /// Returns the effective Master * Channel volume even if AudioManager has not initialized yet.
+    /// </summary>
+    public static float GetChannelVolume(AudioType type)
+    {
+        if (Instance != null)
+            return Instance.GetFinalVolume(type);
+
+        float master = Mathf.Clamp01(PlayerPrefs.GetFloat("Vol_" + AudioType.Master, 1f));
+        if (type == AudioType.Master)
+            return master;
+
+        float defaultChannel = type == AudioType.BGM ? 0.8f : (type == AudioType.Ambient ? 0.7f : 1f);
+        float channel = Mathf.Clamp01(PlayerPrefs.GetFloat("Vol_" + type, defaultChannel));
+        return master * channel;
+    }
+
+    /// <summary>
+    /// Registers an external AudioSource so UI Settings sliders automatically scale its volume in real time.
+    /// Preserves the AudioSource's initial Inspector volume as its baseVolume when baseVolumeOverride is omitted.
+    /// </summary>
+    public static void RegisterManagedSource(AudioSource source, AudioType type = AudioType.SFX, float? baseVolumeOverride = null)
+    {
+        if (source == null)
+            return;
+
+        if (managedSources.TryGetValue(source, out ManagedSourceEntry entry))
+        {
+            entry.type = type;
+            if (baseVolumeOverride.HasValue)
+                entry.baseVolume = Mathf.Clamp01(baseVolumeOverride.Value);
+            managedSources[source] = entry;
+            source.volume = entry.baseVolume * GetChannelVolume(type);
+            return;
+        }
+
+        float baseVolume = Mathf.Clamp01(baseVolumeOverride ?? source.volume);
+        managedSources[source] = new ManagedSourceEntry
+        {
+            type = type,
+            baseVolume = baseVolume
+        };
+        source.volume = baseVolume * GetChannelVolume(type);
+    }
+
+    /// <summary>
+    /// Updates a managed AudioSource's raw (pre-settings) volume and immediately applies the active channel multiplier.
+    /// Use this for dynamic fades or proximity volume curves so UI Settings changes never get overwritten.
+    /// </summary>
+    public static void SetManagedSourceVolume(AudioSource source, float baseVolume, AudioType type = AudioType.SFX)
+    {
+        if (source == null)
+            return;
+
+        float clampedBase = Mathf.Clamp01(baseVolume);
+        managedSources[source] = new ManagedSourceEntry
+        {
+            type = type,
+            baseVolume = clampedBase
+        };
+        source.volume = clampedBase * GetChannelVolume(type);
+    }
+
+    /// <summary>
+    /// Reapplies current Master * Channel multipliers to all registered live AudioSources and prunes destroyed ones.
+    /// </summary>
+    public static void ApplyVolumeToManagedSources()
+    {
+        if (managedSources.Count == 0)
+            return;
+
+        staleManagedSources.Clear();
+        foreach (KeyValuePair<AudioSource, ManagedSourceEntry> kvp in managedSources)
+        {
+            if (kvp.Key == null)
+            {
+                staleManagedSources.Add(kvp.Key);
+                continue;
+            }
+
+            kvp.Key.volume = kvp.Value.baseVolume * GetChannelVolume(kvp.Value.type);
+        }
+
+        for (int i = 0; i < staleManagedSources.Count; i++)
+        {
+            managedSources.Remove(staleManagedSources[i]);
+        }
+        staleManagedSources.Clear();
     }
 }
