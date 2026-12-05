@@ -286,6 +286,11 @@ namespace TER.Services
         private const string RoomStateLobby = "lobby";
         private const string RoomStateInGame = "in_game";
 
+        public const string ReasonRoomFull = "Room is full";
+        public const string ReasonMatchInProgress = "Room in game";
+        public const string ReasonDuplicateAccount = "Duplicate account";
+        public const string RoomFullUserMessage = "Phòng đã đầy! Vui lòng chọn phòng khác.";
+
         private NetworkManager hookedNetworkManager;
         private NetworkSceneManager hookedSceneManager;
         private CustomMessagingManager hookedMessagingManager;
@@ -363,14 +368,20 @@ namespace TER.Services
             NetworkManager nm = NetworkManager.Singleton;
             if (nm == null || !nm.IsListening)
             {
-                if (hookedNetworkManager != null && (nm == null || !nm.IsListening))
+                // Keep early pre-registered callbacks alive while an async Join/Create is still connecting.
+                if (hookedNetworkManager != null && (nm == null || (!nm.IsListening && !IsSessionBusy)))
                 {
                     UnhookNetworkManagerCallbacks();
                 }
                 return;
             }
 
-            if (hookedNetworkManager == nm)
+            HookNetworkManagerCallbacksNow(nm);
+        }
+
+        private void HookNetworkManagerCallbacksNow(NetworkManager nm)
+        {
+            if (nm == null || hookedNetworkManager == nm)
                 return;
 
             UnhookNetworkManagerCallbacks();
@@ -574,28 +585,56 @@ namespace TER.Services
             HandleUnexpectedDisconnect(receivedHostCloseReason);
         }
 
+        private static string FormatDisconnectReason(string rawReason, string fallbackMessage)
+        {
+            if (string.IsNullOrWhiteSpace(rawReason))
+                return fallbackMessage;
+
+            string trimmed = rawReason.Trim();
+            if (string.Equals(trimmed, ReasonRoomFull, StringComparison.OrdinalIgnoreCase) ||
+                trimmed.IndexOf("full", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                trimmed.IndexOf("đầy", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return RoomFullUserMessage;
+            }
+
+            if (string.Equals(trimmed, ReasonMatchInProgress, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Trận đấu đã bắt đầu, phòng đã bị khóa!";
+            }
+
+            if (string.Equals(trimmed, ReasonDuplicateAccount, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Tài khoản này đang có mặt trong phòng chơi!";
+            }
+
+            return trimmed;
+        }
+
         private void HandleNetworkClientDisconnect(ulong clientId)
         {
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+            NetworkManager nm = NetworkManager.Singleton;
+            if (nm != null && nm.IsServer)
             {
                 ReleasePlayerSlot(clientId);
                 return;
             }
 
-            if (isLeavingSession || localInitiatedLeave || NetworkManager.Singleton == null)
+            if (isLeavingSession || localInitiatedLeave || nm == null)
                 return;
 
-            if (clientId != NetworkManager.Singleton.LocalClientId)
+            if (clientId != nm.LocalClientId)
                 return;
 
-            string reason = receivedHostCloseReason;
-            if (string.IsNullOrWhiteSpace(reason) && !string.IsNullOrWhiteSpace(NetworkManager.Singleton.DisconnectReason))
-                reason = NetworkManager.Singleton.DisconnectReason;
+            string rawReason = !string.IsNullOrWhiteSpace(receivedHostCloseReason)
+                ? receivedHostCloseReason
+                : nm.DisconnectReason;
 
-            if (string.IsNullOrWhiteSpace(reason))
-                reason = "Mất kết nối tới chủ phòng. Bạn đã được đưa về sảnh.";
+            string userMessage = FormatDisconnectReason(
+                rawReason,
+                "Mất kết nối tới chủ phòng. Bạn đã được đưa về sảnh.");
 
-            HandleUnexpectedDisconnect(reason);
+            HandleUnexpectedDisconnect(userMessage);
         }
 
         private void HandleClientStopped(bool wasHost)
@@ -607,14 +646,15 @@ namespace TER.Services
             if (!string.IsNullOrWhiteSpace(ngoReason))
                 Debug.LogWarning($"[SessionManager] Client stopped with NGO DisconnectReason: {ngoReason}");
 
-            string reason = receivedHostCloseReason;
-            if (string.IsNullOrWhiteSpace(reason) && !string.IsNullOrWhiteSpace(ngoReason))
-                reason = ngoReason;
+            string rawReason = !string.IsNullOrWhiteSpace(receivedHostCloseReason)
+                ? receivedHostCloseReason
+                : ngoReason;
 
-            if (string.IsNullOrWhiteSpace(reason))
-                reason = "Kết nối tới chủ phòng đã bị ngắt. Bạn đã được đưa về sảnh.";
+            string userMessage = FormatDisconnectReason(
+                rawReason,
+                "Kết nối tới chủ phòng đã bị ngắt. Bạn đã được đưa về sảnh.");
 
-            HandleUnexpectedDisconnect(reason);
+            HandleUnexpectedDisconnect(userMessage);
         }
 
         private void HandleServerStopped(bool wasHost)
@@ -729,6 +769,8 @@ namespace TER.Services
             }
 
             NetworkManager.Singleton.ConnectionApprovalCallback = null;
+            // Register disconnect callbacks BEFORE StartClient() so early approval rejections are never missed.
+            HookNetworkManagerCallbacksNow(NetworkManager.Singleton);
         }
 
         private async Task<bool> SetSessionMatchStateAsync(bool inGame)
@@ -855,8 +897,17 @@ namespace TER.Services
                 currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
                 HookSessionEvents(currentSession);
 
-                if (isLeavingSession || (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening))
+                if (isLeavingSession)
                     return;
+
+                if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening)
+                {
+                    string rejectMsg = FormatDisconnectReason(
+                        NetworkManager.Singleton.DisconnectReason,
+                        "Không thể kết nối vào phòng. Vui lòng thử lại!");
+                    HandleUnexpectedDisconnect(rejectMsg);
+                    return;
+                }
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
@@ -897,8 +948,17 @@ namespace TER.Services
                 currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
                 HookSessionEvents(currentSession);
 
-                if (isLeavingSession || (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening))
+                if (isLeavingSession)
                     return;
+
+                if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening)
+                {
+                    string rejectMsg = FormatDisconnectReason(
+                        NetworkManager.Singleton.DisconnectReason,
+                        "Không thể kết nối vào phòng. Vui lòng thử lại!");
+                    HandleUnexpectedDisconnect(rejectMsg);
+                    return;
+                }
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
@@ -1163,7 +1223,9 @@ namespace TER.Services
         // --- BỘ LỖI ---
         private void HandleJoinException(SessionException e, string target, bool isCode, string attemptedPassword)
         {
-            string msg = e.Message.ToLower();
+            string msg = (e != null && !string.IsNullOrEmpty(e.Message))
+                ? e.Message.ToLowerInvariant()
+                : string.Empty;
 
             if (msg.Contains("password") || msg.Contains("unauthorized") || msg.Contains("invalid_password"))
             {
@@ -1173,9 +1235,18 @@ namespace TER.Services
                 }
                 OnRequirePassword?.Invoke(target, isCode);
             }
+            else if (msg.Contains("full") ||
+                     msg.Contains("no available slot") ||
+                     msg.Contains("capacity") ||
+                     msg.Contains("max players") ||
+                     msg.Contains("maxplayers"))
+            {
+                // Surface a clear Room Full popup for both Room List and Join Code attempts.
+                OnDisconnectedFromSession?.Invoke(RoomFullUserMessage);
+            }
             else if (msg.Contains("locked"))
             {
-                OnError?.Invoke("Phòng đang trong trận đấu, không thể tham gia!");
+                OnDisconnectedFromSession?.Invoke("Phòng đang trong trận đấu, không thể tham gia!");
             }
             else
             {
@@ -1222,17 +1293,22 @@ namespace TER.Services
                 {
                     response.Approved = false;
                     response.CreatePlayerObject = false;
-                    response.Reason = "Trận đấu đã bắt đầu, phòng đã bị khóa!";
+                    response.Reason = ReasonMatchInProgress;
                     Debug.LogWarning($"[SessionManager] Rejected late-join Client {request.ClientNetworkId}: room is In-Game ({activeScene}).");
                     return;
                 }
 
-                if (NetworkManager.Singleton != null
-                    && NetworkManager.Singleton.ConnectedClientsIds.Count >= maxPlayersPerRoom)
+                // Count both ConnectedClients and currently allocated lobby slots to guard same-frame 4th/5th joins.
+                int currentPlayerCount = NetworkManager.Singleton != null
+                    ? Mathf.Max(NetworkManager.Singleton.ConnectedClients.Count, allocatedLobbySlots.Count)
+                    : allocatedLobbySlots.Count;
+
+                if (currentPlayerCount >= maxPlayersPerRoom)
                 {
                     response.Approved = false;
                     response.CreatePlayerObject = false;
-                    response.Reason = "Phòng đã đầy!";
+                    response.Reason = ReasonRoomFull;
+                    Debug.LogWarning($"[SessionManager] Rejected Client {request.ClientNetworkId}: {ReasonRoomFull} ({currentPlayerCount}/{maxPlayersPerRoom}).");
                     return;
                 }
 
@@ -1245,7 +1321,7 @@ namespace TER.Services
                         {
                             response.Approved = false;
                             response.CreatePlayerObject = false;
-                            response.Reason = "Tài khoản này đang có mặt trong phòng chơi!";
+                            response.Reason = ReasonDuplicateAccount;
                             Debug.LogWarning($"[SessionManager] Rejected duplicate account Client {request.ClientNetworkId} (AccountId={incomingAccountId}).");
                             return;
                         }
