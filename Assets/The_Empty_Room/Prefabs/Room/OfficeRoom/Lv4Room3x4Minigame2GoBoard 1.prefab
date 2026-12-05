@@ -1164,6 +1164,7 @@ MonoBehaviour:
   label: 
   icon: {fileID: 0}
   iconSize: 0
+  pinWhenOffscreen: 0
 --- !u!114 &5543904245219773389
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6243,6 +6244,7 @@ MonoBehaviour:
   label: 
   icon: {fileID: 0}
   iconSize: 0
+  pinWhenOffscreen: 0
 --- !u!4 &9153602540669267629 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5678507637047235736, guid: 9c15076a444b5dc40948bda73265460d, type: 3}
@@ -6404,38 +6406,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 480745704712039196}
     m_Modifications:
-    - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: difficulty
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: unlockFlag
-      value: tut10_Play_GoBoard
-      objectReference: {fileID: 0}
-    - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: requirement.failMessage
-      value: noi
-      objectReference: {fileID: 0}
-    - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: requirement.lockedPrompt
-      value: Hay
-      objectReference: {fileID: 0}
-    - target: {fileID: 1148766949083692938, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: requirement.requiredFlag
-      value: Deer
-      objectReference: {fileID: 0}
     - target: {fileID: 2669375292274475317, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
       propertyPath: m_Name
       value: GoChess
       objectReference: {fileID: 0}
-    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.99999976
-      objectReference: {fileID: 0}
-    - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.99999976
-      objectReference: {fileID: 0}
+    - target: {fileID: 7307767329906464524, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: placeClip
+      value: 
+      objectReference: {fileID: 8300000, guid: deedc45ce8c8e0346b074e36c9eef62b, type: 3}
     - target: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.89
@@ -6476,46 +6454,20 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8759626820327743395, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
+      propertyPath: lootSpawnPoint
+      value: 
+      objectReference: {fileID: 4650812555840342330}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 2669375292274475317, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1368823413312642561}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
 --- !u!4 &2507273350163506962 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7505320585012403574, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
   m_PrefabInstance: {fileID: 5396401545692314212}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &8063792105524460369 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 2669375292274475317, guid: 60421dbb59438e940b10cd4c5eb7e9ba, type: 3}
-  m_PrefabInstance: {fileID: 5396401545692314212}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1368823413312642561
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8063792105524460369}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: be732f19245faf34c9162915697e2705, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.LootDrop
-  requiredFlag: tut10_Play_GoBoard
-  loot: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
-  animator: {fileID: 0}
-  openTrigger: Open
-  lootObject: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
-  lootPickupPrefab: {fileID: 7653601661200054752, guid: 8799deea7c296b74e943ed78aff8932e, type: 3}
-  lootSpawnPoint: {fileID: 4650812555840342330}
-  lootSpawnOffset: {x: 0, y: 0.35, z: 0.25}
-  lootPopVelocity: {x: 0, y: 2.2, z: 0.35}
-  lootSpawnDelay: 2
 --- !u!1001 &5983438567138943600
 PrefabInstance:
   m_ObjectHideFlags: 0
