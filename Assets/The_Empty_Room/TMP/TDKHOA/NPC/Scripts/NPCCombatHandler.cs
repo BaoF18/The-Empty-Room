@@ -22,6 +22,10 @@ namespace TER.TDKHOA.NPC
         [SerializeField] private float chaseSpeed = 5.0f;
         [SerializeField] private float attackRange = 1.8f;
         [SerializeField] private float attackDamage = 35.0f;
+        [SerializeField, Min(0.05f)] private float returnStoppingDistance = 0.2f;
+        [SerializeField, Min(0.2f)] private float returnArrivalDistance = 0.6f;
+        [SerializeField, Min(1f)] private float returnStuckTimeout = 3.5f;
+        [SerializeField, Min(3f)] private float maxReturnDuration = 15.0f;
 
         // Animator Hashes
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
@@ -34,9 +38,15 @@ namespace TER.TDKHOA.NPC
 
         private Transform playerTransform;
         private Vector3 targetDeskPosition;
+        private Vector3 resolvedReturnPosition;
+        private bool hasResolvedReturnPosition;
         private Quaternion targetDeskRotation;
         private Coroutine attackCoroutine;
         private Action onPunishCompleteCallback;
+        private float returnStartTime;
+        private float lastReturnProgressTime;
+        private Vector3 lastReturnProgressPos;
+        private bool returnRepathAttempted;
 
         public void SetHoldingKnife(bool holding)
         {
@@ -56,6 +66,8 @@ namespace TER.TDKHOA.NPC
         /// </summary>
         public void StartPunishmentAttack(Transform player, Vector3 deskPos, Quaternion deskRot, Action onComplete)
         {
+            StopAttackRoutine();
+
             playerTransform = player;
             targetDeskPosition = deskPos;
             targetDeskRotation = deskRot;
@@ -64,6 +76,10 @@ namespace TER.TDKHOA.NPC
             IsChasing = true;
             IsAttacking = false;
             IsReturningToDesk = false;
+
+            // Clear any prior NPCMovement request so it does not override the chase path.
+            if (movement != null)
+                movement.StopMoving();
 
             SetHoldingKnife(true);
 
@@ -80,7 +96,7 @@ namespace TER.TDKHOA.NPC
             // Cập nhật animator speed
             if (animator != null && agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
             {
-                float currentSpeed = agent.velocity.magnitude;
+                float currentSpeed = IsAttacking ? 0f : agent.velocity.magnitude;
                 animator.SetFloat(SpeedHash, currentSpeed);
             }
 
@@ -103,8 +119,14 @@ namespace TER.TDKHOA.NPC
             }
 
             // Đang rượt đuổi người chơi
-            if (IsChasing && playerTransform != null && agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+            if (IsChasing)
             {
+                if (playerTransform == null || agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh)
+                {
+                    ReturnToDesk(targetDeskPosition, targetDeskRotation, onPunishCompleteCallback);
+                    return;
+                }
+
                 agent.isStopped = false;
                 agent.SetDestination(playerTransform.position);
 
@@ -127,10 +149,23 @@ namespace TER.TDKHOA.NPC
             IsAttacking = true;
 
             if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+            {
                 agent.isStopped = true;
+                agent.ResetPath();
+            }
+
+            if (playerTransform != null)
+            {
+                Vector3 lookDir = Vector3.ProjectOnPlane(playerTransform.position - transform.position, Vector3.up);
+                if (lookDir.sqrMagnitude > 0.001f)
+                    transform.rotation = Quaternion.LookRotation(lookDir);
+            }
 
             if (animator != null)
+            {
+                animator.SetFloat(SpeedHash, 0f);
                 animator.SetTrigger(AttackTriggerHash);
+            }
 
             StopAttackRoutine();
             attackCoroutine = StartCoroutine(AttackRoutine());
@@ -167,6 +202,9 @@ namespace TER.TDKHOA.NPC
             // Chờ animation chém kết thúc (1.0s)
             yield return new WaitForSeconds(1.0f);
 
+            // Clear coroutine handle before invoking ReturnToDesk so it does not stop itself mid-transition.
+            attackCoroutine = null;
+
             // QUY TẮC MỚI (PLAN): ĐÂM 1 NHÁT CẢNH CÁO XONG LUÔN THONG THẢ ĐI VỀ BÀN, KHÔNG TRUY SÁT TỚI CÙNG
             ReturnToDesk(targetDeskPosition, targetDeskRotation, onPunishCompleteCallback);
         }
@@ -185,38 +223,99 @@ namespace TER.TDKHOA.NPC
 
             SetHoldingKnife(false);
 
-            if (movement != null)
+            // Project desk position onto the walkable NavMesh (handles holes carved around the initial spawn collider).
+            hasResolvedReturnPosition = TrySampleNavMeshPosition(targetDeskPosition, 5f, out resolvedReturnPosition);
+            if (!hasResolvedReturnPosition)
+                resolvedReturnPosition = targetDeskPosition;
+
+            returnStartTime = Time.unscaledTime;
+            lastReturnProgressTime = returnStartTime;
+            lastReturnProgressPos = transform.position;
+            returnRepathAttempted = false;
+
+            if (agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh)
             {
-                movement.MoveTo(targetDeskPosition);
+                ArrivedAtDesk();
                 return;
             }
 
-            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+            // Always reset chase speed and stoppingDistance before issuing the return move request.
+            agent.speed = walkSpeed;
+            agent.stoppingDistance = returnStoppingDistance;
+
+            bool moveStarted = movement != null && movement.MoveTo(resolvedReturnPosition);
+            if (!moveStarted)
             {
-                agent.isStopped = false;
+                // Fallback directly to NavMeshAgent when NPCMovement rejects partial/blocked paths.
+                if (movement != null)
+                    movement.StopMoving();
+
                 agent.speed = walkSpeed;
-                agent.stoppingDistance = 0.2f;
-                agent.SetDestination(targetDeskPosition);
+                agent.stoppingDistance = returnStoppingDistance;
+                agent.isStopped = false;
+                if (!agent.SetDestination(resolvedReturnPosition))
+                {
+                    ArrivedAtDesk();
+                }
             }
         }
 
         private void UpdateReturnBehavior()
         {
-            if (movement != null)
+            if (agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh)
             {
-                float dist = Vector3.Distance(transform.position, targetDeskPosition);
-                if (dist <= 0.6f)
-                {
-                    movement.StopMoving();
-                    ArrivedAtDesk();
-                }
+                ArrivedAtDesk();
                 return;
             }
 
-            if (agent == null || !agent.isActiveAndEnabled || !agent.isOnNavMesh) return;
+            float distToNavTarget = HorizontalDistance(transform.position, resolvedReturnPosition);
+            float distToDesk = HorizontalDistance(transform.position, targetDeskPosition);
+            float effectiveArrivalDist = Mathf.Max(returnArrivalDistance, returnStoppingDistance + 0.35f);
 
-            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.1f)
+            if (distToNavTarget <= effectiveArrivalDist || distToDesk <= returnArrivalDistance)
             {
+                ArrivedAtDesk();
+                return;
+            }
+
+            if (!agent.pathPending &&
+                agent.hasPath &&
+                agent.remainingDistance <= agent.stoppingDistance + 0.15f &&
+                agent.velocity.sqrMagnitude < 0.01f &&
+                distToNavTarget <= effectiveArrivalDist + 0.6f)
+            {
+                ArrivedAtDesk();
+                return;
+            }
+
+            // Track forward progress to recover cleanly if a closed door or obstacle blocks the return route.
+            if (HorizontalDistance(transform.position, lastReturnProgressPos) >= 0.15f)
+            {
+                lastReturnProgressPos = transform.position;
+                lastReturnProgressTime = Time.unscaledTime;
+                returnRepathAttempted = false;
+                return;
+            }
+
+            float stuckElapsed = Time.unscaledTime - lastReturnProgressTime;
+            float totalElapsed = Time.unscaledTime - returnStartTime;
+
+            if (!returnRepathAttempted && stuckElapsed >= Mathf.Min(1.5f, returnStuckTimeout * 0.5f))
+            {
+                returnRepathAttempted = true;
+                if (movement != null)
+                    movement.StopMoving();
+
+                agent.speed = walkSpeed;
+                agent.stoppingDistance = returnStoppingDistance;
+                agent.isStopped = false;
+                agent.SetDestination(resolvedReturnPosition);
+                return;
+            }
+
+            if (stuckElapsed >= returnStuckTimeout || totalElapsed >= maxReturnDuration)
+            {
+                Debug.LogWarning("[PANGEA COMBAT] Return-to-desk path blocked or timed out; snapping back to desk so interaction recovers.");
                 ArrivedAtDesk();
             }
         }
@@ -228,22 +327,75 @@ namespace TER.TDKHOA.NPC
             if (movement != null)
                 movement.StopMoving();
 
-            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
+            Vector3 finalDeskPos = hasResolvedReturnPosition ? resolvedReturnPosition : targetDeskPosition;
+
+            if (agent != null && agent.isActiveAndEnabled)
             {
-                agent.isStopped = true;
-                agent.ResetPath();
+                agent.speed = walkSpeed;
+                agent.stoppingDistance = 0f;
+
+                if (agent.isOnNavMesh)
+                {
+                    agent.isStopped = true;
+                    agent.ResetPath();
+                    agent.Warp(finalDeskPos);
+                }
+                else
+                {
+                    transform.position = finalDeskPos;
+                }
+            }
+            else
+            {
+                transform.position = finalDeskPos;
             }
 
-            transform.position = targetDeskPosition;
             transform.rotation = targetDeskRotation;
+
+            if (animator != null)
+                animator.SetFloat(SpeedHash, 0f);
 
             if (stateAnimation != null)
                 stateAnimation.ReturnToIdle();
 
             SetHoldingKnife(false);
 
-            onPunishCompleteCallback?.Invoke();
+            Action callback = onPunishCompleteCallback;
             onPunishCompleteCallback = null;
+            callback?.Invoke();
+        }
+
+        private bool TrySampleNavMeshPosition(Vector3 sourcePosition, float maxDistance, out Vector3 sampledPosition)
+        {
+            if (agent != null)
+            {
+                var filter = new NavMeshQueryFilter
+                {
+                    agentTypeID = agent.agentTypeID,
+                    areaMask = agent.areaMask
+                };
+                if (NavMesh.SamplePosition(sourcePosition, out NavMeshHit filteredHit, maxDistance, filter))
+                {
+                    sampledPosition = filteredHit.position;
+                    return true;
+                }
+            }
+
+            if (NavMesh.SamplePosition(sourcePosition, out NavMeshHit anyHit, maxDistance, NavMesh.AllAreas))
+            {
+                sampledPosition = anyHit.position;
+                return true;
+            }
+
+            sampledPosition = sourcePosition;
+            return false;
+        }
+
+        private static float HorizontalDistance(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
         public void StopCombat()
