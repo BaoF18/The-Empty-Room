@@ -151,7 +151,7 @@ namespace TER.Puzzles.Go
             {
                 Keyboard guideKeyboard = Keyboard.current;
                 if (guideKeyboard != null &&
-                    guideKeyboard.escapeKey.wasPressedThisFrame &&
+                    guideKeyboard.tabKey.wasPressedThisFrame &&
                     Time.frameCount > openedFrame &&
                     !PlayerInteractionLock.EscapeHandledThisFrame)
                 {
@@ -168,7 +168,7 @@ namespace TER.Puzzles.Go
             {
                 Keyboard resultKeyboard = Keyboard.current;
                 if (resultKeyboard != null &&
-                    resultKeyboard.escapeKey.wasPressedThisFrame &&
+                    resultKeyboard.tabKey.wasPressedThisFrame &&
                     Time.frameCount > openedFrame &&
                     !PlayerInteractionLock.EscapeHandledThisFrame)
                 {
@@ -195,7 +195,7 @@ namespace TER.Puzzles.Go
 
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null &&
-                keyboard.escapeKey.wasPressedThisFrame &&
+                keyboard.tabKey.wasPressedThisFrame &&
                 !PlayerInteractionLock.EscapeHandledThisFrame)
             {
                 CloseSession();
