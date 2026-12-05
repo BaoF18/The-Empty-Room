@@ -119,6 +119,10 @@ namespace TER.EnemyAI
         private Coroutine activeAttackCoroutine;
         private Coroutine activeTrackingCoroutine;
         private List<Component> activeDisabledPlayerComponents;
+        private Transform activeCamPivot;
+        private Quaternion activeOriginalPivotLocalRot;
+        private Quaternion activeLockedPlayerRot;
+        private bool hasActiveJumpscarePose;
 
         private Dictionary<int, float> knockedObjectsCooldown = new Dictionary<int, float>();
         private float knockbackSFXTimer = 0f;
@@ -159,7 +163,7 @@ namespace TER.EnemyAI
         protected override void HandleStateMachine()
         {
             if (playerTransform == null || currentState == EnemyState.Dead || currentState == EnemyState.Stun) return;
-            if (IsPlayerDead()) return;
+            if (IsPlayerUntargetable()) return;
 
             if (attackCooldownTimer > 0f)
             {
@@ -218,6 +222,8 @@ namespace TER.EnemyAI
             StopAllCoroutines();
             activeAttackCoroutine = null;
             activeTrackingCoroutine = null;
+            activeCamPivot = null;
+            hasActiveJumpscarePose = false;
 
             if (activeDisabledPlayerComponents != null)
             {
@@ -344,13 +350,6 @@ namespace TER.EnemyAI
         {
             if (agent == null || !agent.isOnNavMesh) return;
 
-            // Halt pursuit once the player is safely sealed inside a departing exit elevator.
-            if (ElevatorTransition.IsAnyExitElevatorSealed)
-            {
-                agent.isStopped = true;
-                return;
-            }
-
             agent.speed = chaseMoveSpeed;
             agent.acceleration = chaseAcceleration;
             agent.stoppingDistance = 0f;
@@ -382,6 +381,12 @@ namespace TER.EnemyAI
 
         private IEnumerator KillJumpscareSequence()
         {
+            if (IsPlayerUntargetable())
+            {
+                activeAttackCoroutine = null;
+                yield break;
+            }
+
             Debug.Log("[ThatThing] Player caught! Initiating 3D JumpAttack (no zoom, continues chasing after).");
 
             if (agent != null)
@@ -394,6 +399,11 @@ namespace TER.EnemyAI
             Quaternion lockedPlayerRot = playerTransform.rotation;
             Transform camPivot = mainCam != null ? mainCam.transform.parent : null;
             Quaternion originalPivotLocalRot = camPivot != null ? camPivot.localRotation : Quaternion.identity;
+
+            activeCamPivot = camPivot;
+            activeOriginalPivotLocalRot = originalPivotLocalRot;
+            activeLockedPlayerRot = lockedPlayerRot;
+            hasActiveJumpscarePose = true;
 
             activeDisabledPlayerComponents = FreezePlayerCompletely();
 
@@ -445,41 +455,21 @@ namespace TER.EnemyAI
 
             yield return new WaitForSeconds(animDuration);
 
-            // Deal damage to player
-            if (damageDealer != null)
+            // Deal damage only if the player is still targetable (e.g. did not seal an exit elevator).
+            if (!IsPlayerUntargetable())
             {
-                damageDealer.DealDamageTo(playerTransform.gameObject);
-            }
-            else
-            {
-                playerTransform.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
-                playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
-            }
-
-            // Release camera & player controls
-            if (activeTrackingCoroutine != null)
-            {
-                StopCoroutine(activeTrackingCoroutine);
-                activeTrackingCoroutine = null;
+                if (damageDealer != null)
+                {
+                    damageDealer.DealDamageTo(playerTransform.gameObject);
+                }
+                else
+                {
+                    playerTransform.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+                    playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+                }
             }
 
-            if (TER.PlayerSystems.CameraShakeController.Instance != null)
-            {
-                TER.PlayerSystems.CameraShakeController.Instance.RestoreCameraToPlayer();
-            }
-            if (mainCam != null)
-            {
-                mainCam.transform.localRotation = Quaternion.identity;
-            }
-            if (camPivot != null)
-            {
-                Vector3 pivotEuler = originalPivotLocalRot.eulerAngles;
-                camPivot.localRotation = Quaternion.Euler(pivotEuler.x, pivotEuler.y, 0f);
-            }
-            playerTransform.rotation = Quaternion.Euler(0f, lockedPlayerRot.eulerAngles.y, 0f);
-
-            RestorePlayerComponents(activeDisabledPlayerComponents);
-            activeDisabledPlayerComponents = null;
+            ReleaseJumpscareControl();
             activeAttackCoroutine = null;
 
             // If this strike killed the player, halt chase effects cleanly while the Game Over screen is shown
@@ -489,6 +479,12 @@ namespace TER.EnemyAI
                 RestoreMapLights();
                 IgnorePlayerCollision(false);
                 TransitionToPhase(ThatThingPhase.Hidden);
+                yield break;
+            }
+
+            if (IsPlayerSealedInExitElevator)
+            {
+                IgnorePlayerCollision(false);
                 yield break;
             }
 
@@ -509,6 +505,56 @@ namespace TER.EnemyAI
                 ChangeState(EnemyState.Chasing);
                 TransitionToPhase(ThatThingPhase.ActiveChase);
             }
+        }
+
+        private void ReleaseJumpscareControl()
+        {
+            if (activeTrackingCoroutine != null)
+            {
+                StopCoroutine(activeTrackingCoroutine);
+                activeTrackingCoroutine = null;
+            }
+
+            if (TER.PlayerSystems.CameraShakeController.Instance != null)
+            {
+                TER.PlayerSystems.CameraShakeController.Instance.RestoreCameraToPlayer();
+            }
+
+            if (hasActiveJumpscarePose)
+            {
+                if (mainCam != null)
+                {
+                    mainCam.transform.localRotation = Quaternion.identity;
+                }
+                if (activeCamPivot != null)
+                {
+                    Vector3 pivotEuler = activeOriginalPivotLocalRot.eulerAngles;
+                    activeCamPivot.localRotation = Quaternion.Euler(pivotEuler.x, pivotEuler.y, 0f);
+                }
+                if (playerTransform != null)
+                {
+                    playerTransform.rotation = Quaternion.Euler(0f, activeLockedPlayerRot.eulerAngles.y, 0f);
+                }
+                activeCamPivot = null;
+                hasActiveJumpscarePose = false;
+            }
+
+            if (activeDisabledPlayerComponents != null)
+            {
+                RestorePlayerComponents(activeDisabledPlayerComponents);
+                activeDisabledPlayerComponents = null;
+            }
+        }
+
+        private void AbortActiveJumpscare()
+        {
+            if (activeAttackCoroutine != null)
+            {
+                StopCoroutine(activeAttackCoroutine);
+                activeAttackCoroutine = null;
+            }
+
+            ReleaseJumpscareControl();
         }
 
         private IEnumerator DeathAndRespawnRoutine()
@@ -1012,6 +1058,20 @@ namespace TER.EnemyAI
 
         #region EnemyBase Overrides
 
+        protected override void OnPlayerSealedInExitElevator()
+        {
+            base.OnPlayerSealedInExitElevator();
+
+            bool wasJumpscaring = currentPhase == ThatThingPhase.Jumpscaring || activeAttackCoroutine != null;
+            AbortActiveJumpscare();
+            IgnorePlayerCollision(false);
+
+            if (wasJumpscaring)
+            {
+                TransitionToPhase(ThatThingPhase.ActiveChase);
+            }
+        }
+
         protected override void HandleDeath()
         {
             if (isHandlingDeath || currentState == EnemyState.Dead) return;
@@ -1020,21 +1080,7 @@ namespace TER.EnemyAI
             Debug.Log($"[ThatThing] Defeated! Executing Death Logic (Respawns used: {currentRespawnCount}/{maxRespawns}).");
 
             // Safely release player if enemy happened to die mid-attack
-            if (activeAttackCoroutine != null)
-            {
-                StopCoroutine(activeAttackCoroutine);
-                activeAttackCoroutine = null;
-            }
-            if (activeTrackingCoroutine != null)
-            {
-                StopCoroutine(activeTrackingCoroutine);
-                activeTrackingCoroutine = null;
-            }
-            if (activeDisabledPlayerComponents != null)
-            {
-                RestorePlayerComponents(activeDisabledPlayerComponents);
-                activeDisabledPlayerComponents = null;
-            }
+            AbortActiveJumpscare();
 
             IgnorePlayerCollision(false);
 

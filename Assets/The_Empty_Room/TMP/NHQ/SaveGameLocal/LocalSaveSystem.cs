@@ -220,6 +220,9 @@ namespace TER.TDKHOA.SaveSystem
         private void CleanupDuplicateWorldItems(List<string> savedInventoryIds)
         {
             List<string> itemsToDestroy = new List<string>(savedInventoryIds);
+            TER.TDKHOA.Items.HeldItemController heldItemCtrl = playerInventory != null
+                ? playerInventory.GetComponent<TER.TDKHOA.Items.HeldItemController>()
+                : (playerTransform != null ? playerTransform.GetComponentInChildren<TER.TDKHOA.Items.HeldItemController>(true) : null);
 
             TER.Items.ItemPickup[] itemsOnGround = FindObjectsByType<TER.Items.ItemPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
@@ -232,6 +235,8 @@ namespace TER.TDKHOA.SaveSystem
 
                 if (groundItem.Item != null && itemsToDestroy.Contains(groundItem.Item.Id))
                 {
+                    // Cache the scene-scaled held visual template before destroying the duplicate ground pickup.
+                    heldItemCtrl?.RegisterTemplate(groundItem);
                     itemsToDestroy.Remove(groundItem.Item.Id);
                     Destroy(groundItem.gameObject);
                 }

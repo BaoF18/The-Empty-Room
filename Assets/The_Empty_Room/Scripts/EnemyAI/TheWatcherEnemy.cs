@@ -75,6 +75,7 @@ namespace TER.EnemyAI
         private float spawnTimer = 0f;
         private bool hasPlayedStareAudio = false;
         private Coroutine activeAudioCoroutine;
+        private Coroutine activeKillCoroutine;
 
         protected override void Awake()
         {
@@ -117,6 +118,7 @@ namespace TER.EnemyAI
         {
             StopAllCoroutines();
             activeAudioCoroutine = null;
+            activeKillCoroutine = null;
 
             if (audioSource != null && audioSource.isPlaying)
                 audioSource.Stop();
@@ -128,11 +130,36 @@ namespace TER.EnemyAI
             TransitionToPhase(WatcherPhase.WaitingToSpawn);
         }
 
+        protected override void OnPlayerSealedInExitElevator()
+        {
+            base.OnPlayerSealedInExitElevator();
+
+            if (activeKillCoroutine != null)
+            {
+                StopCoroutine(activeKillCoroutine);
+                activeKillCoroutine = null;
+            }
+
+            if (activeAudioCoroutine != null)
+            {
+                StopCoroutine(activeAudioCoroutine);
+                activeAudioCoroutine = null;
+            }
+
+            if (audioSource != null && audioSource.isPlaying)
+                audioSource.Stop();
+
+            VanishEntity();
+
+            if (currentPhase == WatcherPhase.VanishBeforeKill || currentPhase == WatcherPhase.JumpscareKilling)
+                TransitionToPhase(WatcherPhase.WaitingToSpawn);
+        }
+
         protected override void HandleStateMachine()
         {
             if (playerTransform == null) return;
             if (currentPhase == WatcherPhase.Transitioned) return;
-            if (IsPlayerDead()) return;
+            if (IsPlayerUntargetable()) return;
 
             // Count Phase 1 timer while not mid-kill
             if (currentPhase != WatcherPhase.VanishBeforeKill && currentPhase != WatcherPhase.JumpscareKilling)
@@ -191,7 +218,7 @@ namespace TER.EnemyAI
             if (horizontalDist <= approachTriggerDistance)
             {
                 TransitionToPhase(WatcherPhase.VanishBeforeKill);
-                StartCoroutine(VanishAndKillRoutine());
+                activeKillCoroutine = StartCoroutine(VanishAndKillRoutine());
                 return;
             }
 
@@ -317,6 +344,13 @@ namespace TER.EnemyAI
             float delay = UnityEngine.Random.Range(vanishBeforeKillDelayRange.x, vanishBeforeKillDelayRange.y);
             yield return new WaitForSeconds(delay);
 
+            if (IsPlayerUntargetable())
+            {
+                VanishEntity();
+                activeKillCoroutine = null;
+                yield break;
+            }
+
             TransitionToPhase(WatcherPhase.JumpscareKilling);
 
             if (mainCam == null) mainCam = Camera.main;
@@ -342,18 +376,22 @@ namespace TER.EnemyAI
 
             yield return new WaitForSeconds(jumpscareDuration);
 
-            // Kill the player
-            if (damageDealer != null)
+            // Kill the player only if still targetable
+            if (!IsPlayerUntargetable())
             {
-                damageDealer.DealDamageTo(playerTransform.gameObject);
-            }
-            else
-            {
-                playerTransform.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
-                playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+                if (damageDealer != null)
+                {
+                    damageDealer.DealDamageTo(playerTransform.gameObject);
+                }
+                else
+                {
+                    playerTransform.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+                    playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
+                }
             }
 
             VanishEntity();
+            activeKillCoroutine = null;
             TransitionToPhase(WatcherPhase.Transitioned);
         }
 

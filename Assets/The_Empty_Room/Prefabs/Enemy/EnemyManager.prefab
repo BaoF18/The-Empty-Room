@@ -81,14 +81,17 @@ MonoBehaviour:
   worldGenerator: {fileID: 0}
   cellSize: 5
   floorHeight: 5
+  minDistanceFromPlayer: 20
+  requireBakedNavMesh: 1
+  navSampleRadius: 1.5
   enemiesToSpawn:
-  - enemyName: 'Static Distant Guy '
+  - enemyName: StaticDistant_Guy
     enemyPrefab: {fileID: 6675329951467434226, guid: 9a4e8c1cc06141e4e8499abfb060f7ae, type: 3}
-    spawnCount: 1
-  - enemyName: Sensory Guy
+    spawnCount: 5
+  - enemyName: Sensory_Guy
     enemyPrefab: {fileID: 2783604117114385829, guid: 0cbe4aa6f36ec334c8de787a0c13d1cc, type: 3}
-    spawnCount: 1
-  - enemyName: Shadow Diver Guy
+    spawnCount: 5
+  - enemyName: Shadow_Guy
     enemyPrefab: {fileID: 940531387050853915, guid: 07bba44fa226dc8488adef5a90502af4, type: 3}
     spawnCount: 5
 --- !u!114 &5847362910473826150

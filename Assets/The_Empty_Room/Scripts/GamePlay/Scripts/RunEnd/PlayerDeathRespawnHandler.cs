@@ -122,6 +122,8 @@ namespace TER.RunEnd
             if (IsMultiplayerActive())
                 return;
 
+            CancelActivePlayerToolStates();
+
             OnPlayerDied?.Invoke();
             PlayLoseUiSound();
 
@@ -156,7 +158,9 @@ namespace TER.RunEnd
             BindPlayerHealthIfNeeded();
             ResolveOptionalSceneReferencesOnce();
 
-            // 1. Reset RunSession, stop lose UI audio, and clear lose flags so future deaths can trigger again
+            // 1. Reset RunSession, stop lose UI audio, cancel armed tools, and clear lose flags so future deaths can trigger again
+            CancelActivePlayerToolStates();
+
             if (stopLoseAudioOnRespawn)
                 StopLoseUiSound();
 
@@ -421,6 +425,26 @@ namespace TER.RunEnd
             loseAudioSource.spatialBlend = 0f;
             loseAudioSource.playOnAwake = false;
             loseAudioSource.loop = false;
+        }
+
+        private void CancelActivePlayerToolStates()
+        {
+            Transform target = playerTransform != null
+                ? playerTransform
+                : (playerHealth != null ? playerHealth.transform : null);
+
+            if (target == null)
+                return;
+
+            // Prevent an armed bomb fuse or active throw charge from ticking through Game Over
+            // and consuming the currently selected inventory slot on respawn.
+            TER.Items.PlayerBombHandler bombHandler = target.GetComponent<TER.Items.PlayerBombHandler>();
+            if (bombHandler != null)
+                bombHandler.CancelBombArming();
+
+            TER.TDKHOA.Items.ItemThrowController throwController = target.GetComponent<TER.TDKHOA.Items.ItemThrowController>();
+            if (throwController != null)
+                throwController.CancelCharge();
         }
 
         private static bool IsMultiplayerActive()

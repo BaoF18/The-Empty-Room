@@ -45,7 +45,7 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private PangeaElevatorHandler elevatorHandler;
         [Tooltip("Đèn xanh bật sáng khi sửa xong")]
         [SerializeField] private GameObject greenLight;
-        [Tooltip("Script ElevatorTransition trên ElevatorOpen (nếu có sẽ bị khóa khi hỏng)")]
+        [Tooltip("Script ElevatorTransition (hoặc ElevatorRepairTransition) trên ElevatorOpen (sẽ bị khóa khi hỏng)")]
         [SerializeField] private ElevatorTransition elevatorTransition;
 
         [Header("Door Controls (Mở sẵn lúc đầu, bấm E để đóng & thoát sau khi sửa)")]
@@ -59,10 +59,24 @@ namespace TER.TDKHOA.PangeaTrade
         [SerializeField] private AudioClip elevatorFixedClip;
 
         [Header("Escape Settings (Thoát Hiểm Kết Màn)")]
-        [SerializeField] private string targetSceneName = "TestUI";
         [SerializeField] private AudioClip doorCloseClip;
         [SerializeField] private AudioClip elevatorMovingClip;
-        [SerializeField] private float movingSoundDuration = 3.0f;
+        [SerializeField] private float movingSoundDuration = 5.0f;
+
+        [Header("Escape Camera Shake Settings")]
+        [SerializeField] private float shakeIntensity = 0.05f;
+        [SerializeField] private float rotationalShakeIntensity = 1.2f;
+        [SerializeField] private float shakeRoughness = 18.0f;
+
+        [Header("Cabin Interior Detection (Escape Only)")]
+        [SerializeField] private Vector3 cabinInteriorCenter = new Vector3(0f, 1.15f, 0.50f);
+        [SerializeField] private Vector3 cabinInteriorSize = new Vector3(1.75f, 2.40f, 2.25f);
+        [SerializeField] private string stepInsidePrompt = "Bước vào bên trong thang máy để thoát hiểm";
+        [SerializeField] private string stepInsideMessage = "Hãy bước vào bên trong thang máy để đóng cửa & thoát hiểm!";
+
+        [Header("In-Elevator LED Display")]
+        [Tooltip("Optional reference to the ElevatorCabinDisplay component on ElevatorOpen. Auto-found or created at runtime if unassigned.")]
+        [SerializeField] private ElevatorCabinDisplay cabinDisplay;
 
         [Header("Lighting Effects (Chớp tắt khi hỏng, tắt khi sửa, bật lại khi xong)")]
         [Tooltip("Đèn cabin thang máy (Point Light)")]
@@ -76,17 +90,40 @@ namespace TER.TDKHOA.PangeaTrade
 
         public static bool isElevatorRepaired = false;
         public static bool isFirstCheckCompleted = false;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            isElevatorRepaired = false;
+            isFirstCheckCompleted = false;
+        }
         private bool isRepairing = false;
         private bool isEscaping = false;
         private bool sealedByThisInstance = false;
         private GameObject doorwayBarrier;
         private Coroutine flickerCoroutine;
         private Coroutine openDoorsCoroutine;
+        private Coroutine escapeShakeCoroutine;
+        private Transform cachedCameraTransform;
+        private Vector3 cachedOriginalLocalPos;
+        private Quaternion cachedOriginalLocalRot;
+        private Transform cachedPlayerTransform;
         private ElevatorInteractRelay interactRelay;
         private Vector3 openLeftPos;
         private Vector3 openRightPos;
         private Vector3 closedLeftPos;
         private Vector3 closedRightPos;
+
+        private Transform CabinRoot =>
+            leftDoor != null && leftDoor.parent != null
+                ? leftDoor.parent
+                : (elevatorTransition != null ? elevatorTransition.CabinRoot : transform);
+
+        private bool IsPlayerInsideCabin(GameObject player = null)
+        {
+            Transform playerTransform = ElevatorTransition.FindActivePlayerTransform(ref cachedPlayerTransform, player);
+            return ElevatorTransition.IsPlayerInsideCabinBounds(CabinRoot, cabinInteriorCenter, cabinInteriorSize, playerTransform);
+        }
 
         public string Prompt
         {
@@ -96,7 +133,16 @@ namespace TER.TDKHOA.PangeaTrade
                     return string.Empty;
 
                 if (isElevatorRepaired)
+                {
+                    if (!IsPlayerInsideCabin())
+                    {
+                        return string.IsNullOrEmpty(stepInsidePrompt)
+                            ? "Bước vào bên trong thang máy để thoát hiểm"
+                            : stepInsidePrompt;
+                    }
+
                     return "[E] Đóng cửa thang máy & Thoát hiểm";
+                }
 
                 if (isRepairing)
                     return "Pangea đang sửa bảng điện...";
@@ -144,6 +190,17 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (isRepairing || isEscaping || isCheckingBroken) return false;
             if (hasTriggeredBroken && !PangeaElevatorHandler.IsRepairQuestAccepted && !isElevatorRepaired) return false;
+
+            if (!isElevatorRepaired && PangeaElevatorHandler.IsRepairQuestAccepted)
+            {
+                var pangea = GetCompanionHandler();
+                if (pangea != null && pangea.IsCompanionFollowActive &&
+                    Vector3.Distance(transform.position, pangea.transform.position) > 5.0f)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -175,7 +232,7 @@ namespace TER.TDKHOA.PangeaTrade
             if (elevatorTransition == null)
                 elevatorTransition = GetComponentInParent<ElevatorTransition>();
 
-            // Keep doors closed and hand interaction directly to ElevatorBrokenTrigger (skip initial ElevatorTransition open/shake).
+            // Keep doors closed and hand interaction directly to ElevatorBrokenTrigger (skip initial open/shake).
             if (elevatorTransition != null)
             {
                 elevatorTransition.StopAllCoroutines();
@@ -212,6 +269,7 @@ namespace TER.TDKHOA.PangeaTrade
         private void OnDisable()
         {
             TER.Flags.GameFlagStore.FlagSet -= HandleFlagSet;
+            StopEscapeShake();
         }
 
         private void OnDestroy()
@@ -317,9 +375,18 @@ namespace TER.TDKHOA.PangeaTrade
 
         public void Interact(InteractionContext context)
         {
-            // Xử lý Sau khi sửa xong: Bấm [E] lần nữa bên trong thang máy để đóng cửa & thoát hiểm!
+            // After repair completes, require the player to stand inside the cabin before closing doors and departing.
             if (isElevatorRepaired && !isEscaping)
             {
+                if (!IsPlayerInsideCabin(context != null ? context.Player : null))
+                {
+                    string message = string.IsNullOrEmpty(stepInsideMessage)
+                        ? "Hãy bước vào bên trong thang máy để đóng cửa & thoát hiểm!"
+                        : stepInsideMessage;
+                    StoryFeedback.Notify(context, message);
+                    return;
+                }
+
                 StartCoroutine(EscapeSequenceRoutine());
                 return;
             }
@@ -554,11 +621,14 @@ namespace TER.TDKHOA.PangeaTrade
                 elevatorDoorAnimator.SetTrigger("Close");
             }
 
+            // Seal immediately when the player initiates departure so enemies cannot enter or attack through closing doors.
+            sealedByThisInstance = true;
+            ElevatorTransition.SetExitElevatorSealed(true);
+
             // 2. Trượt đóng 2 cánh cửa kín lại
             if (leftDoor != null && rightDoor != null)
             {
-                // Carve NavMesh across the doorway immediately so enemies cannot enter while doors close.
-                ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: false);
+                ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
 
                 while (Vector3.Distance(leftDoor.localPosition, closedLeftPos) > 0.001f ||
                        Vector3.Distance(rightDoor.localPosition, closedRightPos) > 0.001f)
@@ -571,23 +641,39 @@ namespace TER.TDKHOA.PangeaTrade
                 leftDoor.localPosition = closedLeftPos;
                 rightDoor.localPosition = closedRightPos;
 
-                // Seal with a solid Wall collider once fully closed and mark exit elevator sealed.
+                // Refresh doorway seal bounds once the doors reach their final closed positions.
                 ElevatorTransition.EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
             }
 
-            sealedByThisInstance = true;
-            ElevatorTransition.SetExitElevatorSealed(true);
-
             yield return new WaitForSeconds(delayAfterClose);
 
-            // 3. Âm thanh thang máy di chuyển
+            string destinationScene = elevatorTransition != null ? elevatorTransition.TargetSceneName : string.Empty;
+            float rideDuration = Mathf.Max(0.5f, movingSoundDuration);
+
+            // 3. Start camera shake, LED travel indicator, and moving loop sound in this scene before transition.
+            StartEscapeShake(rideDuration);
+
+            ElevatorCabinDisplay activeDisplay = cabinDisplay != null
+                ? cabinDisplay
+                : (elevatorTransition != null ? elevatorTransition.CabinDisplay : ElevatorCabinDisplay.EnsureOn(CabinRoot));
+            activeDisplay?.StartTravelDisplay(destinationScene, rideDuration);
+
             if (audioSource != null && elevatorMovingClip != null)
             {
+                if (AudioManager.Instance != null)
+                    audioSource.volume = AudioManager.Instance.GetFinalVolume(AudioType.SFX);
+
                 audioSource.clip = elevatorMovingClip;
                 audioSource.loop = true;
                 audioSource.Play();
-                yield return new WaitForSeconds(movingSoundDuration);
             }
+
+            yield return new WaitForSeconds(rideDuration);
+
+            if (audioSource != null && audioSource.isPlaying)
+                audioSource.Stop();
+
+            StopEscapeShake();
 
             // 4. Tự động lưu game
             var saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
@@ -598,15 +684,51 @@ namespace TER.TDKHOA.PangeaTrade
                 TER.TDKHOA.SaveSystem.LocalSaveSystem.LoadInventoryOnly = true;
             }
 
-            // 5. Chuyển scene mục tiêu
-            if (!string.IsNullOrEmpty(targetSceneName) && GameSceneManager.Instance != null)
+            // 5. Chuyển scene mục tiêu (lấy từ ElevatorTransition)
+            if (!string.IsNullOrEmpty(destinationScene) && GameSceneManager.Instance != null)
             {
-                GameSceneManager.Instance.LoadScene(targetSceneName);
+                GameSceneManager.Instance.LoadScene(destinationScene);
             }
             else
             {
                 Debug.Log("<color=green>[ELEVATOR] THOÁT HIỂM THÀNH CÔNG! ĐÃ HOÀN THÀNH MÀN CHƠI!</color>");
             }
+        }
+
+        private void StartEscapeShake(float duration)
+        {
+            StopEscapeShake();
+            escapeShakeCoroutine = StartCoroutine(
+                ElevatorTransition.RunCameraShakeRoutine(
+                    duration,
+                    shakeIntensity,
+                    rotationalShakeIntensity,
+                    shakeRoughness,
+                    (cam, origPos, origRot) =>
+                    {
+                        cachedCameraTransform = cam;
+                        cachedOriginalLocalPos = origPos;
+                        cachedOriginalLocalRot = origRot;
+                    },
+                    () =>
+                    {
+                        cachedCameraTransform = null;
+                        escapeShakeCoroutine = null;
+                    }));
+        }
+
+        private void StopEscapeShake()
+        {
+            if (escapeShakeCoroutine != null)
+            {
+                StopCoroutine(escapeShakeCoroutine);
+                escapeShakeCoroutine = null;
+            }
+
+            ElevatorTransition.RestoreCameraTransform(
+                ref cachedCameraTransform,
+                cachedOriginalLocalPos,
+                cachedOriginalLocalRot);
         }
 
         private NPCCompanionHandler GetCompanionHandler()

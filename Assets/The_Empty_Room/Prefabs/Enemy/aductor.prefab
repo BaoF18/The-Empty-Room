@@ -1756,6 +1756,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d27080efa08ce334788569d1a51dafb3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1284547766631557643}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d27080efa08ce334788569d1a51dafb3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -1230785505169343370}
   m_SourcePrefab: {fileID: 100100000, guid: d27080efa08ce334788569d1a51dafb3, type: 3}
 --- !u!4 &2656896125857596436 stripped
 Transform:
@@ -1817,6 +1820,7 @@ MonoBehaviour:
   isNetworkControlled: 0
   isServerAuthority: 1
   interceptDeathWithDowned: 0
+  ignoreFurtherDamage: 0
 --- !u!114 &4830773769609877956
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1834,6 +1838,32 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
+  deathAnimationDespawnDelay: 4
+  hitAnimCooldown: 0.4
+  walkAnimReferenceSpeed: 1.8
+  runAnimReferenceSpeed: 4.2
+  minLocomotionAnimSpeed: 0.6
+  maxLocomotionAnimSpeed: 2.3
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   detectRadius: 12
   viewAngle: 118.5
   proximityRadius: 1.3
@@ -2038,3 +2068,26 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &-1230785505169343370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3428611917116792494}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccbb75a92459c97479c7e162f4c23912, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.HealthBars.HealthBarTarget
+  healthComponent: {fileID: 6986303939778484310}
+  headAnchor: {fileID: 0}
+  extraVerticalOffset: 0.22
+  reuseLegacyWorldBarPosition: 1
+  maxAutoAnchorHeight: 2.6
+  fallbackAnchorOffset: {x: 0, y: 2, z: 0}
+  fallbackLosHeight: 1.15
+  style: 0
+  displayName: 
+  maxVisibilityDistanceOverride: 0
+  disableLegacyWorldHealthBars: 1

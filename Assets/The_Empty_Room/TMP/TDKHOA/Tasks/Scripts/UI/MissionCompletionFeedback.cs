@@ -25,6 +25,8 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
     private bool isShowingCompletion;
     private bool isDeferringMissionUnlocks;
     private string lastCueMissionId;
+    private AudioClip lastPlayedCueClip;
+    private float lastPlayedCueTime = -1f;
     private AudioSource fallbackAudioSource;
 
     private void Awake()
@@ -89,6 +91,9 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
 
         if (progress.State == MissionState.Completed)
         {
+            if (reason == MissionStateChangeReason.Skipped)
+                return;
+
             if (completionRoutine != null)
             {
                 StopCoroutine(completionRoutine);
@@ -163,6 +168,12 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
     {
         if (clip == null)
             return;
+
+        if (lastPlayedCueClip == clip && Time.unscaledTime - lastPlayedCueTime < 0.05f)
+            return;
+
+        lastPlayedCueClip = clip;
+        lastPlayedCueTime = Time.unscaledTime;
 
         if (AudioManager.Instance != null)
         {

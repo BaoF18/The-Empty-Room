@@ -13,6 +13,8 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [Header("Scene Settings")]
     [SerializeField] private string targetSceneName;
 
+    public string TargetSceneName => targetSceneName;
+
     [Header("Door References")]
     [SerializeField] private Transform leftDoor;
     [SerializeField] private Transform rightDoor;
@@ -35,12 +37,6 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     [SerializeField] private bool locked;
     [Tooltip("Flag / Signal sẽ được bật khi sử dụng thang máy thành công (dùng để hoàn thành Task).")]
     [SerializeField] private string usedFlag;
-
-    [Header("Repair Settings")]
-    [SerializeField] private bool isRepair = false;
-    [SerializeField] private string textBeforeRepair = "Hình như có tiếng động đập vào thang máy - [E tiếp tục]";
-    [SerializeField] private string textAfterRepair = "Sửa thang máy thôi [E để sửa]";
-    [SerializeField] private string textDuringRepair = "Thay thế 3 nút thang máy";
 
     [Header("Elevator Audio Settings")]
     [SerializeField] private AudioSource elevatorAudioSource;
@@ -68,37 +64,71 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
 
     [Header("Elevator Open/Close Settings")]
     [SerializeField] private bool isOpen = false;
+    [Tooltip("Automatically open arrival (entry) elevator doors shortly after scene load without requiring E.")]
+    [SerializeField] private bool autoOpenOnArrival = true;
+    [Tooltip("Short delay before arrival elevator doors begin opening after the scene loads.")]
+    [SerializeField] private float arrivalOpenDelay = 0.8f;
     [Tooltip("Prompt shown when this elevator has already been used.")]
     [SerializeField] private string usedPrompt = "Thang máy đã sử dụng — Hãy đi tìm thang máy Exit";
     [Tooltip("Notification shown if the player interacts again with an already-used elevator.")]
     [SerializeField] private string usedMessage = "Thang máy này đã sử dụng rồi. Hãy đi tìm thang máy Exit!";
 
+    [Header("Cabin Interior Detection")]
+    [Tooltip("Require the player to stand inside the elevator cabin before departing.")]
+    [SerializeField] private bool requirePlayerInsideToDepart = true;
+    [SerializeField] private Vector3 cabinInteriorCenter = new Vector3(0f, 1.15f, 0.50f);
+    [SerializeField] private Vector3 cabinInteriorSize = new Vector3(1.75f, 2.40f, 2.25f);
+    [SerializeField] private string stepInsidePrompt = "Hãy bước vào bên trong thang máy";
+    [SerializeField] private string stepInsideMessage = "Hãy bước vào bên trong thang máy để khởi hành!";
+
+    [Header("In-Elevator LED Display")]
+    [Tooltip("Optional reference to the ElevatorCabinDisplay component on this elevator. Auto-found or created at runtime if unassigned.")]
+    [SerializeField] private ElevatorCabinDisplay cabinDisplay;
+
+    public static readonly Vector3 DefaultCabinInteriorCenter = new Vector3(0f, 1.15f, 0.50f);
+    public static readonly Vector3 DefaultCabinInteriorSize = new Vector3(1.75f, 2.40f, 2.25f);
+
+    public Transform CabinRoot => leftDoor != null && leftDoor.parent != null ? leftDoor.parent : transform;
+    public ElevatorCabinDisplay CabinDisplay => cabinDisplay != null ? cabinDisplay : (cabinDisplay = ElevatorCabinDisplay.EnsureOn(CabinRoot));
+
     private Coroutine cameraShakeCoroutine;
     private Transform cachedCameraTransform;
     private Vector3 cachedOriginalLocalPos;
     private Quaternion cachedOriginalLocalRot;
+    private Transform cachedPlayerTransform;
     
     private bool isTransitioning = false;
     private bool isUsed = false;
+    private ElevatorRepairTransition repairExtension;
     private bool sealedByThisInstance = false;
     private GameObject doorwayBarrier;
     Vector3 leftTargetPos;
     Vector3 rightTargetPos;
 
     /// <summary>
-    /// True while any exit elevator has closed its doors and is departing the level.
+    /// True while any exit elevator has begun sealing/closing its doors to depart the level.
     /// </summary>
     public static bool IsAnyExitElevatorSealed { get; private set; }
+
+    /// <summary>
+    /// Broadcast whenever <see cref="IsAnyExitElevatorSealed"/> changes state.
+    /// </summary>
+    public static event System.Action<bool> ExitElevatorSealChanged;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticSealState()
     {
         IsAnyExitElevatorSealed = false;
+        ExitElevatorSealChanged = null;
     }
 
     public static void SetExitElevatorSealed(bool sealedState)
     {
+        if (IsAnyExitElevatorSealed == sealedState)
+            return;
+
         IsAnyExitElevatorSealed = sealedState;
+        ExitElevatorSealChanged?.Invoke(sealedState);
     }
 
     /// <summary>
@@ -241,8 +271,80 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }
     }
 
+    /// <summary>
+    /// Checks whether the specified (or local) player is standing inside the elevator cabin interior bounds.
+    /// Uses cabin local space so rotated prefabs are evaluated accurately.
+    /// </summary>
+    public static bool IsPlayerInsideCabinBounds(
+        Transform cabinRoot,
+        Vector3 localCenter,
+        Vector3 localSize,
+        Transform playerTransform)
+    {
+        if (cabinRoot == null || playerTransform == null)
+            return false;
+
+        Vector3 worldPoint;
+        if (playerTransform.TryGetComponent(out CharacterController controller))
+        {
+            worldPoint = controller.transform.TransformPoint(controller.center);
+        }
+        else if (playerTransform.TryGetComponent(out Collider col))
+        {
+            worldPoint = col.bounds.center;
+        }
+        else
+        {
+            worldPoint = playerTransform.position + Vector3.up * 0.9f;
+        }
+
+        Vector3 localPoint = cabinRoot.InverseTransformPoint(worldPoint);
+        Vector3 delta = localPoint - localCenter;
+
+        return Mathf.Abs(delta.x) <= localSize.x * 0.5f &&
+               Mathf.Abs(delta.y) <= localSize.y * 0.5f &&
+               Mathf.Abs(delta.z) <= localSize.z * 0.5f;
+    }
+
+    public static Transform FindActivePlayerTransform(ref Transform cachedTransform, GameObject explicitPlayer = null)
+    {
+        if (explicitPlayer != null)
+        {
+            cachedTransform = explicitPlayer.transform;
+            return cachedTransform;
+        }
+
+        if (cachedTransform != null && cachedTransform.gameObject.activeInHierarchy)
+            return cachedTransform;
+
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        for (int i = 0; i < players.Length; i++)
+        {
+            if (players[i] != null && players[i].activeInHierarchy)
+            {
+                cachedTransform = players[i].transform;
+                return cachedTransform;
+            }
+        }
+
+        Camera mainCam = Camera.main;
+        if (mainCam != null)
+            return mainCam.transform;
+
+        return null;
+    }
+
+    public bool IsPlayerInsideCabin(GameObject player = null)
+    {
+        Transform playerTransform = FindActivePlayerTransform(ref cachedPlayerTransform, player);
+        return IsPlayerInsideCabinBounds(CabinRoot, cabinInteriorCenter, cabinInteriorSize, playerTransform);
+    }
+
     private void Start()
     {
+        if (!enabled)
+            return;
+
         int playLiveOrDie = -1;
         if (PlayerPrefs.HasKey("LiveOrDieWin"))
         {
@@ -253,8 +355,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             playLiveOrDie = -1;
         }
 
+        repairExtension = GetComponent<ElevatorRepairTransition>();
+
         // Only pre-open and mark as used on entry elevators when returning from LiveOrDie.
-        if (isOpen && !isRepair && playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
+        bool hasRepairExtension = repairExtension != null && repairExtension.enabled;
+        if (isOpen && !hasRepairExtension && playLiveOrDie == 1 && leftDoor != null && rightDoor != null)
         {
             leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
@@ -265,6 +370,40 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             isUsed = true;
             StartCoroutine(ResetLiveOrDieFlagNextFrame());
         }
+        else if (isOpen && !hasRepairExtension && autoOpenOnArrival && !IsNetworkSession() && leftDoor != null && rightDoor != null)
+        {
+            // Automatically open arrival elevator doors smoothly after scene load so the player only presses E once on exit.
+            StartCoroutine(AutoOpenArrivalRoutine());
+        }
+    }
+
+    private IEnumerator AutoOpenArrivalRoutine()
+    {
+        isTransitioning = true;
+
+        CabinDisplay?.ShowArrivalDisplay();
+
+        if (arrivalOpenDelay > 0f)
+            yield return new WaitForSeconds(arrivalOpenDelay);
+
+        HandleMovingDoorAudio();
+
+        leftTargetPos = new Vector3(leftDoor.localPosition.x + movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
+        rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
+
+        while (Vector3.Distance(leftDoor.localPosition, leftTargetPos) > 0.001f ||
+               Vector3.Distance(rightDoor.localPosition, rightTargetPos) > 0.001f)
+        {
+            leftDoor.localPosition = Vector3.MoveTowards(leftDoor.localPosition, leftTargetPos, closeSpeed * Time.deltaTime);
+            rightDoor.localPosition = Vector3.MoveTowards(rightDoor.localPosition, rightTargetPos, closeSpeed * Time.deltaTime);
+            yield return null;
+        }
+
+        leftDoor.localPosition = leftTargetPos;
+        rightDoor.localPosition = rightTargetPos;
+
+        isUsed = true;
+        isTransitioning = false;
     }
 
     private IEnumerator ResetLiveOrDieFlagNextFrame()
@@ -296,11 +435,20 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                     : usedPrompt;
             }
 
-            if (locked){
+            if (!isOpen && requirePlayerInsideToDepart && !IsPlayerInsideCabin())
+            {
+                return string.IsNullOrEmpty(stepInsidePrompt)
+                    ? "Hãy bước vào bên trong thang máy"
+                    : stepInsidePrompt;
+            }
+
+            if (locked)
+            {
                 return requirement.ResolveLockedPrompt("Nhấn E — Thang máy đang khóa");
             }
-            if (isRepair)
-                return textBeforeRepair;
+
+            if (repairExtension != null && repairExtension.enabled && isOpen)
+                return repairExtension.TextBeforeRepair;
 
             return "Nhấn E — Đi thang máy";
         }
@@ -331,6 +479,15 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             return;
         }
 
+        if (!isOpen && requirePlayerInsideToDepart && !IsPlayerInsideCabin(context != null ? context.Player : null))
+        {
+            string message = string.IsNullOrEmpty(stepInsideMessage)
+                ? "Hãy bước vào bên trong thang máy để khởi hành!"
+                : stepInsideMessage;
+            StoryFeedback.Notify(context, message);
+            return;
+        }
+
         if (locked)
         {
             if (!requirement.IsSatisfied(context))
@@ -338,9 +495,6 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 StoryFeedback.Notify(
                     context,
                     requirement.ResolveFailMessage("Thang máy đang khóa."));
-                    if(isOpen){
-                        requirement.ResolveFailMessage(textDuringRepair);
-                    }
                 return;
             }
 
@@ -436,8 +590,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             rightTargetPos = new Vector3(rightDoor.localPosition.x - movingDistance, rightDoor.localPosition.y, rightDoor.localPosition.z);
 
         }else{
-            // Carve NavMesh across the doorway immediately so NavMeshAgent enemies cannot enter while doors close.
-            EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: false);
+            // Seal immediately when the player initiates departure so enemies cannot enter or jumpscare through closing doors.
+            EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
+            sealedByThisInstance = true;
+            SetExitElevatorSealed(true);
 
             // Calculate door open position
             leftTargetPos = new Vector3(leftDoor.localPosition.x - movingDistance, leftDoor.localPosition.y, leftDoor.localPosition.z);
@@ -458,14 +614,18 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         rightDoor.localPosition = rightTargetPos;
 
         if(!isOpen){
-            // Doors are now fully closed: seal with a solid Wall collider + NavMeshObstacle and mark exit sealed.
+            // Refresh doorway seal bounds once the doors reach their final closed positions.
             EnsureDoorwayBarrier(leftDoor, rightDoor, ref doorwayBarrier, enableSolidCollider: true);
-            sealedByThisInstance = true;
-            SetExitElevatorSealed(true);
 
             yield return new WaitForSeconds(delayAfterClose);
 
-            // 2. Chạy âm thanh thang máy di chuyển dựa trên AudioType đã chọn từ Dropdown
+            float rideDuration = Mathf.Max(0.5f, movingSoundDuration);
+
+            // Start cabin shake and LED travel indicator while departing this scene.
+            StartCameraShake(rideDuration);
+            CabinDisplay?.StartTravelDisplay(targetSceneName, rideDuration);
+
+            // Play elevator movement loop audio using the configured AudioType.
             if (elevatorAudioSource != null && elevatorMovingLoopSound != null)
             {
                 float loopVolume = AudioManager.Instance != null
@@ -476,8 +636,14 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                 elevatorAudioSource.volume = loopVolume;
                 elevatorAudioSource.loop = true;
                 elevatorAudioSource.Play();
-                yield return new WaitForSeconds(movingSoundDuration);
             }
+
+            yield return new WaitForSeconds(rideDuration);
+
+            if (elevatorAudioSource != null && elevatorAudioSource.isPlaying)
+                elevatorAudioSource.Stop();
+
+            StopCameraShake();
         }
 
 
@@ -515,11 +681,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         {
             StopCameraShake();
 
-            if (isRepair)
+            if (repairExtension != null && repairExtension.enabled)
             {
                 locked = true;
-                requirement.ResolveLockedPrompt(textDuringRepair);
-                requirement.lockedPrompt = textDuringRepair;
+                requirement.lockedPrompt = repairExtension.TextDuringRepair;
                 isOpen = false;
             }
             else
@@ -573,10 +738,11 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
         }     
     }
 
-    private void StartCameraShake()
+    private void StartCameraShake(float? durationOverride = null)
     {
         StopCameraShake();
-        cameraShakeCoroutine = StartCoroutine(CameraShakeRoutine());
+        float duration = durationOverride.HasValue ? durationOverride.Value : shakeDuration;
+        cameraShakeCoroutine = StartCoroutine(CameraShakeRoutine(duration));
     }
 
     private void StopCameraShake()
@@ -587,73 +753,108 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             cameraShakeCoroutine = null;
         }
 
-        if (cachedCameraTransform != null)
+        RestoreCameraTransform(ref cachedCameraTransform, cachedOriginalLocalPos, cachedOriginalLocalRot);
+    }
+
+    public static void RestoreCameraTransform(ref Transform cameraTransform, Vector3 originalLocalPos, Quaternion originalLocalRot)
+    {
+        if (cameraTransform != null)
         {
-            cachedCameraTransform.localPosition = cachedOriginalLocalPos;
-            cachedCameraTransform.localRotation = cachedOriginalLocalRot;
-            cachedCameraTransform = null;
+            cameraTransform.localPosition = originalLocalPos;
+            cameraTransform.localRotation = originalLocalRot;
+            cameraTransform = null;
         }
     }
 
-    private IEnumerator CameraShakeRoutine()
+    /// <summary>
+    /// Shared Perlin-noise elevator shake routine used by both <see cref="ElevatorTransition"/>
+    /// and <see cref="TER.TDKHOA.PangeaTrade.ElevatorBrokenTrigger"/>.
+    /// </summary>
+    public static IEnumerator RunCameraShakeRoutine(
+        float duration,
+        float intensity,
+        float rotationalIntensity,
+        float roughness,
+        System.Action<Transform, Vector3, Quaternion> onCameraCaptured,
+        System.Action onFinished)
     {
-        Camera targetCamera = GetPlayerCamera();
+        Camera targetCamera = FindPlayerCamera();
         if (targetCamera == null)
         {
             Debug.LogWarning("<color=yellow>[ElevatorTransition] Không tìm thấy Camera trong Player để tạo hiệu ứng rung lắc!</color>");
+            onFinished?.Invoke();
             yield break;
         }
 
-        cachedCameraTransform = targetCamera.transform;
-        cachedOriginalLocalPos = cachedCameraTransform.localPosition;
-        cachedOriginalLocalRot = cachedCameraTransform.localRotation;
+        Transform camTransform = targetCamera.transform;
+        Vector3 origPos = camTransform.localPosition;
+        Quaternion origRot = camTransform.localRotation;
+        onCameraCaptured?.Invoke(camTransform, origPos, origRot);
 
         float elapsed = 0f;
         float seedX = Random.Range(0f, 100f);
         float seedY = Random.Range(100f, 200f);
         float seedRot = Random.Range(200f, 300f);
 
-        while (elapsed < shakeDuration)
+        while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
 
-            // Giảm dần (fade out) ở 0.5s cuối để camera hồi về mượt mà không bị khựng giật
-            float remaining = shakeDuration - elapsed;
+            // Fade out smoothly over the final 0.5s so the camera settles without snapping.
+            float remaining = duration - elapsed;
             float damper = remaining < 0.5f ? Mathf.Clamp01(remaining / 0.5f) : 1f;
 
-            float time = Time.time * shakeRoughness;
+            float time = Time.time * roughness;
 
-            // Dùng Perlin Noise mô phỏng độ rung lắc cạ quẹt kim loại
-            float offsetX = (Mathf.PerlinNoise(seedX, time) * 2f - 1f) * shakeIntensity * damper;
-            float offsetY = (Mathf.PerlinNoise(seedY, time) * 2f - 1f) * shakeIntensity * damper;
-            float offsetZ = (Mathf.PerlinNoise(time, seedX) * 2f - 1f) * (shakeIntensity * 0.5f) * damper;
+            float offsetX = (Mathf.PerlinNoise(seedX, time) * 2f - 1f) * intensity * damper;
+            float offsetY = (Mathf.PerlinNoise(seedY, time) * 2f - 1f) * intensity * damper;
+            float offsetZ = (Mathf.PerlinNoise(time, seedX) * 2f - 1f) * (intensity * 0.5f) * damper;
 
-            float pitch = (Mathf.PerlinNoise(seedRot, time) * 2f - 1f) * rotationalShakeIntensity * damper;
-            float yaw = (Mathf.PerlinNoise(time, seedRot) * 2f - 1f) * rotationalShakeIntensity * damper;
-            float roll = (Mathf.PerlinNoise(time, time) * 2f - 1f) * rotationalShakeIntensity * damper;
+            float pitch = (Mathf.PerlinNoise(seedRot, time) * 2f - 1f) * rotationalIntensity * damper;
+            float yaw = (Mathf.PerlinNoise(time, seedRot) * 2f - 1f) * rotationalIntensity * damper;
+            float roll = (Mathf.PerlinNoise(time, time) * 2f - 1f) * rotationalIntensity * damper;
 
-            if (cachedCameraTransform != null)
+            if (camTransform != null)
             {
-                cachedCameraTransform.localPosition = cachedOriginalLocalPos + new Vector3(offsetX, offsetY, offsetZ);
-                cachedCameraTransform.localRotation = cachedOriginalLocalRot * Quaternion.Euler(pitch, yaw, roll);
+                camTransform.localPosition = origPos + new Vector3(offsetX, offsetY, offsetZ);
+                camTransform.localRotation = origRot * Quaternion.Euler(pitch, yaw, roll);
             }
 
             yield return null;
         }
 
-        if (cachedCameraTransform != null)
+        if (camTransform != null)
         {
-            cachedCameraTransform.localPosition = cachedOriginalLocalPos;
-            cachedCameraTransform.localRotation = cachedOriginalLocalRot;
-            cachedCameraTransform = null;
+            camTransform.localPosition = origPos;
+            camTransform.localRotation = origRot;
         }
 
-        cameraShakeCoroutine = null;
+        onFinished?.Invoke();
     }
 
-    private Camera GetPlayerCamera()
+    private IEnumerator CameraShakeRoutine(float duration)
     {
-        // 1. Dò GameObject có tag "Player" và lấy Camera bên trong nó
+        yield return RunCameraShakeRoutine(
+            duration,
+            shakeIntensity,
+            rotationalShakeIntensity,
+            shakeRoughness,
+            (cam, origPos, origRot) =>
+            {
+                cachedCameraTransform = cam;
+                cachedOriginalLocalPos = origPos;
+                cachedOriginalLocalRot = origRot;
+            },
+            () =>
+            {
+                cachedCameraTransform = null;
+                cameraShakeCoroutine = null;
+            });
+    }
+
+    public static Camera FindPlayerCamera()
+    {
+        // 1. Find active GameObject tagged "Player" and locate its enabled Camera.
         GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
         foreach (GameObject player in players)
         {
@@ -667,7 +868,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             }
         }
 
-        // 2. Dự phòng nếu không tìm thấy Camera con trong Player
+        // 2. Fallback to Camera.main if no Player camera is found.
         return Camera.main;
     }
 
