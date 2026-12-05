@@ -75,6 +75,7 @@ namespace TER.UI
         private Coroutine errorHideRoutine;
         private bool isLoggingOut;
         private bool isCreatingRoom;
+        private bool shownGlobalLoadingOverlay;
         private bool isOpeningShop;
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
@@ -574,18 +575,17 @@ namespace TER.UI
             {
                 createRoomLoadingOverlay.SetActive(true);
                 createRoomLoadingOverlay.transform.SetAsLastSibling();
+                shownGlobalLoadingOverlay = false;
             }
             else
             {
                 GameSceneManager.ShowLoadingOverlay(statusMessage);
+                shownGlobalLoadingOverlay = true;
             }
         }
 
         private void HideCreateRoomLoading()
         {
-            if (!isCreatingRoom)
-                return;
-
             isCreatingRoom = false;
             SetCreateRoomInputsInteractable(true);
 
@@ -593,8 +593,10 @@ namespace TER.UI
             {
                 createRoomLoadingOverlay.SetActive(false);
             }
-            else
+
+            if (shownGlobalLoadingOverlay)
             {
+                shownGlobalLoadingOverlay = false;
                 GameSceneManager.HideLoadingOverlay();
             }
         }
@@ -671,6 +673,13 @@ namespace TER.UI
         {
             if (disconnectNoticePanel != null)
                 disconnectNoticePanel.SetActive(false);
+
+            // Guarantee lobby inputs are unlocked and refresh room list so full/closed rooms disappear.
+            HideCreateRoomLoading();
+            if (lobbyPanel != null && lobbyPanel.activeInHierarchy)
+            {
+                Services.SessionManager.Instance?.RefreshSessionListAsync();
+            }
         }
 
         private void EnsureFallbackDisconnectNoticePopup()

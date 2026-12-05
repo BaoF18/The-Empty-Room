@@ -151,7 +151,7 @@ namespace TER.Puzzles.Go
             {
                 Keyboard guideKeyboard = Keyboard.current;
                 if (guideKeyboard != null &&
-                    guideKeyboard.escapeKey.wasPressedThisFrame &&
+                    guideKeyboard.tabKey.wasPressedThisFrame &&
                     Time.frameCount > openedFrame &&
                     !PlayerInteractionLock.EscapeHandledThisFrame)
                 {
@@ -168,7 +168,7 @@ namespace TER.Puzzles.Go
             {
                 Keyboard resultKeyboard = Keyboard.current;
                 if (resultKeyboard != null &&
-                    resultKeyboard.escapeKey.wasPressedThisFrame &&
+                    resultKeyboard.tabKey.wasPressedThisFrame &&
                     Time.frameCount > openedFrame &&
                     !PlayerInteractionLock.EscapeHandledThisFrame)
                 {
@@ -195,7 +195,7 @@ namespace TER.Puzzles.Go
 
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null &&
-                keyboard.escapeKey.wasPressedThisFrame &&
+                keyboard.tabKey.wasPressedThisFrame &&
                 !PlayerInteractionLock.EscapeHandledThisFrame)
             {
                 CloseSession();
@@ -258,7 +258,7 @@ namespace TER.Puzzles.Go
             sessionOpen = true;
             waiting = false;
             openedFrame = Time.frameCount;
-            statusLine = "Bạn cầm quân đen và đi trước.";
+            statusLine = "Bạn cầm quân xanh và đi trước.";
 
             match.ResetBoard();
             if (view != null)
@@ -362,8 +362,8 @@ namespace TER.Puzzles.Go
             if (result.Accepted && result.Passed)
             {
                 Debug.Log(
-                    $"[Go] Người chơi (Đen) bỏ lượt. ConsecutivePasses={match.Board.ConsecutivePasses}, " +
-                    $"Đen={match.Board.BlackScore:0.0}, Trắng={match.Board.WhiteScore:0.0}");
+                    $"[Go] Người chơi (xanh) bỏ lượt. ConsecutivePasses={match.Board.ConsecutivePasses}, " +
+                    $"Xanh={match.Board.BlackScore:0.0}, Trắng={match.Board.WhiteScore:0.0}");
             }
 
             if (!result.Accepted)
@@ -428,7 +428,7 @@ namespace TER.Puzzles.Go
         IEnumerator Finish(bool won)
         {
             Debug.Log(
-                $"[Go] Ván kết thúc: {(won ? "Đen (Người chơi) THẮNG" : "Trắng (AI) THẮNG")} | " +
+                $"[Go] Ván kết thúc: {(won ? "Xanh (Người chơi) THẮNG" : "Trắng (AI) THẮNG")} | " +
                 $"Đen={match.Board.BlackScore:0.0}, Trắng={match.Board.WhiteScore:0.0}");
             spectator?.OnEnded(won);
             boardAudio?.PlayResult(won);

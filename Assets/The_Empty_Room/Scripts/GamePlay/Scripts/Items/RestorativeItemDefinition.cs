@@ -9,6 +9,7 @@ namespace TER.Items
         [Header("Restoration Stats")]
         public float healAmount = 0f;
         public float sanityAmount = 0f;
+        [Tooltip("Kept for ScriptableObject compatibility; healing items now activate immediately on E.")]
         public float useDuration = 0f;
 
         public override bool Use(GameObject user)
@@ -21,17 +22,9 @@ namespace TER.Items
                 consumer = user.AddComponent<PlayerItemConsumer>();
             }
 
-            if (consumer != null)
-            {
-                consumer.ConsumeItem(this);
-
-                // [FIX] CHỈ TRẢ VỀ TRUE (Báo túi đồ xóa ngay) nếu là Potion (0 giây).
-                // Nếu là Medkit (>0 giây), trả về false để túi đồ KHÔNG ĐƯỢC XÓA. 
-                // PlayerItemConsumer sẽ tự tay xóa nó sau khi đếm xong 3 giây.
-                return this.useDuration <= 0f;
-            }
-
-            return false;
+            // Singleplayer returns true immediately so Inventory removes the item;
+            // Multiplayer returns false and removes the item once Server confirms via ConfirmHealItemOwnerRpc.
+            return consumer != null && consumer.TryConsumeItem(this);
         }
     }
 }

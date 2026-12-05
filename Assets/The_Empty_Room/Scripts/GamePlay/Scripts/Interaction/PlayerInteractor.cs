@@ -17,8 +17,15 @@ namespace TER.Interaction
         [SerializeField] private LayerMask hitMask = ~0;
         [SerializeField] private Transform view;
 
+        [Header("Inventory Feedback")]
+        [SerializeField] private TER.TDKHOA.Items.InventoryWarningUI inventoryWarningUi;
+
+        private const float PendingPickupReservationSeconds = 0.6f;
+
         private PlayerInputReader inputReader;
         private Inventory inventory;
+        private TER.TDKHOA.Items.Inventory hotbarInventory;
+        private TER.TDKHOA.Items.InventoryToolbarUI inventoryToolbarUi;
         private GameFlagStore flags;
         private InteractionPromptUI promptUi;
         private LootGlanceUI lootGlance;
@@ -29,6 +36,7 @@ namespace TER.Interaction
         private TER.Player.Networking.PlayerNetworkSync netSync;
         private PlayerSurvivalState reviveTarget;
         private float nextRevivePulseTime;
+        private readonly List<float> pendingPickupExpiries = new List<float>(2);
 
         /// <summary>
         /// Set by CombatMatchUI while its authored aim panel is assigned and the match is running.
@@ -48,6 +56,12 @@ namespace TER.Interaction
         {
             inputReader = GetComponent<PlayerInputReader>();
             inventory = GetComponent<Inventory>();
+            hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+            inventoryToolbarUi = GetComponent<TER.TDKHOA.Items.InventoryToolbarUI>();
+            if (inventoryWarningUi == null)
+                inventoryWarningUi = GetComponentInChildren<TER.TDKHOA.Items.InventoryWarningUI>(true);
+            if (inventoryWarningUi == null)
+                inventoryWarningUi = gameObject.AddComponent<TER.TDKHOA.Items.InventoryWarningUI>();
             flags = GetComponent<GameFlagStore>();
             promptUi = GetComponent<InteractionPromptUI>();
             lootGlance = GetComponent<LootGlanceUI>();
@@ -79,6 +93,9 @@ namespace TER.Interaction
                 inputReader.OnInteractPressed += HandleInteract;
                 inputReader.OnThrowBombPressed += HandleActivateBomb;
             }
+
+            if (hotbarInventory != null)
+                hotbarInventory.OnItemAdded += HandleInventoryItemAdded;
         }
 
         private void OnDisable()
@@ -89,6 +106,10 @@ namespace TER.Interaction
                 inputReader.OnThrowBombPressed -= HandleActivateBomb;
             }
 
+            if (hotbarInventory != null)
+                hotbarInventory.OnItemAdded -= HandleInventoryItemAdded;
+
+            pendingPickupExpiries.Clear();
             ReleaseReviveHold();
             current = null;
             PublishReviveGlance();
@@ -145,17 +166,24 @@ namespace TER.Interaction
             {
                 ItemPickup pickupTarget = (current as Component)?.GetComponentInParent<ItemPickup>();
 
-                // 1. NẾU ĐANG CHƠI MULTIPLAYER & LÀ VẬT PHẨM NHẶT ĐƯỢC -> Gửi yêu cầu lên Server duyệt
-                if (pickupTarget != null && pickupTarget.Item != null && netSync != null && netSync.IsSpawned)
+                // 1. Unified capacity check for both Multiplayer and Singleplayer before sending ServerRpc or picking up locally.
+                if (pickupTarget != null && pickupTarget.Item != null && pickupTarget.AddToInventory)
                 {
-                    var hotbar = GetComponent<TER.TDKHOA.Items.Inventory>();
-                    if (hotbar != null && hotbar.IsFull)
+                    if (IsInventoryFull())
+                    {
+                        NotifyInventoryFull();
                         return;
+                    }
 
-                    Unity.Netcode.NetworkObject no = pickupTarget.GetComponent<Unity.Netcode.NetworkObject>();
-                    ulong netId = (no != null && no.IsSpawned) ? no.NetworkObjectId : 0;
-                    netSync.RequestPickupItem(netId, pickupTarget.Item.Id, pickupTarget.transform.position);
-                    return;
+                    // Multiplayer: send pickup request to Server only when local capacity allows it.
+                    if (netSync != null && netSync.IsSpawned)
+                    {
+                        ReservePendingPickupSlot();
+                        Unity.Netcode.NetworkObject no = pickupTarget.GetComponent<Unity.Netcode.NetworkObject>();
+                        ulong netId = (no != null && no.IsSpawned) ? no.NetworkObjectId : 0;
+                        netSync.RequestPickupItem(netId, pickupTarget.Item.Id, pickupTarget.transform.position);
+                        return;
+                    }
                 }
 
                 if (current is ItemInteractableMover mover && netSync != null && netSync.IsSpawned)
@@ -168,7 +196,7 @@ namespace TER.Interaction
                     }
                 }
 
-                // 2. NẾU CHƠI SINGLE-PLAYER HOẶC TƯƠNG TÁC KHÁC (Cửa, Puzzle, Story) -> Chạy lệnh gốc
+                // 2. Singleplayer pickup or other interactions (Door, Chest, Casino, Puzzle, Story).
                 current.Interact(context);
                 return;
             }
@@ -228,6 +256,60 @@ namespace TER.Interaction
             {
                 interactable.Interact(context);
             }
+        }
+
+        private bool IsInventoryFull()
+        {
+            if (hotbarInventory == null)
+                hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+
+            if (hotbarInventory == null)
+                return false;
+
+            if (hotbarInventory.IsFull)
+                return true;
+
+            // Include in-flight Multiplayer pickup RPCs so rapid E-spam on the last free slot cannot despawn an extra item.
+            PruneExpiredPendingPickups();
+            return hotbarInventory.Items.Count + pendingPickupExpiries.Count >= TER.TDKHOA.Items.Inventory.MaxItems;
+        }
+
+        private void ReservePendingPickupSlot()
+        {
+            PruneExpiredPendingPickups();
+            pendingPickupExpiries.Add(Time.unscaledTime + PendingPickupReservationSeconds);
+        }
+
+        private void PruneExpiredPendingPickups()
+        {
+            float now = Time.unscaledTime;
+            for (int i = pendingPickupExpiries.Count - 1; i >= 0; i--)
+            {
+                if (pendingPickupExpiries[i] <= now)
+                    pendingPickupExpiries.RemoveAt(i);
+            }
+        }
+
+        private void HandleInventoryItemAdded(ItemDefinition _)
+        {
+            if (pendingPickupExpiries.Count > 0)
+                pendingPickupExpiries.RemoveAt(0);
+        }
+
+        private void NotifyInventoryFull()
+        {
+            if (inventoryWarningUi == null)
+                inventoryWarningUi = GetComponentInChildren<TER.TDKHOA.Items.InventoryWarningUI>(true);
+
+            if (inventoryWarningUi == null)
+                inventoryWarningUi = gameObject.AddComponent<TER.TDKHOA.Items.InventoryWarningUI>();
+
+            inventoryWarningUi.ShowInventoryFullWarning();
+
+            if (inventoryToolbarUi == null)
+                inventoryToolbarUi = GetComponent<TER.TDKHOA.Items.InventoryToolbarUI>();
+
+            inventoryToolbarUi?.ShowTemporarily();
         }
 
         private void TryInspectSelectedStoryItem()

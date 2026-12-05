@@ -19,6 +19,7 @@ namespace TER.Puzzles.Pouring
         public bool IsSolved => solved;
 
         public event Action OnAmountsChanged;
+        public event Action<string, string, int> OnPumped;
         public event Action OnSolved;
 
         public PouringPuzzleSession(PouringPuzzleDefinition definition)
@@ -76,9 +77,22 @@ namespace TER.Puzzles.Pouring
                 DumpAmounts());
 
             OnAmountsChanged?.Invoke();
+            OnPumped?.Invoke(fromId, toId, poured);
             RefreshViews();
+            TriggerPourEffects(fromId, toId);
             TryComplete();
             return poured;
+        }
+
+        public void Reset(bool allowIfSolved = false)
+        {
+            if (solved && !allowIfSolved)
+                return;
+
+            solved = false;
+            State.ResetFrom(Definition);
+            OnAmountsChanged?.Invoke();
+            RefreshViews();
         }
 
         public int GetAmount(string id)
@@ -112,6 +126,15 @@ namespace TER.Puzzles.Pouring
             {
                 if (view != null)
                     view.Refresh(this);
+            }
+        }
+
+        private void TriggerPourEffects(string fromId, string toId)
+        {
+            views.TryGetValue(fromId, out PouringVesselView fromView);
+            if (views.TryGetValue(toId, out PouringVesselView toView) && toView != null)
+            {
+                toView.PlayReceiveEffect(fromView);
             }
         }
 
