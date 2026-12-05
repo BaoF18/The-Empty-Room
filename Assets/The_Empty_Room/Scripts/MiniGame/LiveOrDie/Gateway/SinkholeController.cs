@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using TER.Items;
 using TER.Flags;
+using TER.Radar;
 using TER.TDKHOA.SaveSystem;
 using UnityEngine.SceneManagement;
 
@@ -52,6 +53,15 @@ public class SinkholeController : MonoBehaviour
     [Tooltip("Assign the Key 3 GameObject (spawned inside this prefab) to activate upon clearing.")]
     public GameObject rewardKey3Object;
 
+    [Header("Radar Marker")]
+    [Tooltip("Optional RadarPing on this sinkhole. Disabled until the sinkhole opens, then shown as an important exclamation marker.")]
+    [SerializeField] private RadarPing radarPing;
+    [Tooltip("Exclamation mark icon displayed on the radar map once the sinkhole opens.")]
+    [SerializeField] private Sprite sinkholeRadarIcon;
+    [SerializeField] private string sinkholeRadarLabel = "Sinkhole";
+    [SerializeField] private float sinkholeRadarIconSize = 20f;
+    [SerializeField] private bool pinSinkholeWhenOffscreen = true;
+
     private bool isHoleActive = false;
     private bool hasStartedTransition = false;
     private Inventory playerInventory;
@@ -61,6 +71,16 @@ public class SinkholeController : MonoBehaviour
     private float initializationTimer = 0f;
     private const float LOAD_GRACE_PERIOD = 1.5f;
     // =======================================
+
+    private void Awake()
+    {
+        if (radarPing == null)
+            radarPing = GetComponent<RadarPing>();
+
+        // Keep the sinkhole hidden on the radar until both required buttons open it.
+        if (radarPing != null)
+            radarPing.enabled = false;
+    }
 
     private void OnEnable()
     {
@@ -92,6 +112,7 @@ public class SinkholeController : MonoBehaviour
 
         flagStore = GameFlagStore.FindActiveStore();
         audioSource = GetComponent<AudioSource>();
+        AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
 
         if (subtitleTriggerZone != null) subtitleTriggerZone.enabled = false;
         if (warningTriggerArea != null) warningTriggerArea.enabled = false;
@@ -186,6 +207,8 @@ public class SinkholeController : MonoBehaviour
             audioSource.PlayOneShot(holeOpenSound);
         }
 
+        SetSinkholeRadarPingActive(true);
+
         Debug.Log("<color=red>SINKHOLE OPENED!</color>");
     }
 
@@ -205,6 +228,9 @@ public class SinkholeController : MonoBehaviour
         if (floorCollider != null)
             floorCollider.isTrigger = false;
 
+        // Hide the important radar ping once the sinkhole challenge has been cleared.
+        SetSinkholeRadarPingActive(false);
+
         // Enable the warning subtitles to prevent the player from attempting to jump in again
         if (subtitleTriggerZone != null) subtitleTriggerZone.enabled = true;
         if (warningTriggerArea != null) warningTriggerArea.enabled = true;
@@ -213,6 +239,33 @@ public class SinkholeController : MonoBehaviour
         if (rewardKey3Object != null) rewardKey3Object.SetActive(true);
 
         Debug.Log("<color=cyan>SINKHOLE LOCKED: Maintained void material, collider solidified, subtitles enabled, and reward key spawned.</color>");
+    }
+
+    private void SetSinkholeRadarPingActive(bool active)
+    {
+        if (!active)
+        {
+            if (radarPing != null)
+                radarPing.enabled = false;
+            return;
+        }
+
+        if (radarPing == null)
+        {
+            radarPing = GetComponent<RadarPing>();
+            if (radarPing == null)
+                radarPing = gameObject.AddComponent<RadarPing>();
+        }
+
+        radarPing.Category = RadarCategory.Story;
+        if (!string.IsNullOrWhiteSpace(sinkholeRadarLabel))
+            radarPing.Label = sinkholeRadarLabel;
+        if (sinkholeRadarIcon != null)
+            radarPing.Icon = sinkholeRadarIcon;
+        if (sinkholeRadarIconSize > 0f)
+            radarPing.IconSize = sinkholeRadarIconSize;
+        radarPing.PinWhenOffscreen = pinSinkholeWhenOffscreen;
+        radarPing.enabled = true;
     }
 
     private void OnTriggerEnter(Collider other)
@@ -258,6 +311,7 @@ public class SinkholeController : MonoBehaviour
             PlayerPrefs.SetString("ReturnScene", SceneManager.GetActiveScene().name);
             PlayerPrefs.Save();
 
+            GameLiveOrDieManager.ClearRuleIntroSkipFlag();
             GameSceneManager.Load(minigameSceneName);
         }
     }
