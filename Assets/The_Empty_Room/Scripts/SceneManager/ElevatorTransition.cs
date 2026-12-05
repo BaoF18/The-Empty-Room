@@ -652,20 +652,30 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             // Prevent re-triggering the exit elevator while/after transitioning scenes.
             isUsed = true;
 
-            // =========================================================================
-            // ĐOẠN CODE THÊM MỚI VÀO ĐÂY:
-            // 1. Tự động gọi lệnh lưu game hiện tại trước khi đổi cảnh
+            // Auto-save for next level, or clear completed-run save when returning to TestUI.
+            bool isRunCompleted = string.IsNullOrEmpty(targetSceneName)
+                || string.Equals(targetSceneName, "TestUI", System.StringComparison.OrdinalIgnoreCase);
             TER.TDKHOA.SaveSystem.LocalSaveSystem saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
-            if (saveSystem != null)
-            {
-                saveSystem.UIButton_SaveGame();
-                Debug.Log("<color=yellow>[ELEVATOR] Đã tự động lưu game trước khi đi thang máy!</color>");
-            }
 
-            // 2. Bật cờ đánh dấu: Sang Scene mới chỉ nạp túi đồ, không đè vị trí Player
-            TER.TDKHOA.SaveSystem.LocalSaveSystem.IsLoadingFromSave = true;
-            TER.TDKHOA.SaveSystem.LocalSaveSystem.LoadInventoryOnly = true;
-            // =========================================================================
+            if (isRunCompleted)
+            {
+                if (saveSystem != null)
+                    saveSystem.DeleteSaveFile();
+                else
+                    TER.TDKHOA.SaveSystem.LocalSaveSystem.ClearCompletedRunSave();
+            }
+            else
+            {
+                if (saveSystem != null)
+                {
+                    saveSystem.UIButton_SaveGame();
+                    Debug.Log("<color=yellow>[ELEVATOR] Đã tự động lưu game trước khi đi thang máy!</color>");
+                }
+
+                // Carry over inventory into the next level without overriding spawn position.
+                TER.TDKHOA.SaveSystem.LocalSaveSystem.IsLoadingFromSave = true;
+                TER.TDKHOA.SaveSystem.LocalSaveSystem.LoadInventoryOnly = true;
+            }
 
             // 3. Load Scene mục tiêu
             if (GameSceneManager.Instance != null)

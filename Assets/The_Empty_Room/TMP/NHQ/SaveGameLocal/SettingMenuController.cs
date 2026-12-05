@@ -1,7 +1,9 @@
+using System.Collections;
 using TER.Player.Core;
 using TER.Player.Input;
 using TER.RunEnd;
 using TER.Services;
+using TER.TDKHOA.SaveSystem;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -28,6 +30,17 @@ namespace TER.TDKHOA.UI
         [Tooltip("Kéo ControlPanel vào đây")]
         [SerializeField] private GameObject controlPanel;
 
+        [Header("Save Game")]
+        [Tooltip("Save Game button inside Settings (auto-hidden in Multiplayer or when no LocalSaveSystem is present).")]
+        [SerializeField] private GameObject saveGameButton;
+
+        [Tooltip("Optional label inside Save Game button updated briefly to confirm saving.")]
+        [SerializeField] private TMP_Text saveButtonLabel;
+
+        [SerializeField] private string saveButtonDefaultLabel = "Save Game";
+        [SerializeField] private string saveSuccessLabel = "Saved!";
+        [SerializeField] private float saveFeedbackDuration = 1.5f;
+
         [Header("Quit")]
         [Tooltip("Panel hỏi xác nhận. Tự tắt lúc bắt đầu chơi. Gắn nút Thoát game vào ShowQuitConfirm.")]
         [SerializeField] private GameObject quitConfirmPanel;
@@ -40,6 +53,9 @@ namespace TER.TDKHOA.UI
 
         private GameObject autoQuitWarningBanner;
         private TMP_Text autoQuitWarningLabel;
+
+        private LocalSaveSystem cachedSaveSystem;
+        private Coroutine saveFeedbackCoroutine;
 
         private PlayerInputReader inputReader;
         private bool quitPaused;
@@ -64,6 +80,7 @@ namespace TER.TDKHOA.UI
 
             // 1. Quét tìm Player nếu nó đã được đặt sẵn trong Scene (Ví dụ: Level 29)
             CheckForExistingPlayer();
+            RefreshSaveButtonVisibility();
         }
 
         private void CheckForExistingPlayer()
@@ -101,6 +118,7 @@ namespace TER.TDKHOA.UI
                 inputReader.OnMenuPressed -= ToggleSettingPanel;
             }
 
+            ResetSaveButtonFeedback();
             EndSettingsBranch();
         }
 
@@ -125,6 +143,8 @@ namespace TER.TDKHOA.UI
 
             BeginSettingsBranch();
             settingPanel.SetActive(true);
+            RefreshSaveButtonVisibility();
+            ResetSaveButtonFeedback();
         }
 
         public void CloseSettingPanel()
@@ -178,6 +198,84 @@ namespace TER.TDKHOA.UI
             if (controlPanel != null) controlPanel.SetActive(false);
             if (GraphicPanel != null) GraphicPanel.SetActive(false);
             NarPanel.SetActive(true);
+            RefreshSaveButtonVisibility();
+        }
+
+        /// <summary>
+        /// Triggers a manual local save in singleplayer via LocalSaveSystem and displays brief confirmation feedback.
+        /// </summary>
+        public void SaveGame()
+        {
+            if (IsMultiplayerSession())
+                return;
+
+            LocalSaveSystem saveSystem = ResolveSaveSystem();
+            if (saveSystem == null)
+            {
+                Debug.LogWarning("[SettingMenuController] LocalSaveSystem not found in this scene.", this);
+                return;
+            }
+
+            saveSystem.UIButton_SaveGame();
+            ShowSaveFeedback();
+        }
+
+        private LocalSaveSystem ResolveSaveSystem()
+        {
+            if (cachedSaveSystem == null)
+                cachedSaveSystem = FindFirstObjectByType<LocalSaveSystem>();
+            return cachedSaveSystem;
+        }
+
+        private void RefreshSaveButtonVisibility()
+        {
+            if (saveGameButton == null)
+                return;
+
+            bool canSave = !IsMultiplayerSession()
+                && ResolveSaveSystem() != null
+                && FindFirstObjectByType<GameLiveOrDieManager>() == null;
+            saveGameButton.SetActive(canSave);
+        }
+
+        private void ShowSaveFeedback()
+        {
+            ResolveSaveButtonLabel();
+            if (saveButtonLabel == null)
+                return;
+
+            if (saveFeedbackCoroutine != null)
+                StopCoroutine(saveFeedbackCoroutine);
+
+            saveFeedbackCoroutine = StartCoroutine(SaveFeedbackRoutine());
+        }
+
+        private IEnumerator SaveFeedbackRoutine()
+        {
+            saveButtonLabel.text = saveSuccessLabel;
+            yield return new WaitForSecondsRealtime(Mathf.Max(0.25f, saveFeedbackDuration));
+            if (saveButtonLabel != null)
+                saveButtonLabel.text = saveButtonDefaultLabel;
+            saveFeedbackCoroutine = null;
+        }
+
+        private void ResetSaveButtonFeedback()
+        {
+            if (saveFeedbackCoroutine != null)
+            {
+                StopCoroutine(saveFeedbackCoroutine);
+                saveFeedbackCoroutine = null;
+            }
+
+            ResolveSaveButtonLabel();
+            if (saveButtonLabel != null && !string.IsNullOrEmpty(saveButtonDefaultLabel))
+                saveButtonLabel.text = saveButtonDefaultLabel;
+        }
+
+        private void ResolveSaveButtonLabel()
+        {
+            if (saveButtonLabel == null && saveGameButton != null)
+                saveButtonLabel = saveGameButton.GetComponentInChildren<TMP_Text>(true);
         }
 
         // =========================================================

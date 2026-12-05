@@ -1,5 +1,4 @@
-﻿using UnityEditor;
-using UnityEngine;
+﻿using UnityEngine;
 using TER.TDKHOA.SaveSystem;
 
 public class ElevatorMenuController : MonoBehaviour
@@ -39,6 +38,27 @@ public class ElevatorMenuController : MonoBehaviour
         ShowMainScreen();
     }
 
+    private void Start()
+    {
+        RefreshContinueButtonState();
+    }
+
+    private bool CanContinueGame()
+    {
+        if (localSaveSystem == null)
+            localSaveSystem = FindFirstObjectByType<LocalSaveSystem>();
+
+        return localSaveSystem != null && localSaveSystem.HasValidSaveFile();
+    }
+
+    public void RefreshContinueButtonState()
+    {
+        if (settingsPanel != null && mainScreen != null && mainScreen.activeSelf)
+        {
+            settingsPanel.SetActive(CanContinueGame());
+        }
+    }
+
     public void ShowMainScreen()
     {
         mainScreen.SetActive(true);
@@ -49,7 +69,7 @@ public class ElevatorMenuController : MonoBehaviour
 
         playPanel.SetActive(true);
         quitPanel.SetActive(true);
-        settingsPanel.SetActive(true);
+        settingsPanel.SetActive(CanContinueGame());
         //Back button
         backButton.SetActive(false);
     }
@@ -82,20 +102,13 @@ public class ElevatorMenuController : MonoBehaviour
 
     public void ShowLoadGamePanel()
     {
-        //mainScreen.SetActive(false);
+        if (!CanContinueGame())
+        {
+            ShowMainScreen();
+            return;
+        }
 
-        //tittle.SetActive(false);
-        //playSettings.SetActive(true);
-        //loadingPannel.SetActive(true);
-
-        //playPanel.SetActive(true);
-        //quitPanel.SetActive(false);
-        //settingsPanel.SetActive(false);
-        if (localSaveSystem != null)
-        
-            localSaveSystem.UIButton_LoadGameFromMenu();
-        
-
+        localSaveSystem.UIButton_LoadGameFromMenu();
     }
 
     public void HandleAction(ElevatorMenuOption.MenuAction action)
@@ -111,7 +124,7 @@ public class ElevatorMenuController : MonoBehaviour
                 break;
 
             case ElevatorMenuOption.MenuAction.Quit:
-                ShowQuitPanel();
+                QuitGame();
                 break;
 
             //case ElevatorMenuOption.MenuAction.SinglePlayer:

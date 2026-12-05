@@ -42,6 +42,7 @@ public class MonsterNavMeshAI : MonoBehaviour
     {
         agent = GetComponent<NavMeshAgent>();
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
 
         // HYPER-SPEED TUNING: Eliminate inertia and wide turns for instant snapping
         agent.acceleration = 9999f;
@@ -82,9 +83,19 @@ public class MonsterNavMeshAI : MonoBehaviour
     {
         if (hasCaughtPlayer || playerTransform == null) return;
 
+        // Freeze chase while the player is reading the in-world Rule inspect UI.
+        if (PlayerInteractionLock.IsBusy && !isLockingPlayer)
+        {
+            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh && !agent.isStopped)
+                agent.isStopped = true;
+            return;
+        }
+
         // Only command the agent if it's fully active and grounded on the NavMesh
         if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh)
         {
+            if (agent.isStopped)
+                agent.isStopped = false;
             agent.SetDestination(playerTransform.position);
         }
 
@@ -102,6 +113,7 @@ public class MonsterNavMeshAI : MonoBehaviour
     private IEnumerator ExecuteJumpscareRoutine()
     {
         hasCaughtPlayer = true;
+        GameLiveOrDieManager.MarkSkipRuleIntroOnNextLoad();
         FindFirstObjectByType<GameLiveOrDieManager>()?.StopLingeringOst();
 
         // 1. Safely halt pathfinding and lock player controls during the jumpscare

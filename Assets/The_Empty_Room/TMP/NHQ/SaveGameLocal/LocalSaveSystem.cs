@@ -115,6 +115,70 @@ namespace TER.TDKHOA.SaveSystem
             Debug.Log("<color=cyan>[LOCAL SAVE] Đã áp dụng dữ liệu Load Game thành công vào Scene mới!</color>");
         }
 
+        public bool HasValidSaveFile()
+        {
+            if (!File.Exists(SaveFilePath))
+                return false;
+
+            try
+            {
+                byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
+                if (encryptedData == null || encryptedData.Length == 0)
+                    return false;
+
+                string json = DecryptAES(encryptedData);
+                LocalSaveData data = JsonUtility.FromJson<LocalSaveData>(json);
+                return data != null
+                    && !string.IsNullOrWhiteSpace(data.SceneName)
+                    && !string.Equals(data.SceneName, "TestUI", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public void DeleteSaveFile()
+        {
+            IsLoadingFromSave = false;
+            LoadInventoryOnly = false;
+            PendingSaveData = null;
+
+            if (File.Exists(SaveFilePath))
+            {
+                try
+                {
+                    File.Delete(SaveFilePath);
+                    Debug.Log("<color=yellow>[LOCAL SAVE] Deleted completed-run save file.</color>");
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[LOCAL SAVE] Failed to delete save file: {e.Message}");
+                }
+            }
+        }
+
+        public static void ClearCompletedRunSave(string fileName = "gamesave.ter")
+        {
+            IsLoadingFromSave = false;
+            LoadInventoryOnly = false;
+            PendingSaveData = null;
+
+            string path = Path.Combine(Application.persistentDataPath, fileName);
+            if (File.Exists(path))
+            {
+                try
+                {
+                    File.Delete(path);
+                    Debug.Log("<color=yellow>[LOCAL SAVE] Cleared completed-run save file.</color>");
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[LOCAL SAVE] Failed to clear completed-run save file: {e.Message}");
+                }
+            }
+        }
+
         public void UIButton_LoadGameFromMenu()
         {
             if (!File.Exists(SaveFilePath)) return;

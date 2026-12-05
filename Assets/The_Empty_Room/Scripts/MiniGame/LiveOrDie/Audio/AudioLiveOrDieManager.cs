@@ -9,6 +9,7 @@ public class AudioLiveOrDieManager : MonoBehaviour
     private void Awake()
     {
         audioSource = GetComponent<AudioSource>();
+        AudioManager.RegisterManagedSource(audioSource, AudioType.Voice);
     }
 
     // Hàm phát âm thanh ghép câu: Câu cơ bản + Số đếm

@@ -162,6 +162,7 @@ namespace TER.EnemyAI
             renderers = GetComponentsInChildren<Renderer>(true);
             canvases = GetComponentsInChildren<Canvas>(true);
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
+            AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
             if (animator == null) animator = GetComponentInChildren<Animator>();
             savedUpdateRotation = agent.updateRotation;
             if (animator != null)
@@ -174,7 +175,10 @@ namespace TER.EnemyAI
             }
 
             if (obstacleMask.value == 0)
-                Debug.LogWarning($"[AbductorEnemy] {name}: Obstacle Mask is empty, so it can see through walls.", this);
+            {
+                obstacleMask = LayerMask.GetMask("Wall", "Door", "Wardrobes");
+                Debug.LogWarning($"[AbductorEnemy] {name}: Obstacle Mask was empty; defaulted to Wall|Door|Wardrobes.", this);
+            }
         }
 
         protected override void OnEnable()
