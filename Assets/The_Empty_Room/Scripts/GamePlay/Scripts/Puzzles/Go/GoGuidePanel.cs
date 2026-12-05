@@ -68,7 +68,7 @@ namespace TER.Puzzles.Go
             "Bạn cầm quân đen và đi trước.\n" +
             "Chuột trái: đặt quân lên giao điểm trống.\n" +
             "Chuột phải: bỏ lượt.\n" +
-            "Esc: thoát.\n\n" +
+            "Tab: thoát.\n\n" +
             "Quân cần ít nhất một ô trống kề cạnh. Nhóm đối phương hết chỗ thở sẽ bị ăn. Không được đặt nước tự sát, cũng không được đặt lại ngay thế cờ vừa bị phá.\n\n" +
             "Hai lần bỏ lượt liên tiếp thì tính điểm. Trắng được cộng 5.5 điểm. Đen thắng khi điểm đen cao hơn.";
     }
