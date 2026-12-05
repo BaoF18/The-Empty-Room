@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 4149449716374781953}
   - component: {fileID: -1511162729110525645}
   - component: {fileID: 4558667511743604767}
+  - component: {fileID: 7412985630142589631}
   m_Layer: 0
   m_Name: ThatHoleOne
   m_TagString: Untagged
@@ -138,6 +139,11 @@ MonoBehaviour:
   minigameSceneName: LiveOrDie 1
   returnSpawnPoint: {fileID: 0}
   rewardKey3Object: {fileID: 0}
+  radarPing: {fileID: 7412985630142589631}
+  sinkholeRadarIcon: {fileID: 21300000, guid: 6317a709d55993c4d963cf990820c35e, type: 3}
+  sinkholeRadarLabel: Sinkhole
+  sinkholeRadarIconSize: 20
+  pinSinkholeWhenOffscreen: 1
 --- !u!54 &-1511162729110525645
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -262,3 +268,20 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &7412985630142589631
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5738614132409406019}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d564efd4d817bd64783c3a6e3113d6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Radar.RadarPing
+  category: 1
+  label: Sinkhole
+  icon: {fileID: 21300000, guid: 6317a709d55993c4d963cf990820c35e, type: 3}
+  iconSize: 20
+  pinWhenOffscreen: 1

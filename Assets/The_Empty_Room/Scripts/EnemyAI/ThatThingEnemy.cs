@@ -139,6 +139,9 @@ namespace TER.EnemyAI
             if (mainCam != null) originalFOV = mainCam.fieldOfView;
 
             if (mainAudioSource == null) mainAudioSource = GetComponent<AudioSource>();
+            AudioManager.RegisterManagedSource(mainAudioSource, AudioType.SFX);
+            AudioManager.RegisterManagedSource(chaseMusicSource, AudioType.BGM);
+            AudioManager.RegisterManagedSource(screamLoopSource, AudioType.SFX);
 
             if (damageDealer == null) damageDealer = GetComponentInChildren<DamageDealer>(true);
             if (damageDealer == null) damageDealer = GetComponentInParent<DamageDealer>();
@@ -931,14 +934,10 @@ namespace TER.EnemyAI
 
             if (dotProduct > 0.90f)
             {
-                float dist = Vector3.Distance(mainCam.transform.position, targetPos);
-                if (Physics.Raycast(mainCam.transform.position, dirToEntity, out RaycastHit hit, dist, obstacleMask, QueryTriggerInteraction.Ignore))
-                {
-                    if (hit.collider.transform.root == this.transform.root) return true;
-                    if (hit.collider.transform.root == mainCam.transform.root) return true;
-                    return false;
-                }
-                return true;
+                LayerMask effectiveMask = obstacleMask.value != 0
+                    ? obstacleMask
+                    : LayerMask.GetMask("Wall", "Door", "Wardrobes");
+                return HasBidirectionalLineOfSight(mainCam.transform.position, targetPos, effectiveMask, transform, mainCam.transform);
             }
             return false;
         }

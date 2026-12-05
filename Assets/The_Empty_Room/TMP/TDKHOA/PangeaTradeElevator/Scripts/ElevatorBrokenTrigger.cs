@@ -675,9 +675,19 @@ namespace TER.TDKHOA.PangeaTrade
 
             StopEscapeShake();
 
-            // 4. Tự động lưu game
+            // 4. Auto-save for next level, or clear completed-run save when returning to TestUI so Continue cannot reload inside the exit cabin.
+            bool isRunCompleted = string.IsNullOrEmpty(destinationScene)
+                || string.Equals(destinationScene, "TestUI", System.StringComparison.OrdinalIgnoreCase);
             var saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
-            if (saveSystem != null)
+
+            if (isRunCompleted)
+            {
+                if (saveSystem != null)
+                    saveSystem.DeleteSaveFile();
+                else
+                    TER.TDKHOA.SaveSystem.LocalSaveSystem.ClearCompletedRunSave();
+            }
+            else if (saveSystem != null)
             {
                 saveSystem.UIButton_SaveGame();
                 TER.TDKHOA.SaveSystem.LocalSaveSystem.IsLoadingFromSave = true;

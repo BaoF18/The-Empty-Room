@@ -86,6 +86,7 @@ namespace TER.EnemyAI
             {
                 audioSource.clip = combinedAudioClip;
                 audioSource.playOnAwake = false;
+                AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
             }
 
             if (damageDealer == null) damageDealer = GetComponentInChildren<DamageDealer>(true);
@@ -481,16 +482,10 @@ namespace TER.EnemyAI
 
             if (vp.z > 0 && vp.x >= 0 && vp.x <= 1 && vp.y >= 0 && vp.y <= 1)
             {
-                float dist = Vector3.Distance(startPos, targetPos);
-                Vector3 dir = (targetPos - startPos).normalized;
-
-                if (Physics.Raycast(startPos, dir, out RaycastHit hit, dist, obstacleMask))
-                {
-                    if (hit.collider.transform.IsChildOf(this.transform) || hit.collider.gameObject == this.gameObject) return true;
-                    if (hit.collider.transform.root == mainCam.transform.root) return true;
-                    return false;
-                }
-                return true;
+                LayerMask effectiveMask = obstacleMask.value != 0
+                    ? obstacleMask
+                    : LayerMask.GetMask("Wall", "Door", "Wardrobes");
+                return HasBidirectionalLineOfSight(startPos, targetPos, effectiveMask, transform, mainCam.transform);
             }
             return false;
         }

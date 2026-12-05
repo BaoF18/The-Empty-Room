@@ -633,6 +633,19 @@ namespace TER.UI.HealthBars
             if (obstacleLayers.value == 0 || distance <= 0.15f)
                 return true;
 
+            if (HasBlockingObstacleAlongRay(origin, direction, distance, targetRoot))
+                return false;
+
+            // Reverse cast catches single-sided non-convex MeshCollider walls when queriesHitBackfaces is disabled.
+            Vector3 targetPoint = origin + direction * distance;
+            if (HasBlockingObstacleAlongRay(targetPoint, -direction, distance, targetRoot))
+                return false;
+
+            return true;
+        }
+
+        private bool HasBlockingObstacleAlongRay(Vector3 origin, Vector3 direction, float distance, Transform targetRoot)
+        {
             int hitCount = Physics.RaycastNonAlloc(
                 origin,
                 direction,
@@ -651,10 +664,10 @@ namespace TER.UI.HealthBars
                 if (hitTransform == targetRoot || hitTransform.IsChildOf(targetRoot))
                     continue;
 
-                return false;
+                return true;
             }
 
-            return true;
+            return false;
         }
 
         private static int CompareCandidatePriority(TargetEntry a, TargetEntry b)

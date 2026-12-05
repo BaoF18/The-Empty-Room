@@ -976,6 +976,7 @@ namespace TER.EnemyAI
                 audioSource.loop = false;
                 audioSource.playOnAwake = false;
                 audioSource.dopplerLevel = 0f;
+                AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
             }
 
             bool screamIsShared = screamAudioSource == null
@@ -983,15 +984,21 @@ namespace TER.EnemyAI
                 || screamAudioSource == chaseAudioSource
                 || screamAudioSource == ambientSource;
             if (screamIsShared)
-                screamAudioSource = GetOrCreateChild3DAudioSource("VoiceAudio3D", VoiceMinDistance, VoiceMaxDistance, loop: true);
+                screamAudioSource = GetOrCreateChild3DAudioSource("VoiceAudio3D", VoiceMinDistance, VoiceMaxDistance, loop: true, audioType: AudioType.SFX);
             else
+            {
                 Configure3DAudioSource(screamAudioSource, VoiceMinDistance, VoiceMaxDistance, loop: true);
+                AudioManager.RegisterManagedSource(screamAudioSource, AudioType.SFX);
+            }
 
             bool ambientIsShared = ambientSource == null || ambientSource == audioSource || ambientSource == screamAudioSource;
             if (ambientIsShared)
-                ambientSource = GetOrCreateChild3DAudioSource("AmbientAudio3D", AmbientMinDistance, AmbientMaxDistance, loop: false);
+                ambientSource = GetOrCreateChild3DAudioSource("AmbientAudio3D", AmbientMinDistance, AmbientMaxDistance, loop: false, audioType: AudioType.Ambient);
             else
+            {
                 Configure3DAudioSource(ambientSource, AmbientMinDistance, AmbientMaxDistance, loop: false);
+                AudioManager.RegisterManagedSource(ambientSource, AudioType.Ambient);
+            }
 
             if (IsMultiplayerActive)
             {
@@ -1000,11 +1007,12 @@ namespace TER.EnemyAI
                     || chaseAudioSource == screamAudioSource
                     || chaseAudioSource == ambientSource;
                 if (chaseIsShared)
-                    chaseMusic3DSource = GetOrCreateChild3DAudioSource("ChaseMusic3D", ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                    chaseMusic3DSource = GetOrCreateChild3DAudioSource("ChaseMusic3D", ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true, audioType: AudioType.BGM);
                 else
                 {
                     chaseMusic3DSource = chaseAudioSource;
                     Configure3DAudioSource(chaseMusic3DSource, ChaseMusicMinDistance, ChaseMusicMaxDistance, loop: true);
+                    AudioManager.RegisterManagedSource(chaseMusic3DSource, AudioType.BGM);
                 }
             }
         }
@@ -1061,7 +1069,7 @@ namespace TER.EnemyAI
             {
                 sharedChaseMusic.clip = chaseMusicClip;
                 sharedChaseMusic.loop = true;
-                sharedChaseMusic.volume = 1f;
+                AudioManager.SetManagedSourceVolume(sharedChaseMusic, 1f, AudioType.BGM);
                 sharedChaseMusic.Play();
             }
         }
@@ -1113,7 +1121,7 @@ namespace TER.EnemyAI
             sharedChaseMusic.loop = true;
             sharedChaseMusic.playOnAwake = false;
             sharedChaseMusic.dopplerLevel = 0f;
-            sharedChaseMusic.volume = 1f;
+            AudioManager.RegisterManagedSource(sharedChaseMusic, AudioType.BGM, 1f);
         }
 
         /// <summary>
@@ -1132,7 +1140,7 @@ namespace TER.EnemyAI
             {
                 screamAudioSource.clip = spotScreamClip;
                 screamAudioSource.loop = true;
-                screamAudioSource.volume = 1f;
+                AudioManager.SetManagedSourceVolume(screamAudioSource, 1f, AudioType.SFX);
                 screamAudioSource.Play();
             }
 
@@ -1145,7 +1153,7 @@ namespace TER.EnemyAI
                 {
                     chaseMusic3DSource.clip = chaseMusicClip;
                     chaseMusic3DSource.loop = true;
-                    chaseMusic3DSource.volume = 1f;
+                    AudioManager.SetManagedSourceVolume(chaseMusic3DSource, 1f, AudioType.BGM);
                     chaseMusic3DSource.Play();
                 }
             }
@@ -1316,14 +1324,11 @@ namespace TER.EnemyAI
             Vector3 origin = transform.position + (Vector3.up * 1.6f);
             Vector3 target = playerTransform.position + (Vector3.up * 1.6f);
 
-            if (Physics.Linecast(origin, target, out RaycastHit hit, obstacleLayer, QueryTriggerInteraction.Ignore))
-            {
-                if (drawDebugLos) Debug.DrawLine(origin, hit.point, Color.red);
-                return false;
-            }
+            bool clear = HasBidirectionalLineOfSight(origin, target, obstacleLayer, transform, playerTransform);
+            if (drawDebugLos)
+                Debug.DrawLine(origin, target, clear ? Color.green : Color.red);
 
-            if (drawDebugLos) Debug.DrawLine(origin, target, Color.green);
-            return true;
+            return clear;
         }
 
         private void OnTriggerEnter(Collider other)

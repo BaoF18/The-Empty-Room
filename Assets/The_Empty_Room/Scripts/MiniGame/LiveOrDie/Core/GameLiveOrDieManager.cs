@@ -2,9 +2,47 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
+using TER.Player.Core;
+using TER.RunEnd;
 
 public class GameLiveOrDieManager : MonoBehaviour
 {
+    private static bool skipRuleIntroAfterDeath = false;
+
+    /// <summary>
+    /// True after the player dies inside LiveOrDie so respawns/reloads skip the rule intro
+    /// and resume the lingering countdown immediately.
+    /// </summary>
+    public static bool ShouldSkipRuleIntroOnRespawn => skipRuleIntroAfterDeath;
+
+    public static void MarkSkipRuleIntroOnNextLoad()
+    {
+        skipRuleIntroAfterDeath = true;
+    }
+
+    public static void ClearRuleIntroSkipFlag()
+    {
+        skipRuleIntroAfterDeath = false;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticLiveOrDieState()
+    {
+        skipRuleIntroAfterDeath = false;
+    }
+
+    private enum HudVisualState
+    {
+        None,
+        Intro,
+        PausedReading,
+        TimerSafe,
+        TimerWarning,
+        TimerCritical,
+        Hunted
+    }
+
     [Header("Rules & Triggers")]
     public AudioClip audioRuleIntro;
     public GameObject triggerRuleObject;
@@ -70,26 +108,151 @@ public class GameLiveOrDieManager : MonoBehaviour
     [Header("UI System")]
     [SerializeField] private TextMeshProUGUI countdownTextUI;
 
+    // Runtime-styled HUD elements (built cleanly on top of LiveOrDieMinigameScreen)
+    private GameObject hudRootPanel;
+    private Image hudBorderImage;
+    private Image hudBackgroundImage;
+    private Image hudAccentBarImage;
+    private TextMeshProUGUI hudHeaderText;
+    private GameObject hudSkipPromptGroup;
+    private Image hudSkipKeycapBg;
+    private Image hudSkipKeycapBorder;
+    private TextMeshProUGUI hudSkipKeycapText;
+    private TextMeshProUGUI hudSkipActionText;
+    private GameObject hudProgressGroup;
+    private Image hudProgressFillImage;
+    private RectTransform hudProgressFillRect;
+    private TextMeshProUGUI hudSubStatusText;
+    private HudVisualState lastHudState = HudVisualState.None;
+    private int lastDisplayedSeconds = -1;
+
+    private RunSession subscribedRunSession;
+    private PlayerDeathRespawnHandler subscribedRespawnHandler;
+
     // Using a raw list instead of a Dictionary to prevent mathematical coordinate overlapping issues
     [HideInInspector]
     public List<RoomNode> allRoomsInMaze = new List<RoomNode>();
 
     private void Start()
     {
+        AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
         PreloadLingeringOst();
         LocateCountdownUI();
         InitializeMazeGrid();
         InitializeMonstersManager();
+        SubscribeDeathAndRespawnEvents();
 
         if (currentRoom != null)
         {
             UpdateBFSScreens();
         }
+
+        if (skipRuleIntroAfterDeath)
+        {
+            SkipRuleTriggerAndStartImmediately();
+        }
     }
 
     private void OnDisable()
     {
+        UnsubscribeDeathAndRespawnEvents();
         StopLingeringOst();
+    }
+
+    private void SubscribeDeathAndRespawnEvents()
+    {
+        subscribedRunSession = RunSession.Instance ?? FindFirstObjectByType<RunSession>();
+        if (subscribedRunSession != null)
+        {
+            subscribedRunSession.Ended -= HandleRunEnded;
+            subscribedRunSession.Ended += HandleRunEnded;
+        }
+
+        subscribedRespawnHandler = FindFirstObjectByType<PlayerDeathRespawnHandler>();
+        if (subscribedRespawnHandler != null)
+        {
+            subscribedRespawnHandler.OnPlayerRespawned.RemoveListener(ResumeCountdownAfterRespawn);
+            subscribedRespawnHandler.OnPlayerRespawned.AddListener(ResumeCountdownAfterRespawn);
+        }
+    }
+
+    private void UnsubscribeDeathAndRespawnEvents()
+    {
+        if (subscribedRunSession != null)
+        {
+            subscribedRunSession.Ended -= HandleRunEnded;
+            subscribedRunSession = null;
+        }
+
+        if (subscribedRespawnHandler != null)
+        {
+            subscribedRespawnHandler.OnPlayerRespawned.RemoveListener(ResumeCountdownAfterRespawn);
+            subscribedRespawnHandler = null;
+        }
+    }
+
+    private void HandleRunEnded(string _)
+    {
+        MarkSkipRuleIntroOnNextLoad();
+        StopLingeringOst();
+    }
+
+    /// <summary>
+    /// Resumes the lingering countdown immediately after an in-place respawn without replaying rule audio.
+    /// </summary>
+    public void ResumeCountdownAfterRespawn()
+    {
+        MarkSkipRuleIntroOnNextLoad();
+        StopAndDisableRuleTriggers();
+        isGameActive = true;
+        SetCurrentRoomDoorsLocked(false);
+        ResetAndStartLingeringTimer(forceRestartAudio: true);
+        Debug.Log("<color=green>LIVE OR DIE RESPAWN: Skipped rule intro and resumed lingering countdown.</color>");
+    }
+
+    private void SkipRuleTriggerAndStartImmediately()
+    {
+        StopAndDisableRuleTriggers();
+        StartGameAfterIntro();
+        Debug.Log("<color=green>LIVE OR DIE RETRY: Skipped rule intro after previous death and started lingering countdown.</color>");
+    }
+
+    private void StopAndDisableRuleTriggers()
+    {
+        if (audioSource != null && audioSource.isPlaying)
+        {
+            audioSource.Stop();
+        }
+
+        if (audioSystem != null && audioSystem.TryGetComponent<AudioSource>(out AudioSource sysAudio))
+        {
+            sysAudio.Stop();
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StopVoice();
+        }
+
+        if (triggerRuleObject != null)
+        {
+            AudioSource[] triggerAudios = triggerRuleObject.GetComponentsInChildren<AudioSource>(true);
+            for (int i = 0; i < triggerAudios.Length; i++)
+            {
+                if (triggerAudios[i] != null) triggerAudios[i].Stop();
+            }
+            triggerRuleObject.SetActive(false);
+        }
+
+        RuleTrigger[] triggers = FindObjectsByType<RuleTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < triggers.Length; i++)
+        {
+            if (triggers[i] != null)
+            {
+                if (triggers[i].audioSource != null) triggers[i].audioSource.Stop();
+                Destroy(triggers[i].gameObject);
+            }
+        }
     }
 
     private void Update()
@@ -103,99 +266,325 @@ public class GameLiveOrDieManager : MonoBehaviour
     /// </summary>
     private void HandleIntroSkip()
     {
-        if (!isGameActive)
+        if (!isGameActive && !PlayerInteractionLock.IsBusy)
         {
             if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return))
             {
                 Debug.Log("<color=yellow>INTRO SKIPPED by player! Forcing game start.</color>");
 
-                if (audioSource != null && audioSource.isPlaying)
-                {
-                    audioSource.Stop();
-                }
-
-                if (audioSystem != null && audioSystem.TryGetComponent<AudioSource>(out AudioSource sysAudio))
-                {
-                    sysAudio.Stop();
-                }
-
-                if (triggerRuleObject != null)
-                {
-                    AudioSource[] triggerAudios = triggerRuleObject.GetComponentsInChildren<AudioSource>();
-                    foreach (var audio in triggerAudios)
-                    {
-                        audio.Stop();
-                    }
-                }
+                StopAndDisableRuleTriggers();
                 StartGameAfterIntro();
             }
         }
     }
 
     /// <summary>
-    /// Dynamically locates the TextMeshPro UI component for the countdown timer.
-    /// Scans the scene hierarchy for the designated Canvas and extracts its "Countdown" child,
-    /// creating a fallback HUD automatically if the Canvas was removed (e.g. after swapping Player prefabs).
+    /// Dynamically locates the TextMeshPro UI component for the countdown timer and upgrades
+    /// LiveOrDieMinigameScreen into a sleek top-center tactical HUD panel with progress bar and keycap prompt.
     /// </summary>
     private void LocateCountdownUI()
     {
+        Canvas targetCanvas = null;
+
         if (countdownTextUI != null)
-            return;
-
-        // Find the parent Canvas globally by its exact name
-        GameObject minigameScreen = GameObject.Find("LiveOrDieMinigameScreen");
-
-        if (minigameScreen != null)
         {
-            // Scan through all children (including inactive ones) to find the text element
-            Transform[] allChildren = minigameScreen.GetComponentsInChildren<Transform>(true);
-            foreach (Transform child in allChildren)
+            targetCanvas = countdownTextUI.GetComponentInParent<Canvas>();
+        }
+        else
+        {
+            GameObject minigameScreen = GameObject.Find("LiveOrDieMinigameScreen");
+            if (minigameScreen != null)
             {
-                if (child.name == "Countdown")
+                targetCanvas = minigameScreen.GetComponent<Canvas>();
+                Transform[] allChildren = minigameScreen.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < allChildren.Length; i++)
                 {
-                    countdownTextUI = child.GetComponent<TextMeshProUGUI>();
-                    Debug.Log("<color=cyan>UI SUCCESS: Countdown TMP successfully located.</color>");
-                    return;
+                    if (allChildren[i].name == "Countdown")
+                    {
+                        countdownTextUI = allChildren[i].GetComponent<TextMeshProUGUI>();
+                        break;
+                    }
                 }
             }
         }
 
-        // Self-healing fallback: recreate the standard LiveOrDieMinigameScreen / Countdown HUD at runtime.
-        countdownTextUI = CreateFallbackCountdownHud();
-        Debug.LogWarning("<color=yellow>UI WARNING: 'LiveOrDieMinigameScreen' canvas was missing — created runtime fallback HUD.</color>");
+        if (targetCanvas == null)
+        {
+            targetCanvas = CreateFallbackHudCanvas();
+        }
+        else
+        {
+            ConfigureHudCanvasScaler(targetCanvas.gameObject);
+        }
+
+        if (countdownTextUI == null)
+        {
+            GameObject textGo = new GameObject("Countdown");
+            textGo.transform.SetParent(targetCanvas.transform, false);
+            countdownTextUI = textGo.AddComponent<TextMeshProUGUI>();
+        }
+
+        BuildStyledLiveOrDieHud(targetCanvas, countdownTextUI);
     }
 
-    private static TextMeshProUGUI CreateFallbackCountdownHud()
+    private static Canvas CreateFallbackHudCanvas()
     {
         GameObject canvasGo = new GameObject("LiveOrDieMinigameScreen");
         Canvas canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 10;
 
-        UnityEngine.UI.CanvasScaler scaler = canvasGo.AddComponent<UnityEngine.UI.CanvasScaler>();
-        scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        ConfigureHudCanvasScaler(canvasGo);
+        canvasGo.AddComponent<GraphicRaycaster>();
+        return canvas;
+    }
+
+    private static void ConfigureHudCanvasScaler(GameObject canvasGo)
+    {
+        CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
+        if (scaler == null)
+            scaler = canvasGo.AddComponent<CanvasScaler>();
+
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
+    }
 
-        canvasGo.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+    private void BuildStyledLiveOrDieHud(Canvas canvas, TextMeshProUGUI mainText)
+    {
+        if (canvas == null || mainText == null)
+            return;
 
-        GameObject textGo = new GameObject("Countdown");
-        textGo.transform.SetParent(canvasGo.transform, false);
+        if (hudRootPanel != null)
+            return;
 
-        TextMeshProUGUI tmp = textGo.AddComponent<TextMeshProUGUI>();
-        RectTransform rect = tmp.rectTransform;
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(506.13f, -58.68f);
-        rect.sizeDelta = new Vector2(1012.26f, 117.36f);
+        TMP_FontAsset sharedFont = mainText.font != null ? mainText.font : TMP_Settings.defaultFontAsset;
 
-        tmp.text = "Tik tak";
-        tmp.fontSize = 60f;
-        tmp.color = Color.white;
-        tmp.alignment = TextAlignmentOptions.MidlineLeft;
-        tmp.raycastTarget = false;
-        return tmp;
+        // Outer border frame anchored cleanly at top-center so it never overlaps health/missions/hotbar.
+        hudRootPanel = new GameObject("LiveOrDieHudPanel");
+        hudRootPanel.layer = canvas.gameObject.layer;
+        hudRootPanel.transform.SetParent(canvas.transform, false);
+
+        RectTransform panelRect = hudRootPanel.AddComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0.5f, 1f);
+        panelRect.anchorMax = new Vector2(0.5f, 1f);
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.anchoredPosition = new Vector2(0f, -24f);
+        panelRect.sizeDelta = new Vector2(460f, 124f);
+
+        hudBorderImage = hudRootPanel.AddComponent<Image>();
+        hudBorderImage.color = new Color(0.95f, 0.72f, 0.29f, 0.72f);
+        hudBorderImage.raycastTarget = false;
+
+        Shadow panelShadow = hudRootPanel.AddComponent<Shadow>();
+        panelShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+        panelShadow.effectDistance = new Vector2(0f, -6f);
+
+        // Inner dark glass backdrop inset 2px to create a sharp 2px border without external textures.
+        GameObject bgGo = new GameObject("Backdrop");
+        bgGo.layer = canvas.gameObject.layer;
+        bgGo.transform.SetParent(hudRootPanel.transform, false);
+        RectTransform bgRect = bgGo.AddComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.offsetMin = new Vector2(2f, 2f);
+        bgRect.offsetMax = new Vector2(-2f, -2f);
+
+        hudBackgroundImage = bgGo.AddComponent<Image>();
+        hudBackgroundImage.color = new Color(0.043f, 0.055f, 0.075f, 0.88f);
+        hudBackgroundImage.raycastTarget = false;
+
+        // Slim top accent bar inside the panel.
+        GameObject accentGo = new GameObject("TopAccentBar");
+        accentGo.layer = canvas.gameObject.layer;
+        accentGo.transform.SetParent(bgGo.transform, false);
+        RectTransform accentRect = accentGo.AddComponent<RectTransform>();
+        accentRect.anchorMin = new Vector2(0f, 1f);
+        accentRect.anchorMax = new Vector2(1f, 1f);
+        accentRect.pivot = new Vector2(0.5f, 1f);
+        accentRect.anchoredPosition = Vector2.zero;
+        accentRect.sizeDelta = new Vector2(0f, 3f);
+
+        hudAccentBarImage = accentGo.AddComponent<Image>();
+        hudAccentBarImage.color = new Color(0.95f, 0.72f, 0.29f, 1f);
+        hudAccentBarImage.raycastTarget = false;
+
+        // Eyebrow header label ("AUDIO BRIEFING" / "ROOM LINGERING TIMER" / "TIME EXPIRED").
+        GameObject headerGo = new GameObject("HeaderLabel");
+        headerGo.layer = canvas.gameObject.layer;
+        headerGo.transform.SetParent(bgGo.transform, false);
+        hudHeaderText = headerGo.AddComponent<TextMeshProUGUI>();
+        RectTransform headerRect = hudHeaderText.rectTransform;
+        headerRect.anchorMin = new Vector2(0f, 1f);
+        headerRect.anchorMax = new Vector2(1f, 1f);
+        headerRect.pivot = new Vector2(0.5f, 1f);
+        headerRect.anchoredPosition = new Vector2(0f, -11f);
+        headerRect.sizeDelta = new Vector2(-28f, 22f);
+
+        if (sharedFont != null) hudHeaderText.font = sharedFont;
+        hudHeaderText.fontSize = 14f;
+        hudHeaderText.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+        hudHeaderText.characterSpacing = 3f;
+        hudHeaderText.alignment = TextAlignmentOptions.Center;
+        hudHeaderText.raycastTarget = false;
+
+        // Re-parent and style the existing Countdown TextMeshProUGUI as the centerpiece readout.
+        mainText.transform.SetParent(bgGo.transform, false);
+        RectTransform mainRect = mainText.rectTransform;
+        mainRect.anchorMin = new Vector2(0f, 0.5f);
+        mainRect.anchorMax = new Vector2(1f, 0.5f);
+        mainRect.pivot = new Vector2(0.5f, 0.5f);
+        mainRect.anchoredPosition = new Vector2(0f, 2f);
+        mainRect.sizeDelta = new Vector2(-24f, 48f);
+        mainRect.localScale = Vector3.one;
+        mainRect.localRotation = Quaternion.identity;
+
+        mainText.alignment = TextAlignmentOptions.Center;
+        mainText.fontStyle = FontStyles.Bold;
+        mainText.textWrappingMode = TextWrappingModes.NoWrap;
+        mainText.overflowMode = TextOverflowModes.Overflow;
+        mainText.raycastTarget = false;
+
+        // Bottom Group A: Intro Skip Keycap Prompt ([Z] SKIP BRIEFING).
+        hudSkipPromptGroup = new GameObject("SkipPromptGroup");
+        hudSkipPromptGroup.layer = canvas.gameObject.layer;
+        hudSkipPromptGroup.transform.SetParent(bgGo.transform, false);
+        RectTransform skipRect = hudSkipPromptGroup.AddComponent<RectTransform>();
+        skipRect.anchorMin = new Vector2(0.5f, 0f);
+        skipRect.anchorMax = new Vector2(0.5f, 0f);
+        skipRect.pivot = new Vector2(0.5f, 0f);
+        skipRect.anchoredPosition = new Vector2(0f, 12f);
+        skipRect.sizeDelta = new Vector2(310f, 28f);
+
+        // Keycap outer border.
+        GameObject keycapBorderGo = new GameObject("KeycapBorder");
+        keycapBorderGo.layer = canvas.gameObject.layer;
+        keycapBorderGo.transform.SetParent(hudSkipPromptGroup.transform, false);
+        RectTransform keycapBorderRect = keycapBorderGo.AddComponent<RectTransform>();
+        keycapBorderRect.anchorMin = new Vector2(0f, 0.5f);
+        keycapBorderRect.anchorMax = new Vector2(0f, 0.5f);
+        keycapBorderRect.pivot = new Vector2(0f, 0.5f);
+        keycapBorderRect.anchoredPosition = new Vector2(18f, 0f);
+        keycapBorderRect.sizeDelta = new Vector2(34f, 26f);
+
+        hudSkipKeycapBorder = keycapBorderGo.AddComponent<Image>();
+        hudSkipKeycapBorder.color = new Color(0.96f, 0.75f, 0.30f, 0.95f);
+        hudSkipKeycapBorder.raycastTarget = false;
+
+        GameObject keycapInnerGo = new GameObject("KeycapFill");
+        keycapInnerGo.layer = canvas.gameObject.layer;
+        keycapInnerGo.transform.SetParent(keycapBorderGo.transform, false);
+        RectTransform keycapInnerRect = keycapInnerGo.AddComponent<RectTransform>();
+        keycapInnerRect.anchorMin = Vector2.zero;
+        keycapInnerRect.anchorMax = Vector2.one;
+        keycapInnerRect.offsetMin = new Vector2(1.5f, 1.5f);
+        keycapInnerRect.offsetMax = new Vector2(-1.5f, -1.5f);
+
+        hudSkipKeycapBg = keycapInnerGo.AddComponent<Image>();
+        hudSkipKeycapBg.color = new Color(0.16f, 0.13f, 0.06f, 0.95f);
+        hudSkipKeycapBg.raycastTarget = false;
+
+        GameObject keycapTextGo = new GameObject("KeycapText");
+        keycapTextGo.layer = canvas.gameObject.layer;
+        keycapTextGo.transform.SetParent(keycapInnerGo.transform, false);
+        hudSkipKeycapText = keycapTextGo.AddComponent<TextMeshProUGUI>();
+        RectTransform keycapTextRect = hudSkipKeycapText.rectTransform;
+        keycapTextRect.anchorMin = Vector2.zero;
+        keycapTextRect.anchorMax = Vector2.one;
+        keycapTextRect.offsetMin = Vector2.zero;
+        keycapTextRect.offsetMax = Vector2.zero;
+
+        if (sharedFont != null) hudSkipKeycapText.font = sharedFont;
+        hudSkipKeycapText.text = "Z";
+        hudSkipKeycapText.fontSize = 15f;
+        hudSkipKeycapText.fontStyle = FontStyles.Bold;
+        hudSkipKeycapText.color = new Color(1f, 0.87f, 0.52f, 1f);
+        hudSkipKeycapText.alignment = TextAlignmentOptions.Center;
+        hudSkipKeycapText.raycastTarget = false;
+
+        GameObject skipLabelGo = new GameObject("SkipLabel");
+        skipLabelGo.layer = canvas.gameObject.layer;
+        skipLabelGo.transform.SetParent(hudSkipPromptGroup.transform, false);
+        hudSkipActionText = skipLabelGo.AddComponent<TextMeshProUGUI>();
+        RectTransform skipLabelRect = hudSkipActionText.rectTransform;
+        skipLabelRect.anchorMin = new Vector2(0f, 0.5f);
+        skipLabelRect.anchorMax = new Vector2(1f, 0.5f);
+        skipLabelRect.pivot = new Vector2(0f, 0.5f);
+        skipLabelRect.anchoredPosition = new Vector2(62f, 0f);
+        skipLabelRect.sizeDelta = new Vector2(-68f, 24f);
+
+        if (sharedFont != null) hudSkipActionText.font = sharedFont;
+        hudSkipActionText.text = "BỎ QUA LUẬT  <color=#8A95A5><size=82%>(HOẶC ENTER)</size></color>";
+        hudSkipActionText.fontSize = 14f;
+        hudSkipActionText.fontStyle = FontStyles.Bold;
+        hudSkipActionText.characterSpacing = 1.5f;
+        hudSkipActionText.color = new Color(0.92f, 0.91f, 0.86f, 0.95f);
+        hudSkipActionText.alignment = TextAlignmentOptions.MidlineLeft;
+        hudSkipActionText.raycastTarget = false;
+
+        // Bottom Group B: Smooth Lingering Countdown Progress Bar + Sub-status text.
+        hudProgressGroup = new GameObject("ProgressGroup");
+        hudProgressGroup.layer = canvas.gameObject.layer;
+        hudProgressGroup.transform.SetParent(bgGo.transform, false);
+        RectTransform progGroupRect = hudProgressGroup.AddComponent<RectTransform>();
+        progGroupRect.anchorMin = new Vector2(0f, 0f);
+        progGroupRect.anchorMax = new Vector2(1f, 0f);
+        progGroupRect.pivot = new Vector2(0.5f, 0f);
+        progGroupRect.anchoredPosition = new Vector2(0f, 14f);
+        progGroupRect.sizeDelta = new Vector2(-36f, 20f);
+
+        GameObject trackGo = new GameObject("ProgressTrack");
+        trackGo.layer = canvas.gameObject.layer;
+        trackGo.transform.SetParent(hudProgressGroup.transform, false);
+        RectTransform trackRect = trackGo.AddComponent<RectTransform>();
+        trackRect.anchorMin = new Vector2(0f, 0.5f);
+        trackRect.anchorMax = new Vector2(1f, 0.5f);
+        trackRect.pivot = new Vector2(0.5f, 0.5f);
+        trackRect.anchoredPosition = Vector2.zero;
+        trackRect.sizeDelta = new Vector2(0f, 7f);
+
+        Image trackImage = trackGo.AddComponent<Image>();
+        trackImage.color = new Color(1f, 1f, 1f, 0.12f);
+        trackImage.raycastTarget = false;
+
+        GameObject fillGo = new GameObject("ProgressFill");
+        fillGo.layer = canvas.gameObject.layer;
+        fillGo.transform.SetParent(trackGo.transform, false);
+        hudProgressFillRect = fillGo.AddComponent<RectTransform>();
+        hudProgressFillRect.anchorMin = new Vector2(0f, 0f);
+        hudProgressFillRect.anchorMax = new Vector2(1f, 1f);
+        hudProgressFillRect.offsetMin = Vector2.zero;
+        hudProgressFillRect.offsetMax = Vector2.zero;
+
+        hudProgressFillImage = fillGo.AddComponent<Image>();
+        hudProgressFillImage.color = new Color(0.32f, 0.84f, 0.88f, 1f);
+        hudProgressFillImage.raycastTarget = false;
+
+        // Compact red alert subtitle shown when HUNTED.
+        GameObject subStatusGo = new GameObject("SubStatusText");
+        subStatusGo.layer = canvas.gameObject.layer;
+        subStatusGo.transform.SetParent(bgGo.transform, false);
+        hudSubStatusText = subStatusGo.AddComponent<TextMeshProUGUI>();
+        RectTransform subRect = hudSubStatusText.rectTransform;
+        subRect.anchorMin = new Vector2(0f, 0f);
+        subRect.anchorMax = new Vector2(1f, 0f);
+        subRect.pivot = new Vector2(0.5f, 0f);
+        subRect.anchoredPosition = new Vector2(0f, 12f);
+        subRect.sizeDelta = new Vector2(-24f, 20f);
+
+        if (sharedFont != null) hudSubStatusText.font = sharedFont;
+        hudSubStatusText.text = "RỜI KHỎI PHÒNG NÀY NGAY LẬP TỨC";
+        hudSubStatusText.fontSize = 13f;
+        hudSubStatusText.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+        hudSubStatusText.characterSpacing = 2.5f;
+        hudSubStatusText.color = new Color(1f, 0.55f, 0.55f, 0.95f);
+        hudSubStatusText.alignment = TextAlignmentOptions.Center;
+        hudSubStatusText.raycastTarget = false;
+        hudSubStatusText.gameObject.SetActive(false);
+
+        lastHudState = HudVisualState.None;
+        lastDisplayedSeconds = -1;
     }
 
     /// <summary>
@@ -317,10 +706,15 @@ public class GameLiveOrDieManager : MonoBehaviour
 
     /// <summary>
     /// Tracks player idle time. If the game hasn't officially started (during intro), 
-    /// pauses the timer and displays a waiting message with a skip prompt.
+    /// pauses the timer and displays the styled audio briefing & skip prompt.
     /// </summary>
     private void HandlePlayerIdleTimer()
     {
+        if (hudRootPanel != null && !hudRootPanel.activeSelf)
+        {
+            hudRootPanel.SetActive(true);
+        }
+
         if (countdownTextUI != null && !countdownTextUI.gameObject.activeSelf)
         {
             countdownTextUI.gameObject.SetActive(true);
@@ -329,16 +723,14 @@ public class GameLiveOrDieManager : MonoBehaviour
         // PAUSE TIMER DURING INTRO & SHOW SKIP PROMPT
         if (!isGameActive)
         {
-            if (countdownTextUI != null)
-            {
-                countdownTextUI.text = "LISTEN TO THE RULES...\n<size=50%>[PRESS Z TO SKIP]</size>";
-                countdownTextUI.color = Color.yellow;
-            }
+            UpdateHudForIntro();
             return;
         }
 
-        // Keep DSP-anchored timer and OST cleanly paused while Time.timeScale is 0 (e.g. Pause/Settings menu).
-        if (Time.timeScale <= 0f)
+        // Keep DSP-anchored timer and OST cleanly paused while Time.timeScale is 0 (Pause/Settings)
+        // or while the player is reading the in-world Rule inspect UI (PlayerInteractionLock.IsBusy).
+        bool isPausedByReadingUi = PlayerInteractionLock.IsBusy;
+        if (Time.timeScale <= 0f || isPausedByReadingUi)
         {
             if (!isLingeringPausedByTimeScale)
             {
@@ -346,6 +738,16 @@ public class GameLiveOrDieManager : MonoBehaviour
                 pauseStartedDsp = AudioSettings.dspTime;
                 if (lingeringAudioSource != null && lingeringAudioSource.isPlaying)
                     lingeringAudioSource.Pause();
+            }
+
+            if (isPausedByReadingUi && Time.timeScale > 0f && lastHudState != HudVisualState.PausedReading)
+            {
+                lastHudState = HudVisualState.PausedReading;
+                if (hudHeaderText != null)
+                {
+                    hudHeaderText.text = "TẠM DỪNG - ĐANG ĐỌC LUẬT";
+                    hudHeaderText.color = new Color(0.96f, 0.78f, 0.36f, 1f);
+                }
             }
             return;
         }
@@ -361,7 +763,7 @@ public class GameLiveOrDieManager : MonoBehaviour
 
         if (hasSyncedDspClock && lingeringAudioSource != null)
         {
-            lingeringAudioSource.volume = ResolveLingeringVolume();
+            AudioManager.SetManagedSourceVolume(lingeringAudioSource, lingeringOstVolume, lingeringAudioType);
             playerStayTimer = Mathf.Max(0f, (float)(AudioSettings.dspTime - lingeringTimerDspStart));
         }
         else
@@ -370,30 +772,186 @@ public class GameLiveOrDieManager : MonoBehaviour
         }
 
         float stayLimit = Mathf.Max(1f, roomStayDuration);
-        float remainingTime = stayLimit - playerStayTimer;
+        float remainingTime = Mathf.Max(0f, stayLimit - playerStayTimer);
 
-        if (countdownTextUI != null)
-        {
-            if (remainingTime > 0f)
-            {
-                countdownTextUI.text = $"TIME REMAINING: {Mathf.CeilToInt(remainingTime)}s";
-                countdownTextUI.color = Color.white;
-            }
-            else
-            {
-                countdownTextUI.text = "HUNTED!";
-                countdownTextUI.color = Color.red;
-            }
-        }
+        UpdateHudForCountdown(remainingTime, stayLimit);
 
         float warnAt = stayLimit - 10f;
         if (warnAt > 0f && playerStayTimer >= warnAt && playerStayTimer < stayLimit && !hasWarned10Sec)
         {
             hasWarned10Sec = true;
-            if (audioSystem != null && audioTenSecondsLeft != null)
+            if (audioTenSecondsLeft != null)
             {
-                AudioSource.PlayClipAtPoint(audioTenSecondsLeft, transform.position);
+                PlayManagedOneShot2D(audioTenSecondsLeft, AudioType.SFX);
             }
+        }
+    }
+
+    private void UpdateHudForIntro()
+    {
+        float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 3.4f);
+        Color accent = new Color(0.96f, 0.74f, 0.28f, 1f);
+
+        if (lastHudState != HudVisualState.Intro)
+        {
+            lastHudState = HudVisualState.Intro;
+            lastDisplayedSeconds = -1;
+
+            if (hudHeaderText != null)
+            {
+                hudHeaderText.text = "HƯỚNG DẪN LUẬT CHƠI";
+                hudHeaderText.color = accent;
+            }
+
+            if (countdownTextUI != null)
+            {
+                countdownTextUI.fontSize = 25f;
+                countdownTextUI.characterSpacing = 2f;
+                countdownTextUI.text = "LẮNG NGHE LUẬT CHƠI";
+                countdownTextUI.color = new Color(0.97f, 0.94f, 0.86f, 1f);
+            }
+
+            if (hudSkipPromptGroup != null) hudSkipPromptGroup.SetActive(true);
+            if (hudProgressGroup != null) hudProgressGroup.SetActive(false);
+            if (hudSubStatusText != null) hudSubStatusText.gameObject.SetActive(false);
+            if (hudBackgroundImage != null) hudBackgroundImage.color = new Color(0.05f, 0.055f, 0.072f, 0.88f);
+        }
+
+        if (hudBorderImage != null)
+            hudBorderImage.color = new Color(accent.r, accent.g, accent.b, 0.55f * pulse + 0.2f);
+        if (hudAccentBarImage != null)
+            hudAccentBarImage.color = new Color(accent.r, accent.g, accent.b, pulse);
+        if (hudSkipKeycapBorder != null)
+            hudSkipKeycapBorder.color = new Color(accent.r, accent.g, accent.b, 0.65f + 0.35f * pulse);
+    }
+
+    private void UpdateHudForCountdown(float remainingTime, float stayLimit)
+    {
+        float ratio = Mathf.Clamp01(remainingTime / stayLimit);
+
+        if (remainingTime <= 0f)
+        {
+            float alertPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
+            Color crimson = new Color(1f, 0.22f, 0.22f, 1f);
+
+            if (lastHudState != HudVisualState.Hunted)
+            {
+                lastHudState = HudVisualState.Hunted;
+                lastDisplayedSeconds = 0;
+
+                if (hudHeaderText != null)
+                {
+                    hudHeaderText.text = "HẾT THỜI GIAN";
+                    hudHeaderText.color = crimson;
+                }
+
+                if (countdownTextUI != null)
+                {
+                    countdownTextUI.fontSize = 34f;
+                    countdownTextUI.characterSpacing = 4f;
+                    countdownTextUI.text = "BỊ SĂN ĐUỔI!";
+                    countdownTextUI.color = crimson;
+                }
+
+                if (hudSkipPromptGroup != null) hudSkipPromptGroup.SetActive(false);
+                if (hudProgressGroup != null) hudProgressGroup.SetActive(false);
+                if (hudSubStatusText != null) hudSubStatusText.gameObject.SetActive(true);
+            }
+
+            if (hudBorderImage != null)
+                hudBorderImage.color = new Color(crimson.r, crimson.g, crimson.b, 0.45f + 0.55f * alertPulse);
+            if (hudAccentBarImage != null)
+                hudAccentBarImage.color = new Color(crimson.r, crimson.g, crimson.b, 0.65f + 0.35f * alertPulse);
+            if (hudBackgroundImage != null)
+                hudBackgroundImage.color = new Color(0.11f + 0.08f * alertPulse, 0.025f, 0.03f, 0.90f);
+            if (hudSubStatusText != null)
+                hudSubStatusText.color = new Color(1f, 0.62f, 0.62f, 0.55f + 0.45f * alertPulse);
+
+            return;
+        }
+
+        HudVisualState targetState = remainingTime <= 5f
+            ? HudVisualState.TimerCritical
+            : (remainingTime <= 10f ? HudVisualState.TimerWarning : HudVisualState.TimerSafe);
+
+        Color accentColor;
+        if (targetState == HudVisualState.TimerCritical)
+            accentColor = new Color(1f, 0.27f, 0.27f, 1f);
+        else if (targetState == HudVisualState.TimerWarning)
+            accentColor = new Color(1f, 0.64f, 0.20f, 1f);
+        else
+            accentColor = new Color(0.32f, 0.84f, 0.88f, 1f);
+
+        int displaySeconds = Mathf.CeilToInt(remainingTime);
+        bool stateChanged = lastHudState != targetState;
+
+        if (stateChanged)
+        {
+            lastHudState = targetState;
+
+            if (hudHeaderText != null)
+            {
+                hudHeaderText.text = targetState == HudVisualState.TimerSafe
+                    ? "THỜI GIAN CÒN LẠI TRONG PHÒNG"
+                    : (targetState == HudVisualState.TimerWarning ? "CẢNH BÁO - SANG PHÒNG KHÁC" : "NGUY HIỂM - RỜI PHÒNG NGAY");
+                hudHeaderText.color = accentColor;
+            }
+
+            if (countdownTextUI != null)
+            {
+                countdownTextUI.fontSize = 42f;
+                countdownTextUI.characterSpacing = 1f;
+                countdownTextUI.color = targetState == HudVisualState.TimerSafe
+                    ? new Color(0.96f, 0.98f, 1f, 1f)
+                    : accentColor;
+            }
+
+            if (hudSkipPromptGroup != null) hudSkipPromptGroup.SetActive(false);
+            if (hudProgressGroup != null) hudProgressGroup.SetActive(true);
+            if (hudSubStatusText != null) hudSubStatusText.gameObject.SetActive(false);
+            if (hudBackgroundImage != null) hudBackgroundImage.color = new Color(0.043f, 0.055f, 0.075f, 0.88f);
+        }
+
+        if (stateChanged || displaySeconds != lastDisplayedSeconds)
+        {
+            lastDisplayedSeconds = displaySeconds;
+            if (countdownTextUI != null)
+            {
+                countdownTextUI.text = $"<mspace=0.62em>{displaySeconds:00}</mspace><size=48%><color=#8EA2B5> GIÂY</color></size>";
+            }
+        }
+
+        if (hudProgressFillRect != null)
+        {
+            hudProgressFillRect.anchorMax = new Vector2(ratio, 1f);
+        }
+
+        float pulseAlpha = targetState == HudVisualState.TimerCritical
+            ? 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f)
+            : 0.82f;
+
+        if (hudProgressFillImage != null)
+            hudProgressFillImage.color = accentColor;
+        if (hudAccentBarImage != null)
+            hudAccentBarImage.color = new Color(accentColor.r, accentColor.g, accentColor.b, pulseAlpha);
+        if (hudBorderImage != null)
+            hudBorderImage.color = new Color(accentColor.r, accentColor.g, accentColor.b, targetState == HudVisualState.TimerSafe ? 0.50f : pulseAlpha);
+    }
+
+    private void PlayManagedOneShot2D(AudioClip clip, AudioType type)
+    {
+        if (clip == null) return;
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySFX_2D(clip, 1f, type);
+            return;
+        }
+
+        if (audioSource != null)
+        {
+            AudioManager.RegisterManagedSource(audioSource, type);
+            audioSource.PlayOneShot(clip);
         }
     }
 
@@ -428,6 +986,9 @@ public class GameLiveOrDieManager : MonoBehaviour
     /// </summary>
     public void StartGameAfterIntro()
     {
+        if (isGameActive)
+            return;
+
         isGameActive = true;
         SetCurrentRoomDoorsLocked(false);
         ResetAndStartLingeringTimer(forceRestartAudio: true);
@@ -445,7 +1006,10 @@ public class GameLiveOrDieManager : MonoBehaviour
     private void EnsureLingeringAudioSource()
     {
         if (lingeringAudioSource != null)
+        {
+            AudioManager.RegisterManagedSource(lingeringAudioSource, lingeringAudioType, lingeringOstVolume);
             return;
+        }
 
         GameObject ostChild = new GameObject("LingeringOstAudioSource");
         ostChild.transform.SetParent(transform, false);
@@ -453,14 +1017,12 @@ public class GameLiveOrDieManager : MonoBehaviour
         lingeringAudioSource.playOnAwake = false;
         lingeringAudioSource.loop = true;
         lingeringAudioSource.spatialBlend = 0f;
+        AudioManager.RegisterManagedSource(lingeringAudioSource, lingeringAudioType, lingeringOstVolume);
     }
 
     private float ResolveLingeringVolume()
     {
-        float channelVolume = AudioManager.Instance != null
-            ? AudioManager.Instance.GetFinalVolume(lingeringAudioType)
-            : 1f;
-        return Mathf.Clamp01(lingeringOstVolume) * channelVolume;
+        return Mathf.Clamp01(lingeringOstVolume) * AudioManager.GetChannelVolume(lingeringAudioType);
     }
 
     private void ResetAndStartLingeringTimer(bool forceRestartAudio)
@@ -483,7 +1045,7 @@ public class GameLiveOrDieManager : MonoBehaviour
         }
 
         PreloadLingeringOst();
-        lingeringAudioSource.volume = ResolveLingeringVolume();
+        AudioManager.SetManagedSourceVolume(lingeringAudioSource, lingeringOstVolume, lingeringAudioType);
         lingeringAudioSource.loop = true;
 
         if (forceRestartAudio || restartOstOnRoomTransition || !lingeringAudioSource.isPlaying || lingeringAudioSource.clip != lingeringAmbienceOst)

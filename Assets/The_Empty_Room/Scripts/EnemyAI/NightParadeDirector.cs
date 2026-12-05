@@ -244,6 +244,7 @@ namespace TER.EnemyAI
         private float enforceBlackoutTimer;
         private float nextGlobalVocalTimer;
         private float chaseMusicHoldTimer;
+        private float chaseMusicCurrentRawVolume;
         private bool lightsCurrentlyModified;
         private bool suspendedStoryDirector;
         private bool hasLoggedNavMeshError;
@@ -537,6 +538,7 @@ namespace TER.EnemyAI
                 sfxSource.playOnAwake = false;
                 sfxSource.loop = false;
             }
+            AudioManager.RegisterManagedSource(sfxSource, AudioType.SFX);
 
             if (blackoutAmbienceSource == null)
             {
@@ -545,6 +547,7 @@ namespace TER.EnemyAI
                 blackoutAmbienceSource.playOnAwake = false;
                 blackoutAmbienceSource.loop = true;
             }
+            AudioManager.RegisterManagedSource(blackoutAmbienceSource, AudioType.Ambient);
 
             if (chaseMusicSource == null)
             {
@@ -554,6 +557,7 @@ namespace TER.EnemyAI
                 chaseMusicSource.loop = true;
                 chaseMusicSource.volume = 0f;
             }
+            AudioManager.RegisterManagedSource(chaseMusicSource, AudioType.BGM, chaseMusicCurrentRawVolume);
         }
 
         private void EnsureTriggerZoneRigidbody()
@@ -1615,12 +1619,14 @@ namespace TER.EnemyAI
                 {
                     chaseMusicSource.clip = chaseMusicLoopClip;
                     chaseMusicSource.loop = true;
-                    chaseMusicSource.volume = 0f;
+                    chaseMusicCurrentRawVolume = 0f;
+                    AudioManager.SetManagedSourceVolume(chaseMusicSource, 0f, AudioType.BGM);
                     chaseMusicSource.Play();
                 }
 
                 float fadeInRate = targetVol / Mathf.Max(0.05f, chaseMusicFadeInDuration);
-                chaseMusicSource.volume = Mathf.MoveTowards(chaseMusicSource.volume, targetVol, fadeInRate * Time.deltaTime);
+                chaseMusicCurrentRawVolume = Mathf.MoveTowards(chaseMusicCurrentRawVolume, targetVol, fadeInRate * Time.deltaTime);
+                AudioManager.SetManagedSourceVolume(chaseMusicSource, chaseMusicCurrentRawVolume, AudioType.BGM);
                 return;
             }
 
@@ -1633,11 +1639,13 @@ namespace TER.EnemyAI
             if (chaseMusicSource.isPlaying)
             {
                 float fadeOutRate = Mathf.Max(0.05f, targetVol) / Mathf.Max(0.1f, chaseMusicFadeOutDuration);
-                chaseMusicSource.volume = Mathf.MoveTowards(chaseMusicSource.volume, 0f, fadeOutRate * Time.deltaTime);
+                chaseMusicCurrentRawVolume = Mathf.MoveTowards(chaseMusicCurrentRawVolume, 0f, fadeOutRate * Time.deltaTime);
+                AudioManager.SetManagedSourceVolume(chaseMusicSource, chaseMusicCurrentRawVolume, AudioType.BGM);
 
-                if (chaseMusicSource.volume <= 0.001f)
+                if (chaseMusicCurrentRawVolume <= 0.001f)
                 {
-                    chaseMusicSource.volume = 0f;
+                    chaseMusicCurrentRawVolume = 0f;
+                    AudioManager.SetManagedSourceVolume(chaseMusicSource, 0f, AudioType.BGM);
                     chaseMusicSource.Stop();
                 }
             }
@@ -1646,11 +1654,12 @@ namespace TER.EnemyAI
         private void StopChaseMusicImmediate()
         {
             chaseMusicHoldTimer = 0f;
+            chaseMusicCurrentRawVolume = 0f;
             if (chaseMusicSource != null)
             {
                 if (chaseMusicSource.isPlaying)
                     chaseMusicSource.Stop();
-                chaseMusicSource.volume = 0f;
+                AudioManager.SetManagedSourceVolume(chaseMusicSource, 0f, AudioType.BGM);
             }
         }
 

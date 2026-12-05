@@ -36,6 +36,7 @@ public class LiveOrDieExitTrigger : MonoBehaviour
             }
 
             // Set the transition flag to notify Level 0 of the player's return
+            GameLiveOrDieManager.ClearRuleIntroSkipFlag();
             GameFlagStore flagStore = GameFlagStore.FindActiveStore();
             if (flagStore != null)
                 flagStore.Set("Sinkhole_Cleared");

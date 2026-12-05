@@ -339,6 +339,7 @@ namespace TER.EnemyAI
 
             if (audioSource == null)
                 audioSource = GetComponent<AudioSource>();
+            AudioManager.RegisterManagedSource(audioSource, AudioType.SFX);
 
             if (obstacleMask == 0)
             {
@@ -968,7 +969,7 @@ namespace TER.EnemyAI
             vocalPlayingUntilTime = 0f;
 
             if (eventDespawnClip != null)
-                AudioSource.PlayClipAtPoint(eventDespawnClip, transform.position);
+                PlayClipAtPoint3D(eventDespawnClip, transform.position, 1f, 3f, 24f, AudioType.SFX);
 
             if (eventDespawnVfxPrefab != null)
                 Instantiate(eventDespawnVfxPrefab, transform.position, transform.rotation);
