@@ -1,16 +1,21 @@
-using System.Collections;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Events;
-using TER.Player.Core;
 using TER.Items;
+using TER.Player.Networking;
+using TER.Player.Survival;
+using TER.UI;
 
 namespace TER.Player.Systems
 {
     [RequireComponent(typeof(HealthComponent))]
     public class PlayerItemConsumer : MonoBehaviour
     {
+        private const float PendingHealTimeoutSeconds = 0.6f;
+
         private HealthComponent healthComponent;
-        private bool isConsuming = false;
+        private PlayerNetworkSync netSync;
+        private float pendingHealUntilTime;
 
         [Header("Consumption Events")]
         public UnityEvent onConsumeStart;
@@ -20,104 +25,176 @@ namespace TER.Player.Systems
         private void Awake()
         {
             healthComponent = GetComponent<HealthComponent>();
+            netSync = GetComponent<PlayerNetworkSync>();
         }
 
         private void OnDisable()
         {
-            if (isConsuming)
-            {
-                InterruptConsumption();
-            }
+            pendingHealUntilTime = 0f;
         }
 
-        public void ConsumeItem(RestorativeItemDefinition item)
+        /// <summary>
+        /// Uses a restorative item (Medkit / HealBottle) immediately with zero cast delay.
+        /// Singleplayer heals and triggers green flash immediately, returning true so Inventory removes the item.
+        /// Multiplayer sends a ServerRpc and returns false until Server confirms via ConfirmHealItemOwnerRpc.
+        /// </summary>
+        public bool TryConsumeItem(RestorativeItemDefinition item)
         {
-            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
-            if (survival != null && !survival.IsAlive) return;
+            if (item == null || item.healAmount <= 0f)
+                return false;
 
-            if (healthComponent == null) healthComponent = GetComponent<HealthComponent>();
-            if (healthComponent == null) healthComponent = GetComponentInParent<HealthComponent>();
+            var survival = GetComponent<PlayerSurvivalState>();
+            if (survival != null && !survival.IsAlive)
+                return false;
 
-            if (item == null || isConsuming || healthComponent == null || healthComponent.IsDead) return;
-
-            if (item.useDuration <= 0f)
-            {
-                // Dùng tức thì (Potion) -> Inventory tự xóa nhờ hàm Use() trả về true
-                ApplyHeal(item.healAmount);
-            }
-            else
-            {
-                // Có delay (Medkit) -> Truyền cả cục item vào Coroutine
-                StartCoroutine(ConsumeRoutine(item));
-            }
-        }
-
-        private IEnumerator ConsumeRoutine(RestorativeItemDefinition item)
-        {
-            isConsuming = true;
-            onConsumeStart?.Invoke();
-
-            // Chờ đủ thời gian sử dụng (ví dụ 3 giây)
-            float elapsed = 0f;
-            while (elapsed < item.useDuration)
-            {
-                var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
-                if ((survival != null && !survival.IsAlive) || healthComponent == null || healthComponent.IsDead)
-                {
-                    isConsuming = false;
-                    onConsumeInterrupt?.Invoke();
-                    yield break;
-                }
-                elapsed += Time.deltaTime;
-                yield return null;
-            }
+            if (healthComponent == null)
+                healthComponent = GetComponent<HealthComponent>() ?? GetComponentInParent<HealthComponent>();
 
             if (healthComponent == null || healthComponent.IsDead)
+                return false;
+
+            // Block usage when already at full health so healing items are never wasted.
+            if (healthComponent.CurrentHealth >= healthComponent.MaxHealth - 0.01f)
+                return false;
+
+            if (netSync == null)
+                netSync = GetComponent<PlayerNetworkSync>();
+
+            bool isMultiplayer = NetworkManager.Singleton != null &&
+                                 NetworkManager.Singleton.IsListening &&
+                                 netSync != null &&
+                                 netSync.IsSpawned;
+
+            if (isMultiplayer)
             {
-                isConsuming = false;
-                yield break;
+                if (Time.unscaledTime < pendingHealUntilTime)
+                    return false;
+
+                pendingHealUntilTime = Time.unscaledTime + PendingHealTimeoutSeconds;
+                onConsumeStart?.Invoke();
+                netSync.RequestUseHealItem(item.Id, item.healAmount);
+                return false;
             }
 
-            ApplyHeal(item.healAmount);
+            // Singleplayer: apply heal immediately and trigger local green flash VFX.
+            onConsumeStart?.Invoke();
+            float beforeHp = healthComponent.CurrentHealth;
+            healthComponent.Heal(item.healAmount);
+            float actualHealed = Mathf.Max(0f, healthComponent.CurrentHealth - beforeHp);
 
-            // SAU KHI HỒI MÁU XONG, TỰ TAY XÓA ITEM KHỎI TÚI ĐỒ (cập nhật SelectedSlot chuẩn)
-            if (item.ConsumedOnUse)
+            if (actualHealed <= 0.001f)
+                return false;
+
+            TriggerLocalHealFeedback(actualHealed);
+            onConsumeComplete?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Backward-compatible wrapper for callers that ignore the return value.
+        /// </summary>
+        public void ConsumeItem(RestorativeItemDefinition item)
+        {
+            TryConsumeItem(item);
+        }
+
+        /// <summary>
+        /// Called strictly on the Local Owner after Server approves and applies the heal.
+        /// </summary>
+        public void HandleServerHealConfirmed(string itemId, float actualHealed, float authoritativeHealth)
+        {
+            pendingHealUntilTime = 0f;
+
+            if (healthComponent == null)
+                healthComponent = GetComponent<HealthComponent>() ?? GetComponentInParent<HealthComponent>();
+
+            // Sync client HP on the exact confirmation frame so the health bar updates together with the green flash.
+            if (healthComponent != null && (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer))
             {
-                var tdkhoaInv = GetComponent<TER.TDKHOA.Items.Inventory>();
-                if (tdkhoaInv != null && tdkhoaInv.SelectedItem == item)
-                {
-                    tdkhoaInv.RemoveSelectedItem(out _);
-                }
-                else
-                {
-                    var inventory = GetComponent<TER.Items.Inventory>();
-                    if (inventory != null)
-                        inventory.Remove(item);
-                }
+                healthComponent.ApplyNetworkHealth(authoritativeHealth);
             }
 
-            isConsuming = false;
+            ConsumeConfirmedInventoryItem(itemId);
+
+            if (actualHealed > 0.001f)
+            {
+                TriggerLocalHealFeedback(actualHealed);
+            }
+
             onConsumeComplete?.Invoke();
         }
 
-        private void ApplyHeal(float amount)
+        /// <summary>
+        /// Called on the Local Owner when Server rejects a heal request (e.g., already full HP or died in transit).
+        /// </summary>
+        public void HandleServerHealRejected()
         {
-            if (healthComponent != null)
-            {
-                healthComponent.Heal(amount);
-                Debug.Log($"<color=green>[PlayerItemConsumer]</color> Đã hồi phục thành công +{amount} HP! Máu hiện tại: {healthComponent.CurrentHealth}/{healthComponent.MaxHealth}");
-            }
+            pendingHealUntilTime = 0f;
+            onConsumeInterrupt?.Invoke();
         }
 
         public void InterruptConsumption()
         {
-            if (!isConsuming) return;
-
-            StopAllCoroutines();
-            isConsuming = false;
+            pendingHealUntilTime = 0f;
             onConsumeInterrupt?.Invoke();
+        }
 
-            Debug.LogWarning("[PlayerItemConsumer] Consumption was interrupted! Medkit is NOT lost.");
+        private void ConsumeConfirmedInventoryItem(string itemId)
+        {
+            var hotbar = GetComponent<TER.TDKHOA.Items.Inventory>();
+            if (hotbar != null)
+            {
+                if (hotbar.SelectedItem != null &&
+                    hotbar.SelectedItem.Id == itemId &&
+                    hotbar.SelectedItem.ConsumedOnUse)
+                {
+                    hotbar.RemoveSelectedItem(out _);
+                    return;
+                }
+
+                // Fallback if the player switched hotbar slots during the network round-trip.
+                for (int i = 0; i < hotbar.Items.Count; i++)
+                {
+                    ItemDefinition entry = hotbar.Items[i];
+                    if (entry != null && entry.Id == itemId && entry.ConsumedOnUse)
+                    {
+                        hotbar.Remove(entry);
+                        if (hotbar.Items.Count == 0)
+                            hotbar.SelectSlot(-1);
+                        else if (hotbar.SelectedSlot >= hotbar.Items.Count)
+                            hotbar.SelectSlot(hotbar.Items.Count - 1);
+                        return;
+                    }
+                }
+            }
+
+            var baseInventory = GetComponent<TER.Items.Inventory>();
+            if (baseInventory != null)
+            {
+                for (int i = 0; i < baseInventory.Items.Count; i++)
+                {
+                    ItemDefinition entry = baseInventory.Items[i];
+                    if (entry != null && entry.Id == itemId && entry.ConsumedOnUse)
+                    {
+                        baseInventory.Remove(entry);
+                        return;
+                    }
+                }
+            }
+        }
+
+        private void TriggerLocalHealFeedback(float actualHealed)
+        {
+            if (healthComponent == null || actualHealed <= 0.001f)
+                return;
+
+            // Ensure a local PlayerHealFlashUI exists on this player so both Singleplayer and Multiplayer prefabs work automatically.
+            PlayerHealFlashUI flashUi = GetComponentInChildren<PlayerHealFlashUI>(true);
+            if (flashUi == null)
+                flashUi = gameObject.AddComponent<PlayerHealFlashUI>();
+
+            flashUi.EnsureReadyForLocalOwner();
+            healthComponent.RaiseLocalHealFeedback(actualHealed);
         }
     }
 }

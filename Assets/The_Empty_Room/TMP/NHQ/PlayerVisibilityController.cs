@@ -215,6 +215,8 @@ namespace TER.Player.Visibility
             ToggleComponent<TER.Story.StoryInspectUI>(canControl);
             ToggleComponent<TER.Puzzles.PuzzleSession>(canControl);
             ToggleComponent<TER.TDKHOA.Items.InventoryToolbarUI>(canControl);
+            ToggleComponent<TER.TDKHOA.Items.InventoryWarningUI>(canControl);
+            ToggleComponent<TER.UI.PlayerHealFlashUI>(canControl);
             ToggleComponent<TER.TDKHOA.Items.ItemDropController>(canControl);
             ToggleComponent<TER.TDKHOA.Items.ItemThrowController>(canControl);
             ToggleComponent<TER.Items.PlayerBombHandler>(canControl);

@@ -34,7 +34,11 @@ namespace TER.Auth
             yield return request.SendWebRequest();
 
             string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
+#if UNITY_EDITOR
             Debug.Log($"[AuthHttpClient] GET {url} code {request.responseCode}. Response: {responseText}");
+#else
+            Debug.Log($"[AuthHttpClient] GET {url} code {request.responseCode}.");
+#endif
 
             if (request.result == UnityWebRequest.Result.ConnectionError ||
                 request.result == UnityWebRequest.Result.DataProcessingError)
@@ -169,7 +173,11 @@ namespace TER.Auth
             yield return request.SendWebRequest();
 
             string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
+#if UNITY_EDITOR
             Debug.Log($"[AuthHttpClient] POST {url} code {request.responseCode}. Response: {responseText}");
+#else
+            Debug.Log($"[AuthHttpClient] POST {url} code {request.responseCode}.");
+#endif
 
             if (request.result == UnityWebRequest.Result.ConnectionError ||
                 request.result == UnityWebRequest.Result.DataProcessingError)

@@ -64,6 +64,11 @@ public class HealthComponent : MonoBehaviour, IDamageable
     public event Action<DamageFeedbackInfo> OnDamageFeedback;
 
     /// <summary>
+    /// Fired locally on the owning player when a heal item succeeds (single-player or server-confirmed multiplayer).
+    /// </summary>
+    public event Action<float> OnHealFeedback;
+
+    /// <summary>
     /// Fired on the authoritative server when damage is applied, used to replicate directional feedback to owning clients.
     /// </summary>
     public event Action<DamageFeedbackInfo> OnServerDamageApplied;
@@ -243,6 +248,22 @@ public class HealthComponent : MonoBehaviour, IDamageable
         try
         {
             OnDamageFeedback.Invoke(new DamageFeedbackInfo(damageAmount, hasSourcePosition, sourcePosition));
+        }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex, this);
+        }
+    }
+
+    /// <summary>
+    /// Dispatches local heal VFX feedback (green screen flash) strictly for the owning player.
+    /// </summary>
+    public void RaiseLocalHealFeedback(float healedAmount)
+    {
+        if (healedAmount <= 0f || OnHealFeedback == null) return;
+        try
+        {
+            OnHealFeedback.Invoke(healedAmount);
         }
         catch (Exception ex)
         {
