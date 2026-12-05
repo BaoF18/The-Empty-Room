@@ -209,6 +209,17 @@ namespace TER.Combat
             }
         }
 
+        /// <summary>
+        /// Evaluates the next CombatPhase after registering a kill on the authoritative server.
+        /// </summary>
+        public static CombatPhase EvaluatePhaseAfterKill(CombatPhase currentPhase, int currentKills, int targetKills)
+        {
+            if (currentPhase == CombatPhase.Combat && targetKills > 0 && currentKills >= targetKills)
+                return CombatPhase.GoToElevator;
+
+            return currentPhase;
+        }
+
         public void RegisterKill(ulong killerClientId = ulong.MaxValue)
         {
             if (!IsServer || !IsSpawned)
@@ -221,9 +232,9 @@ namespace TER.Combat
             SessionManager.RunTotalKills++;
             SessionManager.AddPlayerKill(killerClientId);
 
-            int needed = requiredKills.Value;
-            if (needed > 0 && kills.Value >= needed)
-                SetPhase(CombatPhase.GoToElevator);
+            CombatPhase nextPhase = EvaluatePhaseAfterKill(phase.Value, kills.Value, requiredKills.Value);
+            if (nextPhase != phase.Value)
+                SetPhase(nextPhase);
         }
 
         public void CheckWipeOutOnServer(ulong? excludedClientId = null)
@@ -698,10 +709,18 @@ namespace TER.Combat
             return $"Player {clientId + 1}";
         }
 
+        /// <summary>
+        /// Evaluates whether the server may accept an elevator transition request in the given phase/state.
+        /// </summary>
+        public static bool CanTriggerElevator(CombatPhase currentPhase, bool isFloorResolved)
+        {
+            return !isFloorResolved && currentPhase == CombatPhase.GoToElevator;
+        }
+
         [ServerRpc(RequireOwnership = false)]
         public void RequestElevatorServerRpc()
         {
-            if (floorResolved || phase.Value != CombatPhase.GoToElevator)
+            if (!CanTriggerElevator(phase.Value, floorResolved))
                 return;
 
             floorResolved = true;
