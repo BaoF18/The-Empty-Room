@@ -4,9 +4,6 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.UI;
-using UnityEngine.InputSystem;
-using Gree.UnityWebView;
 
 namespace TER.Auth
 {
@@ -35,19 +32,12 @@ namespace TER.Auth
 
         private Coroutine statusCoroutine;
         private bool purchaseInProgress;
-        private WebViewObject paymentWebView;
 
         private void OnEnable()
         {
             if (congratulationsModal != null)
                 congratulationsModal.SetActive(false);
             LoadCatalog();
-        }
-
-        private void Update()
-        {
-            if (paymentWebView != null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-                ClosePaymentWindow();
         }
 
         private void LoadCatalog(bool clearStatus = true)
@@ -178,94 +168,9 @@ namespace TER.Auth
                 yield break;
             }
 
-            SetStatus("Complete payment in the payment window. Waiting for confirmation...");
-            OpenPaymentWebView(response.data.checkoutUrl);
+            SetStatus("Complete payment in your external browser. Waiting for confirmation...");
+            Application.OpenURL(response.data.checkoutUrl);
             statusCoroutine = StartCoroutine(PollPaymentStatus(response.data.orderCode));
-        }
-
-        private void OpenPaymentWebView(string checkoutUrl)
-        {
-            ClosePaymentWebView();
-            paymentWebView = new GameObject("PayOS WebView").AddComponent<WebViewObject>();
-            paymentWebView.Init(
-                cb: HandlePaymentWebViewMessage,
-                hooked: HandlePaymentWebViewNavigation,
-                ld: HandlePaymentWebViewLoaded,
-                err: message => SetStatus($"Payment page error: {message}"));
-            paymentWebView.SetURLPattern(
-                string.Empty,
-                string.Empty,
-                @"https?://.*/api/payments/return");
-            paymentWebView.SetMargins(0, 0, 0, 0);
-            paymentWebView.SetVisibility(true);
-            paymentWebView.LoadURL(checkoutUrl);
-        }
-
-        private void HandlePaymentWebViewLoaded(string url)
-        {
-            paymentWebView?.EvaluateJS(
-                "(function(){" +
-                "var viewport=document.querySelector('meta[name=viewport]');" +
-                "if(!viewport){viewport=document.createElement('meta');viewport.name='viewport';document.head.appendChild(viewport);}" +
-                "viewport.setAttribute('content','width=1440,initial-scale=0.8');" +
-                "document.documentElement.style.zoom='80%';" +
-                "function disableCancel(){" +
-                "document.querySelectorAll('button,a').forEach(function(button){" +
-                "var text=(button.innerText||button.textContent||'').toLowerCase().trim();" +
-                "if(text.indexOf('xác nhận hủy')>=0||text.indexOf('confirm cancel')>=0||text==='cancel'){" +
-                "button.setAttribute('aria-disabled','true');button.style.pointerEvents='none';" +
-                "}" +
-                "});}" +
-                "disableCancel();setInterval(disableCancel,500);" +
-                "document.addEventListener('keydown',function(event){if(event.key==='Escape'){event.preventDefault();window.location.href='unity://payment/escape';}},true);" +
-                "})()");
-        }
-
-        private void HandlePaymentWebViewMessage(string message)
-        {
-            if (message.IndexOf("/payment/escape", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                ClosePaymentWindow();
-                return;
-            }
-
-            if (message.IndexOf("/payment/return", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                ClosePaymentWebView();
-                SetStatus("Payment received. Confirming your purchase...");
-            }
-        }
-
-        private void HandlePaymentWebViewNavigation(string url)
-        {
-            ClosePaymentWebView();
-
-            if (url.IndexOf("/api/payments/return", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                SetStatus("Payment received. Confirming your purchase...");
-            }
-        }
-
-        private void ClosePaymentWindow()
-        {
-            ClosePaymentWebView();
-            if (statusCoroutine != null)
-            {
-                StopCoroutine(statusCoroutine);
-                statusCoroutine = null;
-            }
-            purchaseInProgress = false;
-            SetStatus("Payment window closed. You are back in the Store.");
-        }
-
-        private void ClosePaymentWebView()
-        {
-            if (paymentWebView == null)
-                return;
-
-            paymentWebView.SetVisibility(false);
-            Destroy(paymentWebView.gameObject);
-            paymentWebView = null;
         }
 
         private IEnumerator PollPaymentStatus(long orderCode)
@@ -289,9 +194,8 @@ namespace TER.Auth
                     {
                         purchaseInProgress = false;
                         statusCoroutine = null;
-                        ClosePaymentWebView();
                         SetStatus("Payment successful. Your item is now available in the Store.");
-                        AuthManager.Instance?.FetchUserProfile();
+                        AuthManager.Instance?.RefreshOwnedItems();
                         LoadCatalog(false);
                         yield break;
                     }
@@ -318,7 +222,7 @@ namespace TER.Auth
                 StopCoroutine(statusCoroutine);
                 statusCoroutine = null;
             }
-            ClosePaymentWebView();
+            purchaseInProgress = false;
         }
 
         private void SetStatus(string message)
