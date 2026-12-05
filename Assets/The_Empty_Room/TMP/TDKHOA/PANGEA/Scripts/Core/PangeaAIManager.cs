@@ -51,6 +51,8 @@ namespace TER.TDKHOA.Pangea
             }));
         }
 
+        private string lastUsedModelName = string.Empty;
+
         private const string QuizJsonSystemPrompt =
             "You are a strict JSON generator for the game The Empty Room. " +
             "Return ONLY a valid JSON array containing exactly 3 concise Vietnamese multiple-choice quiz objects in this exact schema: " +
@@ -136,6 +138,9 @@ namespace TER.TDKHOA.Pangea
                         var parsed = JsonUtility.FromJson<PangeaChatApiResponse>(responseText);
                         if (parsed != null && parsed.success && parsed.data != null && !string.IsNullOrWhiteSpace(parsed.data.reply))
                         {
+                            lastUsedModelName = !string.IsNullOrWhiteSpace(parsed.data.modelUsed)
+                                ? parsed.data.modelUsed
+                                : requestPayload.modelName;
                             onComplete?.Invoke(true, parsed.data.reply.Trim(), TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
                             yield break;
                         }
@@ -313,7 +318,12 @@ namespace TER.TDKHOA.Pangea
                     var questions = ParseQuizJson(reply);
                     if (questions != null && questions.Count >= 3)
                     {
-                        onCompleted?.Invoke(questions.GetRange(0, 3), TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
+                        var selectedQuestions = questions.GetRange(0, 3);
+                        string modelLabel = !string.IsNullOrWhiteSpace(lastUsedModelName)
+                            ? lastUsedModelName
+                            : (config != null && !string.IsNullOrWhiteSpace(config.ModelName) ? config.ModelName : "gemini-flash-lite-latest");
+                        Debug.Log($"[PANGEA AI] Successfully fetched {selectedQuestions.Count} quiz questions from Gemini API (model={modelLabel}, endpoint={TER.Auth.AuthConfig.ApiBaseUrl}/api/Pangea/chat).");
+                        onCompleted?.Invoke(selectedQuestions, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
                     }
                     else
                     {
