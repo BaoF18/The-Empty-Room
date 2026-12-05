@@ -10,17 +10,35 @@ namespace TER.Items
 
         public IReadOnlyList<ItemDefinition> Items => items;
         public event Action<ItemDefinition> OnItemAdded;
+        public event Action<ItemDefinition> OnInventoryFull;
         public static event Action<Inventory, ItemDefinition> OnItemAddedGlobal;
 
-        public void Add(ItemDefinition item)
+        public virtual bool CanAdd(ItemDefinition item)
+        {
+            return item != null;
+        }
+
+        public virtual bool TryAdd(ItemDefinition item)
         {
             if (item == null)
-                return;
+                return false;
+
+            if (!CanAdd(item))
+            {
+                OnInventoryFull?.Invoke(item);
+                return false;
+            }
 
             items.Add(item);
             Debug.Log($"Inventory + {item.DisplayName}");
             OnItemAdded?.Invoke(item);
             OnItemAddedGlobal?.Invoke(this, item);
+            return true;
+        }
+
+        public void Add(ItemDefinition item)
+        {
+            TryAdd(item);
         }
 
         public bool Has(ItemDefinition item)

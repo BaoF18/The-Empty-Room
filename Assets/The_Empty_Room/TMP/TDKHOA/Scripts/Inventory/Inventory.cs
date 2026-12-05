@@ -69,14 +69,14 @@ namespace TER.TDKHOA.Items
             }
         }
 
-        public bool TryAdd(ItemDefinition item)
+        public override bool CanAdd(ItemDefinition item)
         {
-            if(item == null || IsFull)
-            {
-                return false;
-            }
-            Add(item);
-            return true;
+            return base.CanAdd(item) && !IsFull;
+        }
+
+        public override bool TryAdd(ItemDefinition item)
+        {
+            return base.TryAdd(item);
         }
         public void SelectSlot(int index)
         {

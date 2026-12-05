@@ -158,6 +158,15 @@ namespace TER.TDKHOA.PangeaTrade
             if (combatHandler != null && (currentState == TraderState.ChasingPlayer || currentState == TraderState.Attacking || currentState == TraderState.ReturningToDesk))
             {
                 combatHandler.UpdateCombatBehavior();
+
+                if (combatHandler.IsAttacking)
+                    currentState = TraderState.Attacking;
+                else if (combatHandler.IsReturningToDesk)
+                    currentState = TraderState.ReturningToDesk;
+                else if (combatHandler.IsChasing)
+                    currentState = TraderState.ChasingPlayer;
+                else if (currentState != TraderState.IdleAtDesk)
+                    ResetToDesk();
             }
             // Ủy thác Companion cập nhật
             else if (companionHandler != null && currentState == TraderState.CompanionFollow)
@@ -211,6 +220,7 @@ namespace TER.TDKHOA.PangeaTrade
             bool canTalk = currentState != TraderState.QuizPlaying &&
                            currentState != TraderState.ChasingPlayer &&
                            currentState != TraderState.Attacking &&
+                           currentState != TraderState.ReturningToDesk &&
                            !isRepairingElevator &&
                            !ElevatorBrokenTrigger.isElevatorRepaired;
 
@@ -469,9 +479,23 @@ namespace TER.TDKHOA.PangeaTrade
             {
                 agent.isStopped = true;
                 agent.ResetPath();
+
+                // Warp to the nearest valid NavMesh point at the desk so Pangea stays navigable after returning.
+                var filter = new NavMeshQueryFilter
+                {
+                    agentTypeID = agent.agentTypeID,
+                    areaMask = agent.areaMask
+                };
+                if (NavMesh.SamplePosition(initialDeskPosition, out NavMeshHit hit, 5f, filter))
+                    agent.Warp(hit.position);
+                else
+                    transform.position = initialDeskPosition;
+            }
+            else
+            {
+                transform.position = initialDeskPosition;
             }
 
-            transform.position = initialDeskPosition;
             transform.rotation = initialDeskRotation;
 
             if (stateAnimation != null)
