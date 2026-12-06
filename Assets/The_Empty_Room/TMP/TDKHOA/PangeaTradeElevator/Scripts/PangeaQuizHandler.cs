@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
+using TER.Cheats;
 using TER.Items;
 using TER.TDKHOA.Pangea;
 using TER.TDKHOA.NPC;
@@ -53,6 +54,10 @@ namespace TER.TDKHOA.PangeaTrade
         [Tooltip("Extra buffer seconds before falling back if AI fetch stalls")]
         [SerializeField] private float fetchTimeoutBufferSeconds = 3f;
 
+        [Header("Cheat")]
+        [Tooltip("Letters and digits only, no spaces (e.g., win or 9999). Leave empty to disable.")]
+        [SerializeField] private string winCheatCode = "win";
+
         [Header("Dialogue Feedback Lines")]
         [TextArea(2, 4)]
         [SerializeField] private string quizRulesLine = "Luật chơi rất đơn giản: Trả lời đúng 2 trên 3 câu hỏi của ta thì ngươi được quyền chọn 1 món đồ. Còn nếu sai... ta sẽ lấy mạng ngươi để đổi lại!";
@@ -83,6 +88,8 @@ namespace TER.TDKHOA.PangeaTrade
         private Transform playerTransform;
         private TER.TDKHOA.Items.Inventory playerInventory;
         private Action<bool> onQuizCompletedCallback;
+        private int quizSessionVersion;
+        private IDisposable winCheat;
 
         private void Awake()
         {
@@ -99,7 +106,16 @@ namespace TER.TDKHOA.PangeaTrade
         {
             if (dialogueUI != null)
                 dialogueUI.Closed -= StopQuestionTimer;
+            quizSessionVersion++;
+            StopFetchTimeout();
             StopQuestionTimer();
+            ReleaseCheats();
+            IsQuizPlaying = false;
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseCheats();
         }
 
         /// <summary>
@@ -151,6 +167,7 @@ namespace TER.TDKHOA.PangeaTrade
             playerInventory = inventory;
             onQuizCompletedCallback = onComplete;
 
+            quizSessionVersion++;
             StopQuestionTimer();
             StopFetchTimeout();
 
@@ -161,6 +178,33 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (dialogueUI != null)
                 dialogueUI.AllowExit = false; // Khóa không cho thoát giữa chừng
+
+            BindCheats();
+        }
+
+        private void BindCheats()
+        {
+            ReleaseCheats();
+            winCheat = CheatCodes.Register(winCheatCode, ForceWin);
+        }
+
+        private void ReleaseCheats()
+        {
+            if (winCheat != null)
+                winCheat.Dispose();
+
+            winCheat = null;
+        }
+
+        private void ForceWin()
+        {
+            if (!IsQuizPlaying)
+                return;
+
+            Debug.Log("[PANGEA QUIZ] Cheat win triggered.");
+            correctAnswersCount = 2;
+            wrongAnswersCount = 0;
+            EvaluateQuizOutcome();
         }
 
         private void FetchQuizPackageAndStart()
@@ -185,13 +229,14 @@ namespace TER.TDKHOA.PangeaTrade
             }
 
             bool fetchHandled = false;
+            int sessionVersion = quizSessionVersion;
             float timeoutLimit = Mathf.Max(1f, PangeaAIManager.Instance.RequestTimeoutSeconds + fetchTimeoutBufferSeconds);
 
             if (gameObject.activeInHierarchy)
             {
                 fetchTimeoutCoroutine = StartCoroutine(QuizFetchTimeoutRoutine(timeoutLimit, () =>
                 {
-                    if (fetchHandled) return;
+                    if (fetchHandled || sessionVersion != quizSessionVersion || !IsQuizPlaying) return;
                     fetchHandled = true;
                     UseFallbackQuestions(QuizFetchFailureReason.Timeout);
                 }));
@@ -200,7 +245,7 @@ namespace TER.TDKHOA.PangeaTrade
             // Ủy thác cho PangeaAIManager gọi Gemini AI
             PangeaAIManager.Instance.GenerateTradeQuiz((questions, failureReason) =>
             {
-                if (fetchHandled) return;
+                if (fetchHandled || sessionVersion != quizSessionVersion || !IsQuizPlaying) return;
                 fetchHandled = true;
                 StopFetchTimeout();
 
@@ -393,7 +438,10 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void EvaluateQuizOutcome()
         {
+            quizSessionVersion++;
+            StopFetchTimeout();
             StopQuestionTimer();
+            ReleaseCheats();
             IsQuizPlaying = false;
 
             if (correctAnswersCount >= 2)
@@ -693,7 +741,11 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void CloseDialogueAndEndQuiz(bool isWin)
         {
+            quizSessionVersion++;
+            StopFetchTimeout();
             StopQuestionTimer();
+            ReleaseCheats();
+            IsQuizPlaying = false;
 
             if (dialogueUI != null)
             {

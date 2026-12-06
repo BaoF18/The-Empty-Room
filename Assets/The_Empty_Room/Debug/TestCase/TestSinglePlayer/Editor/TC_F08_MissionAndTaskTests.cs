@@ -65,7 +65,6 @@ namespace TER.Tests.SinglePlayer
 
         private MissionDefinition CreateMission(
             string id,
-            MissionCategory category,
             MissionActivation activation,
             params string[] requiredSignals)
         {
@@ -73,9 +72,7 @@ namespace TER.Tests.SinglePlayer
             var so = new SerializedObject(def);
             so.FindProperty("id").stringValue = id;
             so.FindProperty("title").stringValue = id;
-            so.FindProperty("category").enumValueIndex = (int)category;
-            so.FindProperty("activation").enumValueIndex = (int)activation;
-            so.FindProperty("showInJournal").boolValue = true;
+            so.FindProperty("activation").intValue = (int)activation;
 
             var sigProp = so.FindProperty("requiredSignals");
             sigProp.ClearArray();
@@ -117,14 +114,14 @@ namespace TER.Tests.SinglePlayer
         }
 
         [Test]
-        [Description("[TC-052] Normal: Completing Main Mission 5 skips earlier Main missions (2..4) and focuses Mission 6")]
+        [Description("[TC-052] Normal: Completing Mission 5 skips earlier missions (2..4) and focuses Mission 6")]
         public void TC052_MissionManager_CompletingMain5_SkipsEarlierMainsAndFocusesMain6()
         {
-            var m2 = CreateMission("m2", MissionCategory.Main, MissionActivation.OnStart);
-            var m3 = CreateMission("m3", MissionCategory.Main, MissionActivation.AutoActive, "sig_3");
-            var m4 = CreateMission("m4", MissionCategory.Main, MissionActivation.AutoActive, "sig_4");
-            var m5 = CreateMission("m5", MissionCategory.Main, MissionActivation.AutoActive, "sig_5");
-            var m6 = CreateMission("m6", MissionCategory.Main, MissionActivation.AutoActive, "mission.completed.m5");
+            var m2 = CreateMission("m2", MissionActivation.OnStart);
+            var m3 = CreateMission("m3", MissionActivation.AutoActive, "sig_3");
+            var m4 = CreateMission("m4", MissionActivation.AutoActive, "sig_4");
+            var m5 = CreateMission("m5", MissionActivation.AutoActive, "sig_5");
+            var m6 = CreateMission("m6", MissionActivation.AutoActive, "mission.completed.m5");
 
             InitCatalogAndStart(m2, m3, m4, m5, m6);
 
@@ -149,17 +146,17 @@ namespace TER.Tests.SinglePlayer
         }
 
         [Test]
-        [Description("[TC-053] Boundary: Completing a Main mission does NOT skip Side missions with lower SortOrder")]
-        public void TC053_MissionManager_CompletingMain_DoesNotSkipSideMissions()
+        [Description("[TC-053] Boundary: Completing an earlier mission does NOT skip later missions in the catalog")]
+        public void TC053_MissionManager_CompletingEarlierMission_DoesNotSkipLaterMissions()
         {
-            var side = CreateMission("side_1", MissionCategory.Side, MissionActivation.OnStart);
-            var main = CreateMission("main_2", MissionCategory.Main, MissionActivation.OnStart);
+            var earlier = CreateMission("m1", MissionActivation.OnStart);
+            var later = CreateMission("m2", MissionActivation.OnStart);
 
-            InitCatalogAndStart(side, main);
-            missionManager.CompleteMission("main_2");
+            InitCatalogAndStart(earlier, later);
+            missionManager.CompleteMission("m1");
 
-            Assert.AreEqual(MissionState.Completed, missionManager.GetProgress("main_2").State);
-            Assert.AreEqual(MissionState.Active, missionManager.GetProgress("side_1").State, "Side mission must remain Active and not be skipped.");
+            Assert.AreEqual(MissionState.Completed, missionManager.GetProgress("m1").State);
+            Assert.AreEqual(MissionState.Active, missionManager.GetProgress("m2").State, "Later mission must remain Active and not be skipped.");
         }
 
         [Test]
@@ -178,7 +175,7 @@ namespace TER.Tests.SinglePlayer
         [Description("[TC-055] Rejected input: Emitting unknown or empty mission signal does not corrupt MissionManager state")]
         public void TC055_MissionManager_UnknownOrEmptySignal_DoesNotCorruptState()
         {
-            var m1 = CreateMission("m1", MissionCategory.Main, MissionActivation.OnStart);
+            var m1 = CreateMission("m1", MissionActivation.OnStart);
             InitCatalogAndStart(m1);
 
             Assert.DoesNotThrow(() =>
@@ -224,7 +221,7 @@ namespace TER.Tests.SinglePlayer
         [Description("[TC-116] TR-05: MissionProgress Locked -> Active -> Completed via MissionEventChannel")]
         public void TC116_MissionProgress_LockedToActiveToCompleted()
         {
-            var m1 = CreateMission("m_tr05", MissionCategory.Main, MissionActivation.AutoActive, "sig_unlock");
+            var m1 = CreateMission("m_tr05", MissionActivation.AutoActive, "sig_unlock");
             InitCatalogAndStart(m1);
             Assert.AreEqual(MissionState.Locked, missionManager.GetProgress("m_tr05").State);
 
@@ -239,7 +236,7 @@ namespace TER.Tests.SinglePlayer
         [Description("[TC-117] TR-06: MissionProgress Completed -> Active (invalid) is rejected and stays Completed")]
         public void TC117_MissionProgress_CompletedDoesNotRevertToActive()
         {
-            var m1 = CreateMission("m_tr06", MissionCategory.Main, MissionActivation.OnStart);
+            var m1 = CreateMission("m_tr06", MissionActivation.OnStart);
             var so = new SerializedObject(m1);
             var sigProp = so.FindProperty("requiredSignals");
             sigProp.ClearArray();

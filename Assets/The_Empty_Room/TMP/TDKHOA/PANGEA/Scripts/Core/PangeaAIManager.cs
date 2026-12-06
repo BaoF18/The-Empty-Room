@@ -289,8 +289,11 @@ namespace TER.TDKHOA.Pangea
             });
         }
 
+        private const int MaxInvalidResponseRetries = 1;
+
         /// <summary>
         /// Requests 3 trade quiz questions from Gemini via backend and reports any failure reason.
+        /// Retries once automatically when Gemini returns truncated or malformed JSON.
         /// </summary>
         public void GenerateTradeQuiz(
             Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
@@ -303,6 +306,20 @@ namespace TER.TDKHOA.Pangea
             string prompt = basePrompt +
                 "\nLưu ý quan trọng: Mỗi câu hỏi và đáp án phải ngắn gọn trên 1 dòng, tuyệt đối không xuống dòng hoặc dùng dấu ngoặc kép (\") bên trong nội dung chữ (hãy dùng dấu nháy đơn nếu cần). Chỉ trả về đúng mảng JSON hợp lệ gồm 3 phần tử.";
 
+            RequestTradeQuizAttempt(prompt, MaxInvalidResponseRetries, onCompleted);
+        }
+
+        private void RequestTradeQuizAttempt(
+            string prompt,
+            int remainingRetries,
+            Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
+        {
+            if (this == null || !isActiveAndEnabled)
+            {
+                onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.ManagerUnavailable);
+                return;
+            }
+
             StartCoroutine(CallBackendPangeaDetailedRoutine(
                 prompt,
                 null,
@@ -311,6 +328,13 @@ namespace TER.TDKHOA.Pangea
                 {
                     if (!success)
                     {
+                        if (failureReason == TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse && remainingRetries > 0)
+                        {
+                            Debug.LogWarning("[PANGEA AI] Invalid backend response for trade quiz; retrying once...");
+                            RequestTradeQuizAttempt(prompt, remainingRetries - 1, onCompleted);
+                            return;
+                        }
+
                         onCompleted?.Invoke(null, failureReason);
                         return;
                     }
@@ -324,6 +348,11 @@ namespace TER.TDKHOA.Pangea
                             : (config != null && !string.IsNullOrWhiteSpace(config.ModelName) ? config.ModelName : "gemini-flash-lite-latest");
                         Debug.Log($"[PANGEA AI] Successfully fetched {selectedQuestions.Count} quiz questions from Gemini API (model={modelLabel}, endpoint={TER.Auth.AuthConfig.ApiBaseUrl}/api/Pangea/chat).");
                         onCompleted?.Invoke(selectedQuestions, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
+                    }
+                    else if (remainingRetries > 0)
+                    {
+                        Debug.LogWarning("[PANGEA AI] Failed to parse Gemini quiz JSON; retrying once...");
+                        RequestTradeQuizAttempt(prompt, remainingRetries - 1, onCompleted);
                     }
                     else
                     {

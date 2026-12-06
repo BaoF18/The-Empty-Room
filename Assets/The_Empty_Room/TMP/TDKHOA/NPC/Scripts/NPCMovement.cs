@@ -1,7 +1,5 @@
 using UnityEngine;
 using UnityEngine.AI;
-using TER.Player.Input;
-using TER.TDKHOA.Items;
 using TER.Player.Core;
 using TER.EnemyAI;
 using TER.EnemyAI.Base;
@@ -23,20 +21,10 @@ public class NPCMovement : MonoBehaviour, IDraggable
     [Header("Movement Test")]
     [SerializeField] private Transform testDestination;
 
-    [Header("Cube Commands")]
-    [SerializeField] private string greenCubeItemId = "NPC_GreenCube";
-    [SerializeField] private string yellowCubeItemId = "NPC_YellowCube";
-    [SerializeField, Min(0.1f)] private float pointDistance = 100f;
-    private const float MaxPointCommandDistance = 10f;
-    [SerializeField] private LayerMask pointLayers = ~0;
+    [Header("Following")]
     [SerializeField, Min(0.1f)] private float followDistance = 2f;
     [SerializeField, Min(0.02f)] private float followRepathInterval = 0.25f;
-    private HeldItemController commandPlayer;
-    private PlayerInputReader commandInput;
-    private string previousHeldItemId = string.Empty;
-    private bool followingPlayer;
     private Transform dialogueFollowTarget;
-    private float nextPlayerSearch;
     private float nextFollowRepath;
     public bool IsTestingMovement { get; private set; }
 
@@ -134,7 +122,7 @@ public class NPCMovement : MonoBehaviour, IDraggable
             return;
         }
 
-        UpdateCubeCommands();
+        UpdateDialogueFollow();
         float speed = CanNavigate ? agent.velocity.magnitude : 0f;
 
         if (hasMoveRequest && CanNavigate && !agent.pathPending)
@@ -192,122 +180,40 @@ public class NPCMovement : MonoBehaviour, IDraggable
         }
     }
 
-    private void UpdateCubeCommands()
+    private void UpdateDialogueFollow()
     {
-        if (dialogueFollowTarget != null)
-        {
-            if (PlayerInteractionLock.IsBusy || Time.timeScale == 0f || !CanNavigate)
-                return;
-
-            if (Time.time >= nextFollowRepath)
-            {
-                nextFollowRepath = Time.time + followRepathInterval;
-                Vector3 offset = dialogueFollowTarget.position - transform.position;
-                offset.y = 0f;
-                float distance = Mathf.Max(followDistance, agent.stoppingDistance + arrivalTolerance);
-                if (offset.magnitude <= distance)
-                {
-                    if (hasMoveRequest)
-                    {
-                        agent.isStopped = true;
-                        agent.ResetPath();
-                        hasMoveRequest = false;
-                        BeginStopping();
-                    }
-                }
-                else if (hasMoveRequest || offset.magnitude > distance + 0.25f)
-                {
-                    if (!TryMoveTo(dialogueFollowTarget.position))
-                    {
-                        agent.isStopped = true;
-                        agent.ResetPath();
-                        hasMoveRequest = false;
-                        BeginStopping();
-                    }
-                }
-            }
-            return;
-        }
-
-        if (commandPlayer == null && Time.time >= nextPlayerSearch)
-        {
-            nextPlayerSearch = Time.time + 1f;
-            foreach (var player in FindObjectsByType<HeldItemController>(FindObjectsSortMode.None))
-            {
-                commandPlayer = player;
-                commandInput = player.GetComponent<PlayerInputReader>();
-                break;
-            }
-        }
-
-        string heldId = commandPlayer != null ? commandPlayer.HeldItemId : string.Empty;
-        if (heldId != previousHeldItemId)
-        {
-            bool wasFollowing = followingPlayer;
-            previousHeldItemId = heldId;
-            if (wasFollowing || heldId == greenCubeItemId || heldId == yellowCubeItemId)
-                StopMoving();
-            followingPlayer = heldId == yellowCubeItemId;
-            nextFollowRepath = 0f;
-        }
-
-        if (commandPlayer == null || PlayerInteractionLock.IsBusy || Time.timeScale == 0f)
+        if (dialogueFollowTarget == null)
             return;
 
-        if (followingPlayer && CanNavigate && Time.time >= nextFollowRepath)
+        if (PlayerInteractionLock.IsBusy || Time.timeScale == 0f || !CanNavigate)
+            return;
+
+        if (Time.time < nextFollowRepath)
+            return;
+
+        nextFollowRepath = Time.time + followRepathInterval;
+        Vector3 offset = dialogueFollowTarget.position - transform.position;
+        offset.y = 0f;
+        float distance = Mathf.Max(followDistance, agent.stoppingDistance + arrivalTolerance);
+        if (offset.magnitude <= distance)
         {
-            nextFollowRepath = Time.time + followRepathInterval;
-            Vector3 offset = commandPlayer.transform.position - transform.position;
-            offset.y = 0f;
-            float distance = Mathf.Max(followDistance, agent.stoppingDistance + arrivalTolerance);
-            if (offset.magnitude <= distance)
+            if (hasMoveRequest)
             {
-                if (hasMoveRequest)
-                {
-                    agent.isStopped = true;
-                    agent.ResetPath();
-                    hasMoveRequest = false;
-                    BeginStopping();
-                }
-            }
-            else if (hasMoveRequest || offset.magnitude > distance + 0.25f)
-            {
-                if (!TryMoveTo(commandPlayer.transform.position))
-                {
-                    agent.isStopped = true;
-                    agent.ResetPath();
-                    hasMoveRequest = false;
-                    BeginStopping();
-                }
+                agent.isStopped = true;
+                agent.ResetPath();
+                hasMoveRequest = false;
+                BeginStopping();
             }
         }
-
-        if (heldId != greenCubeItemId || commandInput == null ||
-            !commandInput.WasUseItemPressedThisFrame() || Cursor.lockState != CursorLockMode.Locked)
-            return;
-
-        Camera aimCamera = commandPlayer.GetComponentInChildren<Camera>();
-        if (aimCamera == null || !aimCamera.isActiveAndEnabled)
-            aimCamera = Camera.main;
-        if (aimCamera == null)
-            return;
-
-        Ray ray = aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        RaycastHit[] hits = Physics.RaycastAll(ray, pointDistance, pointLayers, QueryTriggerInteraction.Ignore);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-        foreach (var hit in hits)
+        else if (hasMoveRequest || offset.magnitude > distance + 0.25f)
         {
-            if (hit.transform.IsChildOf(commandPlayer.transform) || hit.transform.IsChildOf(transform))
-                continue;
-            // Reject out-of-range clicks without interrupting the current order.
-            Vector3 playerPosition = commandPlayer.transform.position;
-            if (Vector3.Distance(playerPosition, hit.point) <= MaxPointCommandDistance &&
-                TryMoveTo(hit.point, playerPosition))
+            if (!TryMoveTo(dialogueFollowTarget.position))
             {
-                followingPlayer = false;
-                IsTestingMovement = false;
+                agent.isStopped = true;
+                agent.ResetPath();
+                hasMoveRequest = false;
+                BeginStopping();
             }
-            break;
         }
     }
 
@@ -347,11 +253,10 @@ public class NPCMovement : MonoBehaviour, IDraggable
             return;
 
         dialogueFollowTarget = target;
-        followingPlayer = false;
         nextFollowRepath = 0f;
     }
 
-    private bool TryMoveTo(Vector3 destination, Vector3? pointCommandOrigin = null)
+    private bool TryMoveTo(Vector3 destination)
     {
         if (!CanNavigate)
             return false;
@@ -362,11 +267,6 @@ public class NPCMovement : MonoBehaviour, IDraggable
             areaMask = agent.areaMask
         };
         if (!NavMesh.SamplePosition(destination, out NavMeshHit hit, 0.5f, filter))
-            return false;
-
-        // NavMesh projection must not move an otherwise valid click beyond 10 m.
-        if (pointCommandOrigin.HasValue &&
-            Vector3.Distance(pointCommandOrigin.Value, hit.position) > MaxPointCommandDistance)
             return false;
 
         var path = new NavMeshPath();
@@ -398,7 +298,6 @@ public class NPCMovement : MonoBehaviour, IDraggable
     public void StopMoving()
     {
         dialogueFollowTarget = null;
-        followingPlayer = false;
         IsTestingMovement = false;
         hasMoveRequest = false;
         stoppingAnimation = false;
