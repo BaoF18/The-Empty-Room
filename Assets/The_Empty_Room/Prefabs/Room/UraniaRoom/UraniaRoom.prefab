@@ -7986,6 +7986,7 @@ MonoBehaviour:
   consumeKey: 1
   requiredChoiceSignal: signal.urania.choice_continue
   missionEventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
+  stopPointTrigger: {fileID: 7250427110719952680}
   mission2Signal: signal.urania.door_checked
   escapeSignal: signal.urania.escaped
   noKeyMessage: "C\u1EEDa \u0111\xE3 b\u1ECB kh\xF3a ch\u1EB7t t\u1EEB b\xEAn ngo\xE0i...
@@ -10935,9 +10936,6 @@ MonoBehaviour:
   triggerImmediatelyOnSignal: 1
   triggerOnce: 1
   staySignal: signal.urania.choice_stay
-  requireKey: 1
-  keyItem: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
-  keyItemId: ElavatorKey
   continueSignal: signal.urania.choice_continue
   missionEventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
   stopAnimationState: Idle
@@ -19189,7 +19187,7 @@ NavMeshObstacle:
   m_Shape: 1
   m_Extents: {x: 0.865, y: 1.745, z: 0.5}
   m_MoveThreshold: 0.1
-  m_Carve: 0
+  m_Carve: 1
   m_CarveOnlyStationary: 1
   m_Center: {x: 0, y: 0.71, z: 0}
   m_TimeToStationary: 0.5
@@ -19772,11 +19770,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2429883383335550014, guid: 716e308e3309af04aba856fe0669d28b, type: 3}
   m_PrefabInstance: {fileID: 4379675325315179308}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &4682614996608216315 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8952107156665765847, guid: 716e308e3309af04aba856fe0669d28b, type: 3}
-  m_PrefabInstance: {fileID: 4379675325315179308}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &5013210175148112318 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8742959771988515474, guid: 716e308e3309af04aba856fe0669d28b, type: 3}
@@ -20203,7 +20196,7 @@ NavMeshObstacle:
   m_Shape: 1
   m_Extents: {x: 1.01, y: 1.51, z: 0.5}
   m_MoveThreshold: 0.1
-  m_Carve: 0
+  m_Carve: 1
   m_CarveOnlyStationary: 1
   m_Center: {x: 0, y: 0.74, z: 0}
   m_TimeToStationary: 0.5
@@ -20418,9 +20411,19 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 2d02d8b17e0135a40b502246d66d2a5d, type: 3}
+--- !u!4 &4398358007788640597 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7245710277251250530, guid: 2d02d8b17e0135a40b502246d66d2a5d, type: 3}
+  m_PrefabInstance: {fileID: 6451393643277819959}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &7373648101357614669 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4599162271379150458, guid: 2d02d8b17e0135a40b502246d66d2a5d, type: 3}
+  m_PrefabInstance: {fileID: 6451393643277819959}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8990130317454172315 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2685464457758032044, guid: 2d02d8b17e0135a40b502246d66d2a5d, type: 3}
   m_PrefabInstance: {fileID: 6451393643277819959}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6803949608556415378
@@ -20645,6 +20648,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4709295036048288966, guid: 37497e0ea4f5c8a4d96585ba07c45ad1, type: 3}
   m_PrefabInstance: {fileID: 6986586826655826969}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &5411185226541228652 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3165243257431680629, guid: 37497e0ea4f5c8a4d96585ba07c45ad1, type: 3}
+  m_PrefabInstance: {fileID: 6986586826655826969}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &6551251001220028312 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4188329651386110849, guid: 37497e0ea4f5c8a4d96585ba07c45ad1, type: 3}
@@ -20662,7 +20670,7 @@ NavMeshObstacle:
   m_Shape: 1
   m_Extents: {x: 0.5, y: 0.68, z: 0.5}
   m_MoveThreshold: 0.1
-  m_Carve: 0
+  m_Carve: 1
   m_CarveOnlyStationary: 1
   m_Center: {x: 0, y: 0.31, z: 0}
   m_TimeToStationary: 0.5
@@ -20836,11 +20844,11 @@ MonoBehaviour:
     animationStates:
     - Talking2
     - Sad
-  - target: {fileID: 4682614996608216315}
+  - target: {fileID: 4398358007788640597}
     waitTime: 4
     animationStates:
     - Talking1
-  - target: {fileID: 7373648101357614669}
+  - target: {fileID: 8990130317454172315}
     waitTime: 5
     animationStates:
     - Sad
@@ -20852,6 +20860,14 @@ MonoBehaviour:
     waitTime: 4
     animationStates:
     - Talking1
+  - target: {fileID: 5411185226541228652}
+    waitTime: 4
+    animationStates:
+    - Idle
+  - target: {fileID: 5057549962649488943}
+    waitTime: 4
+    animationStates:
+    - Happy
   patrolOrder: 1
   interactDistance: 1
   faceTarget: 1
@@ -21202,7 +21218,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Level29_Urania.UraniaSafeKeypadSignal
   keypadUI: {fileID: 1968319920034454092}
-  safeInteractable: {fileID: 0}
   completionSignal: signal.urania.safe_keypad_closed
   missionEventChannel: {fileID: 11400000, guid: 007c3e01e1ee70b4183f5773936921b2, type: 2}
   triggerOnce: 1

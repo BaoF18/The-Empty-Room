@@ -12,16 +12,15 @@ public sealed class ObjectiveDefinitionEditor : Editor
         EditorGUILayout.LabelField("Identity", EditorStyles.boldLabel);
         Draw("id");
         Draw("title");
-        Draw("description");
 
         EditorGUILayout.Space();
-        EditorGUILayout.LabelField("Rules", EditorStyles.boldLabel);
-        Draw("isOptional");
+        EditorGUILayout.LabelField("Condition", EditorStyles.boldLabel);
         Draw("conditionType");
 
+        // Use intValue because ObjectiveConditionType has non-contiguous serialized values (0, 4, 5).
         ObjectiveConditionType condition =
             (ObjectiveConditionType)serializedObject
-                .FindProperty("conditionType").enumValueIndex;
+                .FindProperty("conditionType").intValue;
 
         if (condition == ObjectiveConditionType.InventoryContains)
         {
@@ -43,11 +42,6 @@ public sealed class ObjectiveDefinitionEditor : Editor
             Draw("completionSignals");
             Draw("completionMatchMode");
         }
-
-        EditorGUILayout.Space();
-        EditorGUILayout.LabelField("Failure (optional)", EditorStyles.boldLabel);
-        Draw("failSignals");
-        Draw("failMatchMode");
 
         serializedObject.ApplyModifiedProperties();
     }

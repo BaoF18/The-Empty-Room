@@ -1,7 +1,7 @@
+using TER.Player.Core;
+using TER.TDKHOA.NPC;
 using UnityEngine;
 using UnityEngine.AI;
-using TER.TDKHOA.NPC;
-using TER.Player.Core;
 
 namespace TER.TDKHOA.Level29_Urania
 {
@@ -11,49 +11,40 @@ namespace TER.TDKHOA.Level29_Urania
         Random
     }
 
-    /// <summary>
-    /// Cấu hình chi tiết cho từng điểm tuần tra:
-    /// Cho phép thiết lập riêng thời gian chờ và danh sách animation ngẫu nhiên cho mỗi điểm.
-    /// </summary>
     [System.Serializable]
     public class PatrolTargetItem
     {
-        [Tooltip("Đồ vật hoặc vị trí muốn Urania ghé thăm")]
+        [Tooltip("Object or waypoint Urania will visit.")]
         public Transform target;
 
-        [Tooltip("Thời gian đứng quan sát/tương tác tại điểm này (giây)")]
+        [Tooltip("Duration in seconds to wait at this target.")]
         [Min(0.5f)]
         public float waitTime = 3f;
 
-        [Tooltip("Danh sách tên Animation State có thể phát khi dừng tại điểm này (nếu có nhiều hơn 1, Urania sẽ chọn ngẫu nhiên 1 animation). Ví dụ: Sad, Happy, Angry, Talking1...")]
+        [Tooltip("Optional Animator state names to pick from randomly while waiting.")]
         public string[] animationStates;
     }
 
     /// <summary>
-    /// Điều phối Urania đi tuần giữa các điểm / đồ vật trong phòng:
-    /// - Script được tối giản hóa, chỉ làm đúng nhiệm vụ điều phối (Patrol Coordinator).
-    /// - Tận dụng NPCMovement có sẵn để tự động xử lý: tìm đường NavMesh, né vật cản, và các animation StartWalking, StopWalking, Idle.
-    /// - Tận dụng NPCStateAnimation có sẵn nếu cần đổi cảm xúc.
+    /// Coordinates Urania's room patrol between configured targets, delegating NavMesh movement to NPCMovement
+    /// and pausing automatically while the player is interacting with her.
     /// </summary>
     public class UraniaRoomPatrol : MonoBehaviour
     {
-        [Header("Targets (Đồ vật, Thời gian chờ & Animation)")]
-        [Tooltip("Danh sách các điểm tuần tra: mỗi điểm có món đồ, thời gian chờ và danh sách animation riêng")]
+        private static readonly int SpeedHash = Animator.StringToHash("Speed");
+        private static readonly int BaseLayerIdleHash = Animator.StringToHash("Base Layer.Idle");
+        private static readonly int IdleHash = Animator.StringToHash("Idle");
+
+        [Header("Targets")]
         public PatrolTargetItem[] targets;
 
         [Header("Settings")]
-        [Tooltip("Thứ tự điều tra: Tuần tự (Sequential) hoặc Ngẫu nhiên (Random)")]
         public PatrolOrder patrolOrder = PatrolOrder.Sequential;
-
-        [Tooltip("Khoảng cách dừng trước đồ vật (mét) để Urania đứng ngắm, không đâm sầm vào vật")]
         [Range(0.5f, 5f)]
         public float interactDistance = 1.5f;
-
-        [Tooltip("Tự động quay mặt nhìn về phía món đồ khi đã tới nơi")]
         public bool faceTarget = true;
 
         [Header("Patrol Flow")]
-        [Tooltip("Bắt đầu đi tuần ngay khi vừa vào game. Nếu tắt (false), Urania sẽ đứng chờ cho đến khi gọi StartPatrol() (ví dụ: sau khi kết thúc cuộc trò chuyện với Player).")]
         public bool autoStartOnPlay = false;
 
         [Header("Core NPC Components")]
@@ -61,28 +52,29 @@ namespace TER.TDKHOA.Level29_Urania
         [SerializeField] private NPCStateAnimation stateAnimation;
         [SerializeField] private Animator animator;
 
-        // Tương thích ngược
+        // Backward-compatible property aliases.
         public PatrolTargetItem[] patrolTargets { get => targets; set => targets = value; }
         public PatrolOrder patrolMode { get => patrolOrder; set => patrolOrder = value; }
-
-        private NavMeshAgent agent;
-        private Transform currentTarget;
-        private int currentIndex = -1;
-        private float waitTimer = 0f;
-        private float currentWaitDuration = 3f;
-        private float moveStartTime = 0f;
-        private bool isWaiting = false;
-        private bool isPatrolling = false;
-        private bool isPatrolLocked = false;
-        private bool wasInteracting = false;
 
         public bool IsPatrolling => isPatrolling;
         public bool IsPatrolLocked => isPatrolLocked;
 
-        // Quản lý animation tại điểm dừng
-        private string currentPlayingState = "";
-        private bool hasCustomAnimation = false;
-        private bool hasReturnedToIdle = false;
+        private NavMeshAgent agent;
+        private Transform playerTransform;
+        private Transform currentTarget;
+        private int currentIndex = -1;
+        private float waitTimer;
+        private float currentWaitDuration = 3f;
+        private float moveStartTime;
+        private bool isWaiting;
+        private bool isPatrolling;
+        private bool isPatrolLocked;
+        private bool wasInteracting;
+
+        private int currentStateFullHash;
+        private int currentStateShortHash;
+        private bool hasCustomAnimation;
+        private bool hasReturnedToIdle;
 
         private void Awake()
         {
@@ -90,119 +82,104 @@ namespace TER.TDKHOA.Level29_Urania
             if (stateAnimation == null) stateAnimation = GetComponent<NPCStateAnimation>() ?? GetComponentInChildren<NPCStateAnimation>();
             if (animator == null) animator = GetComponent<Animator>() ?? GetComponentInChildren<Animator>();
             agent = GetComponent<NavMeshAgent>() ?? GetComponentInParent<NavMeshAgent>();
-            isPatrolling = false;
-            wasInteracting = false;
         }
 
         private void Start()
         {
             if (autoStartOnPlay)
-            {
                 StartPatrol();
-            }
             else
-            {
-                isPatrolling = false;
                 PlayIdle();
-            }
         }
 
         private void Update()
         {
-            // Kiểm tra trạng thái tương tác với Player (đang mở hội thoại)
-            bool isInteracting = IsInteractingWithPlayer();
+            if (HandlePlayerInteractionPause())
+                return;
 
-            if (isInteracting)
+            if (!isPatrolling || !HasAnyValidTarget())
+                return;
+
+            if (!isWaiting)
+            {
+                if (Time.time - moveStartTime < 0.35f)
+                    return;
+
+                if (HasArrived())
+                    OnArrivedAtTarget();
+
+                return;
+            }
+
+            UpdateWaitingState();
+        }
+
+        private bool HandlePlayerInteractionPause()
+        {
+            if (IsInteractingWithPlayer())
             {
                 if (!wasInteracting)
                 {
                     wasInteracting = true;
-
-                    // Người chơi vừa bắt đầu tương tác -> Đứng yên tuyệt đối
-                    if (agent != null && agent.isOnNavMesh)
-                    {
-                        agent.isStopped = true;
-                        agent.ResetPath();
-                        agent.velocity = Vector3.zero;
-                    }
+                    StopAgentImmediately();
                     if (movement != null)
-                    {
                         movement.StopMoving();
-                    }
                     PlayIdle();
                 }
 
-                // Trong lúc đang tương tác: Đứng yên, không xử lý tuần tra hay xoay về đồ vật
-                return;
+                return true;
             }
-            else if (wasInteracting)
+
+            if (wasInteracting)
             {
                 wasInteracting = false;
-
-                // Người chơi vừa kết thúc hội thoại -> Tiếp tục đi tuần như thường!
                 if (isPatrolling)
                 {
                     ResumePatrol();
-                    return;
+                    return true;
                 }
             }
 
-            // Nếu chưa được kích hoạt đi tuần (chờ nói chuyện với Player) -> Giữ nguyên Idle, không tự ý đi
-            if (!isPatrolling) return;
-            if (!HasAnyValidTarget()) return;
+            return false;
+        }
 
-            if (!isWaiting)
+        private void UpdateWaitingState()
+        {
+            if (faceTarget && currentTarget != null)
             {
-                // Tránh kiểm tra ở 0.35s đầu tiên khi lệnh di chuyển vừa gửi
-                if (Time.time - moveStartTime < 0.35f) return;
-
-                // Kiểm tra khi nhân vật đã đến đích
-                if (HasArrived())
+                Vector3 lookDir = currentTarget.position - transform.position;
+                lookDir.y = 0f;
+                if (lookDir.sqrMagnitude > 0.001f)
                 {
-                    OnArrivedAtTarget();
+                    transform.rotation = Quaternion.Slerp(
+                        transform.rotation,
+                        Quaternion.LookRotation(lookDir),
+                        Time.deltaTime * 5f);
                 }
             }
-            else
+
+            // Return smoothly to Idle once a non-looping custom animation completes.
+            if (hasCustomAnimation && !hasReturnedToIdle && animator != null && !animator.IsInTransition(0))
             {
-                // Quay mặt nhìn về phía món đồ trong lúc đứng chờ
-                if (faceTarget && currentTarget != null)
-                {
-                    Vector3 lookDir = currentTarget.position - transform.position;
-                    lookDir.y = 0f;
-                    if (lookDir.sqrMagnitude > 0.001f)
-                    {
-                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(lookDir), Time.deltaTime * 5f);
-                    }
-                }
+                AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
+                bool isPlayingCurrent = stateInfo.fullPathHash == currentStateFullHash ||
+                                        stateInfo.shortNameHash == currentStateShortHash;
 
-                // Nếu đang phát animation không loop và clip đã chạy xong hết -> chuyển mượt về Idle
-                if (hasCustomAnimation && !hasReturnedToIdle && animator != null && !animator.IsInTransition(0))
+                if (isPlayingCurrent && !stateInfo.loop && stateInfo.normalizedTime >= 1f)
                 {
-                    AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
-                    bool isPlayingCurrent = stateInfo.IsName(currentPlayingState) ||
-                                           stateInfo.IsName("Base Layer." + currentPlayingState);
-
-                    if (isPlayingCurrent)
-                    {
-                        // stateInfo.loop = false nghĩa là clip không lặp. normalizedTime >= 1.0f nghĩa là đã phát xong.
-                        if (!stateInfo.loop && stateInfo.normalizedTime >= 1.0f)
-                        {
-                            hasReturnedToIdle = true;
-                            PlayIdle();
-                        }
-                    }
+                    hasReturnedToIdle = true;
+                    PlayIdle();
                 }
+            }
 
-                // Đếm ngược timeout để chuyển sang điểm tiếp theo
-                waitTimer += Time.deltaTime;
-                if (waitTimer >= currentWaitDuration)
-                {
-                    waitTimer = 0f;
-                    isWaiting = false;
-                    hasCustomAnimation = false;
-                    hasReturnedToIdle = false;
-                    GoToNextTarget();
-                }
+            waitTimer += Time.deltaTime;
+            if (waitTimer >= currentWaitDuration)
+            {
+                waitTimer = 0f;
+                isWaiting = false;
+                hasCustomAnimation = false;
+                hasReturnedToIdle = false;
+                GoToNextTarget();
             }
         }
 
@@ -213,69 +190,83 @@ namespace TER.TDKHOA.Level29_Urania
             hasReturnedToIdle = false;
             hasCustomAnimation = false;
 
-            // Xác định thời gian chờ riêng của điểm này
+            // Clear NPCMovement's stopping state so it does not crossfade back to Idle over the patrol animation.
+            if (movement != null)
+                movement.StopMoving();
+            StopAgentImmediately();
+
             PatrolTargetItem item = GetTargetItem(currentIndex);
-            currentWaitDuration = (item != null && item.waitTime > 0f) ? item.waitTime : 3f;
+            currentWaitDuration = item != null && item.waitTime > 0f ? item.waitTime : 3f;
 
-            // Kiểm tra danh sách animation riêng của điểm này
-            if (item != null && item.animationStates != null && item.animationStates.Length > 0)
+            string chosenAnim = PickRandomAnimationState(item?.animationStates);
+            if (chosenAnim != null)
+                PlayCustomAnimation(chosenAnim);
+            else
+                PlayIdle();
+        }
+
+        private static string PickRandomAnimationState(string[] states)
+        {
+            if (states == null || states.Length == 0)
+                return null;
+
+            int validCount = 0;
+            for (int i = 0; i < states.Length; i++)
             {
-                var validStates = new System.Collections.Generic.List<string>();
-                foreach (var anim in item.animationStates)
-                {
-                    if (!string.IsNullOrWhiteSpace(anim))
-                    {
-                        validStates.Add(anim.Trim());
-                    }
-                }
-
-                // Chọn ngẫu nhiên 1 animation từ danh sách
-                if (validStates.Count > 0)
-                {
-                    string chosenAnim = validStates[Random.Range(0, validStates.Count)];
-                    PlayCustomAnimation(chosenAnim);
-                    return;
-                }
+                if (!string.IsNullOrWhiteSpace(states[i]))
+                    validCount++;
             }
 
-            // Nếu không có animation riêng thì đứng Idle
-            PlayIdle();
+            if (validCount == 0)
+                return null;
+
+            int pick = Random.Range(0, validCount);
+            for (int i = 0; i < states.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(states[i]))
+                    continue;
+
+                if (pick == 0)
+                    return states[i].Trim();
+
+                pick--;
+            }
+
+            return null;
         }
 
         private void PlayCustomAnimation(string stateName)
         {
-            if (string.IsNullOrWhiteSpace(stateName) || animator == null) return;
+            if (string.IsNullOrWhiteSpace(stateName) || animator == null)
+                return;
 
             string clean = stateName.Trim();
-            int baseLayerHash = Animator.StringToHash("Base Layer." + clean);
-            int directHash = Animator.StringToHash(clean);
+            int fullHash = Animator.StringToHash("Base Layer." + clean);
+            int shortHash = Animator.StringToHash(clean);
+            int targetHash = animator.HasState(0, fullHash) ? fullHash
+                : animator.HasState(0, shortHash) ? shortHash
+                : 0;
 
-            if (animator.HasState(0, baseLayerHash))
+            if (targetHash != 0)
             {
-                animator.SetFloat("Speed", 0f);
-                animator.CrossFadeInFixedTime(baseLayerHash, 0.2f, 0, 0f);
-                currentPlayingState = clean;
-                hasCustomAnimation = true;
-                hasReturnedToIdle = false;
-            }
-            else if (animator.HasState(0, directHash))
-            {
-                animator.SetFloat("Speed", 0f);
-                animator.CrossFadeInFixedTime(directHash, 0.2f, 0, 0f);
-                currentPlayingState = clean;
+                animator.SetFloat(SpeedHash, 0f);
+                animator.CrossFadeInFixedTime(targetHash, 0.2f, 0, 0f);
+                currentStateFullHash = fullHash;
+                currentStateShortHash = shortHash;
                 hasCustomAnimation = true;
                 hasReturnedToIdle = false;
             }
             else
             {
-                Debug.LogWarning($"[UraniaRoomPatrol] Không tìm thấy Animation State '{clean}' trong Animator. Chuyển về Idle.");
+                Debug.LogWarning($"[UraniaRoomPatrol] Animation state '{clean}' not found in Animator. Falling back to Idle.");
                 PlayIdle();
             }
         }
 
         private void PlayIdle()
         {
-            currentPlayingState = "";
+            currentStateFullHash = 0;
+            currentStateShortHash = 0;
             hasCustomAnimation = false;
             hasReturnedToIdle = true;
 
@@ -285,138 +276,136 @@ namespace TER.TDKHOA.Level29_Urania
             }
             else if (animator != null)
             {
-                animator.SetFloat("Speed", 0f);
-                int idleHash = Animator.StringToHash("Base Layer.Idle");
-                if (animator.HasState(0, idleHash))
-                {
-                    animator.CrossFadeInFixedTime(idleHash, 0.2f, 0);
-                }
-                else
-                {
-                    animator.CrossFadeInFixedTime("Idle", 0.2f, 0);
-                }
+                animator.SetFloat(SpeedHash, 0f);
+                int idleHash = animator.HasState(0, BaseLayerIdleHash) ? BaseLayerIdleHash : IdleHash;
+                animator.CrossFadeInFixedTime(idleHash, 0.2f, 0);
             }
         }
 
         private bool HasArrived()
         {
-            if (!isPatrolling) return false;
-            if (currentTarget == null) return false;
-            if (IsInteractingWithPlayer()) return false;
+            if (!isPatrolling || currentTarget == null || IsInteractingWithPlayer())
+                return false;
 
-            if (agent == null || !agent.isOnNavMesh) return true;
+            if (agent == null || !agent.isOnNavMesh)
+                return true;
 
-            // Kiểm tra cự ly tới đồ vật theo interactDistance
             if (interactDistance > 0.05f)
             {
                 Vector3 diff = transform.position - currentTarget.position;
                 diff.y = 0f;
-                if (diff.magnitude <= interactDistance + 0.25f)
-                {
+                float arrivalRadius = interactDistance + 0.25f;
+                if (diff.sqrMagnitude <= arrivalRadius * arrivalRadius)
                     return true;
-                }
             }
 
-            // Nếu agent đang bị dừng và không có đường đi (bị gián đoạn bởi hội thoại hoặc chưa di chuyển), không tính là đã đến đích
             if (agent.isStopped && !agent.hasPath)
-            {
                 return false;
-            }
 
-            // NavMeshAgent đã đến điểm đích hoặc không còn đường đi
-            return !agent.pathPending && (agent.isStopped || !agent.hasPath || agent.remainingDistance <= agent.stoppingDistance + 0.25f);
+            return !agent.pathPending &&
+                   (agent.isStopped || !agent.hasPath || agent.remainingDistance <= agent.stoppingDistance + 0.25f);
         }
 
         public void GoToNextTarget()
         {
-            int total = GetTargetCount();
-            if (total == 0 || !HasAnyValidTarget()) return;
+            int nextIndex = PickNextTargetIndex();
+            if (nextIndex < 0)
+                return;
 
-            int attempts = 0;
-            int maxAttempts = total * 2;
+            currentIndex = nextIndex;
+            currentTarget = targets[currentIndex].target;
+            isWaiting = false;
+            hasCustomAnimation = false;
+            hasReturnedToIdle = false;
+            moveStartTime = Time.time;
 
-            do
+            Vector3 destination = GetApproachPosition(currentTarget, interactDistance);
+            if (movement != null)
             {
-                if (patrolOrder == PatrolOrder.Random && total > 1)
-                {
-                    int nextIndex = currentIndex;
-                    int subAttempts = 0;
-                    while ((nextIndex == currentIndex || GetTargetTransform(nextIndex) == null) && subAttempts < 15)
-                    {
-                        nextIndex = Random.Range(0, total);
-                        subAttempts++;
-                    }
-                    currentIndex = nextIndex;
-                }
-                else
-                {
-                    currentIndex = (currentIndex + 1) % total;
-                }
-                attempts++;
-            } while (GetTargetTransform(currentIndex) == null && attempts < maxAttempts);
-
-            currentTarget = GetTargetTransform(currentIndex);
-
-            if (currentTarget != null)
+                movement.MoveTo(destination);
+            }
+            else if (agent != null && agent.isOnNavMesh)
             {
-                isWaiting = false;
-                hasCustomAnimation = false;
-                hasReturnedToIdle = false;
-                moveStartTime = Time.time;
+                agent.isStopped = false;
+                agent.SetDestination(destination);
+            }
+        }
 
-                Vector3 destination = GetApproachPosition(currentTarget, interactDistance);
+        private int PickNextTargetIndex()
+        {
+            if (targets == null || targets.Length == 0)
+                return -1;
 
-                // Ủy thác hoàn toàn việc tìm đường và animation (StartWalking -> StopWalking) cho NPCMovement
-                if (movement != null)
+            int total = targets.Length;
+            if (patrolOrder == PatrolOrder.Random)
+            {
+                int otherValidCount = 0;
+                int anyValidIndex = -1;
+
+                for (int i = 0; i < total; i++)
                 {
-                    movement.MoveTo(destination);
+                    if (targets[i] == null || targets[i].target == null)
+                        continue;
+
+                    anyValidIndex = i;
+                    if (i != currentIndex)
+                        otherValidCount++;
                 }
-                else if (agent != null && agent.isOnNavMesh)
+
+                if (otherValidCount == 0)
+                    return anyValidIndex;
+
+                int pick = Random.Range(0, otherValidCount);
+                for (int i = 0; i < total; i++)
                 {
-                    agent.isStopped = false;
-                    agent.SetDestination(destination);
+                    if (i == currentIndex || targets[i] == null || targets[i].target == null)
+                        continue;
+
+                    if (pick == 0)
+                        return i;
+
+                    pick--;
                 }
             }
+
+            for (int step = 1; step <= total; step++)
+            {
+                int idx = (currentIndex + step) % total;
+                if (targets[idx] != null && targets[idx].target != null)
+                    return idx;
+            }
+
+            return -1;
         }
 
         private bool HasAnyValidTarget()
         {
-            if (targets == null || targets.Length == 0) return false;
+            if (targets == null)
+                return false;
+
             for (int i = 0; i < targets.Length; i++)
             {
-                if (targets[i] != null && targets[i].target != null) return true;
+                if (targets[i] != null && targets[i].target != null)
+                    return true;
             }
+
             return false;
-        }
-
-        private int GetTargetCount() => targets != null ? targets.Length : 0;
-
-        private Transform GetTargetTransform(int index)
-        {
-            if (targets != null && index >= 0 && index < targets.Length)
-            {
-                return targets[index]?.target;
-            }
-            return null;
         }
 
         private PatrolTargetItem GetTargetItem(int index)
         {
-            if (targets != null && index >= 0 && index < targets.Length)
-            {
-                return targets[index];
-            }
-            return null;
+            return targets != null && index >= 0 && index < targets.Length ? targets[index] : null;
         }
 
         private Vector3 GetApproachPosition(Transform target, float distance)
         {
-            if (target == null) return transform.position;
+            if (target == null)
+                return transform.position;
 
             Vector3 targetPos = target.position;
-            if (distance <= 0.05f) return targetPos;
+            if (distance <= 0.05f)
+                return targetPos;
 
-            // Hướng vector từ vật thể tới vị trí hiện tại của nhân vật
             Vector3 dir = transform.position - targetPos;
             dir.y = 0f;
 
@@ -425,21 +414,15 @@ namespace TER.TDKHOA.Level29_Urania
                 dir = -target.forward;
                 dir.y = 0f;
             }
-            dir.Normalize();
 
-            // Điểm đứng cách món đồ một khoảng distance
+            dir.Normalize();
             Vector3 desiredPos = targetPos + dir * distance;
 
-            // Sample trên NavMesh để đảm bảo điểm đến hợp lệ và bước lên được
             if (NavMesh.SamplePosition(desiredPos, out NavMeshHit hit, distance + 1f, NavMesh.AllAreas))
-            {
                 return hit.position;
-            }
 
             if (NavMesh.SamplePosition(targetPos, out NavMeshHit targetHit, distance + 2f, NavMesh.AllAreas))
-            {
                 return targetHit.position;
-            }
 
             return desiredPos;
         }
@@ -447,57 +430,41 @@ namespace TER.TDKHOA.Level29_Urania
         public void StartPatrol()
         {
             // Prevent onConversationEnded from restarting patrol while locked at the door or already patrolling.
-            if (isPatrolLocked || isPatrolling) return;
-            if (!HasAnyValidTarget()) return;
+            if (isPatrolLocked || isPatrolling || !HasAnyValidTarget())
+                return;
+
             isPatrolling = true;
             enabled = true;
             isWaiting = false;
             GoToNextTarget();
         }
 
-        public void LockPatrol()
-        {
-            isPatrolLocked = true;
-        }
-
-        public void UnlockPatrol()
-        {
-            isPatrolLocked = false;
-        }
-
-        public void StopPatrol()
-        {
-            StopPatrol(false);
-        }
+        public void LockPatrol() => isPatrolLocked = true;
+        public void UnlockPatrol() => isPatrolLocked = false;
+        public void StopPatrol() => StopPatrol(false);
 
         public void StopPatrol(bool lockPatrol)
         {
             if (lockPatrol)
-            {
                 isPatrolLocked = true;
-            }
+
             isPatrolling = false;
             enabled = false;
             isWaiting = false;
+
             if (movement != null)
-            {
                 movement.StopMoving();
-            }
-            else if (agent != null && agent.isOnNavMesh)
-            {
-                agent.isStopped = true;
-                agent.ResetPath();
-            }
+            else
+                StopAgentImmediately();
+
             PlayIdle();
         }
 
-        /// <summary>
-        /// Tiếp tục hành trình đi tuần sau khi hội thoại kết thúc.
-        /// </summary>
         public void ResumePatrol()
         {
-            if (isPatrolLocked) return;
-            if (!HasAnyValidTarget()) return;
+            if (isPatrolLocked || !HasAnyValidTarget())
+                return;
+
             isPatrolling = true;
             enabled = true;
             isWaiting = false;
@@ -506,45 +473,55 @@ namespace TER.TDKHOA.Level29_Urania
             GoToNextTarget();
         }
 
+        private void StopAgentImmediately()
+        {
+            if (agent != null && agent.isOnNavMesh)
+            {
+                agent.isStopped = true;
+                agent.ResetPath();
+                agent.velocity = Vector3.zero;
+            }
+        }
+
         private bool IsInteractingWithPlayer()
         {
-            // 1. Khi NPCInteraction đang tương tác, movement bị vô hiệu hóa
-            if (movement != null && !movement.enabled) return true;
+            if (movement != null && !movement.enabled)
+                return true;
 
-            // 2. Khi Player bị khóa tương tác (mở UI hội thoại) và đứng cạnh Urania
-            if (PlayerInteractionLock.IsBusy && IsPlayerNearby(4f)) return true;
-
-            return false;
+            return PlayerInteractionLock.IsBusy && IsPlayerNearby(4f);
         }
 
         private bool IsPlayerNearby(float distance)
         {
-            GameObject player = GameObject.FindWithTag("Player");
-            if (player != null)
+            if (playerTransform == null)
             {
-                return Vector3.Distance(transform.position, player.transform.position) <= distance;
+                GameObject player = GameObject.FindWithTag("Player");
+                if (player != null)
+                    playerTransform = player.transform;
             }
-            return false;
+
+            return playerTransform != null &&
+                   (transform.position - playerTransform.position).sqrMagnitude <= distance * distance;
         }
 
         private void OnDrawGizmosSelected()
         {
-            int count = GetTargetCount();
-            if (count == 0) return;
+            if (targets == null || targets.Length == 0)
+                return;
 
             Gizmos.color = Color.cyan;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < targets.Length; i++)
             {
-                Transform t = GetTargetTransform(i);
-                if (t != null)
+                Transform t = targets[i]?.target;
+                if (t == null)
+                    continue;
+
+                Gizmos.DrawWireSphere(t.position, 0.3f);
+                if (interactDistance > 0.05f)
                 {
-                    Gizmos.DrawWireSphere(t.position, 0.3f);
-                    if (interactDistance > 0.05f)
-                    {
-                        Gizmos.color = new Color(0.2f, 0.8f, 1f, 0.35f);
-                        Gizmos.DrawWireSphere(t.position, interactDistance);
-                        Gizmos.color = Color.cyan;
-                    }
+                    Gizmos.color = new Color(0.2f, 0.8f, 1f, 0.35f);
+                    Gizmos.DrawWireSphere(t.position, interactDistance);
+                    Gizmos.color = Color.cyan;
                 }
             }
 

@@ -14,9 +14,6 @@ public class MissionDebugPanel : MonoBehaviour
         eventChannel.Raise(testSignal);
     }
 
-    [ContextMenu("Debug/Accept")]
-    private void DebugAccept() => manager.AcceptMission(missionId);
-
     [ContextMenu("Debug/Complete")]
     private void DebugComplete() => manager.CompleteMission(missionId);
 

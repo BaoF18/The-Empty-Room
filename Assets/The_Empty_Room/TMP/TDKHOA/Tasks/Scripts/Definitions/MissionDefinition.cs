@@ -11,7 +11,7 @@ public sealed class MissionDefinition : ScriptableObject
     [SerializeField] private string id;
 
     [Header("Availability")]
-    [SerializeField] private MissionActivation activation = MissionActivation.RequireAccept;
+    [SerializeField] private MissionActivation activation = MissionActivation.AutoActive;
     [SerializeField] private List<string> requiredSignals = new();
     [SerializeField] private SignalMatchMode matchMode = SignalMatchMode.Any;
     [SerializeField] private bool persistProgressAcrossSceneLoads;
@@ -20,11 +20,6 @@ public sealed class MissionDefinition : ScriptableObject
     [SerializeField] private string title;
     [TextArea(3, 8)]
     [SerializeField] private string description;
-    [SerializeField] private MissionCategory category = MissionCategory.Main;
-
-    [Header("Journal & Notification")]
-    [SerializeField] private bool showInJournal = true;
-    [SerializeField] private bool notifyWhenAvailable = true;
 
     [Header("Objectives")]
     [SerializeField] private MissionCompletionMode completionMode = MissionCompletionMode.Sequential;
@@ -41,9 +36,6 @@ public sealed class MissionDefinition : ScriptableObject
     public bool PersistProgressAcrossSceneLoads => persistProgressAcrossSceneLoads;
     public string Title => title;
     public string Description => description;
-    public MissionCategory Category => category;
-    public bool ShowInJournal => showInJournal;
-    public bool NotifyWhenAvailable => notifyWhenAvailable;
     public MissionCompletionMode CompletionMode => completionMode;
     public IReadOnlyList<ObjectiveDefinition> Objectives => objectives;
     public string CompletionSignalId => completionSignalId;

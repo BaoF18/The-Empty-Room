@@ -18,7 +18,6 @@ public class ObjectiveManager : MonoBehaviour
     public event Action<MissionProgress, ObjectiveProgress> OnObjectiveStateChanged;
     public event Action<MissionProgress, ObjectiveProgress> OnCurrentObjectiveChanged;
     public event Action<MissionProgress, ObjectiveProgress> OnObjectiveCompleted;
-    public event Action<MissionProgress, ObjectiveProgress, string> OnObjectiveFailed;
 
     // ---------- Lifecycle ----------
 
@@ -201,17 +200,10 @@ public class ObjectiveManager : MonoBehaviour
         bool checkHistoricalSignals = objDef.ConditionType == ObjectiveConditionType.FlagSet;
 
         SyncPreExistingTokens(objDef.CompletionSignals, objProgress, store, checkHistoricalSignals);
-        SyncPreExistingTokens(objDef.FailSignals, objProgress, store, checkHistoricalSignals);
 
         if (MatchesSignals(objDef.CompletionSignals, objDef.CompletionMatchMode, objProgress.ReceivedSignals))
         {
             CompleteObjective(mission, objProgress, objDef, missionDef);
-            return;
-        }
-
-        if (MatchesSignals(objDef.FailSignals, objDef.FailMatchMode, objProgress.ReceivedSignals))
-        {
-            FailObjective(mission, objProgress, objDef, missionDef, "Điều kiện thất bại");
         }
     }
 
@@ -271,8 +263,7 @@ public class ObjectiveManager : MonoBehaviour
 
         foreach (var mission in missionsSnapshot)
         {
-            if (mission == null ||
-                (mission.State != MissionState.Locked && mission.State != MissionState.Available))
+            if (mission == null || mission.State != MissionState.Locked)
                 continue;
 
             var def = missionManager.GetDefinition(mission.MissionId);
@@ -296,7 +287,7 @@ public class ObjectiveManager : MonoBehaviour
 
         foreach (var objDef in missionDef.Objectives)
         {
-            if (objDef == null || objDef.IsOptional)
+            if (objDef == null)
                 continue;
 
             hasRequiredObjective = true;
@@ -322,9 +313,6 @@ public class ObjectiveManager : MonoBehaviour
 
                 continue;
             }
-
-            if (MatchesCurrentOrStoredSignals(objDef.FailSignals, objDef.FailMatchMode, currentSignalId, store))
-                return false;
 
             if (!MatchesCurrentOrStoredSignals(objDef.CompletionSignals, objDef.CompletionMatchMode, currentSignalId, store))
                 return false;
@@ -408,16 +396,9 @@ public class ObjectiveManager : MonoBehaviour
             if (!objProgress.ReceivedSignals.Contains(signalId))
                 objProgress.ReceivedSignals.Add(signalId);
 
-            // Check completion trước fail
             if (MatchesSignals(objDef.CompletionSignals, objDef.CompletionMatchMode, objProgress.ReceivedSignals))
             {
                 CompleteObjective(mission, objProgress, objDef, def);
-                continue;
-            }
-
-            if (MatchesSignals(objDef.FailSignals, objDef.FailMatchMode, objProgress.ReceivedSignals))
-            {
-                FailObjective(mission, objProgress, objDef, def, "Điều kiện thất bại");
             }
         }
     }
@@ -472,33 +453,6 @@ public class ObjectiveManager : MonoBehaviour
         CheckMissionOutcome(mission, missionDef);
     }
 
-    private void FailObjective(MissionProgress mission, ObjectiveProgress obj,
-        ObjectiveDefinition objDef, MissionDefinition missionDef, string reason)
-    {
-        obj.FailReason = reason;
-        SetObjectiveState(mission, obj, ObjectiveState.Failed);
-        OnObjectiveFailed?.Invoke(mission, obj, reason);
-
-        if (logObjectiveChanges)
-            Debug.Log($"[ObjectiveManager] {mission.MissionId}.{obj.ObjectiveId} -> Failed ({reason})");
-
-        // Sequential + optional fail -> mở objective kế
-        if (missionDef.CompletionMode == MissionCompletionMode.Sequential && objDef.IsOptional)
-        {
-            var next = GetNextLockedObjective(mission);
-            if (next != null)
-            {
-                SetObjectiveState(mission, next, ObjectiveState.Active);
-                OnCurrentObjectiveChanged?.Invoke(mission, next);
-                EvaluateExistingStateForObjective(mission, next, missionDef);
-                if (mission.State != MissionState.Active)
-                    return;
-            }
-        }
-
-        CheckMissionOutcome(mission, missionDef);
-    }
-
     private void SetObjectiveState(MissionProgress mission, ObjectiveProgress obj, ObjectiveState newState)
     {
         if (obj.State == newState) return;
@@ -509,32 +463,31 @@ public class ObjectiveManager : MonoBehaviour
 
     private void CheckMissionOutcome(MissionProgress mission, MissionDefinition def)
     {
-        bool anyRequiredFailed = false;
-        bool allRequiredCompleted = true;
+        bool anyFailed = false;
+        bool allCompleted = true;
 
         foreach (var objProgress in mission.Objectives)
         {
             var objDef = FindObjectiveDef(def, objProgress.ObjectiveId);
             if (objDef == null) continue;
-            if (objDef.IsOptional) continue;
 
             if (objProgress.State == ObjectiveState.Failed)
             {
-                anyRequiredFailed = true;
+                anyFailed = true;
                 break;
             }
 
             if (objProgress.State != ObjectiveState.Completed)
-                allRequiredCompleted = false;
+                allCompleted = false;
         }
 
-        if (anyRequiredFailed)
+        if (anyFailed)
         {
-            missionManager.FailMission(mission.MissionId, "Objective bắt buộc thất bại");
+            missionManager.FailMission(mission.MissionId, "Required objective failed");
             return;
         }
 
-        if (allRequiredCompleted)
+        if (allCompleted)
         {
             missionManager.CompleteMission(mission.MissionId);
         }

@@ -185,6 +185,12 @@ namespace TER.TDKHOA.UI
                 return;
             }
 
+            if (MissionJournalController.TryCloseOpenJournal())
+            {
+                PlayerInteractionLock.ConsumeEscape();
+                return;
+            }
+
             OpenSettingPanel();
         }
         // =========================================================

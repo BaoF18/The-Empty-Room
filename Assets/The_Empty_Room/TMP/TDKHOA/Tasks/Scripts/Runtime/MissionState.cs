@@ -3,24 +3,15 @@ using UnityEngine;
 public enum MissionState
 {
     Locked,
-    Available,
     Active,
     Completed,
     Failed
 }
 
-public enum MissionCategory
-{
-    Main,
-    Side,
-    Secret
-}
-
 public enum MissionActivation
 {
-    OnStart,        // Mở ngay khi manager Awake, không cần signal
-    AutoActive,     // Có signal -> Available -> Active luôn
-    RequireAccept   // Có signal -> Available, chờ player bấm nhận
+    OnStart = 0,     // Activates immediately when MissionManager starts
+    AutoActive = 1   // Activates automatically when required signals are satisfied
 }
 
 public enum SignalMatchMode
@@ -31,13 +22,12 @@ public enum SignalMatchMode
 
 public enum MissionStateChangeReason
 {
-    Unlocked,       // Locked -> Available
-    Accepted,       // Available -> Active (player bấm)
-    AutoActivated,  // Available -> Active (tự động)
+    AutoActivated,
     Completed,
     Failed,
     Skipped
 }
+
 public enum MissionCompletionMode
 {
     Sequential = 0,

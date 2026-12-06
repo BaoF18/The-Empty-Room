@@ -27,9 +27,9 @@ public sealed class MissionManager : MonoBehaviour
     [SerializeField] private GameFlagStore flagStore;
 
     [Header("Progression")]
-    [Tooltip("When completing a mission, automatically skip earlier uncompleted missions in the same category.")]
+    [Tooltip("When completing a mission, automatically skip earlier uncompleted missions in the catalog.")]
     [SerializeField] private bool skipEarlierMissionsOnComplete = true;
-    [Tooltip("Allow completing locked or available missions out of order when their objectives are satisfied.")]
+    [Tooltip("Allow completing locked missions out of order when their objectives are satisfied.")]
     [SerializeField] private bool allowCompleteLockedMissions = true;
 
     [Header("Debug")]
@@ -39,25 +39,16 @@ public sealed class MissionManager : MonoBehaviour
     private readonly HashSet<string> _receivedSignals = new();
     private bool _deferMissionUnlockEvaluation;
 
-    // [PIN]
-    private string _pinnedMissionId;
-
     // ---------- Events ----------
 
-    /// Mọi thay đổi state, kèm lý do để UI chọn animation.
+    /// Raised on every mission state transition along with its reason.
     public event Action<MissionProgress, MissionStateChangeReason> OnMissionStateChanged;
 
-    /// Chỉ phát khi Locked → Available. bool = shouldNotify.
-    public event Action<MissionProgress, bool> OnMissionUnlocked;
-
-    /// Chỉ phát khi Active → Completed.
+    /// Raised when an active mission completes.
     public event Action<MissionProgress> OnMissionCompleted;
 
-    /// Chỉ phát khi Active → Failed. string = failReason.
+    /// Raised when an active mission fails, passing the fail reason.
     public event Action<MissionProgress, string> OnMissionFailed;
-
-    // [PIN] Phát khi pin thay đổi — UI HUD và tab J đều nghe.
-    public event Action OnPinnedChanged;
 
     // ---------- Public accessors ----------
 
@@ -161,7 +152,6 @@ public sealed class MissionManager : MonoBehaviour
                         continue;
 
                     AddReceivedSignals(objective.CompletionSignals, relevantSignals);
-                    AddReceivedSignals(objective.FailSignals, relevantSignals);
                 }
             }
 
@@ -243,7 +233,7 @@ public sealed class MissionManager : MonoBehaviour
             if (!_progress.TryGetValue(definition.Id, out var progress)) continue;
             if (progress.State != MissionState.Locked) continue;
 
-            UnlockMission(progress, definition, signal: "on_start");
+            ActivateMission(progress, signal: "on_start");
         }
     }
 
@@ -303,8 +293,8 @@ public sealed class MissionManager : MonoBehaviour
             if (progress.State != MissionState.Locked) continue;
             if (!RuleSatisfied(definition)) continue;
 
-            UnlockMission(
-                progress, definition, signal: ResolveTriggerSignal(definition));
+            ActivateMission(
+                progress, signal: ResolveTriggerSignal(definition));
         }
     }
 
@@ -343,33 +333,12 @@ public sealed class MissionManager : MonoBehaviour
 
     // ---------- State transitions ----------
 
-    private void UnlockMission(
-        MissionProgress progress, MissionDefinition definition, string signal)
+    private void ActivateMission(MissionProgress progress, string signal)
     {
         progress.UnlockedAt = Time.time;
         progress.UnlockedBySignal = signal;
 
-        SetState(progress, MissionState.Available, MissionStateChangeReason.Unlocked);
-
-        bool shouldNotify = ShouldNotify(progress.MissionId);
-        OnMissionUnlocked?.Invoke(progress, shouldNotify);
-
-        if (definition.Activation == MissionActivation.AutoActive ||
-            definition.Activation == MissionActivation.OnStart)
-            AcceptMission(progress.MissionId, MissionStateChangeReason.AutoActivated);
-    }
-
-    public void AcceptMission(string missionId)
-    {
-        AcceptMission(missionId, MissionStateChangeReason.Accepted);
-    }
-
-    private void AcceptMission(string missionId, MissionStateChangeReason reason)
-    {
-        if (!_progress.TryGetValue(missionId, out var progress)) return;
-        if (progress.State != MissionState.Available) return;
-
-        SetState(progress, MissionState.Active, reason);
+        SetState(progress, MissionState.Active, MissionStateChangeReason.AutoActivated);
     }
 
     public void CompleteMission(string missionId)
@@ -420,9 +389,6 @@ public sealed class MissionManager : MonoBehaviour
 
             if (candidate == completedDefinition || candidate.Id == completedDefinition.Id)
                 break;
-
-            if (candidate.Category != completedDefinition.Category)
-                continue;
 
             if (!_progress.TryGetValue(candidate.Id, out var candidateProgress))
                 continue;
@@ -513,67 +479,13 @@ public sealed class MissionManager : MonoBehaviour
 
         progress.State = newState;
         OnMissionStateChanged?.Invoke(progress, reason);
-
-        // [PIN] Mission chuyển terminal → tự unpin nếu đang được pin
-        if ((newState == MissionState.Completed || newState == MissionState.Failed) &&
-            progress.MissionId == _pinnedMissionId)
-        {
-            _pinnedMissionId = null;
-            OnPinnedChanged?.Invoke();
-        }
     }
 
-    private bool ShouldNotify(string missionId)
-    {
-        var def = GetDefinition(missionId);
-        return def == null || def.NotifyWhenAvailable;
-    }
+    // ---------- Focus & priority ----------
 
-    // ---------- Pin ---------- // [PIN]
-
-    /// Pin mission đang Available hoặc Active. Terminal missions cannot be pinned.
-    public void PinMission(string missionId)
-    {
-        if (string.IsNullOrEmpty(missionId)) return;
-
-        if (!_progress.TryGetValue(missionId, out var progress)) return;
-        if (progress.State != MissionState.Active && progress.State != MissionState.Available) return;
-
-        if (_pinnedMissionId == missionId) return;
-
-        _pinnedMissionId = missionId;
-        OnPinnedChanged?.Invoke();
-
-        if (logStateChanges)
-            Debug.Log($"[MissionManager] Pinned: {missionId}");
-    }
-
-    public void UnpinMission()
-    {
-        if (string.IsNullOrEmpty(_pinnedMissionId)) return;
-
-        if (logStateChanges)
-            Debug.Log($"[MissionManager] Unpinned: {_pinnedMissionId}");
-
-        _pinnedMissionId = null;
-        OnPinnedChanged?.Invoke();
-    }
-
-    public string GetPinnedMissionId() => _pinnedMissionId;
-
-    /// Trả về mission mà HUD nên hiển thị khi queue rỗng.
-    /// Ưu tiên Pinned, nếu không có thì chọn theo priority (Main > Side > Secret, thứ tự trong MissionCatalog).
+    /// Returns the highest-priority active mission based on catalog order.
     public MissionProgress GetDefaultFocusMission()
     {
-        // Pinned còn Active → dùng
-        if (!string.IsNullOrEmpty(_pinnedMissionId) &&
-            _progress.TryGetValue(_pinnedMissionId, out var pinned) &&
-            pinned.State == MissionState.Active)
-        {
-            return pinned;
-        }
-
-        // Fallback: mission Active priority cao nhất
         MissionProgress best = null;
         MissionDefinition bestDef = null;
 
@@ -595,7 +507,6 @@ public sealed class MissionManager : MonoBehaviour
 
     private bool IsHigherPriority(MissionDefinition a, MissionDefinition b)
     {
-        if (a.Category != b.Category) return a.Category < b.Category;
         return GetCatalogIndex(a) < GetCatalogIndex(b);
     }
 
@@ -632,28 +543,11 @@ public sealed class MissionManager : MonoBehaviour
         return result;
     }
 
-    /// Trả về các mission đang Active và được cấu hình hiển thị trong Journal.
-    public List<MissionProgress> GetJournalMissions()
-    {
-        var result = new List<MissionProgress>();
-        foreach (var p in _progress.Values)
-        {
-            var def = GetDefinition(p.MissionId);
-            if (def == null || !def.ShowInJournal) continue;
-            if (p.State != MissionState.Active) continue;
-            result.Add(p);
-        }
-
-        result.Sort(CompareMissionsByPriority);
-        return result;
-    }
-
     public int CompareMissionsByPriority(MissionProgress x, MissionProgress y)
     {
         var dx = GetDefinition(x.MissionId);
         var dy = GetDefinition(y.MissionId);
         if (dx == null || dy == null) return 0;
-        if (dx.Category != dy.Category) return dx.Category.CompareTo(dy.Category);
         return GetCatalogIndex(dx).CompareTo(GetCatalogIndex(dy));
     }
 
@@ -672,7 +566,6 @@ public sealed class MissionManager : MonoBehaviour
         }
         _receivedSignals.Clear();
         _progress.Clear();
-        _pinnedMissionId = null;   // [PIN]
         BuildProgress();
         ProcessOnStartMissions();
         Debug.Log("[MissionManager] Progress reset.");
