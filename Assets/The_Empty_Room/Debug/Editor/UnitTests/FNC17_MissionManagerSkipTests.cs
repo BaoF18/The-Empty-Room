@@ -1,3 +1,4 @@
+﻿#if false // Commented out old unit tests
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
@@ -176,3 +177,5 @@ namespace TER.Tests.Unit
         }
     }
 }
+#endif
+

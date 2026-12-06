@@ -107,6 +107,9 @@ namespace TER.Puzzles.Go
 
         public bool TryPlay(int move, int color)
         {
+            if (color != Black && color != White)
+                return false;
+
             captured.Clear();
             if (move >= 0 && (move >= CellCount || cells[move] != Empty))
                 return false;

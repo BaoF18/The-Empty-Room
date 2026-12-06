@@ -250,7 +250,8 @@ MonoBehaviour:
   runAnimReferenceSpeed: 4.2
   minLocomotionAnimSpeed: 0.6
   maxLocomotionAnimSpeed: 2.3
-  hitClips: []
+  hitClips:
+  - {fileID: 8300000, guid: 9ec0f03e4832ab244a6f430d9cd2274b, type: 3}
   deathClips:
   - {fileID: 8300000, guid: 7df81c73c3e9e60439567d916b2657e5, type: 3}
   hitAudioVolume: 1
@@ -434,7 +435,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3057761667
+  GlobalObjectIdHash: 2889125226
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0

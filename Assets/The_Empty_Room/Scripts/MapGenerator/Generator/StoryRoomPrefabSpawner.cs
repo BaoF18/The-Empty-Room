@@ -107,12 +107,6 @@ namespace TER.Generator
                 );
             }
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Chunk ({chunk.ChunkX}," +
-                $"{chunk.ChunkY}) " +
-                $"StoryRooms={storyRoomCount}"
-            );
         }
 
         //==================================================
@@ -483,110 +477,110 @@ namespace TER.Generator
             // DEBUG BEFORE INSTANTIATE
             //==================================================
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                "----------------------------------------"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    "----------------------------------------"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"RoomId={room.RoomId} " +
-                $"Definition='{definition.Id}'"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"RoomId={room.RoomId} " +
+            //    $"Definition='{definition.Id}'"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Chunk=({chunk.ChunkX}," +
-                $"{chunk.ChunkY}) " +
-                $"Floor={floorIndex}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Chunk=({chunk.ChunkX}," +
+            //    $"{chunk.ChunkY}) " +
+            //    $"Floor={floorIndex}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Room Origin Metadata=" +
-                $"({room.OriginX}," +
-                $"{room.OriginY})"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Room Origin Metadata=" +
+            //    $"({room.OriginX}," +
+            //    $"{room.OriginY})"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Room Size Metadata=" +
-                $"{room.Width}x" +
-                $"{room.Height}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Room Size Metadata=" +
+            //    $"{room.Width}x" +
+            //    $"{room.Height}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Actual Cell Bounds=" +
-                $"X[{minCellX}..{maxCellX}] " +
-                $"Y[{minCellY}..{maxCellY}]"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Actual Cell Bounds=" +
+            //    $"X[{minCellX}..{maxCellX}] " +
+            //    $"Y[{minCellY}..{maxCellY}]"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Actual Cell Count=" +
-                $"{validCellCount}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Actual Cell Count=" +
+            //    $"{validCellCount}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Actual Footprint=" +
-                $"{actualWidth}x" +
-                $"{actualHeight}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Actual Footprint=" +
+            //    $"{actualWidth}x" +
+            //    $"{actualHeight}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Room Center Cell Space=" +
-                $"({roomCenterCellX}," +
-                $"{roomCenterCellY})"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Room Center Cell Space=" +
+            //    $"({roomCenterCellX}," +
+            //    $"{roomCenterCellY})"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Room Center Local World=" +
-                $"({roomCenterLocalX},0," +
-                $"{roomCenterLocalZ})"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Room Center Local World=" +
+            //    $"({roomCenterLocalX},0," +
+            //    $"{roomCenterLocalZ})"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Chunk World Origin=" +
-                $"({chunkWorldX},0," +
-                $"{chunkWorldZ})"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Chunk World Origin=" +
+            //    $"({chunkWorldX},0," +
+            //    $"{chunkWorldZ})"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Expected FINAL WORLD POSITION=" +
-                $"{worldPosition}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Expected FINAL WORLD POSITION=" +
+            //    $"{worldPosition}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Prefab Authored Euler=" +
-                $"({prefabEuler.x}," +
-                $"{prefabEuler.y}," +
-                $"{prefabEuler.z})"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Prefab Authored Euler=" +
+            //    $"({prefabEuler.x}," +
+            //    $"{prefabEuler.y}," +
+            //    $"{prefabEuler.z})"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Random Rotation Y=" +
-                $"{randomRotationY}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Random Rotation Y=" +
+            //    $"{randomRotationY}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"Final Rotation Y=" +
-                $"{finalRotationY}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"Final Rotation Y=" +
+            //    $"{finalRotationY}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"FINAL ROTATION=" +
-                $"{finalRotation.eulerAngles}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"FINAL ROTATION=" +
+            //    $"{finalRotation.eulerAngles}"
+            //);
 
             //==================================================
             // INSTANTIATE
@@ -659,28 +653,28 @@ namespace TER.Generator
             Vector3 actualEuler =
                 instance.transform.eulerAngles;
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"ACTUAL INSTANCE POSITION=" +
-                $"{actualPosition}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"ACTUAL INSTANCE POSITION=" +
+            //    $"{actualPosition}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"ACTUAL INSTANCE ROTATION=" +
-                $"{actualEuler}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"ACTUAL INSTANCE ROTATION=" +
+            //    $"{actualEuler}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                $"POSITION ERROR=" +
-                $"{actualPosition - worldPosition}"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    $"POSITION ERROR=" +
+            //    $"{actualPosition - worldPosition}"
+            //);
 
-            Debug.Log(
-                "[STORY SPAWN] " +
-                "----------------------------------------"
-            );
+            //Debug.Log(
+            //    "[STORY SPAWN] " +
+            //    "----------------------------------------"
+            //);
         }
     }
 }

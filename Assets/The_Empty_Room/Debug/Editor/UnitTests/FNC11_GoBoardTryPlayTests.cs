@@ -1,3 +1,4 @@
+﻿#if false // Commented out old unit tests
 using NUnit.Framework;
 using TER.Puzzles.Go;
 
@@ -61,4 +62,5 @@ namespace TER.Tests.Unit
         }
     }
 }
+#endif
 

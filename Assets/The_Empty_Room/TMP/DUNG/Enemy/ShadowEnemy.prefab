@@ -10393,8 +10393,10 @@ MonoBehaviour:
   runAnimReferenceSpeed: 4.2
   minLocomotionAnimSpeed: 0.6
   maxLocomotionAnimSpeed: 2.3
-  hitClips: []
-  deathClips: []
+  hitClips:
+  - {fileID: 8300000, guid: 13459f5aeaf88ca408c719d8c88e70ba, type: 3}
+  deathClips:
+  - {fileID: 8300000, guid: 3387284c0d2104b4ebab0d856b4e22aa, type: 3}
   hitAudioVolume: 1
   deathAudioVolume: 1
   reactionAudioMinDistance: 2.5
@@ -10408,6 +10410,8 @@ MonoBehaviour:
   lightCheckInterval: 0.2
   forceHuntingMode: 0
   stopAutoTrackDistance: 15
+  huntActivationRadius: 20
+  huntApproachCancelBuffer: 2
   lkpLookAroundTime: 1.5
   lkpMaxTravelTime: 8
   lkpStuckTimeout: 2
@@ -10457,6 +10461,9 @@ MonoBehaviour:
   fleeDuration: 3.5
   reachParticles: {fileID: 2333999641179750303}
   drawDebugLos: 0
+  drawRangeGizmos: 1
+  alwaysDrawRangeGizmos: 0
+  drawRangeLabels: 1
   wanderRadius: 15
   stareTime: 4
   wanderTime: 6

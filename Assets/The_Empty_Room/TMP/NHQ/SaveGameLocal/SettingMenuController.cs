@@ -212,7 +212,7 @@ namespace TER.TDKHOA.UI
         /// </summary>
         public void SaveGame()
         {
-            if (IsMultiplayerSession())
+            if (IsMultiplayerSession() || IsSaveRestrictedScene())
                 return;
 
             LocalSaveSystem saveSystem = ResolveSaveSystem();
@@ -233,14 +233,26 @@ namespace TER.TDKHOA.UI
             return cachedSaveSystem;
         }
 
+        private static bool IsSaveRestrictedScene()
+        {
+            string activeSceneName = SceneManager.GetActiveScene().name;
+            if (!string.IsNullOrEmpty(activeSceneName)
+                && activeSceneName.IndexOf("LiveOrDie", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            return FindFirstObjectByType<GameLiveOrDieManager>(FindObjectsInactive.Include) != null;
+        }
+
         private void RefreshSaveButtonVisibility()
         {
             if (saveGameButton == null)
                 return;
 
             bool canSave = !IsMultiplayerSession()
-                && ResolveSaveSystem() != null
-                && FindFirstObjectByType<GameLiveOrDieManager>() == null;
+                && !IsSaveRestrictedScene()
+                && ResolveSaveSystem() != null;
             saveGameButton.SetActive(canSave);
         }
 

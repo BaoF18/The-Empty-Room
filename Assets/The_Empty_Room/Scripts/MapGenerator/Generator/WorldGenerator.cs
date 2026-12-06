@@ -159,14 +159,12 @@ namespace TER.Generator
             // Có mạng đang bật -> Đứng im không làm gì cả, chờ MapSyncManager gọi hàm StartGenerationWithSeed
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
             {
-                Debug.Log("<color=yellow>[WORLD GEN] Chế độ Multiplayer: Đang chờ Seed từ Server...</color>");
                 return;
             }
 
             // 2. NẾU ĐANG CHƠI SINGLE-PLAYER (OFFLINE)
             // Không có mạng -> Chạy luồng code độc lập y như cũ của ông
             seed = PlayerPrefs.GetInt("GameSeed", 123456);
-            Debug.Log(seed + "This is seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed");
 
             StartCoroutine(SafeGenerateWorld()); // Hoặc gọi GenerateWorld(); tùy logic cũ của ông
         }
@@ -180,7 +178,6 @@ namespace TER.Generator
                 chunkSize = syncedChunkSize;
 
             loopChance = Mathf.Clamp01(syncedLoopChance);
-            Debug.Log($"<color=green>[WORLD GEN] Layout vòng này: chunkSize={chunkSize}, loopChance={loopChance:0.00}. Số chunk giữ nguyên.</color>");
         }
 
         public void StartGenerationWithSeed(int syncedSeed)
@@ -188,7 +185,6 @@ namespace TER.Generator
             if (hasGenerated) return;
 
             seed = syncedSeed;
-            Debug.Log($"<color=green>[WORLD GEN] ĐÃ NHẬN SEED ĐỒNG BỘ: {seed}. BẮT ĐẦU XÂY MAP!</color>");
 
             StartCoroutine(SafeGenerateWorld());
         }
@@ -226,20 +222,6 @@ namespace TER.Generator
             // STORY ROOM LOGICAL GENERATION
             //==================================================
 
-            Debug.Log(
-                "========================================"
-            );
-
-            Debug.Log(
-                "=== STORY ROOM LOGICAL GENERATION ==="
-            );
-
-            Debug.Log(
-                $"Seed={seed} " +
-                $"CellSize={cellSize} " +
-                $"FloorHeight={floorHeight}"
-            );
-
             GenerateStoryRooms();
 
             //==================================================
@@ -254,19 +236,6 @@ namespace TER.Generator
             // STORY ROOM PREFAB SPAWN
             //==================================================
 
-            Debug.Log(
-                "========================================"
-            );
-
-            Debug.Log(
-                "=== STORY ROOM PREFAB SPAWN ==="
-            );
-
-            Debug.Log(
-                $"CellSize={cellSize} " +
-                $"FloorHeight={floorHeight}"
-            );
-
             SpawnStoryRoomPrefabs();
 
             //==================================================
@@ -277,18 +246,6 @@ namespace TER.Generator
 
             SpawnObjects();
             // EnablePlayers();
-
-            Debug.Log(
-                "========================================"
-            );
-
-            Debug.Log(
-                "=== STORY ROOM PIPELINE COMPLETE ==="
-            );
-
-            Debug.Log(
-                "========================================"
-            );
         }
 
         //==================================================
@@ -514,11 +471,6 @@ namespace TER.Generator
                 storyRoomDefinitions == null ||
                 storyRoomDefinitions.Count == 0)
             {
-                Debug.Log(
-                    "[STORY LOGICAL] " +
-                    "No Story Room definitions assigned."
-                );
-
                 return;
             }
 
@@ -754,12 +706,9 @@ namespace TER.Generator
 
             if (!playerObject.activeInHierarchy && (InNetworkSession() || HasOtherActivePlayer()))
             {
-                Debug.Log("<color=green>[WORLD GEN] Đã có player đang chơi, bỏ bản player tắt trong scene.</color>");
                 Destroy(playerObject);
                 return;
             }
-
-            Debug.Log("<color=green>[WORLD GEN] Đã tạo map xong, kích hoạt Player từ Inspector field...</color>");
 
             playerObject.SetActive(true);
 
@@ -812,8 +761,6 @@ namespace TER.Generator
             if (hasGenerated) yield break;
             hasGenerated = true;
             IsReady = false;
-
-            Debug.Log("<color=green>BẮT ĐẦU GEN MAP VỚI SEED: " + seed + "</color>");
 
             if (wallBuilder != null)
             {

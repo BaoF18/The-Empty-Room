@@ -216,11 +216,6 @@ namespace TER.Generator
                 spawned++;
             }
 
-            Debug.Log(
-                $"StoryRoom Priority={definitionIndex} " +
-                $"'{definition.Id}': " +
-                $"Spawned {spawned}/{spawnCount}."
-            );
         }
 
         //==================================================
@@ -645,15 +640,15 @@ namespace TER.Generator
             // Debug
             //==================================================
 
-            Debug.Log(
-                $"StoryRoom '{definition.Id}' " +
-                $"placed at " +
-                $"Chunk ({chunk.ChunkX}," +
-                $"{chunk.ChunkY}) " +
-                $"Cell ({startX},{startY}) " +
-                $"Size {definition.Width}x" +
-                $"{definition.Height}."
-            );
+            //Debug.Log(
+            //    $"StoryRoom '{definition.Id}' " +
+            //    $"placed at " +
+            //    $"Chunk ({chunk.ChunkX}," +
+            //    $"{chunk.ChunkY}) " +
+            //    $"Cell ({startX},{startY}) " +
+            //    $"Size {definition.Width}x" +
+            //    $"{definition.Height}."
+            //);
         }
 
         //==================================================
