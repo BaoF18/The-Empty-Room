@@ -73,6 +73,13 @@ namespace TER.Player.Survival
         public bool IsAlive => Status.Value == SurvivalStatus.Alive;
         public bool IsDowned => Status.Value == SurvivalStatus.Downed;
         public bool IsCompletelyDead => Status.Value == SurvivalStatus.Dead;
+        public float ReviveHealth => reviveHealth;
+        public float ReviveHoldDuration => reviveHoldDuration;
+        public float MaxReviveDistance => maxReviveDistance;
+        public float MaxServerReviveDistance => maxReviveDistance + ReviveBodySlack;
+
+        public bool IsReviveHoldComplete(float holdSeconds) => holdSeconds >= reviveHoldDuration;
+        public bool IsReviveDistanceValid(float distance) => distance >= 0f && distance <= maxReviveDistance + ReviveBodySlack;
 
         public string Prompt => revivePrompt;
 
@@ -219,7 +226,7 @@ namespace TER.Player.Survival
                 }
 
                 float next = reviveHolds[reviverId] + Time.deltaTime;
-                if (next >= reviveHoldDuration)
+                if (IsReviveHoldComplete(next))
                 {
                     CompleteReviveOnServer();
                     return;
@@ -415,7 +422,7 @@ namespace TER.Player.Survival
                 return false;
 
             float dist = Vector3.Distance(reviverClient.PlayerObject.transform.position, transform.position);
-            return dist <= maxReviveDistance + ReviveBodySlack;
+            return IsReviveDistanceValid(dist);
         }
 
         void SetHoldProgress(ulong clientId, float normalized)
