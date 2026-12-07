@@ -585,7 +585,7 @@ namespace TER.Services
             HandleUnexpectedDisconnect(receivedHostCloseReason);
         }
 
-        private static string FormatDisconnectReason(string rawReason, string fallbackMessage)
+        public static string FormatDisconnectReason(string rawReason, string fallbackMessage)
         {
             if (string.IsNullOrWhiteSpace(rawReason))
                 return fallbackMessage;
@@ -1268,6 +1268,54 @@ namespace TER.Services
             else NetworkManager.Singleton.StartClient();
         }
 
+        /// <summary>
+        /// Evaluates server-side connection approval rules (match state, room capacity, duplicate account)
+        /// and outputs a standardized disconnect reason when rejected.
+        /// </summary>
+        public bool EvaluateConnectionApproval(
+            ulong clientNetworkId,
+            string incomingAccountId,
+            bool isLocalHostApproval,
+            string activeSceneName,
+            int connectedClientCount,
+            out string rejectReason)
+        {
+            rejectReason = string.Empty;
+
+            if (isLocalHostApproval)
+                return true;
+
+            bool isInLobbyScene = IsMultiplayerLobbyScene(activeSceneName);
+            if (IsMatchInProgress || isStartingMatch || isLeavingSession || !isInLobbyScene)
+            {
+                rejectReason = ReasonMatchInProgress;
+                return false;
+            }
+
+            // Count both ConnectedClients and currently allocated lobby slots to guard same-frame 4th/5th joins.
+            int currentPlayerCount = Mathf.Max(connectedClientCount, allocatedLobbySlots.Count);
+            if (currentPlayerCount >= maxPlayersPerRoom)
+            {
+                rejectReason = ReasonRoomFull;
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(incomingAccountId))
+            {
+                foreach (var kv in connectedAccountIds)
+                {
+                    if (kv.Key != clientNetworkId &&
+                        string.Equals(kv.Value, incomingAccountId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        rejectReason = ReasonDuplicateAccount;
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
         private void ApprovalCheck(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             bool isLocalHostApproval = NetworkManager.Singleton != null
@@ -1284,49 +1332,24 @@ namespace TER.Services
 
             PruneDisconnectedSlots(excludeClientId: request.ClientNetworkId);
 
-            if (!isLocalHostApproval)
+            string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            int connectedCount = NetworkManager.Singleton != null
+                ? NetworkManager.Singleton.ConnectedClients.Count
+                : 0;
+
+            if (!EvaluateConnectionApproval(
+                request.ClientNetworkId,
+                incomingAccountId,
+                isLocalHostApproval,
+                activeScene,
+                connectedCount,
+                out string rejectReason))
             {
-                string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-                bool isInLobbyScene = IsMultiplayerLobbyScene(activeScene);
-
-                if (IsMatchInProgress || isStartingMatch || isLeavingSession || !isInLobbyScene)
-                {
-                    response.Approved = false;
-                    response.CreatePlayerObject = false;
-                    response.Reason = ReasonMatchInProgress;
-                    Debug.LogWarning($"[SessionManager] Rejected late-join Client {request.ClientNetworkId}: room is In-Game ({activeScene}).");
-                    return;
-                }
-
-                // Count both ConnectedClients and currently allocated lobby slots to guard same-frame 4th/5th joins.
-                int currentPlayerCount = NetworkManager.Singleton != null
-                    ? Mathf.Max(NetworkManager.Singleton.ConnectedClients.Count, allocatedLobbySlots.Count)
-                    : allocatedLobbySlots.Count;
-
-                if (currentPlayerCount >= maxPlayersPerRoom)
-                {
-                    response.Approved = false;
-                    response.CreatePlayerObject = false;
-                    response.Reason = ReasonRoomFull;
-                    Debug.LogWarning($"[SessionManager] Rejected Client {request.ClientNetworkId}: {ReasonRoomFull} ({currentPlayerCount}/{maxPlayersPerRoom}).");
-                    return;
-                }
-
-                if (!string.IsNullOrEmpty(incomingAccountId))
-                {
-                    foreach (var kv in connectedAccountIds)
-                    {
-                        if (kv.Key != request.ClientNetworkId &&
-                            string.Equals(kv.Value, incomingAccountId, StringComparison.OrdinalIgnoreCase))
-                        {
-                            response.Approved = false;
-                            response.CreatePlayerObject = false;
-                            response.Reason = ReasonDuplicateAccount;
-                            Debug.LogWarning($"[SessionManager] Rejected duplicate account Client {request.ClientNetworkId} (AccountId={incomingAccountId}).");
-                            return;
-                        }
-                    }
-                }
+                response.Approved = false;
+                response.CreatePlayerObject = false;
+                response.Reason = rejectReason;
+                Debug.LogWarning($"[SessionManager] Rejected Client {request.ClientNetworkId}: {rejectReason} (Scene={activeScene}, Players={Mathf.Max(connectedCount, allocatedLobbySlots.Count)}/{maxPlayersPerRoom}).");
+                return;
             }
 
             if (!string.IsNullOrEmpty(incomingAccountId))

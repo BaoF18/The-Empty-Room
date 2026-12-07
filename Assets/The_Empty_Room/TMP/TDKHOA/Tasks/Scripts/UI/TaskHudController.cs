@@ -21,6 +21,7 @@ public sealed class TaskHudController : MonoBehaviour
     [SerializeField] private GameObject objectiveList;
     [SerializeField] private TMP_Text objectiveRowTemplate;
     [SerializeField] private TMP_Text toggleLabel;
+    [SerializeField] private GameObject journalHint;
 
     [Header("Text Display Options")]
     [Tooltip("Cho phép tên nhiệm vụ tự động xuống dòng khi quá dài")]
@@ -67,10 +68,7 @@ public sealed class TaskHudController : MonoBehaviour
     private void OnEnable()
     {
         if (missionManager != null)
-        {
             missionManager.OnMissionStateChanged += HandleMissionStateChanged;
-            missionManager.OnPinnedChanged += Refresh;
-        }
 
         if (objectiveManager != null)
         {
@@ -94,10 +92,7 @@ public sealed class TaskHudController : MonoBehaviour
     private void OnDisable()
     {
         if (missionManager != null)
-        {
             missionManager.OnMissionStateChanged -= HandleMissionStateChanged;
-            missionManager.OnPinnedChanged -= Refresh;
-        }
 
         if (objectiveManager != null)
         {
@@ -121,8 +116,7 @@ public sealed class TaskHudController : MonoBehaviour
 
         Refresh();
 
-        if (progress != null &&
-            (progress.State == MissionState.Active || progress.State == MissionState.Available))
+        if (progress != null && progress.State == MissionState.Active)
             ExpandForMission();
     }
 
@@ -149,17 +143,6 @@ public sealed class TaskHudController : MonoBehaviour
             return;
 
         MissionProgress progress = missionManager.GetDefaultFocusMission();
-
-        // Allow Available missions to appear too. This supports OnStart rules
-        // and missions that are waiting for player acceptance.
-        if (progress == null)
-        {
-            List<MissionProgress> availableMissions =
-                missionManager.GetMissionsByState(MissionState.Available);
-
-            if (availableMissions.Count > 0)
-                progress = availableMissions[0];
-        }
 
         if (progress == null)
         {
@@ -261,7 +244,7 @@ public sealed class TaskHudController : MonoBehaviour
             }
 
             row.text = FormatObjective(objective, objectiveProgress);
-            row.alpha = missionCompleted && objective.IsOptional ? 0.65f : 1f;
+            row.alpha = 1f;
             ConfigureWrappedText(row);
             row.gameObject.SetActive(true);
             index++;
@@ -340,6 +323,9 @@ public sealed class TaskHudController : MonoBehaviour
 
         if (objectiveList != null)
             objectiveList.SetActive(expanded);
+
+        if (journalHint != null)
+            journalHint.SetActive(expanded);
 
         if (taskPanel != null && taskPanel.transform is RectTransform panelRect)
         {

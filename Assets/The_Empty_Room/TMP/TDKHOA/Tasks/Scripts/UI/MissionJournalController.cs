@@ -1,23 +1,21 @@
 using System.Collections.Generic;
+using TER.Interaction;
+using TER.Player.Core;
 using TER.TDKHOA.NPC;
+using TER.TDKHOA.Pangea;
 using TER.TDKHOA.UI;
 using TMPro;
-using TER.Player.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public sealed class MissionJournalController : MonoBehaviour
 {
     [Header("Data")]
     [SerializeField] private MissionManager missionManager;
     [SerializeField] private ObjectiveManager objectiveManager;
-    [SerializeField] private MissionEntryView missionEntryPrefab;
     [SerializeField] private ObjectiveRowView objectiveRowPrefab;
-
-    [Header("Mission entry containers")]
-    [SerializeField] private Transform mainEntries;
-    [SerializeField] private Transform sideEntries;
-    [SerializeField] private Transform secretEntries;
 
     [Header("Journal detail panel")]
     [SerializeField] private GameObject journalPanel;
@@ -34,17 +32,17 @@ public sealed class MissionJournalController : MonoBehaviour
     [SerializeField] private GameObject taskHudRoot;
     [SerializeField] private GameObject[] settingRootsToHide;
 
-    private readonly List<MissionEntryView> createdEntries = new();
+    private static readonly List<MissionJournalController> ActiveInstances = new();
+
     private readonly List<ObjectiveRowView> createdObjectiveRows = new();
-    private string selectedMissionId;
+    private readonly List<PlayerInteractor> disabledInteractors = new();
+    private string displayedMissionId;
     private string temporaryCompletedMissionId;
     private bool taskHudWasActive;
     private bool[] settingRootsWereActive;
-    private bool previousLookLocked;
-    private CursorLockMode previousCursorLockState;
-    private bool previousCursorVisibility;
     private NPCDialogueUI[] dialogueUis;
-    private bool wasNpcDialogueOpen;
+    private PangeaChatUI[] pangeaChatUis;
+    private bool wasDialogueOrChatOpen;
     private bool taskHudWasActiveBeforeDialogue;
 
     private void Awake()
@@ -58,36 +56,46 @@ public sealed class MissionJournalController : MonoBehaviour
             objectiveManager = FindFirstObjectByType<ObjectiveManager>();
 
         if (journalPanel != null)
+        {
+            DisableRaycastTargets(journalPanel);
             journalPanel.SetActive(false);
+        }
     }
 
     private void OnEnable()
     {
+        if (!ActiveInstances.Contains(this))
+            ActiveInstances.Add(this);
+
         if (missionManager != null)
-        {
             missionManager.OnMissionStateChanged += HandleMissionStateChanged;
-            missionManager.OnPinnedChanged += HandlePinnedChanged;
-        }
 
         if (objectiveManager != null)
         {
             objectiveManager.OnObjectiveStateChanged += HandleObjectiveStateChanged;
             objectiveManager.OnCurrentObjectiveChanged += HandleCurrentObjectiveChanged;
         }
+
+        PlayerInteractionLock.OnForceInterrupt += HandleForceInterrupt;
     }
 
     private void Start()
     {
-        dialogueUis = FindObjectsByType<NPCDialogueUI>(FindObjectsSortMode.None);
+        dialogueUis = FindObjectsByType<NPCDialogueUI>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+        pangeaChatUis = FindObjectsByType<PangeaChatUI>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
         RefreshJournal();
     }
 
     private void Update()
     {
-        bool npcDialogueOpen = IsNpcDialogueOpen();
-        if (npcDialogueOpen)
+        bool dialogueOrChatOpen = IsDialogueOrChatOpen();
+        if (dialogueOrChatOpen)
         {
-            if (!wasNpcDialogueOpen)
+            if (!wasDialogueOrChatOpen)
             {
                 taskHudWasActiveBeforeDialogue = journalPanel != null && journalPanel.activeSelf
                     ? taskHudWasActive
@@ -100,21 +108,23 @@ public sealed class MissionJournalController : MonoBehaviour
                     taskHudRoot.SetActive(false);
             }
 
-            wasNpcDialogueOpen = true;
+            wasDialogueOrChatOpen = true;
             return;
         }
 
-        if (wasNpcDialogueOpen)
+        if (wasDialogueOrChatOpen)
         {
-            wasNpcDialogueOpen = false;
+            wasDialogueOrChatOpen = false;
             if (taskHudRoot != null)
                 taskHudRoot.SetActive(taskHudWasActiveBeforeDialogue);
+        }
 
-            // NPCInteraction restores the cursor state it captured at conversation start.
-            // That may have been the journal's visible cursor, so restore gameplay input here.
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-            PlayerCameraController.LookLocked = false;
+        // Block the journal while another modal interaction, camera lock, or text input is active.
+        if (IsGameplayInteractionBlocked())
+        {
+            if (journalPanel != null && journalPanel.activeSelf)
+                SetJournalOpen(false, restoreSettings: false);
+            return;
         }
 
         Keyboard keyboard = Keyboard.current;
@@ -123,14 +133,15 @@ public sealed class MissionJournalController : MonoBehaviour
 
         if (journalPanel != null && journalPanel.activeSelf)
         {
-            // Keep the journal's cursor/look state authoritative while it is open.
-            PlayerCameraController.LookLocked = true;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            bool closeByJ = keyboard.jKey.wasPressedThisFrame;
+            bool closeByEscape = keyboard.escapeKey.wasPressedThisFrame &&
+                !PlayerInteractionLock.EscapeHandledThisFrame;
 
-            // J toggles the journal closed; Esc closes only the journal.
-            if (keyboard.jKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+            if (closeByJ || closeByEscape)
             {
+                if (closeByEscape)
+                    PlayerInteractionLock.ConsumeEscape();
+
                 SetJournalOpen(false);
                 return;
             }
@@ -147,11 +158,10 @@ public sealed class MissionJournalController : MonoBehaviour
 
     private void OnDisable()
     {
+        ActiveInstances.Remove(this);
+
         if (missionManager != null)
-        {
             missionManager.OnMissionStateChanged -= HandleMissionStateChanged;
-            missionManager.OnPinnedChanged -= HandlePinnedChanged;
-        }
 
         if (objectiveManager != null)
         {
@@ -159,8 +169,12 @@ public sealed class MissionJournalController : MonoBehaviour
             objectiveManager.OnCurrentObjectiveChanged -= HandleCurrentObjectiveChanged;
         }
 
+        PlayerInteractionLock.OnForceInterrupt -= HandleForceInterrupt;
+
         if (journalPanel != null && journalPanel.activeSelf)
             SetJournalOpen(false);
+        else
+            RestorePlayerInteractors();
     }
 
     private void ResolveSceneReferences()
@@ -172,21 +186,6 @@ public sealed class MissionJournalController : MonoBehaviour
             taskHudRoot = transform.Find("TaskHUD")?.gameObject;
 
         Transform journal = journalPanel != null ? journalPanel.transform : null;
-        Transform background = journal != null ? journal.Find("Background") : null;
-        Transform listContainer = background != null
-            ? background.Find("MissionListContainer")
-            : null;
-
-        mainEntries ??= listContainer != null
-            ? listContainer.Find("MainSection/MissionEntries")
-            : null;
-        sideEntries ??= listContainer != null
-            ? listContainer.Find("SideSection/MissionEntries")
-            : null;
-        secretEntries ??= listContainer != null
-            ? listContainer.Find("SecretSection/MissionEntries")
-            : null;
-
         Transform detailContent = journal != null
             ? journal.Find("Background/ObjectiveDetailPanel/CategoryFrame/DetailContent")
             : null;
@@ -204,150 +203,41 @@ public sealed class MissionJournalController : MonoBehaviour
 
     private void RefreshJournal()
     {
-        if (missionManager == null || missionEntryPrefab == null)
-            return;
-
-        ClearEntries(mainEntries);
-        ClearEntries(sideEntries);
-        ClearEntries(secretEntries);
-        createdEntries.Clear();
-
-        List<MissionProgress> missions = missionManager.GetJournalMissions();
-
-        MissionProgress completedProgress = string.IsNullOrEmpty(temporaryCompletedMissionId)
-            ? null
-            : missionManager.GetProgress(temporaryCompletedMissionId);
-        MissionDefinition completedDefinition = string.IsNullOrEmpty(temporaryCompletedMissionId)
-            ? null
-            : missionManager.GetDefinition(temporaryCompletedMissionId);
-        if (completedProgress != null &&
-            completedProgress.State == MissionState.Completed &&
-            completedDefinition != null &&
-            completedDefinition.ShowInJournal &&
-            !ContainsMission(missions, temporaryCompletedMissionId))
-        {
-            missions.Add(completedProgress);
-            missions.Sort(CompareMissions);
-        }
-
-        SetSectionVisibility(mainEntries, HasMissionInCategory(missions, MissionCategory.Main));
-        SetSectionVisibility(sideEntries, HasMissionInCategory(missions, MissionCategory.Side));
-        SetSectionVisibility(secretEntries, HasMissionInCategory(missions, MissionCategory.Secret));
-
-        if (!ContainsMission(missions, selectedMissionId))
-            selectedMissionId = missions.Count > 0 ? missions[0].MissionId : null;
-
-        foreach (MissionProgress progress in missions)
-        {
-            MissionDefinition definition = missionManager.GetDefinition(progress.MissionId);
-            if (definition == null)
-                continue;
-
-            Transform parent = GetEntriesContainer(definition.Category);
-            if (parent == null)
-                continue;
-
-            MissionEntryView entry = Instantiate(missionEntryPrefab, parent, false);
-            entry.gameObject.SetActive(true);
-            entry.Bind(
-                missionManager,
-                definition,
-                progress.MissionId == selectedMissionId,
-                SelectMission,
-                ToggleMissionPin,
-                progress.State == MissionState.Completed &&
-                    progress.MissionId == temporaryCompletedMissionId);
-            createdEntries.Add(entry);
-        }
-
-        RefreshSelectedMissionDetails();
-    }
-
-    private Transform GetEntriesContainer(MissionCategory category)
-    {
-        return category switch
-        {
-            MissionCategory.Main => mainEntries,
-            MissionCategory.Side => sideEntries,
-            MissionCategory.Secret => secretEntries,
-            _ => null
-        };
-    }
-
-    private void SetSectionVisibility(Transform entries, bool visible)
-    {
-        if (entries != null && entries.parent != null)
-            entries.parent.gameObject.SetActive(visible);
-    }
-
-    private bool HasMissionInCategory(List<MissionProgress> missions, MissionCategory category)
-    {
-        foreach (MissionProgress progress in missions)
-        {
-            MissionDefinition definition = missionManager.GetDefinition(progress.MissionId);
-            if (definition != null && definition.Category == category)
-                return true;
-        }
-
-        return false;
-    }
-
-    private void SelectMission(string missionId)
-    {
-        selectedMissionId = missionId;
-
-        foreach (MissionEntryView entry in createdEntries)
-            entry.SetSelected(entry.MissionId == selectedMissionId);
-
-        RefreshSelectedMissionDetails();
-    }
-
-    private void ToggleMissionPin(string missionId)
-    {
-        if (missionManager == null || string.IsNullOrEmpty(missionId))
-            return;
-
-        if (missionManager.GetPinnedMissionId() == missionId)
-            missionManager.UnpinMission();
-        else
-            missionManager.PinMission(missionId);
-
-        HandlePinnedChanged();
-    }
-
-    private void RefreshSelectedMissionDetails()
-    {
         ClearObjectiveRows();
 
-        MissionDefinition definition = missionManager != null
-            ? missionManager.GetDefinition(selectedMissionId)
+        MissionProgress progress = ResolveDisplayedMission();
+        MissionDefinition definition = progress != null && missionManager != null
+            ? missionManager.GetDefinition(progress.MissionId)
             : null;
 
         if (definition == null)
         {
+            displayedMissionId = null;
             if (detailTitle != null) detailTitle.text = emptyJournalTitle;
             if (detailDescription != null) detailDescription.text = emptyJournalDescription;
             return;
         }
 
+        displayedMissionId = definition.Id;
+        bool isShowingCompletedMission =
+            progress.State == MissionState.Completed &&
+            progress.MissionId == temporaryCompletedMissionId;
+
         if (detailTitle != null)
-            detailTitle.text = definition.Title;
+        {
+            detailTitle.text = isShowingCompletedMission
+                ? $"<s>{definition.Title}</s>"
+                : definition.Title;
+        }
+
         if (detailDescription != null)
-            detailDescription.text = definition.Description ?? "";
+            detailDescription.text = definition.Description ?? string.Empty;
 
         if (objectiveList == null || objectiveRowPrefab == null)
             return;
 
-        MissionProgress progress = missionManager.GetProgress(definition.Id);
-        bool isShowingCompletedMission =
-            progress != null &&
-            progress.State == MissionState.Completed &&
-            progress.MissionId == temporaryCompletedMissionId;
-        if (detailTitle != null && isShowingCompletedMission)
-            detailTitle.text = $"<s>{definition.Title}</s>";
-
         bool isSequential = definition.CompletionMode == MissionCompletionMode.Sequential;
-        bool hasProgress = progress != null && progress.Objectives != null && progress.Objectives.Count > 0;
+        bool hasProgress = progress.Objectives != null && progress.Objectives.Count > 0;
         int visibleSequentialIndex = 0;
 
         foreach (ObjectiveDefinition objective in definition.Objectives)
@@ -357,7 +247,7 @@ public sealed class MissionJournalController : MonoBehaviour
 
             ObjectiveProgress objectiveProgress = FindProgress(progress, objective.Id);
 
-            // Hide future sequential objectives until the previous objective opens them.
+            // Hide future sequential objectives until the previous objective activates them.
             if (isSequential && !hasProgress && visibleSequentialIndex > 0)
                 continue;
             if (isSequential && objectiveProgress != null &&
@@ -365,11 +255,9 @@ public sealed class MissionJournalController : MonoBehaviour
                 continue;
 
             ObjectiveRowView row = Instantiate(objectiveRowPrefab, objectiveList, false);
+            DisableRaycastTargets(row.gameObject);
             row.gameObject.SetActive(true);
-            row.Bind(
-                objective,
-                objectiveProgress,
-                dimIfOptional: isShowingCompletedMission && objective.IsOptional);
+            row.Bind(objective, objectiveProgress);
             createdObjectiveRows.Add(row);
 
             if (isSequential)
@@ -377,16 +265,93 @@ public sealed class MissionJournalController : MonoBehaviour
         }
     }
 
-    private bool IsNpcDialogueOpen()
+    private MissionProgress ResolveDisplayedMission()
     {
-        if (dialogueUis == null)
-            return false;
+        if (missionManager == null)
+            return null;
 
-        foreach (NPCDialogueUI dialogueUi in dialogueUis)
-            if (dialogueUi != null && dialogueUi.IsOpen)
-                return true;
+        if (!string.IsNullOrEmpty(temporaryCompletedMissionId))
+        {
+            MissionProgress completedProgress =
+                missionManager.GetProgress(temporaryCompletedMissionId);
+            if (completedProgress != null &&
+                completedProgress.State == MissionState.Completed)
+            {
+                return completedProgress;
+            }
+        }
+
+        return missionManager.GetDefaultFocusMission();
+    }
+
+    private bool IsDialogueOrChatOpen()
+    {
+        if (dialogueUis != null)
+        {
+            foreach (NPCDialogueUI dialogueUi in dialogueUis)
+                if (dialogueUi != null && dialogueUi.IsOpen)
+                    return true;
+        }
+
+        if (pangeaChatUis != null)
+        {
+            foreach (PangeaChatUI chatUi in pangeaChatUis)
+                if (chatUi != null && chatUi.IsOpen)
+                    return true;
+        }
 
         return false;
+    }
+
+    private static bool IsGameplayInteractionBlocked()
+    {
+        if (PlayerInteractionLock.IsBusy ||
+            PlayerCameraController.LookLocked ||
+            Cursor.visible ||
+            Cursor.lockState != CursorLockMode.Locked ||
+            Time.timeScale <= 0f)
+        {
+            return true;
+        }
+
+        return IsTypingInInputField();
+    }
+
+    public static bool TryCloseOpenJournal()
+    {
+        for (int i = ActiveInstances.Count - 1; i >= 0; i--)
+        {
+            MissionJournalController instance = ActiveInstances[i];
+            if (instance != null && instance.journalPanel != null && instance.journalPanel.activeSelf)
+            {
+                instance.SetJournalOpen(false);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsTypingInInputField()
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null || eventSystem.currentSelectedGameObject == null)
+            return false;
+
+        GameObject selected = eventSystem.currentSelectedGameObject;
+        if (selected.TryGetComponent(out TMP_InputField tmpInput) && tmpInput.isFocused)
+            return true;
+
+        if (selected.TryGetComponent(out InputField legacyInput) && legacyInput.isFocused)
+            return true;
+
+        return false;
+    }
+
+    private void HandleForceInterrupt()
+    {
+        if (journalPanel != null && journalPanel.activeSelf)
+            SetJournalOpen(false, restoreSettings: false);
     }
 
     private void SetJournalOpen(bool isOpen, bool restoreSettings = true)
@@ -423,22 +388,13 @@ public sealed class MissionJournalController : MonoBehaviour
                 }
             }
 
-            // SettingMenuController.CloseSettingPanel/OnDisable resets both values,
-            // so take control only after all setting roots have been closed.
-            previousLookLocked = PlayerCameraController.LookLocked;
-            previousCursorLockState = Cursor.lockState;
-            previousCursorVisibility = Cursor.visible;
-            PlayerCameraController.LookLocked = true;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            DisablePlayerInteractors();
             journalPanel.SetActive(true);
         }
         else
         {
             journalPanel.SetActive(false);
-            PlayerCameraController.LookLocked = previousLookLocked;
-            Cursor.lockState = previousCursorLockState;
-            Cursor.visible = previousCursorVisibility;
+            RestorePlayerInteractors();
             if (taskHudRoot != null && taskHudWasActive)
                 taskHudRoot.SetActive(true);
 
@@ -467,7 +423,6 @@ public sealed class MissionJournalController : MonoBehaviour
             return;
 
         temporaryCompletedMissionId = progress.MissionId;
-        selectedMissionId = progress.MissionId;
         RefreshJournal();
     }
 
@@ -477,22 +432,16 @@ public sealed class MissionJournalController : MonoBehaviour
         RefreshJournal();
     }
 
-    private void HandlePinnedChanged()
-    {
-        foreach (MissionEntryView entry in createdEntries)
-            entry.RefreshPinIcon();
-    }
-
     private void HandleObjectiveStateChanged(MissionProgress progress, ObjectiveProgress objective)
     {
-        if (progress != null && progress.MissionId == selectedMissionId)
-            RefreshSelectedMissionDetails();
+        if (progress != null && progress.MissionId == displayedMissionId)
+            RefreshJournal();
     }
 
     private void HandleCurrentObjectiveChanged(MissionProgress progress, ObjectiveProgress objective)
     {
-        if (progress != null && progress.MissionId == selectedMissionId)
-            RefreshSelectedMissionDetails();
+        if (progress != null && progress.MissionId == displayedMissionId)
+            RefreshJournal();
     }
 
     private static ObjectiveProgress FindProgress(MissionProgress mission, string objectiveId)
@@ -515,31 +464,43 @@ public sealed class MissionJournalController : MonoBehaviour
         createdObjectiveRows.Clear();
     }
 
-    private static bool ContainsMission(List<MissionProgress> missions, string missionId)
+    private void DisablePlayerInteractors()
     {
-        if (string.IsNullOrEmpty(missionId))
-            return false;
+        disabledInteractors.Clear();
+        PlayerInteractor[] interactors = FindObjectsByType<PlayerInteractor>(
+            FindObjectsInactive.Exclude,
+            FindObjectsSortMode.None);
 
-        foreach (MissionProgress mission in missions)
-            if (mission.MissionId == missionId)
-                return true;
+        foreach (PlayerInteractor interactor in interactors)
+        {
+            if (interactor == null || !interactor.enabled)
+                continue;
 
-        return false;
+            interactor.enabled = false;
+            interactor.GetComponent<InteractionPromptUI>()?.Hide();
+            interactor.GetComponent<LootGlanceUI>()?.Hide();
+            disabledInteractors.Add(interactor);
+        }
     }
 
-    private int CompareMissions(MissionProgress left, MissionProgress right)
+    private void RestorePlayerInteractors()
     {
-        return missionManager != null
-            ? missionManager.CompareMissionsByPriority(left, right)
-            : 0;
+        for (int i = 0; i < disabledInteractors.Count; i++)
+        {
+            PlayerInteractor interactor = disabledInteractors[i];
+            if (interactor != null)
+                interactor.enabled = true;
+        }
+
+        disabledInteractors.Clear();
     }
 
-    private static void ClearEntries(Transform container)
+    private static void DisableRaycastTargets(GameObject root)
     {
-        if (container == null)
+        if (root == null)
             return;
 
-        for (int i = container.childCount - 1; i >= 0; i--)
-            Destroy(container.GetChild(i).gameObject);
+        foreach (Graphic graphic in root.GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
     }
 }

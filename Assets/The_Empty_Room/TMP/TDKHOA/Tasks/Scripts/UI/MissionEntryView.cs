@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+[Obsolete("Unused after Mission Journal simplification. Safe to delete when no longer needed.")]
 public sealed class MissionEntryView : MonoBehaviour
 {
     [SerializeField] private TMP_Text missionName;
@@ -12,10 +13,8 @@ public sealed class MissionEntryView : MonoBehaviour
     [SerializeField] private GameObject pinnedIcon;
     [SerializeField] private GameObject unpinnedIcon;
 
-    private MissionManager missionManager;
     private string missionId;
     private Action<string> onSelected;
-    private Action<string> onPinRequested;
 
     public string MissionId => missionId;
 
@@ -24,13 +23,11 @@ public sealed class MissionEntryView : MonoBehaviour
         MissionDefinition definition,
         bool selected,
         Action<string> selectCallback,
-        Action<string> pinCallback,
+        Action<string> pinCallback = null,
         bool completed = false)
     {
-        missionManager = manager;
         missionId = definition.Id;
         onSelected = selectCallback;
-        onPinRequested = pinCallback;
 
         missionName.text = completed ? $"<s>{definition.Title}</s>" : definition.Title;
         SetSelected(selected);
@@ -42,13 +39,13 @@ public sealed class MissionEntryView : MonoBehaviour
         }
 
         if (pinButton != null)
-        {
-            pinButton.interactable = !completed;
-            pinButton.onClick.RemoveListener(TogglePin);
-            pinButton.onClick.AddListener(TogglePin);
-        }
+            pinButton.gameObject.SetActive(false);
 
-        RefreshPinIcon();
+        if (pinnedIcon != null)
+            pinnedIcon.SetActive(false);
+
+        if (unpinnedIcon != null)
+            unpinnedIcon.SetActive(false);
     }
 
     public void SetSelected(bool selected)
@@ -57,28 +54,8 @@ public sealed class MissionEntryView : MonoBehaviour
             selectionHighlight.SetActive(selected);
     }
 
-    public void RefreshPinIcon()
-    {
-        if (missionManager == null)
-            return;
-
-        bool pinned = missionManager.GetPinnedMissionId() == missionId;
-
-        if (pinnedIcon != null)
-            pinnedIcon.SetActive(pinned);
-
-        if (unpinnedIcon != null)
-            unpinnedIcon.SetActive(!pinned);
-    }
-
     private void Select()
     {
         onSelected?.Invoke(missionId);
     }
-
-    private void TogglePin()
-    {
-        onPinRequested?.Invoke(missionId);
-    }
-
 }

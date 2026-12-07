@@ -107,8 +107,7 @@ public sealed class MissionCompletionFeedback : MonoBehaviour
             return;
         }
 
-        if (isShowingCompletion ||
-            (progress.State != MissionState.Available && progress.State != MissionState.Active))
+        if (isShowingCompletion || progress.State != MissionState.Active)
             return;
 
         StartCoroutine(PlayCueIfMissionAppears(progress.MissionId));

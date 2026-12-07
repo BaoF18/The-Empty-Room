@@ -1,16 +1,13 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 public class ObjectiveRowView : MonoBehaviour
 {
-    [SerializeField] private Image statusIcon;
     [SerializeField] private TMP_Text objectiveText;
 
     public void Bind(
         ObjectiveDefinition definition,
-        ObjectiveProgress progress,
-        bool dimIfOptional = false)
+        ObjectiveProgress progress)
     {
         if (definition == null)
         {
@@ -38,11 +35,6 @@ public class ObjectiveRowView : MonoBehaviour
         }
 
         objectiveText.text = title;
-        objectiveText.alpha = dimIfOptional ? 0.65f : 1f;
-
-        // The row currently uses the text marker as its checkbox. Its Image
-        // has no sprite assigned, so leaving it visible would show a blank box.
-        if (statusIcon != null)
-            statusIcon.gameObject.SetActive(false);
+        objectiveText.alpha = 1f;
     }
 }
