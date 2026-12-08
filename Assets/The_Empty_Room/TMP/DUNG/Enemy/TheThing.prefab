@@ -15,13 +15,14 @@ GameObject:
   - component: {fileID: 4251907210624773572}
   - component: {fileID: 3316777600845252985}
   - component: {fileID: 2023956994307968098}
+  - component: {fileID: 6053395681606126566}
   m_Layer: 0
   m_Name: TheThing
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &7514743783229024069
 Transform:
   m_ObjectHideFlags: 0
@@ -52,7 +53,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5015038554956553458}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -241,6 +242,7 @@ MonoBehaviour:
   isNetworkControlled: 0
   isServerAuthority: 1
   interceptDeathWithDowned: 0
+  ignoreFurtherDamage: 0
 --- !u!114 &2023956994307968098
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -258,25 +260,69 @@ MonoBehaviour:
   moveSpeed: 3.5
   acceleration: 8
   stoppingDistance: 1
-  phaseManager: {fileID: 1335173368795650534, guid: bde3443d1602b4d4b9ca84440ed53168, type: 3}
+  territoryRadius: 22
+  wallClearance: 0.8
+  patrolSeparationRadius: 14
+  patrolAvoidPlayerRadius: 10
+  patrolPauseMin: 2.5
+  patrolPauseMax: 4.5
+  patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
+  deathAnimationDespawnDelay: 4
+  hitAnimCooldown: 0.4
+  walkAnimReferenceSpeed: 1.8
+  runAnimReferenceSpeed: 4.2
+  minLocomotionAnimSpeed: 0.6
+  maxLocomotionAnimSpeed: 2.3
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
+  phaseManager: {fileID: 0}
+  phase1Duration: 30
+  initialSpawnDelay: 5
   scaleRange: {x: 1, y: 4}
-  ceilingSpawnChance: 0.3
-  stalkBehindChance: 0.5
-  stalkDistance: 1
+  frontSpawnDistanceRange: {x: 8, y: 12}
+  sideSpawnDistanceRange: {x: 5, y: 8}
+  approachTriggerDistance: 3.5
+  relocateAwayDistance: 16
+  vanishBeforeKillDelayRange: {x: 2, y: 4}
   jumpscareDuration: 0.8
-  phase2UnlockTime: 90
-  phase2StepInterval: 1
-  phase2StepDistance: 2.5
-  lightDisableRadius: 6
+  damageDealer: {fileID: 0}
   combinedAudioClip: {fileID: 8300000, guid: 70642e96e6adefd49947d18591dbb027, type: 3}
   jumpscareClip: {fileID: 8300000, guid: 418c18e8d252f8d49bd7b654438c17fa, type: 3}
-  phase2JumpscareClip: {fileID: 8300000, guid: 9f0182fff7b6f134e948a1db5ff210eb, type: 3}
   distantStareAudio: {x: 0, y: 3.5}
   laughAudio: {x: 8, y: 9.1}
   audioSource: {fileID: 6353933867603517895}
   obstacleMask:
     serializedVersion: 2
     m_Bits: 11784
-  lightLayer:
+  wallLayer:
     serializedVersion: 2
-    m_Bits: 512
+    m_Bits: 8
+--- !u!114 &6053395681606126566
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5015038554956553458}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
+  damageAmount: 9999999
+  weaponData: {fileID: 0}
+  onDamageDealt:
+    m_PersistentCalls:
+      m_Calls: []
+  damageOnTriggerEnter: 0
