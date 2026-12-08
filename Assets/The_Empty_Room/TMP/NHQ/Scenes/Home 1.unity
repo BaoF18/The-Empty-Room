@@ -3141,7 +3141,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 434901464, guid: 7376d30c5a9a7af4b91ec80ac881ff00, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9c4ad743d6f515c4db9a691e05afc68e, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -7704,6 +7704,10 @@ MonoBehaviour:
   enableAutoLogin: 1
   rememberMeToggle: {fileID: 0}
   loginButton: {fileID: 0}
+  loginFormContainer: {fileID: 0}
+  autoLoginLoadingOverlay: {fileID: 0}
+  goToRegisterButton: {fileID: 0}
+  forgotPasswordButton: {fileID: 0}
   OnLoginSuccessEvent:
     m_PersistentCalls:
       m_Calls: []
