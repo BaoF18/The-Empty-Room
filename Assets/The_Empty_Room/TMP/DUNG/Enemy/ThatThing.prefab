@@ -343,9 +343,28 @@ MonoBehaviour:
   patrolPauseMin: 2.5
   patrolPauseMax: 4.5
   patrolStuckTimeout: 1.5
+  animatorControllerOverride: {fileID: 0}
+  deathAnimationDespawnDelay: 4
+  hitAnimCooldown: 0.4
+  walkAnimReferenceSpeed: 1.8
+  runAnimReferenceSpeed: 4.2
+  minLocomotionAnimSpeed: 0.6
+  maxLocomotionAnimSpeed: 2.3
+  hitClips: []
+  deathClips: []
+  hitAudioVolume: 1
+  deathAudioVolume: 1
+  reactionAudioMinDistance: 2.5
+  reactionAudioMaxDistance: 22
+  hitAudioCooldown: 0.25
+  enableStunStarsVfx: 1
+  customStunVfxPrefab: {fileID: 0}
+  stunVfxHeadOffset: 0.35
+  stunStarsRadius: 0.38
+  stunStarCount: 4
   spawnPoint: {fileID: 0}
-  respawnDelay: 120
-  maxRespawns: 2
+  respawnDelay: 30
+  maxRespawns: 1
   deathAnimDespawnDelay: 2.5
   old2DModel: {fileID: 0}
   new3DModel: {fileID: 4128544123543513707}
@@ -429,7 +448,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
-  damageAmount: 100
+  damageAmount: 20
   weaponData: {fileID: 0}
   onDamageDealt:
     m_PersistentCalls:
@@ -450,6 +469,8 @@ MonoBehaviour:
   healthComponent: {fileID: 0}
   headAnchor: {fileID: 0}
   extraVerticalOffset: 0.28
+  reuseLegacyWorldBarPosition: 1
+  maxAutoAnchorHeight: 2.6
   fallbackAnchorOffset: {x: 0, y: 2.2, z: 0}
   fallbackLosHeight: 1.15
   style: 2
