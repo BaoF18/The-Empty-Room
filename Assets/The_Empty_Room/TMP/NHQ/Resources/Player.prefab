@@ -1940,6 +1940,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   view: {fileID: 5038544124642374857}
+  inventoryWarningUi: {fileID: 0}
 --- !u!114 &7398050508592806946
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2051,16 +2052,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.HeldItemController
   holdPoint: {fileID: 8365029613591448773}
-  radarHoldPoint: {fileID: 4242926857844543234}
   radarItemId: R1
   localPosition: {x: 0, y: 0, z: 0}
   localRotation: {x: 168.64, y: 0, z: 0}
   handHoldPosition: {x: -0.3, y: 0.35, z: 0.52}
-  armAimDistance: 1
-  armAimScreenOffset: {x: 0, y: 0}
-  armTargetRotation: {x: 0, y: 0, z: 0}
   holdAnimationLayer: HoldItemLayer
   holdAnimationBlendSpeed: 6
+  useProceduralArmRig: 1
+  autoCalculateHoldFromBounds: 1
+  palmSurfaceClearance: 0.014
+  palmForwardOffset: 0.03
+  gripTypeParameter: GripType
+  defaultHoldProfile: {fileID: 0}
 --- !u!114 &620586963687388857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2074,11 +2077,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.FirstPersonArmRig
   positionWeight: 1
-  wristLockWeight: 1
   blendSpeed: 6
-  targetSmoothTime: 0.06
   defaultGripOffset: {x: 0, y: 0, z: 0}
-  elbowHintOffset: {x: 0.28, y: -0.3, z: -0.12}
+  wallAvoidanceMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  wallPullbackSmoothSpeed: 14
+  leftHandBlendSpeed: 10
+  fallbackLookAnchorOffset: {x: 0, y: 1.45, z: 0}
+  enableBodyClearance: 1
+  bodyClearanceRadius: 0.24
+  bodyClearanceMargin: 0.03
+  enableFingerWrapping: 1
+  fingerContactRadius: 0.009
+  rightWristAdjustmentEuler: {x: 0, y: 0, z: 0}
+  leftWristAdjustmentEuler: {x: 0, y: 0, z: 0}
 --- !u!114 &8314399361073663402
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2270,7 +2283,7 @@ MonoBehaviour:
   - item: {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
     pickupPrefab: {fileID: 7551657568008012498, guid: a4bdaa8372a88c740af7a3501b9e9492, type: 3}
   - item: {fileID: 11400000, guid: 6791d9b90d08bca4a87844a489891e19, type: 2}
-    pickupPrefab: {fileID: 559980603510884092, guid: a4f0d1ad328cefa408f8d4108e3d55d6, type: 3}
+    pickupPrefab: {fileID: 8409632670448123912, guid: 7a6e6b208480e29459bad3dac0e2193d, type: 3}
   - item: {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
     pickupPrefab: {fileID: 4067036043535242245, guid: 9535159a5906f7142a631292985e1fbe, type: 3}
   - item: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
@@ -3170,11 +3183,6 @@ SkinnedMeshRenderer:
 --- !u!137 &3753358563060158058 stripped
 SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 8418598799634661917, guid: 9d98c974949dc9a479024a148ee1150d, type: 3}
-  m_PrefabInstance: {fileID: 4666367734783544439}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &4242926857844543234 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8801058161149068149, guid: 9d98c974949dc9a479024a148ee1150d, type: 3}
   m_PrefabInstance: {fileID: 4666367734783544439}
   m_PrefabAsset: {fileID: 0}
 --- !u!137 &4428685134844177775 stripped

@@ -27,6 +27,19 @@ namespace TER.Items
         [Tooltip("Tiếng 3D phát khi prefab được đặt xuống sàn. Để trống thì im lặng. Âm lượng theo Master × SFX trong Setting.")]
         public AudioClip DropItemSound;
 
+        [Header("Hold Settings (Auto-Calculated)")]
+        [Tooltip("Basic holding style. Leave as Auto to infer from the item's mesh size.")]
+        public ItemHoldStyle HoldStyle = ItemHoldStyle.Auto;
+        [Range(0f, 1f)]
+        [Tooltip("Perceived item weight (0 = very light, 1 = heavy). Drives sway, inertia, bobbing, and equip speed.")]
+        public float HoldWeight = 0.3f;
+        [Tooltip("Logical front axis of the 3D model when no manual RightHandGrip is present on the prefab.")]
+        public ItemForwardAxis ForwardAxis = ItemForwardAxis.PlusZ;
+
+        [Header("Hold Profile (Optional Override)")]
+        [Tooltip("Optional manual procedural holding profile. Leave empty to auto-calculate from mesh bounds and Hold Settings.")]
+        public ItemHoldProfile HoldProfile;
+
         /// <summary>
         /// Base virtual method for item usage. 
         /// Let the item itself decide how it affects the user (Polymorphism).

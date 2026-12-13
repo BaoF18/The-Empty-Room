@@ -151,11 +151,28 @@ MonoBehaviour:
   storyIcon: {fileID: 0}
   keyIcon: {fileID: 0}
   playerIcon: {fileID: 0}
+  offscreenArrowIcon: {fileID: 0}
   createMapIfMissing: 1
   autoMapAnchor: {x: 0.5, y: 0.52}
   autoMapSize: {x: 280, y: 280}
   autoMapPosition: {x: 0, y: 0}
   mapBackground: {r: 0.08419361, g: 0.27044016, b: 0.15582691, a: 0.9}
+  floorColor: {r: 0.07, g: 0.34, b: 0.48, a: 0.24}
+  storyFloorColor: {r: 0.14, g: 0.56, b: 0.68, a: 0.34}
+  wallColor: {r: 0.48, g: 0.92, b: 1, a: 0.95}
+  wallGlowColor: {r: 0.15, g: 0.72, b: 1, a: 0.45}
+  wallThickness: 0.35
+  sweepColor: {r: 0.35, g: 0.88, b: 1, a: 0.3}
+  fovColor: {r: 0.45, g: 0.92, b: 1, a: 0.16}
+  rimColor: {r: 0.35, g: 0.85, b: 1, a: 0.45}
+  edgeFadeStart: 0.72
+  sweepSpeed: 0.28
+  wallSweepBoost: 0.65
+  scanlineStrength: 0.07
+  fovAngle: 60
+  fovRadiusRatio: 0.34
+  filterPingsByFloor: 1
+  maxVerticalDistance: 3
   requiredItemId: R1
   requireHeldItem: 1
 --- !u!1 &2254785116002183753
@@ -1271,13 +1288,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6833982775244138810}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.33476093, y: 0, z: -0.94230306, w: 0}
-  m_LocalPosition: {x: 0.51, y: 0, z: 1.69}
+  m_LocalRotation: {x: -0.9116409, y: 0.37850866, z: -0.15725842, w: -0.030198012}
+  m_LocalPosition: {x: 0.6280927, y: -0.26029295, z: 1.8259649}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2446486161595247492}
-  m_LocalEulerAnglesHint: {x: 180, y: 140.884, z: 0}
+  m_LocalEulerAnglesHint: {x: 180, y: 179.493, z: 0}
 --- !u!1 &6835372531952938340
 GameObject:
   m_ObjectHideFlags: 0
@@ -2153,6 +2170,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!65 &1183063097894249567
 BoxCollider:
   m_ObjectHideFlags: 0
