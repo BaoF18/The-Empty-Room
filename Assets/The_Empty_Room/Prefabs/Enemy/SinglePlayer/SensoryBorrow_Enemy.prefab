@@ -148,6 +148,7 @@ GameObject:
   - component: {fileID: 1064018133790797071}
   - component: {fileID: 4368094979288196159}
   - component: {fileID: 3707244984538146964}
+  - component: {fileID: 5081166707443456490}
   m_Layer: 0
   m_Name: SensoryBorrow_Enemy
   m_TagString: Things
@@ -548,6 +549,28 @@ MonoBehaviour:
   displayName: 
   maxVisibilityDistanceOverride: 0
   disableLegacyWorldHealthBars: 1
+--- !u!114 &5081166707443456490
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783604117114385829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faf277cded0ec354f83df49f54dbc142, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TicketSystem.TicketDropOnEnemyDeath
+  ticketPickupPrefab: {fileID: 3033899648578319007, guid: b1fd72e237b1d1f48b24bb8b3c648aff, type: 3}
+  dropChance: 0.2
+  requirePermanentDefeat: 1
+  maxDropsPerScene: 1
+  groundClearance: 0.1
+  raycastStartHeight: 1.5
+  raycastMaxDistance: 5
+  groundLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &7271096445546361952
 GameObject:
   m_ObjectHideFlags: 0

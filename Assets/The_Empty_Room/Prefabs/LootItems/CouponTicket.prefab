@@ -1,0 +1,156 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &662405791856226084
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_Name
+      value: CouponTicket
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 42.165565
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.00000000256159
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 30.083008
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2774220344278030320, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 439535645458117518}
+    - targetCorrespondingSourceObject: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2652459232494998188}
+    - targetCorrespondingSourceObject: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1448093140885427012}
+  m_SourcePrefab: {fileID: -5645937942226959685, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+--- !u!1 &3033899648578319007 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+  m_PrefabInstance: {fileID: 662405791856226084}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &439535645458117518
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3033899648578319007}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.19, y: 3.02, z: 2.65}
+  m_Center: {x: 0, y: 0, z: 0.59}
+--- !u!114 &2652459232494998188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3033899648578319007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cb2d35b362154344b345a5515ef8416, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TicketSystem.TicketFallbackRewardGranter
+  rewardPool:
+  - itemDefinition: {fileID: 11400000, guid: 25b1bea02494a444d849bd45b2fe924b, type: 2}
+    worldPickupPrefab: {fileID: 1038555301631716960, guid: 622e7ec19be5ccf478079c2be5769980, type: 3}
+    weight: 20
+  - itemDefinition: {fileID: 11400000, guid: f0c00b8ae01e4e548950b3d053ab1f7d, type: 2}
+    worldPickupPrefab: {fileID: 4678088215757964073, guid: 370d15c762cb6ca4e800cb964ab88bc8, type: 3}
+    weight: 40
+  - itemDefinition: {fileID: 11400000, guid: b6a04f154c815624aafe5034166ecdfa, type: 2}
+    worldPickupPrefab: {fileID: 4678088215757964073, guid: b9e6fcfc59f433544995360f8f43e4b5, type: 3}
+    weight: 15
+  - itemDefinition: {fileID: 11400000, guid: 4c7c8d63e017ded4390c6e8108759866, type: 2}
+    worldPickupPrefab: {fileID: 4678088215757964073, guid: b6c638fa409025e49b263cd675d9097d, type: 3}
+    weight: 25
+  dropForwardOffset: 0.9
+  dropGroundClearance: 0.12
+  groundRaycastHeight: 1.5
+  groundRaycastDistance: 4
+  groundLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &1448093140885427012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3033899648578319007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8874c03139e5fda44b8b7badbccff43a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TicketSystem.GiftTicketPickup
+  sharedSettings: {fileID: 11400000, guid: d7706846a2f16124ab01b7797861590e, type: 2}
+  interactPrompt: "\u1EA4n E \u2013 Ki\u1EC3m tra v\xE9 qu\xE0 t\u1EB7ng"
+  ticketTitleOverride: 
+  staticHintOverride: 
+  fallbackRewardGranter: {fileID: 0}
+  ticketUiOverride: {fileID: 0}

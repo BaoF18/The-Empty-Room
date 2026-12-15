@@ -4,6 +4,7 @@ using TER.Player.Input;
 using TER.RunEnd;
 using TER.Services;
 using TER.TDKHOA.SaveSystem;
+using TER.TicketSystem;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -40,6 +41,13 @@ namespace TER.TDKHOA.UI
         [SerializeField] private string saveButtonDefaultLabel = "Save Game";
         [SerializeField] private string saveSuccessLabel = "Saved!";
         [SerializeField] private float saveFeedbackDuration = 1.5f;
+
+        [Header("My Ticket (Gift Code Viewer)")]
+        [Tooltip("Optional custom 'My Ticket' button inside Settings. If left empty and autoCreateMyTicketButton is enabled, clones the Save Game button style automatically.")]
+        [SerializeField] private GameObject myTicketButton;
+        [SerializeField] private bool autoCreateMyTicketButton = true;
+        [SerializeField] private string myTicketButtonLabel = "My Ticket";
+        [SerializeField] private TicketSystemSettings ticketSettingsOverride;
 
         [Header("Quit")]
         [Tooltip("Panel hỏi xác nhận. Tự tắt lúc bắt đầu chơi. Gắn nút Thoát game vào ShowQuitConfirm.")]
@@ -80,6 +88,7 @@ namespace TER.TDKHOA.UI
 
             // 1. Quét tìm Player nếu nó đã được đặt sẵn trong Scene (Ví dụ: Level 29)
             CheckForExistingPlayer();
+            EnsureMyTicketButtonReady();
             RefreshSaveButtonVisibility();
         }
 
@@ -143,6 +152,7 @@ namespace TER.TDKHOA.UI
 
             BeginSettingsBranch();
             settingPanel.SetActive(true);
+            EnsureMyTicketButtonReady();
             RefreshSaveButtonVisibility();
             ResetSaveButtonFeedback();
         }
@@ -191,6 +201,12 @@ namespace TER.TDKHOA.UI
                 return;
             }
 
+            if (GiftTicketUI.TryCloseOpenPanel())
+            {
+                PlayerInteractionLock.ConsumeEscape();
+                return;
+            }
+
             OpenSettingPanel();
         }
         // =========================================================
@@ -224,6 +240,166 @@ namespace TER.TDKHOA.UI
 
             saveSystem.UIButton_SaveGame();
             ShowSaveFeedback();
+        }
+
+        /// <summary>
+        /// Closes the Settings panel and opens the Gift Ticket viewer synced with the backend or local cache.
+        /// </summary>
+        public void OpenMyTicket()
+        {
+            CloseSettingPanel();
+
+            GameObject localPlayer = inputReader != null ? inputReader.gameObject : null;
+            GiftTicketUI ticketUi = GiftTicketUI.GetOrCreateForPlayer(localPlayer);
+            ticketUi?.OpenAndSyncMyTicket(ticketSettingsOverride);
+        }
+
+        private void EnsureMyTicketButtonReady()
+        {
+            if (myTicketButton == null && autoCreateMyTicketButton)
+            {
+                myTicketButton = CreateMatchingMyTicketButton();
+            }
+
+            if (myTicketButton == null)
+                return;
+
+            Button buttonComponent = myTicketButton.GetComponent<Button>();
+            if (buttonComponent != null)
+            {
+                buttonComponent.onClick.RemoveListener(OpenMyTicket);
+                buttonComponent.onClick.AddListener(OpenMyTicket);
+            }
+
+            myTicketButton.SetActive(true);
+        }
+
+        private GameObject CreateMatchingMyTicketButton()
+        {
+            GameObject templateButton = ResolveMyTicketTemplateButton(out bool isLegacyHorizontalBar);
+            if (templateButton == null || templateButton.transform.parent == null)
+                return null;
+
+            Transform parentTransform = templateButton.transform.parent;
+            GameObject clonedButton = Instantiate(templateButton, parentTransform);
+            clonedButton.name = "MyTicketButton";
+
+            Button buttonComponent = clonedButton.GetComponent<Button>();
+            if (buttonComponent != null)
+            {
+                // Replace persistent template Inspector listeners so clicking only opens the Gift Ticket viewer.
+                buttonComponent.onClick = new Button.ButtonClickedEvent();
+            }
+
+            SetButtonDisplayLabel(clonedButton, myTicketButtonLabel);
+
+            if (parentTransform.GetComponent<LayoutGroup>() != null)
+            {
+                clonedButton.transform.SetSiblingIndex(templateButton.transform.GetSiblingIndex() + 1);
+            }
+            else
+            {
+                PositionClonedMyTicketButton(clonedButton, templateButton, parentTransform, isLegacyHorizontalBar);
+            }
+
+            return clonedButton;
+        }
+
+        private GameObject ResolveMyTicketTemplateButton(out bool isLegacyHorizontalBar)
+        {
+            if (saveGameButton != null)
+            {
+                isLegacyHorizontalBar = false;
+                return saveGameButton;
+            }
+
+            // Fallback for legacy SettingCanvas scenes where saveGameButton is unassigned.
+            if (settingPanel != null)
+            {
+                Transform legacySave = settingPanel.transform.Find("SaveGameBtn");
+                if (legacySave != null)
+                {
+                    isLegacyHorizontalBar = true;
+                    return legacySave.gameObject;
+                }
+            }
+
+            isLegacyHorizontalBar = false;
+            return null;
+        }
+
+        private static void PositionClonedMyTicketButton(
+            GameObject clonedButton,
+            GameObject templateButton,
+            Transform parentTransform,
+            bool isLegacyHorizontalBar)
+        {
+            RectTransform templateRect = templateButton.GetComponent<RectTransform>();
+            RectTransform clonedRect = clonedButton.GetComponent<RectTransform>();
+            if (templateRect == null || clonedRect == null)
+                return;
+
+            if (isLegacyHorizontalBar)
+            {
+                float horizontalStep = templateRect.rect.width > 1f ? templateRect.rect.width + 30f : 190f;
+                clonedRect.anchoredPosition = templateRect.anchoredPosition + new Vector2(-horizontalStep, 0f);
+                return;
+            }
+
+            // Find all buttons aligned in the same vertical stack (e.g., SaveGame=300, MainMenu=200, QuitGame=100)
+            // and place MyTicket cleanly one uniform step below the lowest button in that stack.
+            float columnX = templateRect.anchoredPosition.x;
+            var stackYPositions = new System.Collections.Generic.List<float>();
+
+            for (int i = 0; i < parentTransform.childCount; i++)
+            {
+                Transform child = parentTransform.GetChild(i);
+                if (child == null || child.gameObject == clonedButton)
+                    continue;
+
+                if (child.GetComponent<Button>() == null)
+                    continue;
+
+                RectTransform childRect = child.GetComponent<RectTransform>();
+                if (childRect == null)
+                    continue;
+
+                if (Mathf.Abs(childRect.anchoredPosition.x - columnX) <= 40f)
+                {
+                    stackYPositions.Add(childRect.anchoredPosition.y);
+                }
+            }
+
+            stackYPositions.Sort((a, b) => b.CompareTo(a));
+
+            float verticalStep = templateRect.rect.height > 1f ? templateRect.rect.height + 36f : 100f;
+            if (stackYPositions.Count >= 2)
+            {
+                float measuredStep = stackYPositions[0] - stackYPositions[1];
+                if (measuredStep > 20f && measuredStep < 250f)
+                {
+                    verticalStep = measuredStep;
+                }
+            }
+
+            float lowestY = stackYPositions.Count > 0 ? stackYPositions[stackYPositions.Count - 1] : templateRect.anchoredPosition.y;
+            clonedRect.anchoredPosition = new Vector2(columnX, lowestY - verticalStep);
+        }
+
+        private static void SetButtonDisplayLabel(GameObject buttonObject, string labelText)
+        {
+            TMP_Text tmpLabel = buttonObject.GetComponentInChildren<TMP_Text>(true);
+            if (tmpLabel != null)
+            {
+                tmpLabel.text = labelText;
+                return;
+            }
+
+            Text legacyLabel = buttonObject.GetComponentInChildren<Text>(true);
+            if (legacyLabel != null)
+            {
+                legacyLabel.text = labelText;
+            }
         }
 
         private LocalSaveSystem ResolveSaveSystem()

@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 7322850407619614267}
   - component: {fileID: 8647936922497406687}
   - component: {fileID: 5512363200977613925}
+  - component: {fileID: 940555263742495844}
   m_Layer: 0
   m_Name: StaticDistance_Enemy
   m_TagString: Things
@@ -292,6 +293,28 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 58b0983e4e0ccec44adec3280ad8b23f, type: 3}
   iconSize: 5
   pinWhenOffscreen: 0
+--- !u!114 &940555263742495844
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6675329951467434226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faf277cded0ec354f83df49f54dbc142, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TicketSystem.TicketDropOnEnemyDeath
+  ticketPickupPrefab: {fileID: 3033899648578319007, guid: b1fd72e237b1d1f48b24bb8b3c648aff, type: 3}
+  dropChance: 0.2
+  requirePermanentDefeat: 1
+  maxDropsPerScene: 1
+  groundClearance: 0.1
+  raycastStartHeight: 1.5
+  raycastMaxDistance: 5
+  groundLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1001 &308491306779472659
 PrefabInstance:
   m_ObjectHideFlags: 0

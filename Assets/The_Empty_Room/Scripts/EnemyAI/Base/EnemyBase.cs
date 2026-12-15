@@ -874,6 +874,21 @@ namespace TER.EnemyAI.Base
             stunCoroutine = StartCoroutine(StunRoutine(duration));
         }
 
+        /// <summary>
+        /// Immediately cancels any running stun routine and disables stun animation and overhead VFX.
+        /// Subclasses that override HandleDeath or implement respawn/reset logic should call this to prevent stuck VFX.
+        /// </summary>
+        protected void ClearActiveStun()
+        {
+            if (stunCoroutine != null)
+            {
+                StopCoroutine(stunCoroutine);
+                stunCoroutine = null;
+            }
+
+            SetStunAnimation(false);
+        }
+
         private IEnumerator StunRoutine(float duration)
         {
             ChangeState(EnemyState.Stun);
@@ -912,7 +927,7 @@ namespace TER.EnemyAI.Base
             ActiveEnemies.Remove(this);
             ResetSmartPatrolState();
 
-            if (stunCoroutine != null) StopCoroutine(stunCoroutine);
+            ClearActiveStun();
 
             // Disable navigation completely
             if (agent != null)
