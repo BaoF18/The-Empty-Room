@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9a43677be5466744a0d4c11d3cbd698, type: 3}
+  m_Name: TicketSystemSettings
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TicketSystem.TicketSystemSettings
+  useMockApi: 0
+  claimEndpointPath: /api/tickets/claim
+  activeKeyEndpointPath: /api/tickets/my-key
+  requestTimeoutSeconds: 10
+  autoRestoreSavedSession: 0
+  allowInlineLoginWhenUnauthenticated: 1
+  storeRedeemPath: 
+  defaultTicketTitle: "V\xC9 QU\xC0 T\u1EB6NG M\xC3 H\xD3A"
+  defaultStaticHint: "M\u1ED9t t\u1EA5m v\xE9 hi\u1EBFm r\u01A1i ra t\u1EEB th\u1EF1c
+    th\u1EC3 d\u1ECB th\u01B0\u1EDDng. H\xE3y mang m\xE3 d\xF9ng 1 l\u1EA7n n\xE0y
+    l\xEAn Web Store \u0111\u1EC3 m\u1EDF kh\xF3a m\u1ED9t nh\xE2n v\u1EADt \u0111\u1EB7c
+    bi\u1EC7t tr\u01B0\u1EDBc khi c\xE1c c\u0103n ph\xF2ng d\u1ECBch chuy\u1EC3n."
+  panelBackgroundSprite: {fileID: 21300000, guid: 5d35ca3427f1ef24486c5b0cac73c31e, type: 3}
+  headerBannerSprite: {fileID: 920274160, guid: 7376d30c5a9a7af4b91ec80ac881ff00, type: 3}
+  folderFieldSprite: {fileID: -263336955, guid: 52d5f966a9a90eb44bf91fd8617e7339, type: 3}
+  primaryButtonSprite: {fileID: -617805757, guid: 52d5f966a9a90eb44bf91fd8617e7339, type: 3}
+  secondaryButtonSprite: {fileID: 434901464, guid: 7376d30c5a9a7af4b91ec80ac881ff00, type: 3}
+  enableTicketCheatCode: 1
+  cheatSpawnTicketCode: ticket
+  cheatTicketPrefab: {fileID: 3033899648578319007, guid: b1fd72e237b1d1f48b24bb8b3c648aff, type: 3}
+  mockScenario: 4
+  mockGiftCode: TER-GOLD-2026
+  mockDelaySeconds: 0.6
