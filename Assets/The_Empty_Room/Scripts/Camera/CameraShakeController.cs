@@ -16,6 +16,20 @@ namespace TER.PlayerSystems
         [Tooltip("The main camera driven by this controller.")]
         public Camera mainCamera;
 
+        [Header("Explosion & Impulse Shake (Trauma/Perlin)")]
+        [Tooltip("Minimum distance (meters) at which an explosion still shakes the camera.")]
+        [SerializeField, Min(1f)] private float explosionMinFalloffRadius = 20f;
+        [Tooltip("Multiplier applied to bomb damageRadius to derive explosion shake reach.")]
+        [SerializeField, Min(1f)] private float explosionRadiusMultiplier = 3.5f;
+        [Tooltip("Maximum positional shake offset (meters) at full trauma.")]
+        [SerializeField, Min(0f)] private float maxTraumaPosOffset = 0.26f;
+        [Tooltip("Maximum rotational shake angle (degrees) at full trauma.")]
+        [SerializeField, Min(0f)] private float maxTraumaRotAngle = 3.8f;
+        [Tooltip("Perlin noise sampling frequency for smooth organic shake.")]
+        [SerializeField, Min(1f)] private float traumaNoiseFrequency = 24f;
+        [Tooltip("Default trauma decay rate per second.")]
+        [SerializeField, Min(0.1f)] private float defaultTraumaDecay = 1.65f;
+
         private Transform camTransform;
         private Vector3 originalLocalPos;
         private Quaternion originalLocalRot;
@@ -28,8 +42,21 @@ namespace TER.PlayerSystems
 
         private Coroutine activeCinematicShake;
 
+        private float currentTrauma;
+        private float activeTraumaDecay = 1.65f;
+        private float traumaNoiseTime;
+        private float traumaSeedX;
+        private float traumaSeedY;
+        private float traumaSeedZ;
+        private bool wasApplyingTrauma;
+
         private void Awake()
         {
+            traumaSeedX = Random.Range(0f, 100f);
+            traumaSeedY = Random.Range(100f, 200f);
+            traumaSeedZ = Random.Range(200f, 300f);
+            activeTraumaDecay = defaultTraumaDecay;
+
             if (mainCamera != null)
             {
                 camTransform = mainCamera.transform;
@@ -207,7 +234,108 @@ namespace TER.PlayerSystems
 
         #endregion
 
-        #region Damage Shake (One-Shot)
+        #region Damage, Explosion & Impulse Shake (Trauma/Perlin)
+
+        private void LateUpdate()
+        {
+            if (camTransform == null || activeCinematicShake != null || camTransform.parent != originalParent)
+                return;
+
+            if (currentTrauma > 0.0001f)
+            {
+                float shake = currentTrauma * currentTrauma;
+                traumaNoiseTime += Time.deltaTime * traumaNoiseFrequency;
+
+                float nx = (Mathf.PerlinNoise(traumaSeedX, traumaNoiseTime) * 2f) - 1f;
+                float ny = (Mathf.PerlinNoise(traumaSeedY, traumaNoiseTime) * 2f) - 1f;
+                float nz = (Mathf.PerlinNoise(traumaSeedZ, traumaNoiseTime) * 2f) - 1f;
+
+                Vector3 posOffset = new Vector3(nx, ny, nz * 0.35f) * (maxTraumaPosOffset * shake);
+                Quaternion rotOffset = Quaternion.Euler(
+                    ny * maxTraumaRotAngle * 0.65f * shake,
+                    nx * maxTraumaRotAngle * 0.3f * shake,
+                    nz * maxTraumaRotAngle * shake);
+
+                camTransform.localPosition = originalLocalPos + posOffset;
+                camTransform.localRotation = originalLocalRot * rotOffset;
+
+                currentTrauma = Mathf.Max(0f, currentTrauma - activeTraumaDecay * Time.deltaTime);
+                wasApplyingTrauma = true;
+            }
+            else if (wasApplyingTrauma)
+            {
+                camTransform.localPosition = originalLocalPos;
+                camTransform.localRotation = originalLocalRot;
+                wasApplyingTrauma = false;
+            }
+        }
+
+        /// <summary>
+        /// Triggers a distance-attenuated explosion shake scaled by bomb blast radius and damage.
+        /// Multiple overlapping explosions stack smoothly via the trauma accumulator.
+        /// </summary>
+        public void PlayExplosionShake(
+            Vector3 explosionPosition,
+            float damageRadius = 5f,
+            float explosionDamage = 60f,
+            float maxShakeRadius = -1f)
+        {
+            if (camTransform == null)
+                return;
+
+            float effectiveRadius = maxShakeRadius > 0f
+                ? maxShakeRadius
+                : Mathf.Max(explosionMinFalloffRadius, Mathf.Max(1f, damageRadius) * explosionRadiusMultiplier);
+
+            float distance = Vector3.Distance(camTransform.position, explosionPosition);
+            if (distance >= effectiveRadius)
+                return;
+
+            // Quadratic distance falloff feels punchy up close and fades smoothly at range.
+            float normalizedDist = Mathf.Clamp01(1f - (distance / effectiveRadius));
+            float distFactor = normalizedDist * normalizedDist;
+
+            // Scale intensity across Normal (~60), Large (~95), and Super (~125) bombs.
+            float bombPowerScale = Mathf.Clamp(Mathf.Lerp(0.8f, 1.35f, (explosionDamage - 45f) / 85f), 0.75f, 1.4f);
+            float traumaAmount = Mathf.Clamp01(0.92f * distFactor * bombPowerScale);
+
+            // Larger/closer blasts linger slightly longer than distant rumbles.
+            float decay = Mathf.Lerp(2.3f, 1.25f, Mathf.Clamp01(traumaAmount));
+            AddTrauma(traumaAmount, decay);
+        }
+
+        /// <summary>
+        /// Plays a brief, snappy camera micro-kick when releasing a full-charge throw.
+        /// </summary>
+        public void PlayThrowReleaseKick(float intensity = 0.16f)
+        {
+            if (camTransform == null || intensity <= 0f)
+                return;
+
+            AddTrauma(Mathf.Clamp01(intensity), 4.8f);
+        }
+
+        /// <summary>
+        /// Adds trauma to the Perlin shake accumulator without interrupting ongoing stronger shakes.
+        /// </summary>
+        public void AddTrauma(float amount, float decayRate = -1f)
+        {
+            if (amount <= 0f)
+                return;
+
+            float targetDecay = decayRate > 0f ? decayRate : defaultTraumaDecay;
+            if (currentTrauma <= 0.05f)
+            {
+                activeTraumaDecay = targetDecay;
+            }
+            else
+            {
+                // Preserve the slower decay of a stronger ongoing explosion shake.
+                activeTraumaDecay = Mathf.Min(activeTraumaDecay, targetDecay);
+            }
+
+            currentTrauma = Mathf.Clamp01(currentTrauma + amount);
+        }
 
         /// <summary>
         /// Shake the camera when receiving damage.
@@ -215,26 +343,7 @@ namespace TER.PlayerSystems
         /// </summary>
         public void PlayDamageShake()
         {
-            StartCoroutine(DamageShakeRoutine(0.2f, 0.15f));
-        }
-
-        private IEnumerator DamageShakeRoutine(float duration, float intensity)
-        {
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                if (camTransform != null)
-                {
-                    camTransform.localPosition = originalLocalPos + Random.insideUnitSphere * intensity;
-                }
-                elapsed += Time.deltaTime;
-                yield return null;
-            }
-
-            if (camTransform != null)
-            {
-                camTransform.localPosition = originalLocalPos;
-            }
+            AddTrauma(0.45f, 2.6f);
         }
 
         #endregion

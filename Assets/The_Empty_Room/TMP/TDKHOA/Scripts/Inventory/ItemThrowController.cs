@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 using Unity.Netcode;
 using TER.Combat;
 using TER.EnemyAI.Base;
@@ -29,6 +28,12 @@ namespace TER.TDKHOA.Items
         [SerializeField] private float spawnClearance = 0.2f;
         [SerializeField] private float playerIgnoreDuration = 0.2f;
 
+        [Header("Charge UI & Feedback (Assign in Inspector)")]
+        [SerializeField] private ThrowChargeUI chargeUI;
+        [SerializeField] private ThrowChargeFeedback chargeFeedback;
+
+        private const float FullChargeThreshold = 0.999f;
+
         Inventory inventory;
         ItemDropController dropController;
         HeldItemController heldItems;
@@ -37,13 +42,11 @@ namespace TER.TDKHOA.Items
         TER.Player.Networking.PlayerNetworkSync netSync;
 
         bool isCharging;
+        bool reachedFullCharge;
         float chargeStartTime;
         ItemDefinition chargedItem;
         int nextThrowId;
         readonly Dictionary<int, GameObject> thrownCopies = new Dictionary<int, GameObject>();
-
-        GameObject barRoot;
-        Image chargeFill;
 
         void Awake()
         {
@@ -53,6 +56,11 @@ namespace TER.TDKHOA.Items
             toolbarUI = GetComponent<InventoryToolbarUI>();
             inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
             netSync = GetComponent<TER.Player.Networking.PlayerNetworkSync>();
+
+            if (chargeUI == null)
+                chargeUI = GetComponent<ThrowChargeUI>();
+            if (chargeFeedback == null)
+                chargeFeedback = GetComponent<ThrowChargeFeedback>();
         }
 
         void OnEnable()
@@ -77,12 +85,6 @@ namespace TER.TDKHOA.Items
             CancelCharge();
         }
 
-        void OnDestroy()
-        {
-            if (barRoot != null)
-                Destroy(barRoot);
-        }
-
         void Update()
         {
             if (!isCharging)
@@ -94,14 +96,32 @@ namespace TER.TDKHOA.Items
                 return;
             }
 
-            ShowBar(Charge01);
+            float charge = Charge01;
+            bool isFull = charge >= FullChargeThreshold;
+
+            if (chargeUI != null)
+                chargeUI.SetCharge(charge, isFull);
+
+            if (isFull)
+            {
+                if (!reachedFullCharge)
+                {
+                    reachedFullCharge = true;
+                    chargeUI?.TriggerFullChargePulse();
+                    chargeFeedback?.OnFullChargeReached(heldItems);
+                }
+
+                chargeFeedback?.UpdateFullCharge(heldItems);
+            }
         }
 
         public void CancelCharge()
         {
             isCharging = false;
+            reachedFullCharge = false;
             chargedItem = null;
-            HideBar();
+            chargeUI?.Hide();
+            chargeFeedback?.OnChargeEnded();
         }
 
         public bool TryBeginCharge()
@@ -121,7 +141,8 @@ namespace TER.TDKHOA.Items
             chargedItem = inventory.SelectedItem;
             chargeStartTime = Time.time;
             isCharging = true;
-            ShowBar(0f);
+            reachedFullCharge = false;
+            chargeUI?.SetCharge(0f, false);
             return true;
         }
 
@@ -273,6 +294,8 @@ namespace TER.TDKHOA.Items
             if (bombHandler != null)
                 cookedRemainingFuse = bombHandler.ConsumeCookedFuseOnThrow(item);
 
+            bool isFullCharge = charge >= FullChargeThreshold;
+
             // Server-authoritative path for registered NetworkObject prefabs in Multiplayer:
             // Client does NOT Instantiate locally; Server spawns and simulates the projectile.
             bool isNetworked = netSync != null && netSync.IsSpawned;
@@ -282,6 +305,9 @@ namespace TER.TDKHOA.Items
                     return;
 
                 netSync.RequestThrowNetworkItem(item.Id, origin, rotation, velocity, cookedRemainingFuse);
+
+                if (isFullCharge)
+                    chargeFeedback?.OnFullChargeReleased(null);
 
                 if (toolbarUI != null)
                     toolbarUI.ShowTemporarily();
@@ -298,6 +324,9 @@ namespace TER.TDKHOA.Items
                 DestroyThrown(throwId);
                 return;
             }
+
+            if (isFullCharge)
+                chargeFeedback?.OnFullChargeReleased(thrown);
 
             if (isNetworked)
                 netSync.NotifyItemThrown(item.Id, origin, rotation, velocity, throwId);
@@ -572,58 +601,6 @@ namespace TER.TDKHOA.Items
             }
 
             return false;
-        }
-
-        void ShowBar(float charge)
-        {
-            EnsureBar();
-            barRoot.SetActive(true);
-            RectTransform fill = chargeFill.rectTransform;
-            fill.sizeDelta = new Vector2(Mathf.Lerp(16f, 216f, Mathf.Clamp01(charge)), 10f);
-        }
-
-        void HideBar()
-        {
-            if (barRoot != null)
-                barRoot.SetActive(false);
-        }
-
-        void EnsureBar()
-        {
-            if (barRoot != null)
-                return;
-
-            Canvas canvas = TER.Interaction.OverlayCanvas.Create("ThrowChargeCanvas", 46);
-            canvas.transform.SetParent(transform, false);
-            CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-
-            RectTransform track = CreateBar(canvas.transform, "ChargeTrack", new Color(0f, 0f, 0f, 0.55f));
-            track.anchorMin = new Vector2(0.5f, 0f);
-            track.anchorMax = new Vector2(0.5f, 0f);
-            track.pivot = new Vector2(0.5f, 0f);
-            track.anchoredPosition = new Vector2(0f, 120f);
-            track.sizeDelta = new Vector2(220f, 14f);
-
-            RectTransform fill = CreateBar(track, "ChargeFill", new Color(0.93f, 0.78f, 0.32f, 0.95f));
-            fill.anchorMin = new Vector2(0f, 0.5f);
-            fill.anchorMax = new Vector2(0f, 0.5f);
-            fill.pivot = new Vector2(0f, 0.5f);
-            fill.anchoredPosition = new Vector2(2f, 0f);
-            fill.sizeDelta = new Vector2(16f, 10f);
-            chargeFill = fill.GetComponent<Image>();
-            barRoot = canvas.gameObject;
-        }
-
-        static RectTransform CreateBar(Transform parent, string name, Color color)
-        {
-            GameObject go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            Image image = go.AddComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            return image.rectTransform;
         }
     }
 }

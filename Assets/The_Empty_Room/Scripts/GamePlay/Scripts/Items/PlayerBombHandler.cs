@@ -220,6 +220,10 @@ namespace TER.Items
                 AudioSource.PlayClipAtPoint(explodeClip, explosionPos, 1f);
             }
 
+            float offlineRadius = bombDef != null ? bombDef.explosionRadius : 5f;
+            float offlineDamage = bombDef != null ? bombDef.explosionDamage : 60f;
+            TER.PlayerSystems.CameraShakeController.Instance?.PlayExplosionShake(explosionPos, offlineRadius, offlineDamage);
+
             if (healthComponent != null && !healthComponent.IsDead)
             {
                 healthComponent.TakeDamage(bombDef.explosionDamage);
