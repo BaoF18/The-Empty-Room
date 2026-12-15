@@ -145,6 +145,7 @@ GameObject:
   - component: {fileID: 7531158815710633362}
   - component: {fileID: -31562478671696304}
   - component: {fileID: 4185394935395077461}
+  - component: {fileID: 3288339950537398963}
   m_Layer: 0
   m_Name: ThatThing
   m_TagString: Untagged
@@ -366,6 +367,7 @@ MonoBehaviour:
   respawnDelay: 30
   maxRespawns: 1
   deathAnimDespawnDelay: 2.5
+  deathFinalPoseHoldDuration: 0.15
   old2DModel: {fileID: 0}
   new3DModel: {fileID: 4128544123543513707}
   animator: {fileID: 7268938964291807915}
@@ -396,6 +398,17 @@ MonoBehaviour:
   zoomFOV: 30
   zoomSpeed: 2
   preCrackHoldTime: 1.5
+  zoomInDuration: 1.2
+  lightFadeOutDuration: 0.45
+  zoomOutDuration: 0.65
+  initialSpawnMinDistance: 14
+  initialSpawnMaxDistance: 24
+  initialSpawnMinAngle: 12
+  initialSpawnMaxAngle: 35
+  minRespawnSafeDistance: 12
+  spawnSearchAttempts: 16
+  maxStareTriggerDistance: 32
+  stareDotThreshold: 0.9
   killDistance: 1.1
   jumpscarePlacementDistance: 1.4
   attackCooldown: 1.5
@@ -477,6 +490,28 @@ MonoBehaviour:
   displayName: Obunga (ThatThing)
   maxVisibilityDistanceOverride: 0
   disableLegacyWorldHealthBars: 1
+--- !u!114 &3288339950537398963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 862374249571852700}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faf277cded0ec354f83df49f54dbc142, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TicketSystem.TicketDropOnEnemyDeath
+  ticketPickupPrefab: {fileID: 3033899648578319007, guid: b1fd72e237b1d1f48b24bb8b3c648aff, type: 3}
+  dropChance: 1
+  requirePermanentDefeat: 1
+  maxDropsPerScene: 1
+  groundClearance: 0.1
+  raycastStartHeight: 1.5
+  raycastMaxDistance: 5
+  groundLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &2896985118671900310
 GameObject:
   m_ObjectHideFlags: 0
@@ -504,12 +539,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2896985118671900310}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.022, y: 1.424, z: 0.135}
-  m_LocalScale: {x: 0.024564363, y: 0.024564363, z: 0.024564363}
+  m_LocalRotation: {x: 0.03644778, y: 0.26922038, z: 0.065500565, w: 0.9601571}
+  m_LocalPosition: {x: 0.08032825, y: 0.18289451, z: 0.13572377}
+  m_LocalScale: {x: 0.024564363, y: 0.024564365, z: 0.024564361}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3602978302431998161}
+  m_Father: {fileID: 8807055937432069078}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &2825859340804402903
 MeshFilter:
@@ -616,12 +651,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4103293235096209743}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.0926, y: 1.4466, z: 0.0724}
-  m_LocalScale: {x: 0.024564363, y: 0.024564363, z: 0.024564363}
+  m_LocalRotation: {x: 0.03644778, y: 0.26922038, z: 0.065500565, w: 0.9601571}
+  m_LocalPosition: {x: -0.051737558, y: 0.1907508, z: 0.14344302}
+  m_LocalScale: {x: 0.024564363, y: 0.024564365, z: 0.024564361}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3602978302431998161}
+  m_Father: {fileID: 8807055937432069078}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &2581635723904975623
 MeshFilter:
@@ -1153,11 +1188,11 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 8331335860889519143, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
-      insertIndex: -1
+    - targetCorrespondingSourceObject: {fileID: 4298249103572145952, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
+      insertIndex: 0
       addedObject: {fileID: 5394880330048920973}
-    - targetCorrespondingSourceObject: {fileID: 8331335860889519143, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
-      insertIndex: -1
+    - targetCorrespondingSourceObject: {fileID: 4298249103572145952, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
+      insertIndex: 1
       addedObject: {fileID: 5958536891066209196}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
@@ -1179,5 +1214,10 @@ Transform:
 --- !u!95 &7268938964291807915 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 2701866234629512797, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
+  m_PrefabInstance: {fileID: 4728357945042875638}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8807055937432069078 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4298249103572145952, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
   m_PrefabInstance: {fileID: 4728357945042875638}
   m_PrefabAsset: {fileID: 0}

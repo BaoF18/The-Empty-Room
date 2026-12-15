@@ -31,8 +31,18 @@ namespace TER.EnemyAI
         [Tooltip("Maximum number of times ThatThing can respawn after being killed.")]
         public int maxRespawns = 2;
 
-        [Tooltip("Seconds to wait for the Die animation to play before hiding the body and colliders.")]
+        /// <summary>
+        /// True when ThatThing has died on its final life and will not respawn again.
+        /// </summary>
+        public bool IsPermanentlyDefeated =>
+            (currentState == EnemyState.Dead || (healthComponent != null && healthComponent.IsDead)) &&
+            currentRespawnCount >= maxRespawns;
+
+        [Tooltip("Minimum seconds to wait before hiding the body; if the Die animation clip is longer, ThatThing waits for the full clip to finish.")]
         public float deathAnimDespawnDelay = 2.5f;
+
+        [Tooltip("Brief pause (seconds) after the Die animation reaches its final frame before hiding the body.")]
+        [Min(0f)] public float deathFinalPoseHoldDuration = 0.15f;
 
         [Header("Phase 2 (Chase): 2D to 3D Transition")]
         [Tooltip("The GameObject containing the 2D Quad/Sprite (will be disabled after transformation).")]
@@ -83,6 +93,40 @@ namespace TER.EnemyAI
         public float zoomSpeed = 2f;
         public float preCrackHoldTime = 1.5f;
 
+        [Tooltip("Duration (seconds) for the camera to smoothly zoom in while the blinding light ramps up.")]
+        [Min(0.1f)] public float zoomInDuration = 1.2f;
+
+        [Tooltip("Duration (seconds) for the blinding light to fade out before the camera begins zooming back out.")]
+        [Min(0.05f)] public float lightFadeOutDuration = 0.45f;
+
+        [Tooltip("Duration (seconds) for the camera to smoothly return to normal FOV after the light turns off.")]
+        [Min(0.1f)] public float zoomOutDuration = 0.65f;
+
+        [Header("Phase 2: Spawn Placement & Stare Detection")]
+        [Tooltip("Minimum horizontal distance (meters) from the player when spawning in 2D DormantStare.")]
+        [Min(5f)] public float initialSpawnMinDistance = 14f;
+
+        [Tooltip("Maximum horizontal distance (meters) from the player when spawning in 2D DormantStare.")]
+        [Min(8f)] public float initialSpawnMaxDistance = 24f;
+
+        [Tooltip("Minimum horizontal cone offset (degrees) from the player's forward look direction.")]
+        [Range(0f, 60f)] public float initialSpawnMinAngle = 12f;
+
+        [Tooltip("Maximum horizontal cone offset (degrees) from the player's forward look direction.")]
+        [Range(10f, 90f)] public float initialSpawnMaxAngle = 35f;
+
+        [Tooltip("Minimum safe distance from the player when preferring the configured respawn point.")]
+        [Min(4f)] public float minRespawnSafeDistance = 12f;
+
+        [Tooltip("Number of NavMesh candidate samples attempted to find a consistent, unobstructed spawn point.")]
+        [Range(4, 32)] public int spawnSearchAttempts = 16;
+
+        [Tooltip("Maximum distance (meters) at which looking at the 2D form can trigger transformation.")]
+        [Min(5f)] public float maxStareTriggerDistance = 32f;
+
+        [Tooltip("Minimum cosine dot product between camera forward and direction to ThatThing to count as a direct stare.")]
+        [Range(0.75f, 0.99f)] public float stareDotThreshold = 0.90f;
+
         [Tooltip("Horizontal (XZ) distance to trigger the attack sequence.")]
         public float killDistance = 1.2f;
 
@@ -115,9 +159,12 @@ namespace TER.EnemyAI
         private float attackCooldownTimer = 0f;
         private int currentRespawnCount = 0;
         private bool isHandlingDeath = false;
+        private float initialMainAudioVolume = 1f;
 
+        private Coroutine activeTransformationCoroutine;
         private Coroutine activeAttackCoroutine;
         private Coroutine activeTrackingCoroutine;
+        private NavMeshPath spawnValidationPath;
         private List<Component> activeDisabledPlayerComponents;
         private Transform activeCamPivot;
         private Quaternion activeOriginalPivotLocalRot;
@@ -139,6 +186,7 @@ namespace TER.EnemyAI
             if (mainCam != null) originalFOV = mainCam.fieldOfView;
 
             if (mainAudioSource == null) mainAudioSource = GetComponent<AudioSource>();
+            if (mainAudioSource != null) initialMainAudioVolume = Mathf.Clamp01(mainAudioSource.volume);
             AudioManager.RegisterManagedSource(mainAudioSource, AudioType.SFX);
             AudioManager.RegisterManagedSource(chaseMusicSource, AudioType.BGM);
             AudioManager.RegisterManagedSource(screamLoopSource, AudioType.SFX);
@@ -147,6 +195,7 @@ namespace TER.EnemyAI
             if (damageDealer == null) damageDealer = GetComponentInParent<DamageDealer>();
 
             propBlock = new MaterialPropertyBlock();
+            spawnValidationPath = new NavMeshPath();
 
             if (old2DModel != null) old2DModel.SetActive(false);
             if (new3DModel != null) new3DModel.SetActive(false);
@@ -223,6 +272,8 @@ namespace TER.EnemyAI
         public void ResetPhaseToHidden()
         {
             StopAllCoroutines();
+            ClearActiveStun();
+            activeTransformationCoroutine = null;
             activeAttackCoroutine = null;
             activeTrackingCoroutine = null;
             activeCamPivot = null;
@@ -296,7 +347,7 @@ namespace TER.EnemyAI
             if (CheckDirectCrosshairStare())
             {
                 TransitionToPhase(ThatThingPhase.Transforming);
-                StartCoroutine(TransformationSequence());
+                activeTransformationCoroutine = StartCoroutine(TransformationSequence());
             }
         }
 
@@ -304,40 +355,136 @@ namespace TER.EnemyAI
         {
             Debug.Log("[ThatThing] Transformation Sequence Started.");
 
-            Coroutine zoomRoutine = StartCoroutine(ZoomCamera(zoomFOV, zoomSpeed));
+            CaptureBaseCameraFovIfNeeded();
+
+            yield return RampUpBlindingLightAndZoomIn();
+
+            SwapFrom2DTo3DAndStartChasePresentation();
+
+            // Hold zoomed FOV until the blinding light has completely faded out and turned off.
+            yield return FadeOutBlindingLightToZero();
+
+            yield return RestoreCameraFovSmoothly();
+
+            activeTransformationCoroutine = null;
+            EnableNavigationAndBeginActiveChase();
+        }
+
+        private void CaptureBaseCameraFovIfNeeded()
+        {
+            if (mainCam == null) mainCam = Camera.main;
+            if (mainCam != null && originalFOV <= 1f)
+            {
+                originalFOV = mainCam.fieldOfView;
+            }
+        }
+
+        private IEnumerator RampUpBlindingLightAndZoomIn()
+        {
+            float lightRampDuration = Mathf.Max(0.1f, preCrackHoldTime);
+            float cameraZoomDuration = zoomInDuration > 0.05f
+                ? zoomInDuration
+                : (zoomSpeed > 0.01f ? 1f / zoomSpeed : 1.0f);
+            float totalStageDuration = Mathf.Max(lightRampDuration, cameraZoomDuration);
+            float startFov = mainCam != null ? mainCam.fieldOfView : originalFOV;
 
             if (blindingEyeLight != null)
             {
                 blindingEyeLight.gameObject.SetActive(true);
-                float t = 0f;
-                while (t < preCrackHoldTime)
-                {
-                    t += Time.deltaTime;
-                    blindingEyeLight.intensity = Mathf.Lerp(0f, maxBlindingIntensity, t / preCrackHoldTime);
-                    yield return null;
-                }
-                blindingEyeLight.intensity = maxBlindingIntensity;
-            }
-            else
-            {
-                yield return new WaitForSeconds(preCrackHoldTime);
+                blindingEyeLight.enabled = true;
+                blindingEyeLight.intensity = 0f;
             }
 
+            float elapsed = 0f;
+            while (elapsed < totalStageDuration)
+            {
+                elapsed += Time.deltaTime;
+
+                if (mainCam != null)
+                {
+                    float zoomProgress = Mathf.Clamp01(elapsed / cameraZoomDuration);
+                    float smoothZoom = Mathf.SmoothStep(0f, 1f, zoomProgress);
+                    mainCam.fieldOfView = Mathf.Lerp(startFov, zoomFOV, smoothZoom);
+                }
+
+                if (blindingEyeLight != null)
+                {
+                    float lightProgress = Mathf.Clamp01(elapsed / lightRampDuration);
+                    blindingEyeLight.intensity = Mathf.Lerp(0f, maxBlindingIntensity, lightProgress);
+                }
+
+                yield return null;
+            }
+
+            if (mainCam != null) mainCam.fieldOfView = zoomFOV;
+            if (blindingEyeLight != null) blindingEyeLight.intensity = maxBlindingIntensity;
+        }
+
+        private void SwapFrom2DTo3DAndStartChasePresentation()
+        {
             PlayOneShotSFX(transformationCrackClip);
 
             if (old2DModel != null) old2DModel.SetActive(false);
-            if (blindingEyeLight != null) blindingEyeLight.gameObject.SetActive(false);
-
             if (new3DModel != null) new3DModel.SetActive(true);
             if (animator != null) animator.Play(runAnimState);
 
             IgnorePlayerCollision(true);
             StartChaseAudio();
             CacheMapLights();
+        }
 
-            if (zoomRoutine != null) StopCoroutine(zoomRoutine);
-            yield return StartCoroutine(ZoomCamera(originalFOV, zoomSpeed * 2f));
+        private IEnumerator FadeOutBlindingLightToZero()
+        {
+            if (blindingEyeLight == null)
+                yield break;
 
+            float fadeDuration = Mathf.Max(0.05f, lightFadeOutDuration);
+            float startIntensity = blindingEyeLight.intensity;
+            float elapsed = 0f;
+
+            while (elapsed < fadeDuration)
+            {
+                elapsed += Time.deltaTime;
+                float progress = Mathf.Clamp01(elapsed / fadeDuration);
+                blindingEyeLight.intensity = Mathf.Lerp(startIntensity, 0f, progress);
+                yield return null;
+            }
+
+            TurnOffBlindingLightImmediately();
+        }
+
+        private void TurnOffBlindingLightImmediately()
+        {
+            if (blindingEyeLight == null)
+                return;
+
+            blindingEyeLight.intensity = 0f;
+            blindingEyeLight.enabled = false;
+            blindingEyeLight.gameObject.SetActive(false);
+        }
+
+        private IEnumerator RestoreCameraFovSmoothly()
+        {
+            if (mainCam == null || originalFOV <= 1f)
+                yield break;
+
+            float duration = Mathf.Max(0.1f, zoomOutDuration);
+            float startFov = mainCam.fieldOfView;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float smoothProgress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+                mainCam.fieldOfView = Mathf.Lerp(startFov, originalFOV, smoothProgress);
+                yield return null;
+            }
+
+            mainCam.fieldOfView = originalFOV;
+        }
+
+        private void EnableNavigationAndBeginActiveChase()
+        {
             if (agent != null)
             {
                 agent.enabled = true;
@@ -347,6 +494,22 @@ namespace TER.EnemyAI
 
             ChangeState(EnemyState.Chasing);
             TransitionToPhase(ThatThingPhase.ActiveChase);
+        }
+
+        private void AbortActiveTransformationIfRunning()
+        {
+            if (activeTransformationCoroutine != null)
+            {
+                StopCoroutine(activeTransformationCoroutine);
+                activeTransformationCoroutine = null;
+            }
+
+            TurnOffBlindingLightImmediately();
+
+            if (mainCam != null && originalFOV > 1f)
+            {
+                mainCam.fieldOfView = originalFOV;
+            }
         }
 
         private void ProcessActiveChase()
@@ -368,10 +531,8 @@ namespace TER.EnemyAI
 
             if (toPlayer.magnitude <= killDistance)
             {
-                // Require unobstructed line of sight so ThatThing cannot jumpscare through closed elevator doors or walls.
-                LayerMask losMask = obstacleMask.value != 0
-                    ? obstacleMask
-                    : LayerMask.GetMask("Wall", "Door", "Wardrobes");
+                // Require unobstructed line of sight across all solid world geometry so ThatThing cannot jumpscare through doors or walls.
+                LayerMask losMask = ResolveSolidObstacleMask();
                 Vector3 origin = transform.position + Vector3.up * 1.4f;
                 Vector3 target = playerTransform.position + Vector3.up * 1.4f;
                 if (!HasBidirectionalLineOfSight(origin, target, losMask, transform, playerTransform))
@@ -562,13 +723,9 @@ namespace TER.EnemyAI
 
         private IEnumerator DeathAndRespawnRoutine()
         {
-            // Let the Die animation play out before despawning
-            yield return new WaitForSeconds(deathAnimDespawnDelay);
+            yield return WaitForDeathAnimationToComplete();
 
-            // Despawn completely: hide all models and disable all colliders so no junk colliders remain
-            if (old2DModel != null) old2DModel.SetActive(false);
-            if (new3DModel != null) new3DModel.SetActive(false);
-            SetAllCollidersEnabled(false);
+            HideAllModelsAndColliders();
 
             if (currentRespawnCount < maxRespawns)
             {
@@ -589,12 +746,124 @@ namespace TER.EnemyAI
             }
         }
 
+        private IEnumerator WaitForDeathAnimationToComplete()
+        {
+            float minimumDelay = Mathf.Max(0.1f, deathAnimDespawnDelay);
+
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null)
+            {
+                yield return new WaitForSeconds(minimumDelay);
+                yield break;
+            }
+
+            // Allow one frame for the Animator to evaluate the Die state after model activation.
+            yield return null;
+
+            float resolvedClipDuration = ResolveDeathAnimationClipDuration();
+            float requiredFallbackDuration = Mathf.Max(minimumDelay, resolvedClipDuration);
+            float safetyTimeout = requiredFallbackDuration + 1.5f;
+            float elapsed = 0f;
+
+            while (elapsed < safetyTimeout)
+            {
+                if (animator == null || !animator.isActiveAndEnabled)
+                    break;
+
+                AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
+                bool isPlayingDeathState = stateInfo.IsName(dieAnimState);
+
+                if (isPlayingDeathState && !stateInfo.loop)
+                {
+                    if (stateInfo.normalizedTime >= 0.99f && elapsed >= minimumDelay)
+                        break;
+                }
+                else if (elapsed >= requiredFallbackDuration)
+                {
+                    break;
+                }
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (deathFinalPoseHoldDuration > 0f)
+            {
+                yield return new WaitForSeconds(deathFinalPoseHoldDuration);
+            }
+        }
+
+        private float ResolveDeathAnimationClipDuration()
+        {
+            if (animator == null)
+                return 0f;
+
+            AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
+            float effectiveAnimatorSpeed = Mathf.Max(0.01f, Mathf.Abs(animator.speed));
+
+            if (stateInfo.IsName(dieAnimState) && stateInfo.length > 0f)
+            {
+                float effectiveStateSpeed = Mathf.Max(0.01f, Mathf.Abs(stateInfo.speed));
+                return stateInfo.length / (effectiveAnimatorSpeed * effectiveStateSpeed);
+            }
+
+            RuntimeAnimatorController controller = animator.runtimeAnimatorController;
+            if (controller == null)
+                return 0f;
+
+            AnimationClip[] clips = controller.animationClips;
+            for (int i = 0; i < clips.Length; i++)
+            {
+                AnimationClip clip = clips[i];
+                if (clip != null && string.Equals(clip.name, dieAnimState, StringComparison.OrdinalIgnoreCase))
+                {
+                    return clip.length / effectiveAnimatorSpeed;
+                }
+            }
+
+            return 0f;
+        }
+
+        private void Show3DModelForDeathSequence()
+        {
+            if (blindingEyeLight != null)
+            {
+                blindingEyeLight.intensity = 0f;
+                blindingEyeLight.gameObject.SetActive(false);
+            }
+
+            if (old2DModel != null) old2DModel.SetActive(false);
+            if (new3DModel != null) new3DModel.SetActive(true);
+        }
+
+        private void StartDeathAnimationFromBeginning()
+        {
+            if (animator == null)
+                return;
+
+            animator.enabled = true;
+            if (Mathf.Approximately(animator.speed, 0f))
+            {
+                animator.speed = 1f;
+            }
+
+            animator.Play(dieAnimState, 0, 0f);
+            animator.Update(0f);
+        }
+
+        private void HideAllModelsAndColliders()
+        {
+            if (old2DModel != null) old2DModel.SetActive(false);
+            if (new3DModel != null) new3DModel.SetActive(false);
+            SetAllCollidersEnabled(false);
+        }
+
         private void RespawnAndResumeChase()
         {
             if (playerTransform == null) LocatePlayer();
             if (mainCam == null) mainCam = Camera.main;
 
-            // Reset health and AI state so ThatThing can be damaged and killed again
+            // Reset health, clear any leftover stun VFX/state, and prepare AI for chase
+            ClearActiveStun();
             ReviveHealthComponent();
             isHandlingDeath = false;
 
@@ -642,45 +911,136 @@ namespace TER.EnemyAI
 
         private bool TryGetSpawnPosition(bool preferSpawnPoint, out Vector3 result)
         {
-            // Chỉ ưu tiên dùng spawnPoint khi hồi sinh sau khi chết
-            if (preferSpawnPoint && spawnPoint != null)
-            {
-                if (NavMesh.SamplePosition(spawnPoint.position, out NavMeshHit spHit, 5f, NavMesh.AllAreas))
-                {
-                    result = spHit.position;
-                }
-                else
-                {
-                    result = spawnPoint.position;
-                }
+            if (preferSpawnPoint && TryUseSafeConfiguredSpawnPoint(out result))
                 return true;
-            }
 
-            // Mới sang Phase 2 (hoặc chưa gán spawnPoint) -> spawn xéo 15-35 độ trước mặt Player
             if (playerTransform != null)
             {
-                float randomAngle = UnityEngine.Random.Range(15f, 35f);
-                if (UnityEngine.Random.value > 0.5f) randomAngle = -randomAngle;
-
-                Vector3 spawnDirection = Quaternion.Euler(0, randomAngle, 0) * playerTransform.forward;
-                Vector3 targetPos = playerTransform.position + spawnDirection.normalized * UnityEngine.Random.Range(20f, 30f);
-
-                if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 15f, NavMesh.AllAreas))
-                {
-                    result = hit.position;
+                // Pass 1: Prefer a consistent distance ahead in clear corridor line of sight so the player actually sees the 2D form.
+                if (TrySampleConsistentNavMeshSpot(requireLineOfSight: true, initialSpawnMinAngle, initialSpawnMaxAngle, out result))
                     return true;
-                }
+
+                // Pass 2: If the player is facing a dead-end wall, fall back to a wider forward cone while preserving safe distance bounds.
+                if (TrySampleConsistentNavMeshSpot(requireLineOfSight: false, 15f, 75f, out result))
+                    return true;
+
+                // Pass 3: Full 360-degree distance-validated fallback for tight rooms.
+                if (TrySampleConsistentNavMeshSpot(requireLineOfSight: false, 0f, 180f, out result))
+                    return true;
             }
 
-            // Fallback nếu không tìm được điểm NavMesh trước mặt
             if (spawnPoint != null)
             {
-                result = spawnPoint.position;
+                result = NavMesh.SamplePosition(spawnPoint.position, out NavMeshHit fallbackHit, 4f, NavMesh.AllAreas)
+                    ? fallbackHit.position
+                    : spawnPoint.position;
                 return true;
             }
 
             result = transform.position;
             return false;
+        }
+
+        private bool TryUseSafeConfiguredSpawnPoint(out Vector3 resolvedPoint)
+        {
+            resolvedPoint = default;
+            if (spawnPoint == null)
+                return false;
+
+            Vector3 candidate = NavMesh.SamplePosition(spawnPoint.position, out NavMeshHit hit, 4f, NavMesh.AllAreas)
+                ? hit.position
+                : spawnPoint.position;
+
+            if (playerTransform != null)
+            {
+                float horizontalDistance = GetHorizontalDistance(playerTransform.position, candidate);
+                if (horizontalDistance < minRespawnSafeDistance)
+                    return false;
+            }
+
+            resolvedPoint = candidate;
+            return true;
+        }
+
+        private bool TrySampleConsistentNavMeshSpot(
+            bool requireLineOfSight,
+            float minConeAngle,
+            float maxConeAngle,
+            out Vector3 resolvedPoint)
+        {
+            resolvedPoint = default;
+            float minDist = Mathf.Min(initialSpawnMinDistance, initialSpawnMaxDistance);
+            float maxDist = Mathf.Max(initialSpawnMinDistance, initialSpawnMaxDistance);
+            Vector3 playerForwardFlat = playerTransform.forward;
+            playerForwardFlat.y = 0f;
+            if (playerForwardFlat.sqrMagnitude < 0.001f) playerForwardFlat = Vector3.forward;
+            playerForwardFlat.Normalize();
+
+            LayerMask solidMask = ResolveSolidObstacleMask();
+            Vector3 playerEyeOrigin = mainCam != null
+                ? mainCam.transform.position
+                : playerTransform.position + Vector3.up * 1.5f;
+
+            for (int attempt = 0; attempt < spawnSearchAttempts; attempt++)
+            {
+                float signedAngle = UnityEngine.Random.Range(minConeAngle, maxConeAngle);
+                if (UnityEngine.Random.value > 0.5f) signedAngle = -signedAngle;
+
+                float desiredDistance = UnityEngine.Random.Range(minDist, maxDist);
+                Vector3 candidateDir = Quaternion.Euler(0f, signedAngle, 0f) * playerForwardFlat;
+                Vector3 rawCandidate = playerTransform.position + candidateDir * desiredDistance;
+
+                // Use a tight NavMesh sample radius (3.5m) so sampling never snaps right into the player's face or across rooms.
+                if (!NavMesh.SamplePosition(rawCandidate, out NavMeshHit navHit, 3.5f, NavMesh.AllAreas))
+                    continue;
+
+                if (!IsSpawnCandidateWithinValidBounds(navHit.position, minDist, maxDist))
+                    continue;
+
+                if (!IsReachableFromPlayer(navHit.position))
+                    continue;
+
+                if (requireLineOfSight)
+                {
+                    Vector3 entitySightPoint = navHit.position + Vector3.up * 1.4f;
+                    if (!HasBidirectionalLineOfSight(playerEyeOrigin, entitySightPoint, solidMask, transform, playerTransform))
+                        continue;
+                }
+
+                resolvedPoint = navHit.position;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsSpawnCandidateWithinValidBounds(Vector3 candidatePos, float minDist, float maxDist)
+        {
+            float horizontalDist = GetHorizontalDistance(playerTransform.position, candidatePos);
+            if (horizontalDist < minDist || horizontalDist > maxDist)
+                return false;
+
+            float verticalDelta = Mathf.Abs(candidatePos.y - playerTransform.position.y);
+            return verticalDelta <= 2.5f;
+        }
+
+        private bool IsReachableFromPlayer(Vector3 candidatePos)
+        {
+            if (spawnValidationPath == null) spawnValidationPath = new NavMeshPath();
+
+            Vector3 startOnNavMesh = NavMesh.SamplePosition(playerTransform.position, out NavMeshHit playerNavHit, 3f, NavMesh.AllAreas)
+                ? playerNavHit.position
+                : playerTransform.position;
+
+            return NavMesh.CalculatePath(startOnNavMesh, candidatePos, NavMesh.AllAreas, spawnValidationPath) &&
+                   spawnValidationPath.status == NavMeshPathStatus.PathComplete;
+        }
+
+        private static float GetHorizontalDistance(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
         private void ReviveHealthComponent()
@@ -924,39 +1284,75 @@ namespace TER.EnemyAI
 
         private bool CheckDirectCrosshairStare()
         {
+            if (mainCam == null) mainCam = Camera.main;
             if (mainCam == null) return false;
 
-            Collider col = old2DModel != null ? old2DModel.GetComponentInChildren<Collider>() : GetComponentInChildren<Collider>();
-            Vector3 targetPos = col != null ? col.bounds.center : transform.position + Vector3.up * 1.0f;
+            Vector3 bodyTargetPos = ResolveEntityVisualCenter();
+            Vector3 cameraPos = mainCam.transform.position;
 
-            Vector3 dirToEntity = (targetPos - mainCam.transform.position).normalized;
-            float dotProduct = Vector3.Dot(mainCam.transform.forward, dirToEntity);
+            if (!IsWithinStareTriggerRange(cameraPos, bodyTargetPos))
+                return false;
 
-            if (dotProduct > 0.90f)
-            {
-                LayerMask effectiveMask = obstacleMask.value != 0
-                    ? obstacleMask
-                    : LayerMask.GetMask("Wall", "Door", "Wardrobes");
-                return HasBidirectionalLineOfSight(mainCam.transform.position, targetPos, effectiveMask, transform, mainCam.transform);
-            }
-            return false;
+            if (!IsTargetCenteredInPlayerView(cameraPos, bodyTargetPos))
+                return false;
+
+            return HasClearSightToEntityBodyAndLight(cameraPos, bodyTargetPos);
         }
 
-        private IEnumerator ZoomCamera(float targetFOV, float speed)
+        private Vector3 ResolveEntityVisualCenter()
         {
-            if (mainCam == null) yield break;
+            Collider col = old2DModel != null
+                ? old2DModel.GetComponentInChildren<Collider>()
+                : GetComponentInChildren<Collider>();
+            return col != null ? col.bounds.center : transform.position + Vector3.up * 1.2f;
+        }
 
-            float startFOV = mainCam.fieldOfView;
-            float t = 0f;
+        private bool IsWithinStareTriggerRange(Vector3 cameraPos, Vector3 targetPos)
+        {
+            float maxDist = Mathf.Max(5f, maxStareTriggerDistance);
+            return (targetPos - cameraPos).sqrMagnitude <= maxDist * maxDist;
+        }
 
-            while (t < 1f)
+        private bool IsTargetCenteredInPlayerView(Vector3 cameraPos, Vector3 targetPos)
+        {
+            Vector3 viewportPoint = mainCam.WorldToViewportPoint(targetPos);
+            if (viewportPoint.z <= 0f ||
+                viewportPoint.x < 0f || viewportPoint.x > 1f ||
+                viewportPoint.y < 0f || viewportPoint.y > 1f)
             {
-                t += Time.deltaTime * speed;
-                mainCam.fieldOfView = Mathf.Lerp(startFOV, targetFOV, t);
-                yield return null;
+                return false;
             }
 
-            mainCam.fieldOfView = targetFOV;
+            Vector3 dirToEntity = (targetPos - cameraPos).normalized;
+            return Vector3.Dot(mainCam.transform.forward, dirToEntity) >= stareDotThreshold;
+        }
+
+        private bool HasClearSightToEntityBodyAndLight(Vector3 cameraPos, Vector3 bodyTargetPos)
+        {
+            LayerMask solidObstacleMask = ResolveSolidObstacleMask();
+            Transform playerRoot = playerTransform != null ? playerTransform : mainCam.transform;
+
+            if (!HasBidirectionalLineOfSight(cameraPos, bodyTargetPos, solidObstacleMask, transform, playerRoot))
+                return false;
+
+            if (blindingEyeLight != null)
+            {
+                Vector3 lightPos = blindingEyeLight.transform.position;
+                if (!HasBidirectionalLineOfSight(cameraPos, lightPos, solidObstacleMask, transform, playerRoot))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Builds a complete solid-geometry LayerMask so walls, pillars, doors, wardrobes, and environment
+        /// meshes on Default/Environment/Ground always block line of sight even when obstacleMask is left empty.
+        /// </summary>
+        private LayerMask ResolveSolidObstacleMask()
+        {
+            int defaultSolidLayers = LayerMask.GetMask("Default", "Wall", "Environment", "Ground", "Door", "Wardrobes");
+            return obstacleMask.value | defaultSolidLayers;
         }
 
         private void PlayOneShotSFX(AudioClip clip)
@@ -965,6 +1361,50 @@ namespace TER.EnemyAI
             {
                 mainAudioSource.PlayOneShot(clip);
             }
+        }
+
+        /// <summary>
+        /// Plays the death clip on an independent temporary AudioSource cloned from mainAudioSource
+        /// so disabling or despawning ThatThing on permanent defeat never cuts off the audio mid-clip.
+        /// </summary>
+        private void PlayDetachedDeathAudio(AudioClip clip)
+        {
+            if (clip == null)
+                return;
+
+            GameObject detachedAudioObject = new GameObject("DetachedDeathAudio_" + clip.name);
+            detachedAudioObject.transform.position = transform.position;
+
+            AudioSource detachedSource = detachedAudioObject.AddComponent<AudioSource>();
+            CopyAudioSourceSettings(mainAudioSource, detachedSource);
+            detachedSource.playOnAwake = false;
+            detachedSource.loop = false;
+            detachedSource.clip = clip;
+
+            AudioManager.RegisterManagedSource(detachedSource, AudioType.SFX, initialMainAudioVolume);
+            detachedSource.Play();
+
+            float pitchScale = Mathf.Max(0.01f, Mathf.Abs(detachedSource.pitch));
+            float playbackDuration = (clip.length / pitchScale) + 0.15f;
+            Destroy(detachedAudioObject, playbackDuration);
+        }
+
+        private static void CopyAudioSourceSettings(AudioSource templateSource, AudioSource targetSource)
+        {
+            if (templateSource == null || targetSource == null)
+                return;
+
+            targetSource.outputAudioMixerGroup = templateSource.outputAudioMixerGroup;
+            targetSource.priority = templateSource.priority;
+            targetSource.pitch = templateSource.pitch;
+            targetSource.panStereo = templateSource.panStereo;
+            targetSource.spatialBlend = templateSource.spatialBlend;
+            targetSource.reverbZoneMix = templateSource.reverbZoneMix;
+            targetSource.dopplerLevel = templateSource.dopplerLevel;
+            targetSource.spread = templateSource.spread;
+            targetSource.rolloffMode = templateSource.rolloffMode;
+            targetSource.minDistance = templateSource.minDistance;
+            targetSource.maxDistance = templateSource.maxDistance;
         }
 
         private void StopChaseAudio()
@@ -1078,10 +1518,13 @@ namespace TER.EnemyAI
 
             Debug.Log($"[ThatThing] Defeated! Executing Death Logic (Respawns used: {currentRespawnCount}/{maxRespawns}).");
 
-            // Safely release player if enemy happened to die mid-attack
+            // Cancel any active stun routine/VFX, transformation zoom, or jumpscare before entering Dead state
+            ClearActiveStun();
+            AbortActiveTransformationIfRunning();
             AbortActiveJumpscare();
 
             IgnorePlayerCollision(false);
+            SetAllCollidersEnabled(false);
 
             if (agent != null)
             {
@@ -1089,14 +1532,13 @@ namespace TER.EnemyAI
                 agent.enabled = false;
             }
 
-            if (animator != null) animator.Play(dieAnimState);
-
-            PlayOneShotSFX(deathClip);
             StopChaseAudio();
             RestoreMapLights();
 
-            if (old2DModel != null) old2DModel.SetActive(false);
-            if (new3DModel != null) new3DModel.SetActive(true);
+            // Activate the 3D model before starting the Die state so the Animator is enabled on frame 0.
+            Show3DModelForDeathSequence();
+            StartDeathAnimationFromBeginning();
+            PlayDetachedDeathAudio(deathClip);
 
             ChangeState(EnemyState.Dead);
             StartCoroutine(DeathAndRespawnRoutine());
