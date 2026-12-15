@@ -1386,6 +1386,8 @@ namespace TER.Player.Networking
             {
                 TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(tb.ExplosionClip, explosionPos, 1f, minDistance: 4f, maxDistance: 32f);
             }
+
+            TER.PlayerSystems.CameraShakeController.Instance?.PlayExplosionShake(explosionPos, tb.DamageRadius, tb.ExplosionDamage);
         }
 
         private static GameObject FindRegisteredPrefabByName(string prefabName)

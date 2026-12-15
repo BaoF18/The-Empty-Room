@@ -110,6 +110,8 @@ namespace TER.Items.Network
                 else
                     AudioSource.PlayClipAtPoint(explosionClip, impactPoint, 1f);
             }
+
+            TER.PlayerSystems.CameraShakeController.Instance?.PlayExplosionShake(impactPoint, explosionRadius, explosionDamage);
         }
 
         private IEnumerator FuseRoutineServer(GameObject projectile)

@@ -36,6 +36,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2413387094403498254}
+  - {fileID: 1238457622684925484}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!205 &1643733053200065938
@@ -169,6 +170,37 @@ MonoBehaviour:
   genericImpactVfxPrefab: {fileID: 0}
   genericImpactClip: {fileID: 0}
   vfxDestroyDelay: 3
+--- !u!1 &5697564123076914484
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1238457622684925484}
+  m_Layer: 0
+  m_Name: RightHandGrip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1238457622684925484
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5697564123076914484}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.49910715, y: 0.5008916, z: 0.5008883, w: -0.4991099}
+  m_LocalPosition: {x: 0.09105343, y: 0.042876862, z: 0.12690021}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 983428409139533564}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7403725857303217837
 GameObject:
   m_ObjectHideFlags: 0

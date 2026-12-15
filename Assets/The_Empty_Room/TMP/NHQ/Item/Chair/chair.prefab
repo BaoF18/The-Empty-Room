@@ -1,5 +1,67 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1063706668752869195
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6217092588629221235}
+  m_Layer: 0
+  m_Name: LeftHandGrip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6217092588629221235
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1063706668752869195}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.70710677, y: 0.000000033288277, z: 0.000000046915225, w: 0.7071068}
+  m_LocalPosition: {x: -0.011031228, y: -0.000045244607, z: 0.0010719668}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1925837227759506959}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5014053143872730592
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 649926211215661279}
+  m_Layer: 0
+  m_Name: 'LeftHandGrip '
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &649926211215661279
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5014053143872730592}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7429696, y: 0, z: 0, w: 0.6693252}
+  m_LocalPosition: {x: -0.00807, y: 0.00949, z: 0.00977}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1925837227759506959}
+  m_LocalEulerAnglesHint: {x: 95.97, y: 0, z: 0}
 --- !u!1 &8474035972492744481
 GameObject:
   m_ObjectHideFlags: 0
@@ -24,13 +86,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8474035972492744481}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.00958, y: 0.00675, z: -0.00954}
+  m_LocalRotation: {x: 0.8632336, y: -0.00044400673, z: -0.000083114646, w: 0.5048045}
+  m_LocalPosition: {x: 0.0064652436, y: 0.010709117, z: 0.004432728}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1925837227759506959}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 95.97, y: 0, z: 0}
 --- !u!1001 &2104108722567082468
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -89,6 +151,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9256135cb87646e4788e3e88a12b8907, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5556136098964904679}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9256135cb87646e4788e3e88a12b8907, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 649926211215661279}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9256135cb87646e4788e3e88a12b8907, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6217092588629221235}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9256135cb87646e4788e3e88a12b8907, type: 3}
       insertIndex: -1

@@ -752,6 +752,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.PlayerSystems.CameraShakeController
   mainCamera: {fileID: 1217101594705220889}
+  explosionMinFalloffRadius: 20
+  explosionRadiusMultiplier: 3.5
+  maxTraumaPosOffset: 5
+  maxTraumaRotAngle: 5
+  traumaNoiseFrequency: 24
+  defaultTraumaDecay: 5
 --- !u!1 &4753600261911009529
 GameObject:
   m_ObjectHideFlags: 0
@@ -1673,6 +1679,9 @@ GameObject:
   - component: {fileID: 3048311922413955135}
   - component: {fileID: 5160138299957475878}
   - component: {fileID: 4223907181588986971}
+  - component: {fileID: 7524337325544451437}
+  - component: {fileID: 6852141683318682260}
+  - component: {fileID: 1799203885122367445}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1940,6 +1949,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   view: {fileID: 5038544124642374857}
+  inventoryWarningUi: {fileID: 0}
 --- !u!114 &7398050508592806946
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2051,16 +2061,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.HeldItemController
   holdPoint: {fileID: 8365029613591448773}
-  radarHoldPoint: {fileID: 4242926857844543234}
   radarItemId: R1
   localPosition: {x: 0, y: 0, z: 0}
   localRotation: {x: 168.64, y: 0, z: 0}
   handHoldPosition: {x: -0.3, y: 0.35, z: 0.52}
-  armAimDistance: 1
-  armAimScreenOffset: {x: 0, y: 0}
-  armTargetRotation: {x: 0, y: 0, z: 0}
   holdAnimationLayer: HoldItemLayer
   holdAnimationBlendSpeed: 6
+  useProceduralArmRig: 1
+  autoCalculateHoldFromBounds: 1
+  palmSurfaceClearance: 0.014
+  palmForwardOffset: 0.03
+  gripTypeParameter: GripType
+  defaultHoldProfile: {fileID: 0}
 --- !u!114 &620586963687388857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2074,11 +2086,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.FirstPersonArmRig
   positionWeight: 1
-  wristLockWeight: 1
   blendSpeed: 6
-  targetSmoothTime: 0.06
   defaultGripOffset: {x: 0, y: 0, z: 0}
-  elbowHintOffset: {x: 0.28, y: -0.3, z: -0.12}
+  wallAvoidanceMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  wallPullbackSmoothSpeed: 14
+  leftHandBlendSpeed: 10
+  fallbackLookAnchorOffset: {x: 0, y: 1.45, z: 0}
+  enableBodyClearance: 1
+  bodyClearanceRadius: 0.24
+  bodyClearanceMargin: 0.03
+  enableFingerWrapping: 1
+  fingerContactRadius: 0.009
+  rightWristAdjustmentEuler: {x: 0, y: 0, z: 0}
+  leftWristAdjustmentEuler: {x: 0, y: 0, z: 0}
 --- !u!114 &8314399361073663402
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2270,7 +2292,7 @@ MonoBehaviour:
   - item: {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
     pickupPrefab: {fileID: 7551657568008012498, guid: a4bdaa8372a88c740af7a3501b9e9492, type: 3}
   - item: {fileID: 11400000, guid: 6791d9b90d08bca4a87844a489891e19, type: 2}
-    pickupPrefab: {fileID: 559980603510884092, guid: a4f0d1ad328cefa408f8d4108e3d55d6, type: 3}
+    pickupPrefab: {fileID: 8409632670448123912, guid: 7a6e6b208480e29459bad3dac0e2193d, type: 3}
   - item: {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
     pickupPrefab: {fileID: 4067036043535242245, guid: 9535159a5906f7142a631292985e1fbe, type: 3}
   - item: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
@@ -2669,6 +2691,80 @@ MonoBehaviour:
   maxHeartbeatVolume: 0.9
   minHeartbeatPitch: 0.95
   maxHeartbeatPitch: 1.38
+--- !u!114 &7524337325544451437
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c8699d054fa2a64d98211f54d7cb3c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.ThrowChargeUI
+  uiRoot: {fileID: 0}
+  canvasGroup: {fileID: 0}
+  ringContainer: {fileID: 0}
+  fillImage: {fileID: 0}
+  glowImage: {fileID: 0}
+  uiPrefab: {fileID: 1000001, guid: a1b2c3d4e5f64789a01234567890ab05, type: 3}
+  uiParent: {fileID: 0}
+  lowChargeColor: {r: 0.95, g: 0.96, b: 0.98, a: 0.92}
+  midChargeColor: {r: 1, g: 0.78, b: 0.24, a: 0.96}
+  fullChargeColor: {r: 1, g: 0.34, b: 0.14, a: 1}
+  fullGlowColor: {r: 1, g: 0.52, b: 0.18, a: 0.65}
+  fadeInSpeed: 16
+  fadeOutSpeed: 11
+  fullPunchScale: 1.22
+  fullPunchDuration: 0.22
+  fullPulseAmplitude: 0.045
+  fullPulseSpeed: 7.5
+--- !u!114 &6852141683318682260
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cff7cf90d30f18546bcb4c59cc7d07f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.ThrowChargeFeedback
+  fullChargeBurstPrefab: {fileID: 1100001, guid: a1b2c3d4e5f64789a01234567890ab06, type: 3}
+  fullChargeLoopPrefab: {fileID: 1200001, guid: a1b2c3d4e5f64789a01234567890ab07, type: 3}
+  fullChargeTrailPrefab: {fileID: 1300001, guid: a1b2c3d4e5f64789a01234567890ab08, type: 3}
+  burstDestroyDelay: 1.5
+  trailDestroyDelay: 3
+  fullChargeReadyClip: {fileID: 8300000, guid: ca75ed4f3c834c14cb382fb58af0db0c, type: 3}
+  fullChargeReleaseClip: {fileID: 8300000, guid: 7def009f709fd314698d13c3296dd49f, type: 3}
+  sfxVolume: 0.7
+  enableHandTremor: 1
+  tremorAmplitude: 0.0045
+  tremorFrequency: 42
+  enableReleaseCameraKick: 1
+  releaseCameraKickIntensity: 0.16
+--- !u!114 &1799203885122367445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7775170450674405404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43beba639970cce41acc5d4b9a44fb5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.ItemThrowController
+  minThrowSpeed: 2
+  maxThrowSpeed: 10
+  chargeDuration: 1
+  upwardBias: 0.2
+  spawnClearance: 0.2
+  playerIgnoreDuration: 0.2
+  chargeUI: {fileID: 7524337325544451437}
+  chargeFeedback: {fileID: 6852141683318682260}
 --- !u!1 &8059294972364606307
 GameObject:
   m_ObjectHideFlags: 0
@@ -3170,11 +3266,6 @@ SkinnedMeshRenderer:
 --- !u!137 &3753358563060158058 stripped
 SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 8418598799634661917, guid: 9d98c974949dc9a479024a148ee1150d, type: 3}
-  m_PrefabInstance: {fileID: 4666367734783544439}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &4242926857844543234 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8801058161149068149, guid: 9d98c974949dc9a479024a148ee1150d, type: 3}
   m_PrefabInstance: {fileID: 4666367734783544439}
   m_PrefabAsset: {fileID: 0}
 --- !u!137 &4428685134844177775 stripped

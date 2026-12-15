@@ -567,6 +567,8 @@ namespace TER.Items
             {
                 TER.EnemyAI.Base.EnemyBase.PlayClipAtPoint3D(explosionClip, bombPos, 1f, minDistance: 4f, maxDistance: 32f);
             }
+
+            TER.PlayerSystems.CameraShakeController.Instance?.PlayExplosionShake(bombPos, damageRadius, explosionDamage);
         }
 
         private void OnDrawGizmosSelected()
