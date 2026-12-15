@@ -112,7 +112,7 @@ namespace TER.Services
     {
         [Min(1)] public int maxRounds = 10;
         [Min(1)] public int seedStride = 10007;
-        [Min(1f)] public float floorTimeLimitSeconds = 800f;
+        [Min(1f)] public float floorTimeLimitSeconds = 240f;
 
         [Header("Chọn chỗ đẻ")]
         [Min(0f)] public float minDistance = 12f;
@@ -146,7 +146,7 @@ namespace TER.Services
             {
                 maxRounds = 10,
                 seedStride = 10007,
-                floorTimeLimitSeconds = 800f,
+                floorTimeLimitSeconds = 240f,
                 growth = new SharedRoundGrowth(),
                 easy = DifficultyRoundTuning.Easy(),
                 medium = DifficultyRoundTuning.Medium(),

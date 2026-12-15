@@ -1539,7 +1539,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74567ba9bb6ec9c47af85c45fcc1f98f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.Services.SessionManager
-  minPlayersToStart: 2
+  minPlayersToStart: 1
   allowSoloTestInEditor: 1
   disconnectTimeoutMs: 10000
   lobbySpawnPoints:
@@ -1552,7 +1552,7 @@ MonoBehaviour:
   roundRules:
     maxRounds: 20
     seedStride: 10007
-    floorTimeLimitSeconds: 800
+    floorTimeLimitSeconds: 240
     minDistance: 12
     occupiedRadius: 2
     tieSlack: 0.5
@@ -1962,8 +1962,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: -139.93243}
+  m_SizeDelta: {x: 0, y: -167.6978}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1032639634
 MonoBehaviour:
@@ -2051,7 +2051,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 340.69324, z: 0, w: 0}
+  m_margin: {x: 0, y: 6.7165527, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -3062,8 +3062,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 683, y: 102}
-  m_SizeDelta: {x: 404.4507, y: 368.29}
+  m_AnchoredPosition: {x: 647, y: 121}
+  m_SizeDelta: {x: 395.9016, y: 221.7306}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1974688694
 MonoBehaviour:

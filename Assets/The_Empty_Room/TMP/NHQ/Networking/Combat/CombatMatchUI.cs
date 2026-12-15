@@ -68,7 +68,7 @@ namespace TER.Combat
         [SerializeField] private GameObject gameOverRoot;
         [SerializeField] private TMP_Text gameOverReasonText;
         [SerializeField] private Button gameOverButton;
-        [SerializeField] private string timeOutReason = "Hết thời gian (30 phút) mà chưa tiêu diệt đủ quái vật!";
+        [SerializeField] private string timeOutReason = "Hết thời gian (4 phút) mà chưa tiêu diệt đủ quái vật!";
         [SerializeField] private string wipeOutReason = "Toàn bộ thành viên trong đội đã gục ngã hoặc tử trận!";
 
         [Header("Tổng kết (Victory - GDD Mục 4)")]
