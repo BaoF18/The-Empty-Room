@@ -1,0 +1,300 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace TER.UI.Effects
+{
+    /// <summary>
+    /// Base class for modular button effects managed by UIButtonEffects.
+    /// Subclasses define only their own Inspector fields and delegate animations to UITextEffects.
+    /// </summary>
+    [Serializable]
+    public abstract class UIButtonEffectBase
+    {
+        [SerializeField] private bool isEnabled = true;
+
+        protected Coroutine ActiveCoroutine;
+
+        public bool IsEnabled => isEnabled;
+
+        public virtual string DisplayName => GetType().Name;
+
+        public virtual void OnInit(UIButtonEffects owner) { }
+
+        public virtual void OnPointerEnter(UIButtonEffects owner) { }
+
+        public virtual void OnPointerExit(UIButtonEffects owner) { }
+
+        public virtual void OnPointerDown(UIButtonEffects owner, PointerEventData eventData) { }
+
+        public virtual void OnPointerUp(UIButtonEffects owner, PointerEventData eventData) { }
+
+        /// <summary>
+        /// Stops this effect's coroutine and restores its idle visual state.
+        /// </summary>
+        public virtual void OnReset(UIButtonEffects owner)
+        {
+            if (owner != null && ActiveCoroutine != null)
+            {
+                owner.StopEffectCoroutine(ref ActiveCoroutine);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Animates a Filled Image (Horizontal, Origin = Left) from idleFillAmount to hoverFillAmount on hover.
+    /// </summary>
+    [Serializable]
+    public class HoverFillEffect : UIButtonEffectBase
+    {
+        [Tooltip("UI Image with Type = Filled, Fill Method = Horizontal, Fill Origin = Left.")]
+        [SerializeField] private Image hoverFillImage;
+        [SerializeField, Range(0f, 1f)] private float idleFillAmount = 0f;
+        [SerializeField, Range(0f, 1f)] private float hoverFillAmount = 1f;
+        [SerializeField, Min(0f)] private float fillEnterDuration = 0.2f;
+        [SerializeField, Min(0f)] private float fillExitDuration = 0.15f;
+
+        public override string DisplayName => "Hover Fill Image";
+
+        public override void OnInit(UIButtonEffects owner)
+        {
+            if (hoverFillImage != null)
+            {
+                hoverFillImage.fillAmount = idleFillAmount;
+            }
+        }
+
+        public override void OnPointerEnter(UIButtonEffects owner)
+        {
+            if (hoverFillImage == null) return;
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.FillImage(hoverFillImage, hoverFillAmount, fillEnterDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnPointerExit(UIButtonEffects owner)
+        {
+            if (hoverFillImage == null) return;
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.FillImage(hoverFillImage, idleFillAmount, fillExitDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnReset(UIButtonEffects owner)
+        {
+            base.OnReset(owner);
+            if (hoverFillImage != null)
+            {
+                hoverFillImage.fillAmount = idleFillAmount;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Scales a target Transform down slightly on press and returns it to its original scale.
+    /// </summary>
+    [Serializable]
+    public class PressScaleEffect : UIButtonEffectBase
+    {
+        [Tooltip("Transform to scale when pressed. Defaults to the UIButtonEffects GameObject.")]
+        [SerializeField] private Transform scaleTarget;
+        [SerializeField, Range(0.5f, 1f)] private float pressedScaleMultiplier = 0.92f;
+        [SerializeField, Min(0f)] private float scaleDownDuration = 0.06f;
+        [SerializeField, Min(0f)] private float scaleUpDuration = 0.1f;
+
+        [Tooltip("If enabled, keeps the button scaled down while held until released.")]
+        [SerializeField] private bool holdScaleWhilePressed = false;
+
+        private Vector3 _baseScale = Vector3.one;
+        private bool _hasBaseScale;
+        private bool _isPointerDown;
+
+        public override string DisplayName => "Press Scale Punch";
+
+        public override void OnInit(UIButtonEffects owner)
+        {
+            ResolveTarget(owner);
+            if (scaleTarget != null)
+            {
+                _baseScale = scaleTarget.localScale;
+                _hasBaseScale = true;
+            }
+        }
+
+        public override void OnPointerDown(UIButtonEffects owner, PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+
+            ResolveTarget(owner);
+            if (scaleTarget == null) return;
+            if (!_hasBaseScale)
+            {
+                _baseScale = scaleTarget.localScale;
+                _hasBaseScale = true;
+            }
+
+            _isPointerDown = true;
+
+            if (holdScaleWhilePressed)
+            {
+                Vector3 pressedScale = _baseScale * pressedScaleMultiplier;
+                owner.RestartEffectCoroutine(
+                    ref ActiveCoroutine,
+                    UITextEffects.ScaleTransform(scaleTarget, pressedScale, scaleDownDuration, owner.UseUnscaledTime));
+            }
+            else
+            {
+                owner.RestartEffectCoroutine(
+                    ref ActiveCoroutine,
+                    UITextEffects.PunchScale(
+                        scaleTarget,
+                        _baseScale,
+                        pressedScaleMultiplier,
+                        scaleDownDuration,
+                        scaleUpDuration,
+                        owner.UseUnscaledTime));
+            }
+        }
+
+        public override void OnPointerUp(UIButtonEffects owner, PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+
+            if (_isPointerDown && holdScaleWhilePressed && scaleTarget != null)
+            {
+                owner.RestartEffectCoroutine(
+                    ref ActiveCoroutine,
+                    UITextEffects.ScaleTransform(scaleTarget, _baseScale, scaleUpDuration, owner.UseUnscaledTime));
+            }
+
+            _isPointerDown = false;
+        }
+
+        public override void OnPointerExit(UIButtonEffects owner)
+        {
+            if (_isPointerDown && holdScaleWhilePressed && scaleTarget != null)
+            {
+                owner.RestartEffectCoroutine(
+                    ref ActiveCoroutine,
+                    UITextEffects.ScaleTransform(scaleTarget, _baseScale, scaleUpDuration, owner.UseUnscaledTime));
+                _isPointerDown = false;
+            }
+        }
+
+        public override void OnReset(UIButtonEffects owner)
+        {
+            base.OnReset(owner);
+            _isPointerDown = false;
+            if (scaleTarget != null && _hasBaseScale)
+            {
+                scaleTarget.localScale = _baseScale;
+            }
+        }
+
+        private void ResolveTarget(UIButtonEffects owner)
+        {
+            if (scaleTarget == null && owner != null)
+            {
+                scaleTarget = owner.transform;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Smoothly transitions a TMP_Text color on hover while preserving its original RGBA (including alpha).
+    /// Skips cleanly if targetText is left unassigned.
+    /// </summary>
+    [Serializable]
+    public class HoverTextColorEffect : UIButtonEffectBase
+    {
+        [SerializeField] private TMP_Text targetText;
+        [SerializeField] private Color hoverColor = Color.white;
+        [SerializeField, Min(0f)] private float enterDuration = 0.15f;
+        [SerializeField, Min(0f)] private float exitDuration = 0.15f;
+
+        private Color _baseColor;
+        private bool _hasBaseColor;
+
+        public override string DisplayName => "Hover Text Color";
+
+        public override void OnInit(UIButtonEffects owner)
+        {
+            if (targetText != null)
+            {
+                _baseColor = targetText.color;
+                _hasBaseColor = true;
+            }
+        }
+
+        public override void OnPointerEnter(UIButtonEffects owner)
+        {
+            if (targetText == null) return;
+            if (!_hasBaseColor)
+            {
+                _baseColor = targetText.color;
+                _hasBaseColor = true;
+            }
+
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.TransitionTextColor(targetText, hoverColor, enterDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnPointerExit(UIButtonEffects owner)
+        {
+            if (targetText == null || !_hasBaseColor) return;
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.TransitionTextColor(targetText, _baseColor, exitDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnReset(UIButtonEffects owner)
+        {
+            base.OnReset(owner);
+            if (targetText != null && _hasBaseColor)
+            {
+                targetText.color = _baseColor;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Plays a one-shot sound effect when the pointer enters the button.
+    /// </summary>
+    [Serializable]
+    public class HoverSoundEffect : UIButtonEffectBase
+    {
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip clip;
+        [SerializeField, Range(0f, 1f)] private float volume = 1f;
+
+        public override string DisplayName => "Hover Sound";
+
+        public override void OnPointerEnter(UIButtonEffects owner)
+        {
+            UITextEffects.PlaySound(audioSource, clip, volume);
+        }
+    }
+
+    /// <summary>
+    /// Plays a one-shot sound effect when the button is pressed down with the left mouse button.
+    /// </summary>
+    [Serializable]
+    public class PressSoundEffect : UIButtonEffectBase
+    {
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip clip;
+        [SerializeField, Range(0f, 1f)] private float volume = 1f;
+
+        public override string DisplayName => "Press Sound";
+
+        public override void OnPointerDown(UIButtonEffects owner, PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+            UITextEffects.PlaySound(audioSource, clip, volume);
+        }
+    }
+}
+
