@@ -1,4 +1,5 @@
 using TER.Interaction;
+using TER.Items;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -39,6 +40,23 @@ namespace TER.TicketSystem
             if (fallbackRewardGranter == null)
             {
                 fallbackRewardGranter = GetComponent<TicketFallbackRewardGranter>();
+            }
+
+            EnsureDropBeaconVfxConfigured();
+        }
+
+        private void EnsureDropBeaconVfxConfigured()
+        {
+            ItemDropBeaconVfx dropVfx = GetComponent<ItemDropBeaconVfx>();
+            if (dropVfx == null)
+            {
+                dropVfx = gameObject.AddComponent<ItemDropBeaconVfx>();
+            }
+
+            TicketSystemSettings settings = ResolveSettings();
+            if (settings != null && settings.CustomDropVfxPrefab != null)
+            {
+                dropVfx.SetFallbackCustomVfxPrefab(settings.CustomDropVfxPrefab);
             }
         }
 
