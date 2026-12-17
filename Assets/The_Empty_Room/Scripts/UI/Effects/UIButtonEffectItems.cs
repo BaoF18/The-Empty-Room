@@ -296,5 +296,80 @@ namespace TER.UI.Effects
             UITextEffects.PlaySound(audioSource, clip, volume);
         }
     }
+
+    /// <summary>
+    /// Smoothly fades a TMP_Text in when the pointer hovers the button and fades it back out on exit.
+    /// Skips cleanly if targetText is left unassigned.
+    /// </summary>
+    [Serializable]
+    public class HoverFadeTextEffect : UIButtonEffectBase
+    {
+        [SerializeField] private TMP_Text targetText;
+        [SerializeField, Range(0f, 1f)] private float idleAlpha = 0f;
+        [Tooltip("When enabled, hovering fades to the TMP_Text's initial alpha instead of hoverAlpha.")]
+        [SerializeField] private bool useOriginalAlphaAsHover = true;
+        [SerializeField, Range(0f, 1f)] private float hoverAlpha = 1f;
+        [SerializeField, Min(0f)] private float enterDuration = 0.2f;
+        [SerializeField, Min(0f)] private float exitDuration = 0.15f;
+
+        private float _resolvedHoverAlpha = 1f;
+        private bool _hasCapturedAlpha;
+
+        public override string DisplayName => "Hover Fade Text";
+
+        public override void OnInit(UIButtonEffects owner)
+        {
+            if (targetText == null) return;
+
+            CaptureHoverAlpha();
+            SetTextAlpha(idleAlpha);
+        }
+
+        public override void OnPointerEnter(UIButtonEffects owner)
+        {
+            if (targetText == null) return;
+
+            if (!_hasCapturedAlpha)
+            {
+                CaptureHoverAlpha();
+            }
+
+            float targetAlpha = useOriginalAlphaAsHover ? _resolvedHoverAlpha : hoverAlpha;
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.FadeTextTo(targetText, targetAlpha, enterDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnPointerExit(UIButtonEffects owner)
+        {
+            if (targetText == null) return;
+
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.FadeTextTo(targetText, idleAlpha, exitDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnReset(UIButtonEffects owner)
+        {
+            base.OnReset(owner);
+            if (targetText != null)
+            {
+                SetTextAlpha(idleAlpha);
+            }
+        }
+
+        private void CaptureHoverAlpha()
+        {
+            _resolvedHoverAlpha = targetText.color.a;
+            _hasCapturedAlpha = true;
+        }
+
+        private void SetTextAlpha(float alpha)
+        {
+            Color c = targetText.color;
+            c.a = Mathf.Clamp01(alpha);
+            targetText.color = c;
+        }
+    }
 }
 
