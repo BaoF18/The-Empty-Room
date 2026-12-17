@@ -1278,13 +1278,13 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 141970039}
-        m_TargetAssemblyTypeName: 
-        m_MethodName: 
-        m_Mode: 1
+      - m_Target: {fileID: 456979876}
+        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
+        m_MethodName: SetActive
+        m_Mode: 6
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
           m_StringArgument: 
@@ -6976,13 +6976,14 @@ GameObject:
   - component: {fileID: 1363766576}
   - component: {fileID: 1363766575}
   - component: {fileID: 1363766574}
+  - component: {fileID: 1363766578}
   m_Layer: 5
   m_Name: CanvasMain
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1363766574
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7931,7 +7932,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1510484322
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9832,18 +9833,6 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 2139157461}
-        m_TargetAssemblyTypeName: TER.UI.Effects.UIButtonEffects, Assembly-CSharp
-        m_MethodName: PlayPressPunch
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
       - m_Target: {fileID: 1363766573}
         m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
         m_MethodName: SetActive
@@ -9906,6 +9895,28 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2139157459}
   m_CullTransparentMesh: 1
+--- !u!114 &1363766578
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1363766573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f41b2c7d83e4a05b6c1d2e3f4a50003, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.CharSelectModeController
+  leftModeSceneName: TestUI
+  rightModeSceneName: Multiplayer 1
+  selectLeftButton: {fileID: 862168169}
+  selectRightButton: {fileID: 534903677}
+  playerNamePrimary: {fileID: 509610536}
+  playerNameSecondary: {fileID: 986609971}
+  catalog: {fileID: 11400000, guid: e48561294f6a531b6273849506172839, type: 2}
+  previewRenderer: {fileID: 456979882}
+  mainPreviewImage: {fileID: 1373568906}
+  mainPreviewVideo: {fileID: 1373568905}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
