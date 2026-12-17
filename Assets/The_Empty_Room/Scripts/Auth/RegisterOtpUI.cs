@@ -17,7 +17,7 @@ namespace TER.Auth
         [Header("Scene Navigation")]
         [Tooltip("When enabled, successful OTP verification loads this scene directly.")]
         [SerializeField] private bool loadSceneOnVerifySuccess = true;
-        [SerializeField] private string sceneAfterVerify = "Multiplayer 1";
+        [SerializeField] private string sceneAfterVerify = "CharSelect";
 
         [Header("Unity Events")]
         public UnityEvent OnVerifySuccessEvent;
