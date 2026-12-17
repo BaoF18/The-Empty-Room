@@ -160,6 +160,12 @@ namespace TER.EnemyAI
         private int currentRespawnCount = 0;
         private bool isHandlingDeath = false;
         private float initialMainAudioVolume = 1f;
+        private float nextChaseRepathTime = 0f;
+        private float nextKnockbackScanTime = 0f;
+        private float chaseStallTimer = 0f;
+        private bool hasLoggedChaseStall = false;
+        private NavMeshPath chaseNavPath;
+        private readonly Collider[] knockbackOverlapBuffer = new Collider[24];
 
         private Coroutine activeTransformationCoroutine;
         private Coroutine activeAttackCoroutine;
@@ -196,8 +202,9 @@ namespace TER.EnemyAI
 
             propBlock = new MaterialPropertyBlock();
             spawnValidationPath = new NavMeshPath();
+            chaseNavPath = new NavMeshPath();
 
-            if (old2DModel != null) old2DModel.SetActive(false);
+            Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(false);
             if (blindingEyeLight != null)
             {
@@ -255,7 +262,7 @@ namespace TER.EnemyAI
 
                 SetAllCollidersEnabled(true);
 
-                if (old2DModel != null) old2DModel.SetActive(true);
+                Set2DModelVisible(true);
                 if (new3DModel != null) new3DModel.SetActive(false);
 
                 PlayOneShotSFX(spawnClip);
@@ -309,7 +316,7 @@ namespace TER.EnemyAI
                 agent.enabled = false;
             }
 
-            if (old2DModel != null) old2DModel.SetActive(false);
+            Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(false);
             if (blindingEyeLight != null)
             {
@@ -324,6 +331,9 @@ namespace TER.EnemyAI
             isHandlingDeath = false;
             attackCooldownTimer = 0f;
             dormantGraceTimer = 0f;
+            nextChaseRepathTime = 0f;
+            nextKnockbackScanTime = 0f;
+            ResetSmartPatrolState();
             knockedObjectsCooldown.Clear();
 
             ChangeState(EnemyState.Idle);
@@ -399,6 +409,7 @@ namespace TER.EnemyAI
             while (elapsed < totalStageDuration)
             {
                 elapsed += Time.deltaTime;
+                FacePlayerHorizontally();
 
                 if (mainCam != null)
                 {
@@ -424,7 +435,7 @@ namespace TER.EnemyAI
         {
             PlayOneShotSFX(transformationCrackClip);
 
-            if (old2DModel != null) old2DModel.SetActive(false);
+            Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(true);
             if (animator != null) animator.Play(runAnimState);
 
@@ -485,13 +496,8 @@ namespace TER.EnemyAI
 
         private void EnableNavigationAndBeginActiveChase()
         {
-            if (agent != null)
-            {
-                agent.enabled = true;
-                agent.isStopped = false;
-                ApplySpeedOverride();
-            }
-
+            ReactivateAgentOnNavMesh();
+            ResetChaseNavigationState();
             ChangeState(EnemyState.Chasing);
             TransitionToPhase(ThatThingPhase.ActiveChase);
         }
@@ -516,11 +522,7 @@ namespace TER.EnemyAI
         {
             if (agent == null || !agent.isOnNavMesh) return;
 
-            agent.speed = chaseMoveSpeed;
-            agent.acceleration = chaseAcceleration;
-            agent.stoppingDistance = 0f;
-
-            agent.SetDestination(playerTransform.position);
+            UpdateActiveChaseNavigation();
             FlickerMapLights();
             ProcessObjectKnockback();
 
@@ -540,6 +542,185 @@ namespace TER.EnemyAI
 
                 TransitionToPhase(ThatThingPhase.Jumpscaring);
                 activeAttackCoroutine = StartCoroutine(KillJumpscareSequence());
+            }
+        }
+
+        private void UpdateActiveChaseNavigation()
+        {
+            ApplySpeedOverride();
+            if (agent.isStopped) agent.isStopped = false;
+
+            bool needsImmediateRepath =
+                !agent.hasPath ||
+                agent.pathStatus == NavMeshPathStatus.PathInvalid;
+
+            if (needsImmediateRepath || Time.time >= nextChaseRepathTime)
+            {
+                nextChaseRepathTime = Time.time + 0.12f;
+                ApplyBestChasePathToPlayer();
+            }
+
+            MonitorChaseStallForDiagnostics();
+        }
+
+        private void ApplyBestChasePathToPlayer()
+        {
+            if (chaseNavPath == null) chaseNavPath = new NavMeshPath();
+
+            Vector3 primaryTarget = ResolveNavigablePlayerPosition();
+            if (TryApplyCompleteOrValidPath(primaryTarget, requireComplete: true))
+                return;
+
+            // If the direct sample landed on an unreachable ledge or furniture edge, probe nearby points toward ThatThing.
+            Vector3 toBossFlat = transform.position - playerTransform.position;
+            toBossFlat.y = 0f;
+            if (toBossFlat.sqrMagnitude > 0.01f)
+            {
+                toBossFlat.Normalize();
+                int areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas;
+                float[] probeDistances = { 1.2f, 2.4f };
+
+                for (int i = 0; i < probeDistances.Length; i++)
+                {
+                    Vector3 probe = playerTransform.position + toBossFlat * probeDistances[i];
+                    if (NavMesh.SamplePosition(probe, out NavMeshHit hit, 1.8f, areaMask) &&
+                        TryApplyCompleteOrValidPath(hit.position, requireComplete: true))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            // Fall back to a partial path only if it actually advances ThatThing forward (prevents 0-length rotation jitter).
+            TryApplyCompleteOrValidPath(primaryTarget, requireComplete: false);
+        }
+
+        private bool TryApplyCompleteOrValidPath(Vector3 targetPosition, bool requireComplete)
+        {
+            if (!agent.CalculatePath(targetPosition, chaseNavPath))
+                return false;
+
+            if (chaseNavPath.status == NavMeshPathStatus.PathInvalid)
+                return false;
+
+            if (requireComplete && chaseNavPath.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            if (!requireComplete && chaseNavPath.corners != null && chaseNavPath.corners.Length > 0)
+            {
+                Vector3 finalCorner = chaseNavPath.corners[chaseNavPath.corners.Length - 1];
+                if (GetHorizontalDistance(transform.position, finalCorner) < 0.35f && agent.hasPath)
+                {
+                    return true;
+                }
+            }
+
+            agent.SetPath(chaseNavPath);
+            return true;
+        }
+
+        private void MonitorChaseStallForDiagnostics()
+        {
+            float distanceToPlayer = GetHorizontalDistance(transform.position, playerTransform.position);
+            bool isStalledFarFromPlayer = distanceToPlayer > (killDistance + 0.6f) && agent.velocity.sqrMagnitude < 0.04f;
+
+            if (!isStalledFarFromPlayer)
+            {
+                chaseStallTimer = 0f;
+                hasLoggedChaseStall = false;
+                return;
+            }
+
+            chaseStallTimer += Time.deltaTime;
+            if (chaseStallTimer >= 1.2f && !hasLoggedChaseStall)
+            {
+                hasLoggedChaseStall = true;
+                Debug.LogWarning(
+                    $"[ThatThing] Chase stall detected: dist={distanceToPlayer:F2}m, isOnNavMesh={agent.isOnNavMesh}, " +
+                    $"hasPath={agent.hasPath}, pathStatus={agent.pathStatus}, remainingDist={agent.remainingDistance:F2}, " +
+                    $"agentRadius={agent.radius:F3}, lossyScale={transform.lossyScale}");
+            }
+        }
+
+        private void ReactivateAgentOnNavMesh()
+        {
+            if (agent == null)
+                return;
+
+            Vector3 currentPos = transform.position;
+            if (NavMesh.SamplePosition(currentPos, out NavMeshHit navHit, 3.0f, NavMesh.AllAreas))
+            {
+                currentPos = navHit.position;
+            }
+
+            agent.enabled = true;
+            if (agent.isOnNavMesh)
+            {
+                agent.Warp(currentPos);
+            }
+            else
+            {
+                transform.position = currentPos;
+            }
+
+            agent.isStopped = false;
+            ApplySpeedOverride();
+        }
+
+        private Vector3 ResolveNavigablePlayerPosition()
+        {
+            Vector3 rawTarget = playerTransform.position;
+            int areaMask = agent != null ? agent.areaMask : NavMesh.AllAreas;
+
+            if (NavMesh.SamplePosition(rawTarget, out NavMeshHit closeHit, 2.0f, areaMask))
+                return closeHit.position;
+
+            // Wider fallback keeps pursuit moving when the player stands near furniture or door thresholds.
+            if (NavMesh.SamplePosition(rawTarget, out NavMeshHit wideHit, 5.0f, areaMask))
+                return wideHit.position;
+
+            return rawTarget;
+        }
+
+        private void ResetChaseNavigationState()
+        {
+            nextChaseRepathTime = 0f;
+            chaseStallTimer = 0f;
+            hasLoggedChaseStall = false;
+            ResetSmartPatrolState();
+        }
+
+        private void FacePlayerHorizontally()
+        {
+            if (playerTransform == null)
+                return;
+
+            Vector3 lookDirection = playerTransform.position - transform.position;
+            lookDirection.y = 0f;
+            if (lookDirection.sqrMagnitude > 0.0001f)
+            {
+                transform.rotation = Quaternion.LookRotation(lookDirection);
+            }
+        }
+
+        /// <summary>
+        /// Toggles both GameObject active state and child Renderer visibility on old2DModel
+        /// because TheThing.prefab ships with MeshRenderer disabled by default.
+        /// </summary>
+        private void Set2DModelVisible(bool visible)
+        {
+            if (old2DModel == null)
+                return;
+
+            old2DModel.SetActive(visible);
+
+            Renderer[] renderers = old2DModel.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    renderers[i].enabled = visible;
+                }
             }
         }
 
@@ -658,14 +839,10 @@ namespace TER.EnemyAI
                 attackCooldownTimer = attackCooldown;
 
                 if (animator != null) animator.Play(runAnimState);
-                if (agent != null)
-                {
-                    agent.enabled = true;
-                    agent.isStopped = false;
-                    ApplySpeedOverride();
-                }
+                ReactivateAgentOnNavMesh();
 
                 IgnorePlayerCollision(true);
+                ResetChaseNavigationState();
                 ChangeState(EnemyState.Chasing);
                 TransitionToPhase(ThatThingPhase.ActiveChase);
             }
@@ -831,7 +1008,7 @@ namespace TER.EnemyAI
                 blindingEyeLight.gameObject.SetActive(false);
             }
 
-            if (old2DModel != null) old2DModel.SetActive(false);
+            Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(true);
         }
 
@@ -852,7 +1029,7 @@ namespace TER.EnemyAI
 
         private void HideAllModelsAndColliders()
         {
-            if (old2DModel != null) old2DModel.SetActive(false);
+            Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(false);
             SetAllCollidersEnabled(false);
         }
@@ -884,21 +1061,17 @@ namespace TER.EnemyAI
             SetAllCollidersEnabled(true);
             IgnorePlayerCollision(true);
 
-            if (old2DModel != null) old2DModel.SetActive(false);
+            Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(true);
             if (animator != null) animator.Play(runAnimState);
 
             StartChaseAudio();
             CacheMapLights();
 
-            if (agent != null)
-            {
-                agent.enabled = true;
-                agent.isStopped = false;
-                ApplySpeedOverride();
-            }
+            ReactivateAgentOnNavMesh();
 
             attackCooldownTimer = 0.5f;
+            ResetChaseNavigationState();
             ChangeState(EnemyState.Chasing);
             TransitionToPhase(ThatThingPhase.ActiveChase);
 
@@ -1113,7 +1286,24 @@ namespace TER.EnemyAI
                 agent.speed = chaseMoveSpeed;
                 agent.acceleration = chaseAcceleration;
                 agent.stoppingDistance = 0f;
+                agent.autoBraking = false;
+                ApplyAgentScaleCompensation();
             }
+        }
+
+        /// <summary>
+        /// Compensates NavMeshAgent radius and height for ThatThing's non-uniform root Transform scale
+        /// (e.g., 3.88 on X) so Detour crowd avoidance never inflates its world radius to ~2m and wedge it in corridors.
+        /// </summary>
+        private void ApplyAgentScaleCompensation()
+        {
+            Vector3 worldScale = transform.lossyScale;
+            float maxHorizontalScale = Mathf.Max(0.01f, Mathf.Max(Mathf.Abs(worldScale.x), Mathf.Abs(worldScale.z)));
+            float verticalScale = Mathf.Max(0.01f, Mathf.Abs(worldScale.y));
+
+            agent.radius = 0.35f / maxHorizontalScale;
+            agent.height = 1.8f / verticalScale;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
         }
 
         private void IgnorePlayerCollision(bool ignore)
@@ -1197,12 +1387,20 @@ namespace TER.EnemyAI
         private void ProcessObjectKnockback()
         {
             if (knockbackSFXTimer > 0f) knockbackSFXTimer -= Time.deltaTime;
+            if (Time.time < nextKnockbackScanTime) return;
+            nextKnockbackScanTime = Time.time + 0.08f;
 
-            Collider[] colliders = Physics.OverlapSphere(transform.position + Vector3.up * 0.8f, knockbackRadius, ~0, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.OverlapSphereNonAlloc(
+                transform.position + Vector3.up * 0.8f,
+                knockbackRadius,
+                knockbackOverlapBuffer,
+                ~0,
+                QueryTriggerInteraction.Ignore);
             bool hitAnyObject = false;
 
-            foreach (Collider col in colliders)
+            for (int i = 0; i < hitCount; i++)
             {
+                Collider col = knockbackOverlapBuffer[i];
                 if (col == null) continue;
 
                 Transform taggedTarget = FindTaggedTargetInHierarchy(col.transform, knockbackTag);
