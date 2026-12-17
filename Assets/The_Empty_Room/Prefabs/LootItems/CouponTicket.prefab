@@ -77,6 +77,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1448093140885427012}
+    - targetCorrespondingSourceObject: {fileID: -6689036041284674117, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -1704994838934824355}
   m_SourcePrefab: {fileID: -5645937942226959685, guid: 04b7baf8273727847b0b51646cc23559, type: 3}
 --- !u!1 &3033899648578319007 stripped
 GameObject:
@@ -154,3 +157,35 @@ MonoBehaviour:
   staticHintOverride: 
   fallbackRewardGranter: {fileID: 2652459232494998188}
   ticketUiOverride: {fileID: 0}
+--- !u!114 &-1704994838934824355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3033899648578319007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96c9c62a1fc141e45ab9f9da9e89398d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemDropBeaconVfx
+  enableDropVfx: 1
+  customVfxPrefabOverride: {fileID: 0}
+  vfxWorldOffset: {x: 0, y: 0, z: 0}
+  customVfxScaleMultiplier: {x: 1, y: 1, z: 1}
+  primaryBeaconColor: {r: 1, g: 0.82, b: 0.22, a: 1}
+  accentSparkleColor: {r: 1, g: 0.94, b: 0.58, a: 1}
+  pillarHeight: 1.4
+  pillarBaseRadius: 0.12
+  innerRingRadius: 0.24
+  pulseRingMaxRadius: 0.5
+  pulseCycleSeconds: 1.85
+  enableFloatingAnimation: 1
+  hoverBaseHeight: 0.26
+  hoverAmplitude: 0.065
+  hoverFrequency: 2.3
+  spinSpeedDegreesPerSecond: 55
+  enablePointLight: 1
+  baseLightIntensity: 15
+  lightPulseAmplitude: 5
+  lightRange: 1.5
