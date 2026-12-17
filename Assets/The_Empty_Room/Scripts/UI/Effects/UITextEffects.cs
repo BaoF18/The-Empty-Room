@@ -45,6 +45,40 @@ namespace TER.UI.Effects
         }
 
         /// <summary>
+        /// Fades a TMP_Text component alpha smoothly from its current alpha to toAlpha over duration.
+        /// </summary>
+        public static IEnumerator FadeTextTo(TMP_Text text, float toAlpha, float duration, bool useUnscaledTime = true)
+        {
+            if (text == null) yield break;
+
+            Color c = text.color;
+            float fromAlpha = c.a;
+            float clampedTarget = Mathf.Clamp01(toAlpha);
+
+            if (duration <= 0f)
+            {
+                c.a = clampedTarget;
+                text.color = c;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                c = text.color;
+                c.a = Mathf.Lerp(fromAlpha, clampedTarget, t);
+                text.color = c;
+                yield return null;
+            }
+
+            c = text.color;
+            c.a = clampedTarget;
+            text.color = c;
+        }
+
+        /// <summary>
         /// Fades a CanvasGroup alpha smoothly from startAlpha to endAlpha over duration.
         /// </summary>
         public static IEnumerator FadeCanvasGroup(CanvasGroup canvasGroup, float fromAlpha, float toAlpha, float duration)
