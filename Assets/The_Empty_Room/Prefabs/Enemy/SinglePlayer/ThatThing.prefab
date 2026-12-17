@@ -303,7 +303,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a01aec12706dfb64ab253941d76a192c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthComponent
-  maxHealth: 100
+  maxHealth: 400
   OnHealthPercentChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -461,7 +461,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26c3f456f1b18d949b85f8be09c4d0b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageDealer
-  damageAmount: 20
+  damageAmount: 35
   weaponData: {fileID: 0}
   onDamageDealt:
     m_PersistentCalls:

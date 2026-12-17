@@ -106,6 +106,38 @@ namespace TER.UI.Effects
         }
 
         /// <summary>
+        /// Fades a CanvasGroup alpha smoothly from its current alpha to toAlpha over duration.
+        /// </summary>
+        public static IEnumerator FadeCanvasGroupTo(
+            CanvasGroup canvasGroup,
+            float toAlpha,
+            float duration,
+            bool useUnscaledTime = true)
+        {
+            if (canvasGroup == null) yield break;
+
+            float fromAlpha = canvasGroup.alpha;
+            float clampedTarget = Mathf.Clamp01(toAlpha);
+
+            if (duration <= 0f)
+            {
+                canvasGroup.alpha = clampedTarget;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                canvasGroup.alpha = Mathf.Lerp(fromAlpha, clampedTarget, t);
+                yield return null;
+            }
+
+            canvasGroup.alpha = clampedTarget;
+        }
+
+        /// <summary>
         /// Creates a sci-fi number rolling / decoder effect that gradually locks digits to targetNumber.
         /// </summary>
         /// <param name="text">The TMP_Text component to update.</param>
