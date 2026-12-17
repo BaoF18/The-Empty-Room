@@ -117,10 +117,11 @@ namespace TER.Player.Character
             if (string.IsNullOrWhiteSpace(characterId))
                 return null;
 
+            string normalized = characterId.Trim();
             for (int i = 0; i < characters.Count; i++)
             {
                 CharacterDefinition entry = characters[i];
-                if (entry != null && entry.characterId == characterId)
+                if (entry != null && string.Equals(entry.characterId, normalized, System.StringComparison.OrdinalIgnoreCase))
                     return entry;
             }
 
@@ -132,10 +133,11 @@ namespace TER.Player.Character
             if (string.IsNullOrWhiteSpace(characterId))
                 return -1;
 
+            string normalized = characterId.Trim();
             for (int i = 0; i < characters.Count; i++)
             {
                 CharacterDefinition entry = characters[i];
-                if (entry != null && entry.characterId == characterId)
+                if (entry != null && string.Equals(entry.characterId, normalized, System.StringComparison.OrdinalIgnoreCase))
                     return i;
             }
 

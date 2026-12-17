@@ -1548,6 +1548,7 @@ GameObject:
   - component: {fileID: 164790756}
   - component: {fileID: 164790755}
   - component: {fileID: 164790754}
+  - component: {fileID: 164790758}
   m_Layer: 5
   m_Name: ButtonStart (1)
   m_TagString: Untagged
@@ -1717,6 +1718,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 164790752}
   m_CullTransparentMesh: 1
+--- !u!114 &164790758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164790752}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89fd7b8d6a2aff84cb5a191030fd8629, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.StoreUrlButton
+  storeUrl: https://fe-the-empty-room.vercel.app/store
+  targetButton: {fileID: 0}
+  autoBindButtonClick: 1
+  useSsoAutoLogin: 1
+  refreshProfileOnReturn: 1
 --- !u!1 &218219478
 GameObject:
   m_ObjectHideFlags: 0
@@ -2445,7 +2463,7 @@ MonoBehaviour:
   m_Elasticity: 0.1
   m_Inertia: 1
   m_DecelerationRate: 0.135
-  m_ScrollSensitivity: 1
+  m_ScrollSensitivity: 35
   m_Viewport: {fileID: 376215881}
   m_HorizontalScrollbar: {fileID: 0}
   m_VerticalScrollbar: {fileID: 0}
@@ -2632,6 +2650,8 @@ GameObject:
   - component: {fileID: 456979879}
   - component: {fileID: 456979878}
   - component: {fileID: 456979877}
+  - component: {fileID: 456979882}
+  - component: {fileID: 456979881}
   m_Layer: 5
   m_Name: CanvasChar
   m_TagString: Untagged
@@ -6731,6 +6751,7 @@ GameObject:
   - component: {fileID: 1436300658}
   - component: {fileID: 1436300657}
   - component: {fileID: 1436300660}
+  - component: {fileID: 1436300661}
   m_Layer: 5
   m_Name: ButtonShop
   m_TagString: Untagged
@@ -6906,6 +6927,23 @@ MonoBehaviour:
         audioSource: {fileID: 934932746}
         clip: {fileID: 8300000, guid: 9265323d06041bd45a75e29c7dc76beb, type: 3}
         volume: 1
+--- !u!114 &1436300661
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1436300655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89fd7b8d6a2aff84cb5a191030fd8629, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.StoreUrlButton
+  storeUrl: https://fe-the-empty-room.vercel.app/store
+  targetButton: {fileID: 0}
+  autoBindButtonClick: 1
+  useSsoAutoLogin: 1
+  refreshProfileOnReturn: 1
 --- !u!1 &1440201386
 GameObject:
   m_ObjectHideFlags: 0
@@ -9028,6 +9066,57 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2139157459}
   m_CullTransparentMesh: 1
+--- !u!114 &456979882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 456979876}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f41b2c7d83e4a05b6c1d2e3f4a50002, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Character.CharSelectPreviewRenderer
+  previewRawImage: {fileID: 151864010}
+  previewVideoPlayer: {fileID: 151864009}
+  sharedVideoRenderTexture: {fileID: 8400000, guid: 62ef0bd3963cb7b47969af0f08c9eaa0, type: 2}
+  preferVideoPreview: 1
+  idleAnimatorController: {fileID: 9100000, guid: c3d16a94876c0254db097e8ac4c01ea8, type: 2}
+  studioOrigin: {x: 0, y: -120, z: 0}
+  studioTextureSize: {x: 640, y: 720}
+  modelYawAngle: 180
+  cameraFieldOfView: 28
+  framingPadding: 1.18
+--- !u!114 &456979881
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 456979876}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f41b2c7d83e4a05b6c1d2e3f4a50001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Player.Character.CharSelectCanvasController
+  catalog: {fileID: 11400000, guid: e48561294f6a531b6273849506172839, type: 2}
+  syncWithStoreApi: 1
+  storeRequestTimeoutSeconds: 8
+  verticalBannerScroll: {fileID: 1290633036}
+  statusOrJobSubLabel: {fileID: 1458169947}
+  jobTitleLabel: {fileID: 84542290}
+  shadowNameLabel: {fileID: 103216283}
+  primaryNameLabel: {fileID: 102855174}
+  scrollRect: {fileID: 376215882}
+  slotContainer: {fileID: 863841333}
+  slotTemplate: {fileID: 829931574}
+  scrollWheelSensitivity: 35
+  previewRenderer: {fileID: 456979882}
+  doneButton: {fileID: 2079235449}
+  canvasMainRoot: {fileID: 1363766573}
+  canvasMainPreviewImage: {fileID: 1373568906}
+  canvasMainPreviewVideo: {fileID: 1373568905}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 
 /// <summary>
@@ -108,6 +109,74 @@ public class InfiniteVerticalTextScroll : MonoBehaviour
     }
 
     /// <summary>
+    /// Updates the scrolling marquee text across the original element and all generated clones,
+    /// resizing width to prevent clipping while keeping scroll motion continuous.
+    /// </summary>
+    public void SetScrollingText(string newText, bool autoResizeWidth = true)
+    {
+        if (_isClone)
+        {
+            return;
+        }
+
+        if (_selfRect == null)
+        {
+            _selfRect = GetComponent<RectTransform>();
+        }
+
+        string resolvedText = string.IsNullOrWhiteSpace(newText) ? string.Empty : newText;
+        TMP_Text primaryTmp = GetComponent<TMP_Text>();
+        if (primaryTmp != null)
+        {
+            primaryTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            primaryTmp.overflowMode = TextOverflowModes.Overflow;
+            primaryTmp.text = resolvedText;
+            primaryTmp.ForceMeshUpdate();
+
+            if (autoResizeWidth && _selfRect != null)
+            {
+                float preferredWidth = Mathf.Max(120f, primaryTmp.preferredWidth + 16f);
+                _selfRect.sizeDelta = new Vector2(preferredWidth, _selfRect.sizeDelta.y);
+            }
+        }
+
+        if (_items != null)
+        {
+            for (int i = 1; i < _items.Length; i++)
+            {
+                RectTransform item = _items[i];
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (autoResizeWidth && _selfRect != null)
+                {
+                    item.sizeDelta = _selfRect.sizeDelta;
+                }
+
+                TMP_Text cloneTmp = item.GetComponent<TMP_Text>();
+                if (cloneTmp != null)
+                {
+                    cloneTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                    cloneTmp.overflowMode = TextOverflowModes.Overflow;
+                    cloneTmp.text = resolvedText;
+                }
+            }
+        }
+
+        if (_parentRect == null && _selfRect != null)
+        {
+            _parentRect = _selfRect.parent as RectTransform;
+        }
+
+        if (isActiveAndEnabled && _parentRect != null)
+        {
+            SetupLoop();
+        }
+    }
+
+    /// <summary>
     /// Recalculates vertical bounds from current rotation/scale and rebuilds loop spacing.
     /// Call this if you change text size, rotation, or parent height at runtime.
     /// </summary>
@@ -140,6 +209,10 @@ public class InfiniteVerticalTextScroll : MonoBehaviour
 
         int requiredCopies = Mathf.Max(2, Mathf.CeilToInt(spanHeight / _itemStep) + extraBufferCopies);
         _totalLoopHeight = requiredCopies * _itemStep;
+        if (_totalLoopHeight > 0f)
+        {
+            _scrollOffset = Mathf.Repeat(_scrollOffset, _totalLoopHeight);
+        }
 
         EnsureItemCopies(requiredCopies);
         ApplyPositions();
