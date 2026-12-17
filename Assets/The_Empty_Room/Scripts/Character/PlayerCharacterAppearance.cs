@@ -88,7 +88,8 @@ namespace TER.Player.Character
 
                 string sceneName = SceneManager.GetActiveScene().name;
                 bool inMenuOrLobby = sceneName == HomeScene || sceneName == "Home 1"
-                    || sceneName == LobbyScene || sceneName == "Multiplayer 1";
+                    || sceneName == LobbyScene || sceneName == "Multiplayer 1"
+                    || sceneName == "CharSelect";
                 if (!inMenuOrLobby)
                     return false;
 
@@ -117,7 +118,8 @@ namespace TER.Player.Character
         void Awake()
         {
             if (catalog == null)
-                catalog = Resources.Load<CharacterCatalog>("CharacterCatalog");
+                catalog = Resources.Load<CharacterCatalog>("Character/CharacterCatalog")
+                    ?? Resources.Load<CharacterCatalog>("CharacterCatalog");
 
             PlayerVisibilityController visibility = GetComponent<PlayerVisibilityController>();
             visibility?.CopyHiddenPartNames(hiddenPartNames);
@@ -335,7 +337,8 @@ namespace TER.Player.Character
         CharacterDefinition Resolve(string characterId)
         {
             if (catalog == null)
-                catalog = Resources.Load<CharacterCatalog>("CharacterCatalog");
+                catalog = Resources.Load<CharacterCatalog>("Character/CharacterCatalog")
+                    ?? Resources.Load<CharacterCatalog>("CharacterCatalog");
 
             return catalog != null ? catalog.GetOrDefault(characterId) : null;
         }

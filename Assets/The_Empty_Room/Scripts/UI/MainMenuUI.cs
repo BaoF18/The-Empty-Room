@@ -47,13 +47,17 @@ public class MainMenuUI : MonoBehaviour
             audioSource.PlayOneShot(clickSound);
         }
 
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
         if (GameSceneManager.Instance != null)
         {
             GameSceneManager.Instance.LoadScene(firstLevelName);
         }
         else
         {
-            Debug.LogError("GameSceneManager Instance chưa tồn tại trong Scene!");
+            UnityEngine.SceneManagement.SceneManager.LoadScene(firstLevelName);
         }
     }
 

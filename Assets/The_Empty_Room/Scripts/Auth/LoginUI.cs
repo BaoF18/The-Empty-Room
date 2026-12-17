@@ -32,7 +32,7 @@ namespace TER.Auth
         [Header("Scene Navigation")]
         [Tooltip("When enabled, successful login loads this scene directly.")]
         [SerializeField] private bool loadSceneOnLoginSuccess = true;
-        [SerializeField] private string sceneAfterLogin = "Multiplayer 1";
+        [SerializeField] private string sceneAfterLogin = "CharSelect";
 
         [Header("Remember Me / Auto-Login (7 Days)")]
         [Tooltip("Automatically checks for a valid saved session on startup and skips Login if still within 7 days.")]
@@ -209,6 +209,9 @@ namespace TER.Auth
 
             if (loadSceneOnLoginSuccess && !string.IsNullOrWhiteSpace(sceneAfterLogin))
             {
+                Time.timeScale = 1f;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
                 Debug.Log($"[LoginUI] Loading scene after login: {sceneAfterLogin}");
                 GameSceneManager.Load(sceneAfterLogin);
             }

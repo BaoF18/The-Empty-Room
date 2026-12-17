@@ -59,9 +59,10 @@ namespace TER.UI
         [SerializeField] private TMP_Text disconnectNotice_Text;
         [SerializeField] private Button disconnectNoticeConfirm_Btn;
 
-        [Header("--- LOGOUT ---")]
+        [Header("--- LOGOUT / EXIT ---")]
         [SerializeField] private Button logout_Btn;
         [SerializeField] private string loginSceneName = "Home 1";
+        [SerializeField] private string exitToCharSelectSceneName = "CharSelect";
 
         [Header("--- STORE ---")]
         [SerializeField] private Button shop_Btn;
@@ -121,7 +122,7 @@ namespace TER.UI
             leaveRoom_Btn.onClick.AddListener(OnLeaveRoomClicked);
             startGameBtn.onClick.AddListener(OnStartGameClicked);
             if (logout_Btn != null)
-                logout_Btn.onClick.AddListener(OnLogoutButtonClicked);
+                logout_Btn.onClick.AddListener(OnExitToCharSelectClicked);
             if (shop_Btn != null)
                 shop_Btn.onClick.AddListener(OnShopButtonClicked);
 
@@ -241,7 +242,7 @@ namespace TER.UI
             if (disconnectNoticeConfirm_Btn != null)
                 disconnectNoticeConfirm_Btn.onClick.RemoveListener(HideDisconnectNotice);
             if (logout_Btn != null)
-                logout_Btn.onClick.RemoveListener(OnLogoutButtonClicked);
+                logout_Btn.onClick.RemoveListener(OnExitToCharSelectClicked);
             if (shop_Btn != null)
                 shop_Btn.onClick.RemoveListener(OnShopButtonClicked);
         }
@@ -278,9 +279,87 @@ namespace TER.UI
         }
 
         /// <summary>
+        /// Exits the Multiplayer Lobby back to CharSelect while preserving the logged-in AuthManager,
+        /// Unity Services, and Vivox sessions so the player can re-enter Multiplayer seamlessly.
+        /// Cleans up any active cloud session and local NetworkManager to prevent singleton duplicates.
+        /// </summary>
+        public async void OnExitToCharSelectClicked()
+        {
+            if (isLoggingOut)
+                return;
+
+            string targetScene = string.IsNullOrWhiteSpace(exitToCharSelectSceneName)
+                ? "CharSelect"
+                : exitToCharSelectSceneName.Trim();
+
+            if (!Application.CanStreamedLevelBeLoaded(targetScene))
+            {
+                Debug.LogError($"[MultiplayerUIManager] Target scene '{targetScene}' is not enabled in Build Settings.");
+                return;
+            }
+
+            isLoggingOut = true;
+            HideCreateRoomLoading();
+            if (logout_Btn != null) logout_Btn.interactable = false;
+            CancelInvoke(nameof(AutoRefreshLobby));
+
+            try
+            {
+                // 1. Leave any active room/session cleanly without logging out of AuthManager or UGS.
+                if (Services.SessionManager.Instance != null)
+                {
+                    await Services.SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: false);
+                    Services.SessionManager.ConsumePendingDisconnectNotice();
+                }
+
+                // 2. Shut down and destroy NetworkManager.Singleton so re-entering Multiplayer 1 spawns a fresh instance cleanly.
+                if (NetworkManager.Singleton != null)
+                {
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
+                    if (NetworkManager.Singleton.IsListening ||
+                        NetworkManager.Singleton.IsClient ||
+                        NetworkManager.Singleton.IsServer)
+                    {
+                        NetworkManager.Singleton.Shutdown();
+                    }
+
+                    await System.Threading.Tasks.Task.Yield();
+                    if (NetworkManager.Singleton != null)
+                    {
+                        Destroy(NetworkManager.Singleton.gameObject);
+                    }
+                }
+
+                // 3. Reset timeScale, input locks, and cursor state before loading CharSelect.
+                Time.timeScale = 1f;
+                TER.Player.Core.PlayerInteractionLock.ForceInterruptAll();
+                TER.Player.Core.PlayerCameraController.LookLocked = false;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+
+                if (GameSceneManager.Instance != null)
+                {
+                    GameSceneManager.Instance.ForceLoadScene(targetScene);
+                }
+                else
+                {
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(
+                        targetScene,
+                        UnityEngine.SceneManagement.LoadSceneMode.Single);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[MultiplayerUIManager] Lỗi khi thoát về {targetScene}: {ex.Message}");
+                isLoggingOut = false;
+                if (logout_Btn != null) logout_Btn.interactable = true;
+            }
+        }
+
+        /// <summary>
         /// Fully shuts down Vivox, Unity Cloud Session/Relay, Netcode NetworkManager,
         /// Unity Authentication, and local AuthManager session before returning to the Login scene.
-        /// Bind this directly to the Logout button in the Lobby UI.
+        /// Kept available as a standby method for an explicit Logout button (e.g. in CharSelect).
         /// </summary>
         public async void OnLogoutButtonClicked()
         {

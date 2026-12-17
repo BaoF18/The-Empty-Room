@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 
 namespace TER.UI.Effects
@@ -40,6 +41,40 @@ namespace TER.UI.Effects
             }
 
             c.a = toAlpha;
+            text.color = c;
+        }
+
+        /// <summary>
+        /// Fades a TMP_Text component alpha smoothly from its current alpha to toAlpha over duration.
+        /// </summary>
+        public static IEnumerator FadeTextTo(TMP_Text text, float toAlpha, float duration, bool useUnscaledTime = true)
+        {
+            if (text == null) yield break;
+
+            Color c = text.color;
+            float fromAlpha = c.a;
+            float clampedTarget = Mathf.Clamp01(toAlpha);
+
+            if (duration <= 0f)
+            {
+                c.a = clampedTarget;
+                text.color = c;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                c = text.color;
+                c.a = Mathf.Lerp(fromAlpha, clampedTarget, t);
+                text.color = c;
+                yield return null;
+            }
+
+            c = text.color;
+            c.a = clampedTarget;
             text.color = c;
         }
 
@@ -204,6 +239,204 @@ namespace TER.UI.Effects
             {
                 text.fontStyle &= ~FontStyles.Underline;
             }
+        }
+
+        private const string DefaultScrambleChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&*";
+
+        /// <summary>
+        /// Reveals text one character at a time from left to right.
+        /// Each character cycles through random glyphs before locking permanently to its target character.
+        /// Uses SetCharArray to minimize GC allocations during playback.
+        /// </summary>
+        public static IEnumerator ScrambleRevealText(
+            TMP_Text text,
+            string targetText,
+            float durationPerChar = 0.08f,
+            float tickInterval = 0.025f,
+            string scrambleChars = null,
+            bool useUnscaledTime = true,
+            Action onTick = null)
+        {
+            if (text == null) yield break;
+
+            if (string.IsNullOrEmpty(targetText))
+            {
+                text.text = string.Empty;
+                yield break;
+            }
+
+            if (string.IsNullOrEmpty(scrambleChars))
+            {
+                scrambleChars = DefaultScrambleChars;
+            }
+
+            int totalLength = targetText.Length;
+            char[] buffer = new char[totalLength];
+            int scramblePoolLength = scrambleChars.Length;
+
+            float safeDuration = Mathf.Max(0f, durationPerChar);
+            float safeInterval = Mathf.Max(0.005f, tickInterval);
+
+            for (int i = 0; i < totalLength; i++)
+            {
+                char targetChar = targetText[i];
+
+                // Keep whitespace/newlines immediately without scrambling.
+                if (char.IsWhiteSpace(targetChar) || safeDuration <= 0f)
+                {
+                    buffer[i] = targetChar;
+                    text.SetCharArray(buffer, 0, i + 1);
+                    continue;
+                }
+
+                float elapsed = 0f;
+                float nextTick = 0f;
+
+                while (elapsed < safeDuration)
+                {
+                    if (elapsed >= nextTick)
+                    {
+                        nextTick = elapsed + safeInterval;
+                        buffer[i] = scrambleChars[UnityEngine.Random.Range(0, scramblePoolLength)];
+                        text.SetCharArray(buffer, 0, i + 1);
+                        onTick?.Invoke();
+                    }
+
+                    elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                    yield return null;
+                }
+
+                // Lock this character permanently before moving on to the next one.
+                buffer[i] = targetChar;
+                text.SetCharArray(buffer, 0, i + 1);
+            }
+
+            text.text = targetText;
+            onTick?.Invoke();
+        }
+
+        /// <summary>
+        /// Simulates a neon sign powering on with irregular alpha flickers before stabilizing at targetAlpha.
+        /// </summary>
+        public static IEnumerator NeonFlickerText(
+            TMP_Text text,
+            float duration = 0.65f,
+            float minAlpha = 0.05f,
+            float targetAlpha = 1f,
+            int flickerCount = 5,
+            bool useUnscaledTime = true,
+            Action<bool> onFlickerStateChanged = null)
+        {
+            if (text == null) yield break;
+
+            Color c = text.color;
+            float clampedMin = Mathf.Clamp01(minAlpha);
+            float clampedTarget = Mathf.Clamp01(targetAlpha);
+
+            if (duration <= 0f || flickerCount <= 0)
+            {
+                c.a = clampedTarget;
+                text.color = c;
+                onFlickerStateChanged?.Invoke(true);
+                yield break;
+            }
+
+            // Build irregular on/off step intervals across the requested duration.
+            int steps = flickerCount * 2;
+            float elapsedTotal = 0f;
+            float remaining = duration;
+
+            for (int step = 0; step < steps; step++)
+            {
+                bool isOn = (step % 2) == 1;
+                float stepsLeft = steps - step;
+                float avgStepTime = remaining / stepsLeft;
+
+                // Shorter off dips near the end create a realistic neon warm-up cadence.
+                float jitter = UnityEngine.Random.Range(0.45f, 1.45f);
+                float stepDuration = (step == steps - 1)
+                    ? remaining
+                    : Mathf.Clamp(avgStepTime * jitter, 0.015f, remaining);
+
+                float alpha = isOn
+                    ? clampedTarget * UnityEngine.Random.Range(0.75f, 1f)
+                    : Mathf.Lerp(clampedMin, clampedTarget, UnityEngine.Random.Range(0f, 0.25f));
+
+                c.a = alpha;
+                text.color = c;
+                onFlickerStateChanged?.Invoke(isOn);
+
+                float stepElapsed = 0f;
+                while (stepElapsed < stepDuration)
+                {
+                    float dt = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                    stepElapsed += dt;
+                    elapsedTotal += dt;
+                    yield return null;
+                }
+
+                remaining = Mathf.Max(0f, duration - elapsedTotal);
+            }
+
+            c.a = clampedTarget;
+            text.color = c;
+            onFlickerStateChanged?.Invoke(true);
+        }
+
+        /// <summary>
+        /// Smoothly animates a UI Image's fillAmount from its current value to targetFill.
+        /// Use Image.Type = Filled, Fill Method = Horizontal, Origin = Left for left-to-right hover bars.
+        /// </summary>
+        public static IEnumerator FillImage(Image image, float targetFill, float duration, bool useUnscaledTime = true)
+        {
+            if (image == null) yield break;
+
+            float startFill = image.fillAmount;
+            float clampedTarget = Mathf.Clamp01(targetFill);
+
+            if (duration <= 0f)
+            {
+                image.fillAmount = clampedTarget;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+                image.fillAmount = Mathf.Lerp(startFill, clampedTarget, t);
+                yield return null;
+            }
+
+            image.fillAmount = clampedTarget;
+        }
+
+        /// <summary>
+        /// Scales a Transform down slightly from baseScale and then springs back to baseScale to simulate a button press.
+        /// </summary>
+        public static IEnumerator PunchScale(
+            Transform target,
+            Vector3 baseScale,
+            float pressedScaleMultiplier = 0.92f,
+            float downDuration = 0.06f,
+            float upDuration = 0.1f,
+            bool useUnscaledTime = true)
+        {
+            if (target == null) yield break;
+
+            Vector3 pressedScale = baseScale * pressedScaleMultiplier;
+            yield return ScaleTransform(target, pressedScale, downDuration, useUnscaledTime);
+            yield return ScaleTransform(target, baseScale, upDuration, useUnscaledTime);
+        }
+
+        /// <summary>
+        /// Plays a one-shot UI sound effect safely without interrupting other clips on the same AudioSource.
+        /// </summary>
+        public static void PlaySound(AudioSource source, AudioClip clip, float volume = 1f)
+        {
+            if (source == null || clip == null) return;
+            source.PlayOneShot(clip, Mathf.Clamp01(volume));
         }
     }
 }
