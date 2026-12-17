@@ -1,7 +1,12 @@
 using System;
+using System.Threading.Tasks;
 using TER.Auth;
 using TER.Player.Character;
+using TER.Player.Core;
+using TER.Services;
+using TER.Voice;
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -26,6 +31,13 @@ namespace TER.UI
         [Header("Mode Selection Buttons (CanvasSelectMode)")]
         [SerializeField] private Button selectLeftButton;
         [SerializeField] private Button selectRightButton;
+
+        [Header("Account Logout (CanvasMain)")]
+        [Tooltip("Logout icon button on CanvasMain (top-right) that signs out and returns to the Login scene.")]
+        [SerializeField] private Button logoutButton;
+
+        [Tooltip("Login scene loaded after signing out.")]
+        [SerializeField] private string loginSceneName = "Home 1";
 
         [Header("CanvasMain Player Info & Equipped Preview")]
         [SerializeField] private TMP_Text playerNamePrimary;
@@ -66,6 +78,11 @@ namespace TER.UI
                 selectRightButton.onClick.RemoveListener(OnSelectRightModeClicked);
             }
 
+            if (logoutButton != null)
+            {
+                logoutButton.onClick.RemoveListener(OnLogoutButtonClicked);
+            }
+
             if (AuthManager.Instance != null)
             {
                 AuthManager.Instance.OnLoginSuccess -= HandleAuthChanged;
@@ -87,6 +104,113 @@ namespace TER.UI
         public void OnSelectRightModeClicked()
         {
             LoadTargetScene(rightModeSceneName);
+        }
+
+        /// <summary>
+        /// Fully signs out of Vivox, UGS Session/Relay, Netcode, Unity Auth, and AuthManager
+        /// (including clearing the persisted 7-day session), then returns to Home 1 for re-login.
+        /// </summary>
+        public async void OnLogoutButtonClicked()
+        {
+            if (_isTransitioning)
+            {
+                return;
+            }
+
+            string targetScene = string.IsNullOrWhiteSpace(loginSceneName)
+                ? "Home 1"
+                : loginSceneName.Trim();
+
+            if (!Application.CanStreamedLevelBeLoaded(targetScene))
+            {
+                Debug.LogError($"[CharSelectModeController] Login scene '{targetScene}' is not enabled in Build Settings.", this);
+                return;
+            }
+
+            _isTransitioning = true;
+            SetModeButtonsInteractable(false);
+
+            if (previewRenderer != null)
+            {
+                previewRenderer.SuspendPreview();
+            }
+
+            try
+            {
+                // 1. Leave any active Vivox voice channel and disconnect cleanly.
+                if (VivoxManager.Instance != null)
+                {
+                    await VivoxManager.Instance.LogoutAndDisconnectAsync();
+                }
+
+                // 2. Leave any active Unity Cloud Session (Lobby/Relay) without forcing a Multiplayer reload.
+                if (SessionManager.Instance != null)
+                {
+                    await SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: false);
+                    SessionManager.ConsumePendingDisconnectNotice();
+                }
+
+                // 3. Shut down and remove any lingering Netcode NetworkManager before returning to Login.
+                if (NetworkManager.Singleton != null)
+                {
+                    NetworkManager.Singleton.ConnectionApprovalCallback = null;
+                    if (NetworkManager.Singleton.IsListening ||
+                        NetworkManager.Singleton.IsClient ||
+                        NetworkManager.Singleton.IsServer)
+                    {
+                        NetworkManager.Singleton.Shutdown();
+                    }
+
+                    await Task.Yield();
+                    if (NetworkManager.Singleton != null)
+                    {
+                        Destroy(NetworkManager.Singleton.gameObject);
+                    }
+                }
+
+                // 4. Sign out of Unity Authentication so the next account receives a clean PlayerId.
+                UnityServicesManager.Instance?.SignOutCleanly();
+
+                // 5. Clear local + persisted 7-day backend auth session and await the server logout request briefly.
+                if (AuthManager.Instance != null)
+                {
+                    var logoutDone = new TaskCompletionSource<bool>();
+                    AuthManager.Instance.Logout(() => logoutDone.TrySetResult(true));
+                    await Task.WhenAny(logoutDone.Task, Task.Delay(3000));
+                }
+
+                // 6. Reset local selected character to default to prevent skin bleed across different accounts.
+                CharacterSelection.SelectedId = catalog != null
+                    ? catalog.DefaultId
+                    : CharacterSelection.DefaultId;
+
+                // 7. Reset timeScale, input locks, and cursor visibility before loading Home 1.
+                Time.timeScale = 1f;
+                PlayerInteractionLock.ForceInterruptAll();
+                PlayerCameraController.LookLocked = false;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+
+                if (GameSceneManager.Instance != null)
+                {
+                    GameSceneManager.Instance.ForceLoadScene(targetScene);
+                }
+                else
+                {
+                    SceneManager.LoadScene(targetScene, LoadSceneMode.Single);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[CharSelectModeController] Failed during logout: {ex.Message}", this);
+                if (this == null)
+                {
+                    return;
+                }
+
+                _isTransitioning = false;
+                SetModeButtonsInteractable(true);
+            }
         }
 
         private void LoadTargetScene(string targetScene)
@@ -144,12 +268,19 @@ namespace TER.UI
                 selectRightButton.onClick.RemoveListener(OnSelectRightModeClicked);
                 selectRightButton.onClick.AddListener(OnSelectRightModeClicked);
             }
+
+            if (logoutButton != null)
+            {
+                logoutButton.onClick.RemoveListener(OnLogoutButtonClicked);
+                logoutButton.onClick.AddListener(OnLogoutButtonClicked);
+            }
         }
 
         private void SetModeButtonsInteractable(bool interactable)
         {
             if (selectLeftButton != null) selectLeftButton.interactable = interactable;
             if (selectRightButton != null) selectRightButton.interactable = interactable;
+            if (logoutButton != null) logoutButton.interactable = interactable;
         }
 
         private void SubscribeAuthEvents()
@@ -260,6 +391,20 @@ namespace TER.UI
 
             if (canvasMain != null)
             {
+                if (logoutButton == null)
+                {
+                    Transform logoutTf = canvasMain.transform.Find("PanelRight/Logout");
+                    if (logoutTf != null)
+                    {
+                        logoutButton = logoutTf.GetComponent<Button>();
+                        if (logoutButton == null)
+                        {
+                            logoutButton = logoutTf.gameObject.AddComponent<Button>();
+                            logoutButton.targetGraphic = logoutTf.GetComponent<Graphic>();
+                        }
+                    }
+                }
+
                 if (playerNamePrimary == null)
                 {
                     Transform tf = canvasMain.transform.Find("PanelRight/NamePlayer");

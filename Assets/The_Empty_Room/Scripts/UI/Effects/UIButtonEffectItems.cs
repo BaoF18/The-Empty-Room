@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -369,6 +370,109 @@ namespace TER.UI.Effects
             Color c = targetText.color;
             c.a = Mathf.Clamp01(alpha);
             targetText.color = c;
+        }
+    }
+
+    /// <summary>
+    /// Shows and smoothly fades in a UI panel/object (via CanvasGroup) when the button is hovered,
+    /// and fades it back out on exit. Skips cleanly if targetUI is left unassigned.
+    /// </summary>
+    [Serializable]
+    public class HoverShowUIEffect : UIButtonEffectBase
+    {
+        [Tooltip("Target UI object with a CanvasGroup (Panel, Tooltip, Popup, etc.).")]
+        [SerializeField] private CanvasGroup targetUI;
+        [SerializeField, Range(0f, 1f)] private float idleAlpha = 0f;
+        [Tooltip("When enabled, hovering fades to the CanvasGroup's initial alpha instead of hoverAlpha.")]
+        [SerializeField] private bool useOriginalAlphaAsHover = true;
+        [SerializeField, Range(0f, 1f)] private float hoverAlpha = 1f;
+        [SerializeField, Min(0f)] private float enterDuration = 0.2f;
+        [SerializeField, Min(0f)] private float exitDuration = 0.15f;
+        [Tooltip("Automatically activates targetUI on hover and deactivates it when faded out to 0.")]
+        [SerializeField] private bool toggleGameObjectActive = true;
+
+        private float _resolvedHoverAlpha = 1f;
+        private bool _hasCapturedAlpha;
+
+        public override string DisplayName => "Hover Show UI";
+
+        public override void OnInit(UIButtonEffects owner)
+        {
+            if (targetUI == null) return;
+
+            CaptureHoverAlpha();
+            ApplyIdleState(owner);
+        }
+
+        public override void OnPointerEnter(UIButtonEffects owner)
+        {
+            if (targetUI == null) return;
+
+            if (!_hasCapturedAlpha)
+            {
+                CaptureHoverAlpha();
+            }
+
+            if (toggleGameObjectActive && !targetUI.gameObject.activeSelf)
+            {
+                targetUI.alpha = idleAlpha;
+                targetUI.gameObject.SetActive(true);
+            }
+
+            float targetAlpha = useOriginalAlphaAsHover ? _resolvedHoverAlpha : hoverAlpha;
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.FadeCanvasGroupTo(targetUI, targetAlpha, enterDuration, owner.UseUnscaledTime));
+        }
+
+        public override void OnPointerExit(UIButtonEffects owner)
+        {
+            if (targetUI == null) return;
+
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                FadeOutAndOptionallyHide(owner));
+        }
+
+        public override void OnReset(UIButtonEffects owner)
+        {
+            base.OnReset(owner);
+            if (targetUI != null)
+            {
+                ApplyIdleState(owner);
+            }
+        }
+
+        private IEnumerator FadeOutAndOptionallyHide(UIButtonEffects owner)
+        {
+            yield return UITextEffects.FadeCanvasGroupTo(targetUI, idleAlpha, exitDuration, owner.UseUnscaledTime);
+
+            if (CanDeactivate(owner) && idleAlpha <= 0f)
+            {
+                targetUI.gameObject.SetActive(false);
+            }
+
+            ActiveCoroutine = null;
+        }
+
+        private void CaptureHoverAlpha()
+        {
+            _resolvedHoverAlpha = targetUI.alpha;
+            _hasCapturedAlpha = true;
+        }
+
+        private void ApplyIdleState(UIButtonEffects owner)
+        {
+            targetUI.alpha = Mathf.Clamp01(idleAlpha);
+            if (CanDeactivate(owner) && idleAlpha <= 0f)
+            {
+                targetUI.gameObject.SetActive(false);
+            }
+        }
+
+        private bool CanDeactivate(UIButtonEffects owner)
+        {
+            return toggleGameObjectActive && (owner == null || targetUI.gameObject != owner.gameObject);
         }
     }
 }
