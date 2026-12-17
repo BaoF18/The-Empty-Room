@@ -84,6 +84,28 @@ namespace TER.EnemyAI
             navMeshSurface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
             navMeshSurface.layerMask = LayerMask.GetMask("Ground", "Wall", "Default", "Wardrobes");
             navMeshSurface.BuildNavMesh();
+            DisableRedundantOverlappingSurfaces();
+        }
+
+        /// <summary>
+        /// Removes duplicate local room NavMeshSurfaces (such as UraniaRoomNavMesh) once the unified
+        /// world NavMesh is built so overlapping NavMesh islands cannot cause PathPartial stalls.
+        /// </summary>
+        private void DisableRedundantOverlappingSurfaces()
+        {
+            NavMeshSurface[] allSurfaces = FindObjectsByType<NavMeshSurface>(FindObjectsSortMode.None);
+            for (int i = 0; i < allSurfaces.Length; i++)
+            {
+                NavMeshSurface otherSurface = allSurfaces[i];
+                if (otherSurface == null || otherSurface == navMeshSurface)
+                    continue;
+
+                if (otherSurface.agentTypeID != navMeshSurface.agentTypeID)
+                    continue;
+
+                otherSurface.RemoveData();
+                otherSurface.enabled = false;
+            }
         }
 
         private void SpawnEnemies(WorldData world)

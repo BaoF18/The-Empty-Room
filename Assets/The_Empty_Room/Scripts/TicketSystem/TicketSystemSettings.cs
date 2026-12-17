@@ -76,6 +76,10 @@ namespace TER.TicketSystem
         [Tooltip("World ticket prefab spawned by the cheat code (CouponTicket.prefab).")]
         [SerializeField] private GameObject cheatTicketPrefab;
 
+        [Header("Drop VFX Override (Optional)")]
+        [Tooltip("Optional custom VFX prefab (ParticleSystem or VFX Graph) spawned upright at dropped tickets instead of the procedural golden beacon. Leave empty to use the built-in HDRP golden beacon.")]
+        [SerializeField] private GameObject customDropVfxPrefab;
+
         [Header("Mock Testing Configuration (Used Only When Use Mock Api Is Checked)")]
         [SerializeField] private MockTicketScenario mockScenario = MockTicketScenario.ClaimNewKey;
         [SerializeField] private string mockGiftCode = "TER-GOLD-2026";
@@ -101,6 +105,7 @@ namespace TER.TicketSystem
         public bool EnableTicketCheatCode => enableTicketCheatCode;
         public string CheatSpawnTicketCode => cheatSpawnTicketCode;
         public GameObject CheatTicketPrefab => cheatTicketPrefab;
+        public GameObject CustomDropVfxPrefab => customDropVfxPrefab;
         public MockTicketScenario MockScenario => mockScenario;
         public string MockGiftCode => mockGiftCode;
         public float MockDelaySeconds => mockDelaySeconds;
