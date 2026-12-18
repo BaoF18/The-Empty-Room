@@ -642,7 +642,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2053853807104104995, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
   m_PrefabInstance: {fileID: 143130829}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 143130830}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 36c1227b778372746ba2b231f54aca63, type: 3}
@@ -653,7 +653,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8314399361073663402, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
   m_PrefabInstance: {fileID: 143130829}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 143130830}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7af361f5839e4b91b21f51c8fce83bb2, type: 3}
@@ -664,6 +664,18 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3531582589352855770, guid: edd2774d908f3554ebd4f813008f6556, type: 3}
   m_PrefabInstance: {fileID: 143130829}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &143130834
+MonoBehaviour:
+  m_ObjectHideFlags: 8
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7af361f5839e4b91b21f51c8fce83bb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.Inventory
 --- !u!114 &143130859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -678,7 +690,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
   GlobalObjectIdHash: 551472152
   InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 1
+  m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
@@ -3563,12 +3575,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
+  m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 800, y: 600}
+  m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 0.8
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -3714,10 +3726,10 @@ RectTransform:
   - {fileID: 855386791}
   m_Father: {fileID: 1121476825}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 731, y: 425}
-  m_SizeDelta: {x: 210.2946, y: 66.6433}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -229, y: -115}
+  m_SizeDelta: {x: 210.29456, y: 66.64331}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1169534516
 MonoBehaviour:
