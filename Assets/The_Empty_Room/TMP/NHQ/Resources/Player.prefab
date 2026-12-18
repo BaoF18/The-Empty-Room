@@ -2101,6 +2101,23 @@ MonoBehaviour:
   fingerContactRadius: 0.009
   rightWristAdjustmentEuler: {x: 0, y: 0, z: 0}
   leftWristAdjustmentEuler: {x: 0, y: 0, z: 0}
+  enableThrowAnimation: 1
+  throwFollowThroughDuration: 0.24
+  throwPeakNormalizedTime: 0.34
+  throwWindupReturnSpeed: 10
+  minThrowReleaseIntensity: 0.55
+  oneHandWindupPosOffset: {x: 0.14, y: 1, z: -0.16}
+  oneHandWindupRotOffset: {x: -42, y: 14, z: -18}
+  oneHandWindupElbowOffset: {x: 0.18, y: 0.24, z: -0.1}
+  oneHandReleasePosOffset: {x: -0.08, y: -0.14, z: 0.28}
+  oneHandReleaseRotOffset: {x: 52, y: -18, z: 12}
+  oneHandReleaseElbowOffset: {x: 0.06, y: -0.05, z: 0.14}
+  twoHandWindupPosOffset: {x: 0, y: 1, z: -0.16}
+  twoHandWindupRotOffset: {x: -24, y: 0, z: 0}
+  twoHandWindupElbowOffset: {x: 0.1, y: 0.1, z: -0.1}
+  twoHandReleasePosOffset: {x: 0, y: 0.04, z: 0.26}
+  twoHandReleaseRotOffset: {x: 28, y: 0, z: 0}
+  twoHandReleaseElbowOffset: {x: 0.05, y: 0.02, z: 0.14}
 --- !u!114 &8314399361073663402
 MonoBehaviour:
   m_ObjectHideFlags: 0
