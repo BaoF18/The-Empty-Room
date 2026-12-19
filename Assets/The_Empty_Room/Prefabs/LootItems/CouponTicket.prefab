@@ -171,10 +171,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemDropBeaconVfx
   enableDropVfx: 1
   customVfxPrefabOverride: {fileID: 0}
+  beaconShaderOverride: {fileID: 4800000, guid: f2c8d41a9e634b7085a2c7d91e34b608, type: 3}
   vfxWorldOffset: {x: 0, y: 0, z: 0}
   customVfxScaleMultiplier: {x: 1, y: 1, z: 1}
   primaryBeaconColor: {r: 1, g: 0.82, b: 0.22, a: 1}
   accentSparkleColor: {r: 1, g: 0.94, b: 0.58, a: 1}
+  vfxGlowIntensity: 1.25
   pillarHeight: 1.4
   pillarBaseRadius: 0.12
   innerRingRadius: 0.24

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -21,6 +20,9 @@ namespace TER.Items
         [Tooltip("Optional custom VFX prefab (ParticleSystem or VFX Graph) spawned upright at this item instead of the built-in beacon.")]
         [SerializeField] private GameObject customVfxPrefabOverride;
 
+        [Tooltip("Optional additive shader reference for the built-in beacon. Auto-loads TER/VFX/ItemDropBeaconAdditive from Resources if left empty.")]
+        [SerializeField] private Shader beaconShaderOverride;
+
         [Tooltip("World-space offset applied to the VFX rig or custom VFX prefab.")]
         [SerializeField] private Vector3 vfxWorldOffset = Vector3.zero;
 
@@ -29,6 +31,9 @@ namespace TER.Items
 
         [SerializeField] private Color primaryBeaconColor = new Color(1.0f, 0.82f, 0.22f, 1.0f);
         [SerializeField] private Color accentSparkleColor = new Color(1.0f, 0.94f, 0.58f, 1.0f);
+
+        [Tooltip("Overall glow brightness multiplier for the built-in pillar, ground rings, and sparkles.")]
+        [Min(0.1f)] [SerializeField] private float vfxGlowIntensity = 1.25f;
 
         [Header("Light Pillar & Ground Halo")]
         [Min(0.5f)] [SerializeField] private float pillarHeight = 2.4f;
@@ -50,17 +55,59 @@ namespace TER.Items
         [Min(0f)] [SerializeField] private float lightPulseAmplitude = 45f;
         [Min(0.5f)] [SerializeField] private float lightRange = 4.5f;
 
-        // Shared procedural geometry and per-color cached materials minimize draw calls and GPU memory.
+        private const string DefaultBeaconShaderResourcePath = "Shaders/TER_ItemDropBeaconAdditive";
+        private const string DefaultBeaconShaderName = "TER/VFX/ItemDropBeaconAdditive";
+
+        private readonly struct MaterialCacheKey : IEquatable<MaterialCacheKey>
+        {
+            public readonly Color32 Color;
+            public readonly int IntensityTenths;
+            public readonly int ShaderInstanceId;
+
+            public MaterialCacheKey(Color color, float intensity, Shader shader)
+            {
+                Color = color;
+                IntensityTenths = Mathf.RoundToInt(Mathf.Max(0.1f, intensity) * 10f);
+                ShaderInstanceId = shader != null ? shader.GetInstanceID() : 0;
+            }
+
+            public bool Equals(MaterialCacheKey other)
+            {
+                return Color.r == other.Color.r &&
+                       Color.g == other.Color.g &&
+                       Color.b == other.Color.b &&
+                       Color.a == other.Color.a &&
+                       IntensityTenths == other.IntensityTenths &&
+                       ShaderInstanceId == other.ShaderInstanceId;
+            }
+
+            public override bool Equals(object obj) => obj is MaterialCacheKey other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int hash = Color.r;
+                    hash = (hash * 397) ^ Color.g;
+                    hash = (hash * 397) ^ Color.b;
+                    hash = (hash * 397) ^ Color.a;
+                    hash = (hash * 397) ^ IntensityTenths;
+                    hash = (hash * 397) ^ ShaderInstanceId;
+                    return hash;
+                }
+            }
+        }
+
+        // Shared procedural geometry and cached materials minimize draw calls and GPU memory.
         private static Mesh _sharedPillarMesh;
         private static Mesh _sharedRingMesh;
         private static Texture2D _sharedPillarGradientTexture;
         private static Texture2D _sharedSparkleTexture;
-        private static readonly Dictionary<Color32, Material> PillarMaterialsByColor = new Dictionary<Color32, Material>();
-        private static readonly Dictionary<Color32, Material> InnerRingMaterialsByColor = new Dictionary<Color32, Material>();
-        private static readonly Dictionary<Color32, Material> PulseRingMaterialsByColor = new Dictionary<Color32, Material>();
-        private static readonly Dictionary<Color32, Material> SparkleMaterialsByColor = new Dictionary<Color32, Material>();
-        private static MethodInfo _hdrpValidateMaterialMethod;
-        private static bool _hdrpValidatorLookedUp;
+        private static Shader _cachedResourceBeaconShader;
+        private static readonly Dictionary<MaterialCacheKey, Material> PillarMaterialsByKey = new Dictionary<MaterialCacheKey, Material>();
+        private static readonly Dictionary<MaterialCacheKey, Material> InnerRingMaterialsByKey = new Dictionary<MaterialCacheKey, Material>();
+        private static readonly Dictionary<MaterialCacheKey, Material> PulseRingMaterialsByKey = new Dictionary<MaterialCacheKey, Material>();
+        private static readonly Dictionary<MaterialCacheKey, Material> SparkleMaterialsByKey = new Dictionary<MaterialCacheKey, Material>();
 
         private GameObject _fallbackCustomVfxPrefab;
         private GameObject _worldVfxRig;
@@ -78,10 +125,8 @@ namespace TER.Items
         private float _spinAngle;
         private bool _hasCapturedAnchor;
 
-        private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
-        private static readonly int UnlitColorPropertyId = Shader.PropertyToID("_UnlitColor");
         private static readonly int ColorPropertyId = Shader.PropertyToID("_Color");
-        private static readonly int EmissiveColorPropertyId = Shader.PropertyToID("_EmissiveColor");
+        private static readonly int IntensityPropertyId = Shader.PropertyToID("_Intensity");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticAssetCaches()
@@ -90,12 +135,11 @@ namespace TER.Items
             _sharedRingMesh = null;
             _sharedPillarGradientTexture = null;
             _sharedSparkleTexture = null;
-            PillarMaterialsByColor.Clear();
-            InnerRingMaterialsByColor.Clear();
-            PulseRingMaterialsByColor.Clear();
-            SparkleMaterialsByColor.Clear();
-            _hdrpValidateMaterialMethod = null;
-            _hdrpValidatorLookedUp = false;
+            _cachedResourceBeaconShader = null;
+            PillarMaterialsByKey.Clear();
+            InnerRingMaterialsByKey.Clear();
+            PulseRingMaterialsByKey.Clear();
+            SparkleMaterialsByKey.Clear();
         }
 
         /// <summary>
@@ -224,7 +268,7 @@ namespace TER.Items
                 float currentRadius = Mathf.Lerp(innerRingRadius * 0.85f, pulseRingMaxRadius, easedExpansion);
                 _pulseRingTransform.localScale = new Vector3(currentRadius, 1f, currentRadius);
 
-                float alpha = Mathf.Sin(normalizedCycle * Mathf.PI) * 0.85f;
+                float alpha = Mathf.Sin(normalizedCycle * Mathf.PI) * 0.72f;
                 Color pulseColor = new Color(
                     primaryBeaconColor.r,
                     primaryBeaconColor.g,
@@ -232,10 +276,8 @@ namespace TER.Items
                     alpha);
 
                 _pulseRingRenderer.GetPropertyBlock(_pulseRingPropertyBlock);
-                _pulseRingPropertyBlock.SetColor(UnlitColorPropertyId, pulseColor);
-                _pulseRingPropertyBlock.SetColor(BaseColorPropertyId, pulseColor);
                 _pulseRingPropertyBlock.SetColor(ColorPropertyId, pulseColor);
-                _pulseRingPropertyBlock.SetColor(EmissiveColorPropertyId, pulseColor * (2.2f * alpha));
+                _pulseRingPropertyBlock.SetFloat(IntensityPropertyId, vfxGlowIntensity * 1.1f);
                 _pulseRingRenderer.SetPropertyBlock(_pulseRingPropertyBlock);
             }
         }
@@ -499,62 +541,75 @@ namespace TER.Items
             }
         }
 
-        private static Material GetOrCreatePillarMaterial(Color color)
+        private Material GetOrCreatePillarMaterial(Color color)
         {
-            Color32 key = color;
-            if (PillarMaterialsByColor.TryGetValue(key, out Material cached) && cached != null)
+            Shader shader = ResolveBeaconAdditiveShader();
+            float intensity = vfxGlowIntensity * 0.92f;
+            MaterialCacheKey key = new MaterialCacheKey(color, intensity, shader);
+            if (PillarMaterialsByKey.TryGetValue(key, out Material cached) && cached != null)
                 return cached;
 
-            Material created = CreateHdrpAdditiveMaterial(
+            Material created = CreateAdditiveBeaconMaterial(
                 "ItemBeaconPillar_Mat",
+                shader,
                 _sharedPillarGradientTexture,
-                new Color(color.r, color.g, color.b, 0.52f),
-                emissiveMultiplier: 2.2f);
-            PillarMaterialsByColor[key] = created;
+                new Color(color.r, color.g, color.b, 0.44f),
+                glowIntensity: intensity);
+            PillarMaterialsByKey[key] = created;
             return created;
         }
 
-        private static Material GetOrCreateInnerRingMaterial(Color color)
+        private Material GetOrCreateInnerRingMaterial(Color color)
         {
-            Color32 key = color;
-            if (InnerRingMaterialsByColor.TryGetValue(key, out Material cached) && cached != null)
+            Shader shader = ResolveBeaconAdditiveShader();
+            float intensity = vfxGlowIntensity * 1.15f;
+            MaterialCacheKey key = new MaterialCacheKey(color, intensity, shader);
+            if (InnerRingMaterialsByKey.TryGetValue(key, out Material cached) && cached != null)
                 return cached;
 
-            Material created = CreateHdrpEmissiveOpaqueMaterial(
+            Material created = CreateAdditiveBeaconMaterial(
                 "ItemBeaconInnerRing_Mat",
-                color,
-                emissiveMultiplier: 3.0f);
-            InnerRingMaterialsByColor[key] = created;
-            return created;
-        }
-
-        private static Material GetOrCreatePulseRingMaterial(Color color)
-        {
-            Color32 key = color;
-            if (PulseRingMaterialsByColor.TryGetValue(key, out Material cached) && cached != null)
-                return cached;
-
-            Material created = CreateHdrpAdditiveMaterial(
-                "ItemBeaconPulseRing_Mat",
+                shader,
                 null,
-                new Color(color.r, color.g, color.b, 0.75f),
-                emissiveMultiplier: 2.4f);
-            PulseRingMaterialsByColor[key] = created;
+                new Color(color.r, color.g, color.b, 0.82f),
+                glowIntensity: intensity);
+            InnerRingMaterialsByKey[key] = created;
             return created;
         }
 
-        private static Material GetOrCreateSparkleMaterial(Color color)
+        private Material GetOrCreatePulseRingMaterial(Color color)
         {
-            Color32 key = color;
-            if (SparkleMaterialsByColor.TryGetValue(key, out Material cached) && cached != null)
+            Shader shader = ResolveBeaconAdditiveShader();
+            float intensity = vfxGlowIntensity * 1.1f;
+            MaterialCacheKey key = new MaterialCacheKey(color, intensity, shader);
+            if (PulseRingMaterialsByKey.TryGetValue(key, out Material cached) && cached != null)
                 return cached;
 
-            Material created = CreateHdrpAdditiveMaterial(
+            Material created = CreateAdditiveBeaconMaterial(
+                "ItemBeaconPulseRing_Mat",
+                shader,
+                null,
+                new Color(color.r, color.g, color.b, 0.68f),
+                glowIntensity: intensity);
+            PulseRingMaterialsByKey[key] = created;
+            return created;
+        }
+
+        private Material GetOrCreateSparkleMaterial(Color color)
+        {
+            Shader shader = ResolveBeaconAdditiveShader();
+            float intensity = vfxGlowIntensity * 1.35f;
+            MaterialCacheKey key = new MaterialCacheKey(color, intensity, shader);
+            if (SparkleMaterialsByKey.TryGetValue(key, out Material cached) && cached != null)
+                return cached;
+
+            Material created = CreateAdditiveBeaconMaterial(
                 "ItemBeaconSparkle_Mat",
+                shader,
                 _sharedSparkleTexture,
                 color,
-                emissiveMultiplier: 3.2f);
-            SparkleMaterialsByColor[key] = created;
+                glowIntensity: intensity);
+            SparkleMaterialsByKey[key] = created;
             return created;
         }
 
@@ -606,6 +661,7 @@ namespace TER.Items
             };
             mesh.vertices = vertices;
             mesh.uv = uvs;
+            mesh.colors32 = BuildWhiteVertexColors(vertCount);
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -660,6 +716,7 @@ namespace TER.Items
             };
             mesh.vertices = vertices;
             mesh.uv = uvs;
+            mesh.colors32 = BuildWhiteVertexColors(vertCount);
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -721,128 +778,81 @@ namespace TER.Items
             return tex;
         }
 
-        private static Material CreateHdrpEmissiveOpaqueMaterial(
-            string materialName,
-            Color baseColor,
-            float emissiveMultiplier)
+        private static Color32[] BuildWhiteVertexColors(int vertexCount)
         {
-            Shader shader =
-                Shader.Find("HDRP/Lit") ??
-                Shader.Find("HDRP/Unlit") ??
-                Shader.Find("Universal Render Pipeline/Unlit") ??
-                Shader.Find("Unlit/Color");
-
-            Material mat = new Material(shader)
+            // Explicit white vertex colors guarantee DX12/Vulkan shaders reading COLOR never receive black defaults.
+            Color32[] colors = new Color32[vertexCount];
+            Color32 white = new Color32(255, 255, 255, 255);
+            for (int i = 0; i < vertexCount; i++)
             {
-                name = materialName,
-                hideFlags = HideFlags.DontSave
-            };
+                colors[i] = white;
+            }
 
-            Color hdrEmissive = baseColor * emissiveMultiplier;
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
-            if (mat.HasProperty("_UnlitColor")) mat.SetColor("_UnlitColor", baseColor);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", baseColor);
-            if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
-            if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
-            if (mat.HasProperty("_EmissiveColorMode")) mat.SetFloat("_EmissiveColorMode", 1f);
-            if (mat.HasProperty("_UseEmissiveIntensity")) mat.SetFloat("_UseEmissiveIntensity", 0f);
-            if (mat.HasProperty("_EmissiveExposureWeight")) mat.SetFloat("_EmissiveExposureWeight", 0.9f);
-            if (mat.HasProperty("_EmissiveColorLDR")) mat.SetColor("_EmissiveColorLDR", baseColor);
-            if (mat.HasProperty("_EmissiveColor")) mat.SetColor("_EmissiveColor", hdrEmissive);
-
-            TryValidateHdrpMaterial(mat);
-            return mat;
+            return colors;
         }
 
-        private static Material CreateHdrpAdditiveMaterial(
+        private Shader ResolveBeaconAdditiveShader()
+        {
+            if (beaconShaderOverride != null)
+                return beaconShaderOverride;
+
+            if (_cachedResourceBeaconShader == null)
+            {
+                _cachedResourceBeaconShader = Resources.Load<Shader>(DefaultBeaconShaderResourcePath);
+            }
+
+            if (_cachedResourceBeaconShader != null)
+                return _cachedResourceBeaconShader;
+
+            return Shader.Find(DefaultBeaconShaderName)
+                ?? Shader.Find("Particles/Standard Unlit")
+                ?? Shader.Find("Sprites/Default");
+        }
+
+        private static Material CreateAdditiveBeaconMaterial(
             string materialName,
+            Shader shader,
             Texture2D colorMap,
             Color tintColor,
-            float emissiveMultiplier)
+            float glowIntensity)
         {
-            Shader shader =
-                Shader.Find("HDRP/Unlit") ??
-                Shader.Find("Universal Render Pipeline/Particles/Unlit") ??
-                Shader.Find("Particles/Standard Unlit") ??
-                Shader.Find("Sprites/Default");
-
             Material mat = new Material(shader)
             {
                 name = materialName,
                 hideFlags = HideFlags.DontSave
             };
 
-            if (colorMap != null)
+            if (colorMap != null && mat.HasProperty("_MainTex"))
             {
-                if (mat.HasProperty("_UnlitColorMap")) mat.SetTexture("_UnlitColorMap", colorMap);
-                if (mat.HasProperty("_BaseColorMap")) mat.SetTexture("_BaseColorMap", colorMap);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", colorMap);
+                mat.SetTexture("_MainTex", colorMap);
             }
 
-            if (mat.HasProperty("_UnlitColor")) mat.SetColor("_UnlitColor", tintColor);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tintColor);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tintColor);
+            if (mat.HasProperty("_Color"))
+            {
+                mat.SetColor("_Color", tintColor);
+            }
 
-            if (mat.HasProperty("_SurfaceType")) mat.SetFloat("_SurfaceType", 1f);
-            if (mat.HasProperty("_BlendMode")) mat.SetFloat("_BlendMode", 1f);
-            if (mat.HasProperty("_AlphaCutoffEnable")) mat.SetFloat("_AlphaCutoffEnable", 0f);
-            if (mat.HasProperty("_TransparentZWrite")) mat.SetFloat("_TransparentZWrite", 0f);
-            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
-            if (mat.HasProperty("_DoubleSidedEnable")) mat.SetFloat("_DoubleSidedEnable", 1f);
-            if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", 0f);
-            if (mat.HasProperty("_CullModeForward")) mat.SetFloat("_CullModeForward", 0f);
-            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.One);
-            if (mat.HasProperty("_AlphaSrcBlend")) mat.SetFloat("_AlphaSrcBlend", (float)BlendMode.One);
-            if (mat.HasProperty("_AlphaDstBlend")) mat.SetFloat("_AlphaDstBlend", (float)BlendMode.One);
+            if (mat.HasProperty("_Intensity"))
+            {
+                mat.SetFloat("_Intensity", Mathf.Max(0.1f, glowIntensity));
+            }
 
-            if (mat.HasProperty("_EmissiveColorMode")) mat.SetFloat("_EmissiveColorMode", 1f);
-            if (mat.HasProperty("_UseEmissiveIntensity")) mat.SetFloat("_UseEmissiveIntensity", 0f);
-            if (mat.HasProperty("_EmissiveExposureWeight")) mat.SetFloat("_EmissiveExposureWeight", 0.9f);
-            if (mat.HasProperty("_EmissiveColorLDR")) mat.SetColor("_EmissiveColorLDR", tintColor);
-            if (mat.HasProperty("_EmissiveColor")) mat.SetColor("_EmissiveColor", tintColor * emissiveMultiplier);
+            // Configure transparent additive state if falling back to Unity's built-in Particles/Standard Unlit shader.
+            if (shader != null && shader.name.IndexOf("Particles/Standard", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                mat.SetFloat("_Mode", 2f);
+                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", (float)BlendMode.One);
+                mat.SetFloat("_ZWrite", 0f);
+                mat.SetFloat("_Cull", 0f);
+                mat.EnableKeyword("_ALPHABLEND_ON");
+                mat.DisableKeyword("_ALPHATEST_ON");
+                mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                mat.SetOverrideTag("RenderType", "Transparent");
+                mat.renderQueue = (int)RenderQueue.Transparent;
+            }
 
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.EnableKeyword("_BLENDMODE_ADD");
-            mat.EnableKeyword("_DOUBLESIDED_ON");
-            mat.renderQueue = (int)RenderQueue.Transparent;
-
-            TryValidateHdrpMaterial(mat);
             return mat;
-        }
-
-        private static void TryValidateHdrpMaterial(Material material)
-        {
-            if (material == null)
-                return;
-
-            if (!_hdrpValidatorLookedUp)
-            {
-                _hdrpValidatorLookedUp = true;
-                Type hdMaterialType = Type.GetType(
-                    "UnityEngine.Rendering.HighDefinition.HDMaterial, Unity.RenderPipelines.HighDefinition.Runtime");
-                if (hdMaterialType != null)
-                {
-                    _hdrpValidateMaterialMethod = hdMaterialType.GetMethod(
-                        "ValidateMaterial",
-                        BindingFlags.Public | BindingFlags.Static,
-                        null,
-                        new[] { typeof(Material) },
-                        null);
-                }
-            }
-
-            if (_hdrpValidateMaterialMethod != null)
-            {
-                try
-                {
-                    _hdrpValidateMaterialMethod.Invoke(null, new object[] { material });
-                }
-                catch
-                {
-                    // Safe fallback: manually assigned HDRP properties remain intact.
-                }
-            }
         }
     }
 }

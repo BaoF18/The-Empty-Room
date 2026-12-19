@@ -127,6 +127,9 @@ namespace TER.EnemyAI
         [Tooltip("Minimum cosine dot product between camera forward and direction to ThatThing to count as a direct stare.")]
         [Range(0.75f, 0.99f)] public float stareDotThreshold = 0.90f;
 
+        [Tooltip("Fallback delay (seconds) in 2D DormantStare before ThatThing automatically transforms to 3D and chases even if the player never looks at it (0 disables timeout).")]
+        [Min(0f)] public float dormantAutoTransformDelay = 10f;
+
         [Tooltip("Horizontal (XZ) distance to trigger the attack sequence.")]
         public float killDistance = 1.2f;
 
@@ -156,6 +159,7 @@ namespace TER.EnemyAI
         private Camera mainCam;
         private float originalFOV;
         private float dormantGraceTimer = 0f;
+        private float dormantStareElapsed = 0f;
         private float attackCooldownTimer = 0f;
         private int currentRespawnCount = 0;
         private bool isHandlingDeath = false;
@@ -268,6 +272,7 @@ namespace TER.EnemyAI
                 PlayOneShotSFX(spawnClip);
 
                 dormantGraceTimer = 1.0f;
+                dormantStareElapsed = 0f;
                 TransitionToPhase(ThatThingPhase.DormantStare);
                 Debug.Log("[ThatThing] Chase Phase Initiated. 2D Dormant Stare active.");
             }
@@ -331,6 +336,7 @@ namespace TER.EnemyAI
             isHandlingDeath = false;
             attackCooldownTimer = 0f;
             dormantGraceTimer = 0f;
+            dormantStareElapsed = 0f;
             nextChaseRepathTime = 0f;
             nextKnockbackScanTime = 0f;
             ResetSmartPatrolState();
@@ -344,9 +350,8 @@ namespace TER.EnemyAI
 
         private void ProcessDormantStare()
         {
-            Vector3 lookDir = playerTransform.position - transform.position;
-            lookDir.y = 0;
-            if (lookDir != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookDir);
+            FacePlayerHorizontally();
+            dormantStareElapsed += Time.deltaTime;
 
             if (dormantGraceTimer > 0f)
             {
@@ -356,25 +361,48 @@ namespace TER.EnemyAI
 
             if (CheckDirectCrosshairStare())
             {
-                TransitionToPhase(ThatThingPhase.Transforming);
-                activeTransformationCoroutine = StartCoroutine(TransformationSequence());
+                BeginTransformation(zoomCamera: true);
+                return;
+            }
+
+            if (HasDormantStareTimeoutElapsed())
+            {
+                Debug.Log($"[ThatThing] Player did not look within {dormantAutoTransformDelay:F1}s. Auto-transforming to 3D chase.");
+                BeginTransformation(zoomCamera: false);
             }
         }
 
-        private IEnumerator TransformationSequence()
+        private bool HasDormantStareTimeoutElapsed()
         {
-            Debug.Log("[ThatThing] Transformation Sequence Started.");
+            return dormantAutoTransformDelay > 0f && dormantStareElapsed >= dormantAutoTransformDelay;
+        }
 
-            CaptureBaseCameraFovIfNeeded();
+        private void BeginTransformation(bool zoomCamera)
+        {
+            TransitionToPhase(ThatThingPhase.Transforming);
+            activeTransformationCoroutine = StartCoroutine(TransformationSequence(zoomCamera));
+        }
 
-            yield return RampUpBlindingLightAndZoomIn();
+        private IEnumerator TransformationSequence(bool zoomCamera)
+        {
+            Debug.Log($"[ThatThing] Transformation Sequence Started (zoomCamera={zoomCamera}).");
+
+            if (zoomCamera)
+            {
+                CaptureBaseCameraFovIfNeeded();
+            }
+
+            yield return RampUpBlindingLightAndZoomIn(zoomCamera);
 
             SwapFrom2DTo3DAndStartChasePresentation();
 
             // Hold zoomed FOV until the blinding light has completely faded out and turned off.
             yield return FadeOutBlindingLightToZero();
 
-            yield return RestoreCameraFovSmoothly();
+            if (zoomCamera)
+            {
+                yield return RestoreCameraFovSmoothly();
+            }
 
             activeTransformationCoroutine = null;
             EnableNavigationAndBeginActiveChase();
@@ -389,13 +417,15 @@ namespace TER.EnemyAI
             }
         }
 
-        private IEnumerator RampUpBlindingLightAndZoomIn()
+        private IEnumerator RampUpBlindingLightAndZoomIn(bool zoomCamera)
         {
             float lightRampDuration = Mathf.Max(0.1f, preCrackHoldTime);
             float cameraZoomDuration = zoomInDuration > 0.05f
                 ? zoomInDuration
                 : (zoomSpeed > 0.01f ? 1f / zoomSpeed : 1.0f);
-            float totalStageDuration = Mathf.Max(lightRampDuration, cameraZoomDuration);
+            float totalStageDuration = zoomCamera
+                ? Mathf.Max(lightRampDuration, cameraZoomDuration)
+                : lightRampDuration;
             float startFov = mainCam != null ? mainCam.fieldOfView : originalFOV;
 
             if (blindingEyeLight != null)
@@ -411,7 +441,7 @@ namespace TER.EnemyAI
                 elapsed += Time.deltaTime;
                 FacePlayerHorizontally();
 
-                if (mainCam != null)
+                if (zoomCamera && mainCam != null)
                 {
                     float zoomProgress = Mathf.Clamp01(elapsed / cameraZoomDuration);
                     float smoothZoom = Mathf.SmoothStep(0f, 1f, zoomProgress);
@@ -427,7 +457,7 @@ namespace TER.EnemyAI
                 yield return null;
             }
 
-            if (mainCam != null) mainCam.fieldOfView = zoomFOV;
+            if (zoomCamera && mainCam != null) mainCam.fieldOfView = zoomFOV;
             if (blindingEyeLight != null) blindingEyeLight.intensity = maxBlindingIntensity;
         }
 
