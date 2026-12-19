@@ -37,6 +37,7 @@ namespace TER.TDKHOA.Items
         Inventory inventory;
         ItemDropController dropController;
         HeldItemController heldItems;
+        FirstPersonArmRig armRig;
         InventoryToolbarUI toolbarUI;
         TER.Player.Input.PlayerInputReader inputReader;
         TER.Player.Networking.PlayerNetworkSync netSync;
@@ -48,11 +49,16 @@ namespace TER.TDKHOA.Items
         int nextThrowId;
         readonly Dictionary<int, GameObject> thrownCopies = new Dictionary<int, GameObject>();
 
+        public bool IsCharging => isCharging;
+        public float ChargeDuration => chargeDuration;
+        public float Charge01 => isCharging ? Mathf.Clamp01((Time.time - chargeStartTime) / chargeDuration) : 0f;
+
         void Awake()
         {
             inventory = GetComponent<Inventory>();
             dropController = GetComponent<ItemDropController>();
             heldItems = GetComponent<HeldItemController>();
+            armRig = GetComponent<FirstPersonArmRig>();
             toolbarUI = GetComponent<InventoryToolbarUI>();
             inputReader = GetComponent<TER.Player.Input.PlayerInputReader>();
             netSync = GetComponent<TER.Player.Networking.PlayerNetworkSync>();
@@ -117,11 +123,8 @@ namespace TER.TDKHOA.Items
 
         public void CancelCharge()
         {
-            isCharging = false;
-            reachedFullCharge = false;
-            chargedItem = null;
-            chargeUI?.Hide();
-            chargeFeedback?.OnChargeEnded();
+            bool wasCharging = isCharging;
+            ResetChargeState(notifyCancel: wasCharging);
         }
 
         public bool TryBeginCharge()
@@ -143,6 +146,11 @@ namespace TER.TDKHOA.Items
             isCharging = true;
             reachedFullCharge = false;
             chargeUI?.SetCharge(0f, false);
+
+            ResolveArmRig()?.SetThrowChargeState(true, chargeDuration);
+            if (netSync != null && netSync.IsSpawned)
+                netSync.NotifyThrowChargeState(true, chargeDuration);
+
             return true;
         }
 
@@ -153,12 +161,25 @@ namespace TER.TDKHOA.Items
 
             ItemDefinition item = chargedItem;
             float charge = Charge01;
-            CancelCharge();
+            ResetChargeState(notifyCancel: false);
 
-            if (!CanRelease(item))
-                return;
+            if (!CanRelease(item) || !Throw(item, charge))
+            {
+                NotifyChargeCancelled();
+            }
+        }
 
-            Throw(item, charge);
+        public void ApplyRemoteThrowChargeState(bool charging, float duration)
+        {
+            ResolveArmRig()?.SetThrowChargeState(charging, duration);
+        }
+
+        public void ApplyRemoteThrowRelease(float charge01, byte handModeByte)
+        {
+            TER.Items.HoldHandMode handMode = handModeByte == (byte)TER.Items.HoldHandMode.TwoHanded
+                ? TER.Items.HoldHandMode.TwoHanded
+                : TER.Items.HoldHandMode.OneHandRight;
+            ResolveArmRig()?.PlayThrowRelease(charge01, handMode);
         }
 
         public void SpawnRemoteThrownItem(string itemId, Vector3 origin, Quaternion rotation, Vector3 velocity, int throwId)
@@ -251,7 +272,38 @@ namespace TER.TDKHOA.Items
             return true;
         }
 
-        float Charge01 => Mathf.Clamp01((Time.time - chargeStartTime) / chargeDuration);
+        void ResetChargeState(bool notifyCancel)
+        {
+            isCharging = false;
+            reachedFullCharge = false;
+            chargedItem = null;
+            chargeUI?.Hide();
+            chargeFeedback?.OnChargeEnded();
+
+            if (notifyCancel)
+                NotifyChargeCancelled();
+        }
+
+        void NotifyChargeCancelled()
+        {
+            ResolveArmRig()?.SetThrowChargeState(false, chargeDuration);
+            if (netSync != null && netSync.IsSpawned)
+                netSync.NotifyThrowChargeState(false, chargeDuration);
+        }
+
+        void TriggerThrowReleaseAnimation(float charge, TER.Items.HoldHandMode handMode, bool isNetworked)
+        {
+            ResolveArmRig()?.PlayThrowRelease(charge, handMode);
+            if (isNetworked && netSync != null)
+                netSync.NotifyThrowRelease(charge, (byte)handMode);
+        }
+
+        FirstPersonArmRig ResolveArmRig()
+        {
+            if (armRig == null)
+                armRig = GetComponent<FirstPersonArmRig>();
+            return armRig;
+        }
 
         bool CanKeepCharging()
         {
@@ -273,10 +325,10 @@ namespace TER.TDKHOA.Items
                 && !PlayerInteractionLock.IsBusy;
         }
 
-        void Throw(ItemDefinition item, float charge)
+        bool Throw(ItemDefinition item, float charge)
         {
             if (dropController == null)
-                return;
+                return false;
 
             GameObject prefab = ResolveThrowPrefab(item);
             if (!CanThrowPrefab(prefab))
@@ -284,10 +336,13 @@ namespace TER.TDKHOA.Items
                 Debug.LogWarning(
                     $"Cannot throw '{item.Id}'. The drop prefab needs a Rigidbody and a non-trigger collider.",
                     this);
-                return;
+                return false;
             }
 
             GetThrowPose(out Vector3 origin, out Quaternion rotation, out Vector3 velocity, charge);
+            TER.Items.HoldHandMode handMode = heldItems != null
+                ? heldItems.GetResolvedHoldConfig().HandMode
+                : TER.Items.HoldHandMode.OneHandRight;
 
             float cookedRemainingFuse = -1f;
             var bombHandler = GetComponent<TER.Items.PlayerBombHandler>();
@@ -302,8 +357,9 @@ namespace TER.TDKHOA.Items
             if (isNetworked && TER.Player.Networking.PlayerNetworkSync.IsRegisteredNetworkPrefab(prefab))
             {
                 if (!inventory.RemoveSelectedItem(out ItemDefinition removed) || removed != item)
-                    return;
+                    return false;
 
+                TriggerThrowReleaseAnimation(charge, handMode, isNetworked: true);
                 netSync.RequestThrowNetworkItem(item.Id, origin, rotation, velocity, cookedRemainingFuse);
 
                 if (isFullCharge)
@@ -311,19 +367,21 @@ namespace TER.TDKHOA.Items
 
                 if (toolbarUI != null)
                     toolbarUI.ShowTemporarily();
-                return;
+                return true;
             }
 
             int throwId = ++nextThrowId;
             GameObject thrown = SpawnProjectile(prefab, item, origin, rotation, velocity, throwId, true, cookedRemainingFuse);
             if (thrown == null)
-                return;
+                return false;
 
             if (!inventory.RemoveSelectedItem(out ItemDefinition removedLocal) || removedLocal != item)
             {
                 DestroyThrown(throwId);
-                return;
+                return false;
             }
+
+            TriggerThrowReleaseAnimation(charge, handMode, isNetworked);
 
             if (isFullCharge)
                 chargeFeedback?.OnFullChargeReleased(thrown);
@@ -333,6 +391,7 @@ namespace TER.TDKHOA.Items
 
             if (toolbarUI != null)
                 toolbarUI.ShowTemporarily();
+            return true;
         }
 
         /// <summary>

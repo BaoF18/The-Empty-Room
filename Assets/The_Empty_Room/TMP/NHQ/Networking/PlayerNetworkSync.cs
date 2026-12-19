@@ -708,6 +708,48 @@ namespace TER.Player.Networking
                 throwCtrl.SpawnRemoteThrownItem(itemId.ToString(), origin, rotation, velocity, throwId);
         }
 
+        public void NotifyThrowChargeState(bool isCharging, float chargeDuration)
+        {
+            if (!IsSpawned) return;
+            SyncThrowChargeStateServerRpc(isCharging, Mathf.Clamp(chargeDuration, 0.05f, 10f));
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SyncThrowChargeStateServerRpc(bool isCharging, float chargeDuration)
+        {
+            SyncThrowChargeStateClientRpc(isCharging, chargeDuration);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void SyncThrowChargeStateClientRpc(bool isCharging, float chargeDuration)
+        {
+            if (IsOwner) return;
+            var throwCtrl = GetComponent<ItemThrowController>();
+            if (throwCtrl != null)
+                throwCtrl.ApplyRemoteThrowChargeState(isCharging, chargeDuration);
+        }
+
+        public void NotifyThrowRelease(float charge01, byte handMode)
+        {
+            if (!IsSpawned) return;
+            SyncThrowReleaseServerRpc(Mathf.Clamp01(charge01), handMode);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SyncThrowReleaseServerRpc(float charge01, byte handMode)
+        {
+            SyncThrowReleaseClientRpc(charge01, handMode);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void SyncThrowReleaseClientRpc(float charge01, byte handMode)
+        {
+            if (IsOwner) return;
+            var throwCtrl = GetComponent<ItemThrowController>();
+            if (throwCtrl != null)
+                throwCtrl.ApplyRemoteThrowRelease(charge01, handMode);
+        }
+
         public void NotifyThrownItemHit(int throwId, string itemId, ulong enemyNetworkObjectId, Vector3 hitPoint)
         {
             if (!IsSpawned) return;
