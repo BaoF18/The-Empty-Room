@@ -58,6 +58,24 @@ public class AudioManager : MonoBehaviour
     private Queue<AudioSource> sfxPool = new Queue<AudioSource>();
     private AudioSource currentVoiceSource;
     private Coroutine currentVoiceCoroutine;
+    private BGMPlaylistController bgmController;
+
+    /// <summary>
+    /// Persistent background music playlist controller attached to this AudioManager instance.
+    /// </summary>
+    public BGMPlaylistController BGM
+    {
+        get
+        {
+            if (bgmController == null)
+            {
+                bgmController = GetComponent<BGMPlaylistController>();
+                if (bgmController == null)
+                    bgmController = gameObject.AddComponent<BGMPlaylistController>();
+            }
+            return bgmController;
+        }
+    }
 
     private void Awake()
     {

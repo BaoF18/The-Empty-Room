@@ -2314,7 +2314,7 @@ MonoBehaviour:
     pickupPrefab: {fileID: 4067036043535242245, guid: 9535159a5906f7142a631292985e1fbe, type: 3}
   - item: {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
     pickupPrefab: {fileID: 2793782464490940052, guid: a07b94d4da9703544b6ebc700f59b287, type: 3}
-  - item: {fileID: 11400000, guid: 75d3afa2d52ade84bb4028a7a72d74e1, type: 2}
+  - item: {fileID: 0}
     pickupPrefab: {fileID: 7426898583531918575, guid: bc6fe30b62fc0024583a9871944f4617, type: 3}
   - item: {fileID: 11400000, guid: 5d892295c675fda429da1da91fa74281, type: 2}
     pickupPrefab: {fileID: 1293133898135653557, guid: 24078321c51c30f40a14c6a57a492449, type: 3}
@@ -2405,8 +2405,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5704e28e2b19e064e8fdf50a2aea4e93, type: 2}
   - {fileID: 11400000, guid: 1231a1ca50db2a140a80b2c71ab4ea14, type: 2}
   - {fileID: 11400000, guid: 971f8c7f0339a8e41a7e4fa68560d28b, type: 2}
-  - {fileID: 11400000, guid: 75d3afa2d52ade84bb4028a7a72d74e1, type: 2}
-  - {fileID: 11400000, guid: 27898f15b0be1e84c8e2d2fd04f1aaf7, type: 2}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: f7ef7d47529b30c4fbf5dd8bafd728c4, type: 2}
   - {fileID: 11400000, guid: eebc4b4a4f474f543832447a9397c843, type: 2}
   - {fileID: 11400000, guid: 61ff4712bf183cc4ab168fae045f72cb, type: 2}
@@ -2786,10 +2786,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 43beba639970cce41acc5d4b9a44fb5d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TER.TDKHOA.Items.ItemThrowController
-  minThrowSpeed: 2
-  maxThrowSpeed: 10
+  minThrowSpeed: 10
+  maxThrowSpeed: 30
   chargeDuration: 1
-  upwardBias: 0.2
+  upwardBias: 0
   spawnClearance: 0.2
   playerIgnoreDuration: 0.2
   chargeUI: {fileID: 7524337325544451437}

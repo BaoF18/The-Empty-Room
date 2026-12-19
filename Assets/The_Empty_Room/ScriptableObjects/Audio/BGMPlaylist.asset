@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c723f07d08be64a4b937a92c1bc681d5, type: 3}
+  m_Name: BGMPlaylist
+  m_EditorClassIdentifier: Assembly-CSharp::BGMPlaylistSO
+  tracks:
+  - clip: {fileID: 8300000, guid: bd104e9880769c241aebfd971d7fe689, type: 3}
+    displayName: Splintered
+    volumeScale: 1
+  - clip: {fileID: 8300000, guid: 90d2f7a00aea7904386988916af2ea54, type: 3}
+    displayName: Keep times
+    volumeScale: 1
+  playbackMode: 0
+  loopPlaylist: 1
+  playlistVolume: 1
+  crossfadeDuration: 1.5
+  delayBetweenTracks: 1
