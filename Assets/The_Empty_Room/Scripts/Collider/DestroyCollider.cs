@@ -21,8 +21,8 @@ public class DestroyCollider : MonoBehaviour
 
     private void CheckLiveOrDieWinAndSpawn()
     {
-        // Kiểm tra PlayerPrefs int có LiveOrDieWin == 1 hay không
-        if (PlayerPrefs.HasKey(liveOrDieKey) && PlayerPrefs.GetInt(liveOrDieKey, 0) == 1)
+        // Kiểm tra PlayerPrefs int có LiveOrDieWin == 1 hay không (theo tài khoản hiện tại)
+        if (TER.SaveSystem.SaveAccountScope.HasKey(liveOrDieKey) && TER.SaveSystem.SaveAccountScope.GetInt(liveOrDieKey, 0) == 1)
         {
             // Tìm GameObject có Tag Player
             GameObject player = GameObject.FindWithTag(targetTag);

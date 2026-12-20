@@ -24,5 +24,23 @@ namespace TER.TicketSystem
             string bearerToken,
             TicketRequestHandle requestHandle,
             Action<ActiveTicketStatus> onCompleted);
+
+        /// <summary>
+        /// Queries the authenticated player's available ticket count and non-sensitive ticket list
+        /// via GET /api/tickets/my-tickets (with legacy fallback to /api/tickets/my-key).
+        /// </summary>
+        IEnumerator FetchMyTickets(
+            string bearerToken,
+            TicketRequestHandle requestHandle,
+            Action<MyTicketsStatus> onCompleted);
+
+        /// <summary>
+        /// Transfers one available gift ticket to an accepted friend via POST /api/tickets/send-to-friend.
+        /// </summary>
+        IEnumerator SendTicketToFriend(
+            string bearerToken,
+            string friendUserId,
+            TicketRequestHandle requestHandle,
+            Action<SendTicketResult> onCompleted);
     }
 }

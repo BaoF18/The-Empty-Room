@@ -202,6 +202,20 @@ namespace TER.Flashlight
             RefreshHud();
         }
 
+        /// <summary>
+        /// Sets the flashlight battery charge directly (used by save/load restoration).
+        /// </summary>
+        public void SetCharge(float value)
+        {
+            charge = Mathf.Clamp(value, 0f, maxCharge);
+            if (charge <= 0.01f && isOn)
+            {
+                SetOn(false);
+            }
+
+            RefreshHud();
+        }
+
         public bool IsIlluminating(Vector3 worldPoint, Transform targetRoot, LayerMask occluders)
         {
             if (!IsOn || beamOrigin == null)

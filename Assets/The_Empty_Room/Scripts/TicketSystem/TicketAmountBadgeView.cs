@@ -82,6 +82,38 @@ namespace TER.TicketSystem
             _sharedCache = default;
         }
 
+        /// <summary>
+        /// Returns the last verified available ticket count for the current user (0 if none or not yet synced).
+        /// </summary>
+        public static int GetCachedAvailableCount(string userId)
+        {
+            if (!_sharedCache.HasVerifiedValue)
+            {
+                return 0;
+            }
+
+            return string.Equals(_sharedCache.UserId, userId ?? string.Empty, StringComparison.Ordinal)
+                ? _sharedCache.UnusedCount
+                : 0;
+        }
+
+        /// <summary>
+        /// Returns true if the shared cache holds a verified count for the given user.
+        /// </summary>
+        public static bool HasVerifiedCountForUser(string userId)
+        {
+            return _sharedCache.HasVerifiedValue &&
+                   string.Equals(_sharedCache.UserId, userId ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Updates the shared ticket count immediately (e.g. right after gifting a ticket) and refreshes all active badges.
+        /// </summary>
+        public static void NotifyTicketCountChanged(string userId, int newAvailableCount, bool isMockMode = false)
+        {
+            UpdateSharedCacheAndNotify(userId, Mathf.Max(0, newAvailableCount), isMockMode);
+        }
+
         private void Awake()
         {
             ResolveLabelIfUnassigned();
@@ -217,14 +249,14 @@ namespace TER.TicketSystem
             string bearerToken = TicketAuthSessionResolver.GetBearerToken();
 
             _refreshCoroutine = StartCoroutine(
-                gateway.FetchActiveTicketKey(
+                gateway.FetchMyTickets(
                     bearerToken,
                     requestHandle,
-                    status => HandleTicketStatusReceived(status, requestHandle, currentUserId, settings.UseMockApi)));
+                    status => HandleMyTicketsReceived(status, requestHandle, currentUserId, settings.UseMockApi)));
         }
 
-        private void HandleTicketStatusReceived(
-            ActiveTicketStatus status,
+        private void HandleMyTicketsReceived(
+            MyTicketsStatus status,
             TicketRequestHandle requestHandle,
             string currentUserId,
             bool isMockMode)
@@ -235,13 +267,19 @@ namespace TER.TicketSystem
             _refreshCoroutine = null;
             _activeRequestHandle = null;
 
+            if (status != null && status.IsUnauthorized && !isMockMode)
+            {
+                AuthManager.Instance?.HandleUnauthorizedResponse(401, status.Message);
+                return;
+            }
+
             if (status == null || !status.RequestSucceeded)
             {
                 ApplyOfflineFallbackOrUnknown(currentUserId);
                 return;
             }
 
-            int unusedCount = ResolveUnusedTicketCount(status);
+            int unusedCount = Mathf.Max(0, status.AvailableCount);
             if (unusedCount <= 0)
             {
                 // Keep local storage aligned once the server confirms no unused key remains.
@@ -250,12 +288,6 @@ namespace TER.TicketSystem
 
             UpdateSharedCacheAndNotify(currentUserId, unusedCount, isMockMode);
             DisplayUnusedTicketCount(unusedCount);
-        }
-
-        private static int ResolveUnusedTicketCount(ActiveTicketStatus status)
-        {
-            // Intentionally reads only the boolean presence flag so the secret code is never handled here.
-            return status.HasUnusedKey ? 1 : 0;
         }
 
         private void ApplyOfflineFallbackOrUnknown(string currentUserId)

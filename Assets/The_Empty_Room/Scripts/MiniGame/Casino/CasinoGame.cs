@@ -167,7 +167,7 @@ namespace TER.MiniGame.Casino
                 rewardDropper = FindObjectOfType<CasinoRewardDropper>();
             }
 
-            currentCoins = PlayerPrefs.GetInt(playerPrefsCoinKey, defaultCoins);
+            currentCoins = TER.SaveSystem.SaveAccountScope.GetInt(playerPrefsCoinKey, defaultCoins);
 
             if (uiController != null)
             {
@@ -384,7 +384,7 @@ namespace TER.MiniGame.Casino
 
             currentCoins = IsNetworkMode
                 ? CombatFloorDirector.Instance.teamCoins.Value
-                : PlayerPrefs.GetInt(playerPrefsCoinKey, defaultCoins);
+                : TER.SaveSystem.SaveAccountScope.GetInt(playerPrefsCoinKey, defaultCoins);
 
             if (uiController != null)
             {
@@ -822,7 +822,7 @@ namespace TER.MiniGame.Casino
 
         private void SaveCoins()
         {
-            PlayerPrefs.SetInt(playerPrefsCoinKey, currentCoins);
+            TER.SaveSystem.SaveAccountScope.SetInt(playerPrefsCoinKey, currentCoins);
             PlayerPrefs.Save();
         }
 

@@ -61,30 +61,36 @@ namespace TER.SaveSystem
         /// </summary>
         public static void ResetAllGameProgress(bool resetCoins = false, int defaultCoinAmount = 30)
         {
+            // Clear any stale Singleplayer pending-load flags (e.g., LoadInventoryOnly) before starting a new run.
+            TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
+
             ResetMinigameProgress();
 
             if (resetCoins)
             {
-                PlayerPrefs.SetInt(Keys.PLAYER_COINS, defaultCoinAmount);
+                SaveAccountScope.SetInt(Keys.PLAYER_COINS, defaultCoinAmount);
             }
 
             PlayerPrefs.Save();
-            Debug.Log("<color=green><b>[SaveManager]</b> ĐÃ RESET TOÀN BỘ TIẾN TRÌNH GAME (ParkingTV, SafeKeypad, Maze...) SẴN SÀNG CHO VÁN MỚI!</color>");
+            Debug.Log("<color=green><b>[SaveManager]</b> ĐÃ RESET TOÀN BỘ TIẾN TRÌNH GAME (Account-Scoped) SẴN SÀNG CHO VÁN MỚI!</color>");
         }
 
         /// <summary>
-        /// Reset riêng các minigame câu đố (ParkingTV, SafeKeypad...)
+        /// Reset riêng các minigame câu đố (ParkingTV, SafeKeypad...) cho tài khoản hiện tại.
         /// </summary>
         public static void ResetMinigameProgress()
         {
-            PlayerPrefs.DeleteKey(Keys.TV_PARKING_COMPLETED);
-            PlayerPrefs.DeleteKey(Keys.SAFE_BOX_UNLOCKED);
-            PlayerPrefs.DeleteKey(Keys.LIVE_OR_DIE_WIN);
-            PlayerPrefs.DeleteKey(Keys.DTH_REMOVE_STARTING_KEYS);
-            PlayerPrefs.DeleteKey(Keys.CURRENT_TASK_ORDER);
+            SaveAccountScope.DeleteKey(Keys.TV_PARKING_COMPLETED);
+            SaveAccountScope.DeleteKey(Keys.SAFE_BOX_UNLOCKED);
+            SaveAccountScope.DeleteKey(Keys.LIVE_OR_DIE_WIN);
+            SaveAccountScope.DeleteKey(Keys.DTH_REMOVE_STARTING_KEYS);
+            SaveAccountScope.DeleteKey(Keys.CURRENT_TASK_ORDER);
+            SaveAccountScope.DeleteKey("GameSeed");
+            SaveAccountScope.DeleteKey("TER.TDKHOA.Inventory.V1");
+            SaveAccountScope.DeleteKey("LiveOrDie_SavedInventory");
             PlayerPrefs.Save();
 
-            Debug.Log("<color=cyan><b>[SaveManager]</b> Đã xóa trạng thái hoàn thành của ParkingTV và SafeKeypad.</color>");
+            Debug.Log("<color=cyan><b>[SaveManager]</b> Đã xóa trạng thái hoàn thành của ParkingTV và SafeKeypad (Account-Scoped).</color>");
         }
 
         /// <summary>
@@ -92,7 +98,7 @@ namespace TER.SaveSystem
         /// </summary>
         public static void ResetParkingProgress()
         {
-            PlayerPrefs.DeleteKey(Keys.TV_PARKING_COMPLETED);
+            SaveAccountScope.DeleteKey(Keys.TV_PARKING_COMPLETED);
             PlayerPrefs.Save();
             Debug.Log("[SaveManager] Đã reset tiến trình Minigame TV Parking.");
         }
@@ -102,7 +108,7 @@ namespace TER.SaveSystem
         /// </summary>
         public static void ResetSafeProgress()
         {
-            PlayerPrefs.DeleteKey(Keys.SAFE_BOX_UNLOCKED);
+            SaveAccountScope.DeleteKey(Keys.SAFE_BOX_UNLOCKED);
             PlayerPrefs.Save();
             Debug.Log("[SaveManager] Đã reset tiến trình Safe Keypad.");
         }

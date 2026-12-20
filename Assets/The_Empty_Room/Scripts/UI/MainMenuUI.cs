@@ -41,6 +41,10 @@ public class MainMenuUI : MonoBehaviour
         {
             SaveManager.ResetAllGameProgress();
         }
+        else
+        {
+            TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
+        }
 
         if (audioSource != null && clickSound != null)
         {

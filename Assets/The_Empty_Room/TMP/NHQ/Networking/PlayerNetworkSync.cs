@@ -78,6 +78,19 @@ namespace TER.Player.Networking
         private readonly NetworkVariable<float> netPlayerHealth = new NetworkVariable<float>(
             100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // Full inventory & save metadata synced by Owner so the Host can capture all players' items reliably.
+        private readonly NetworkVariable<FixedString512Bytes> netInventoryCsv = new NetworkVariable<FixedString512Bytes>(
+            default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        private readonly NetworkVariable<int> netSelectedSlot = new NetworkVariable<int>(
+            -1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        private readonly NetworkVariable<float> netFlashlightCharge = new NetworkVariable<float>(
+            100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        private readonly NetworkVariable<FixedString64Bytes> netDisplayName = new NetworkVariable<FixedString64Bytes>(
+            default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
         [Header("Cấu hình Tối ưu Mạng")]
         [SerializeField] private float syncInterval = 0.05f; 
         [SerializeField] private float remoteLerpSpeed = 15f;
@@ -91,6 +104,10 @@ namespace TER.Player.Networking
         private FlashlightController flashlightController;
         private RadarSystem radarSystem;
         private HealthComponent playerHealth;
+        private TER.TDKHOA.Items.Inventory hotbarInventory;
+        private readonly System.Text.StringBuilder inventoryCsvBuilder = new System.Text.StringBuilder(160);
+        private string lastSyncedInventoryCsv = string.Empty;
+        private float nextSaveMetaSyncTime;
 
         private float syncTimer;
         private bool standUntilLobby;
@@ -112,6 +129,7 @@ namespace TER.Player.Networking
             flashlightController = GetComponent<FlashlightController>();
             radarSystem = GetComponent<RadarSystem>();
             playerHealth = GetComponent<HealthComponent>();
+            hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
         }
 
         public override void OnNetworkSpawn()
@@ -162,6 +180,9 @@ namespace TER.Player.Networking
                 {
                     inputReader.OnJumpPressed += OnLocalJump;
                 }
+
+                PushLocalDisplayName();
+                SyncOwnerInventorySnapshot(force: true);
             }
             else
             {
@@ -240,6 +261,8 @@ namespace TER.Player.Networking
             {
                 netEquipment.Value = currentEquip;
             }
+
+            SyncOwnerInventorySnapshot(force: false);
 
             // Kiểm tra Chuyển động theo nhịp 20Hz
             syncTimer += Time.deltaTime;
@@ -1237,6 +1260,365 @@ namespace TER.Player.Networking
             }
 
             return false;
+        }
+
+        // ====================================================
+        // MULTIPLAYER SAVE / LOAD INVENTORY SYNC & RESTORATION
+        // ====================================================
+        private void PushLocalDisplayName()
+        {
+            if (!IsSpawned || !IsOwner)
+            {
+                return;
+            }
+
+            string name = (TER.Auth.AuthManager.Instance != null && !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
+                ? TER.Auth.AuthManager.Instance.Username.Trim()
+                : $"Player_{OwnerClientId}";
+
+            if (name.Length > 60)
+            {
+                name = name.Substring(0, 60);
+            }
+
+            netDisplayName.Value = new FixedString64Bytes(name);
+        }
+
+        private void SyncOwnerInventorySnapshot(bool force)
+        {
+            if (!IsSpawned || !IsOwner)
+            {
+                return;
+            }
+
+            if (hotbarInventory == null)
+            {
+                hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+            }
+
+            if (hotbarInventory != null)
+            {
+                inventoryCsvBuilder.Clear();
+                IReadOnlyList<ItemDefinition> items = hotbarInventory.Items;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    ItemDefinition item = items[i];
+                    if (item == null || string.IsNullOrWhiteSpace(item.Id))
+                    {
+                        continue;
+                    }
+
+                    if (inventoryCsvBuilder.Length > 0)
+                    {
+                        inventoryCsvBuilder.Append('|');
+                    }
+
+                    inventoryCsvBuilder.Append(item.Id.Trim());
+                }
+
+                string nextCsv = inventoryCsvBuilder.ToString();
+                if (force || !string.Equals(nextCsv, lastSyncedInventoryCsv, System.StringComparison.Ordinal))
+                {
+                    lastSyncedInventoryCsv = nextCsv;
+                    netInventoryCsv.Value = new FixedString512Bytes(nextCsv);
+                }
+
+                int selected = hotbarInventory.SelectedSlot;
+                if (force || netSelectedSlot.Value != selected)
+                {
+                    netSelectedSlot.Value = selected;
+                }
+            }
+
+            if (flashlightController != null && (force || Time.unscaledTime >= nextSaveMetaSyncTime))
+            {
+                nextSaveMetaSyncTime = Time.unscaledTime + 0.5f;
+                float charge = flashlightController.Charge;
+                if (force || Mathf.Abs(netFlashlightCharge.Value - charge) >= 1f)
+                {
+                    netFlashlightCharge.Value = charge;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns the player's latest inventory item IDs (directly from local Inventory on Owner,
+        /// or from the Owner-synced NetworkVariable on Server for remote clients).
+        /// </summary>
+        public List<string> GetSyncedInventoryItemIds()
+        {
+            var result = new List<string>(TER.TDKHOA.Items.Inventory.MaxItems);
+
+            if (IsOwner)
+            {
+                if (hotbarInventory == null)
+                {
+                    hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+                }
+
+                if (hotbarInventory != null)
+                {
+                    IReadOnlyList<ItemDefinition> items = hotbarInventory.Items;
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (items[i] != null && !string.IsNullOrWhiteSpace(items[i].Id))
+                        {
+                            result.Add(items[i].Id.Trim());
+                        }
+                    }
+
+                    return result;
+                }
+            }
+
+            string csv = netInventoryCsv.Value.ToString();
+            if (!string.IsNullOrWhiteSpace(csv))
+            {
+                string[] parts = csv.Split('|');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(parts[i]))
+                    {
+                        result.Add(parts[i].Trim());
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        public int GetSyncedSelectedSlot()
+        {
+            if (IsOwner)
+            {
+                if (hotbarInventory == null)
+                {
+                    hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+                }
+
+                if (hotbarInventory != null)
+                {
+                    return hotbarInventory.SelectedSlot;
+                }
+            }
+
+            return netSelectedSlot.Value;
+        }
+
+        public float GetSyncedFlashlightCharge()
+        {
+            if (IsOwner && flashlightController != null)
+            {
+                return flashlightController.Charge;
+            }
+
+            return netFlashlightCharge.Value;
+        }
+
+        public float GetSyncedHealth()
+        {
+            if (playerHealth == null)
+            {
+                playerHealth = GetComponent<HealthComponent>();
+            }
+
+            return playerHealth != null ? playerHealth.CurrentHealth : netPlayerHealth.Value;
+        }
+
+        public string GetDisplayNameForSave()
+        {
+            string synced = netDisplayName.Value.ToString();
+            if (!string.IsNullOrWhiteSpace(synced))
+            {
+                return synced.Trim();
+            }
+
+            if (IsOwner && TER.Auth.AuthManager.Instance != null && !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
+            {
+                return TER.Auth.AuthManager.Instance.Username.Trim();
+            }
+
+            return $"Player_{OwnerClientId}";
+        }
+
+        /// <summary>
+        /// Server-to-Owner RPC restoring a saved seat's full inventory, selected hotbar slot, and flashlight charge.
+        /// </summary>
+        [Rpc(SendTo.Owner)]
+        public void ApplySavedInventoryOwnerRpc(
+            FixedString512Bytes serializedIds,
+            int selectedSlot,
+            float flashlightCharge,
+            bool hasFlashlightCharge)
+        {
+            if (hotbarInventory == null)
+            {
+                hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+            }
+
+            if (heldItemController == null)
+            {
+                heldItemController = GetComponent<HeldItemController>();
+            }
+
+            InventoryCatalog catalog = GetComponent<InventoryCatalog>();
+            ItemDropController dropCtrl = GetComponent<ItemDropController>();
+
+            if (hotbarInventory != null)
+            {
+                hotbarInventory.ClearInventory();
+
+                string csv = serializedIds.ToString();
+                if (!string.IsNullOrWhiteSpace(csv))
+                {
+                    string[] parts = csv.Split('|');
+                    for (int i = 0; i < parts.Length; i++)
+                    {
+                        string id = parts[i] != null ? parts[i].Trim() : string.Empty;
+                        if (string.IsNullOrEmpty(id))
+                        {
+                            continue;
+                        }
+
+                        ItemDefinition def = ResolveItemDefinitionForRestore(id, catalog, dropCtrl, out GameObject pickupPrefab);
+                        if (def == null)
+                        {
+                            Debug.LogWarning($"[PlayerNetworkSync] Saved item '{id}' could not be resolved on client.");
+                            continue;
+                        }
+
+                        if (pickupPrefab != null && heldItemController != null)
+                        {
+                            ItemPickup pickupComp = pickupPrefab.GetComponentInChildren<ItemPickup>(true);
+                            if (pickupComp != null)
+                            {
+                                heldItemController.RegisterTemplate(pickupComp);
+                            }
+                        }
+
+                        hotbarInventory.TryAdd(def);
+                    }
+                }
+
+                if (selectedSlot >= 0 && selectedSlot < hotbarInventory.Items.Count)
+                {
+                    hotbarInventory.SelectSlot(selectedSlot);
+                }
+                else
+                {
+                    hotbarInventory.SelectSlot(-1);
+                }
+
+                heldItemController?.PlayPickupAnimation();
+            }
+
+            if (hasFlashlightCharge && flashlightController != null)
+            {
+                flashlightController.SetCharge(flashlightCharge);
+            }
+
+            SyncOwnerInventorySnapshot(force: true);
+        }
+
+        private static ItemDefinition ResolveItemDefinitionForRestore(
+            string itemId,
+            InventoryCatalog catalog,
+            ItemDropController dropCtrl,
+            out GameObject pickupPrefab)
+        {
+            pickupPrefab = null;
+
+            if (TryFindRegisteredItemPrefabById(itemId, out ItemDefinition netDef, out GameObject netPrefab))
+            {
+                pickupPrefab = netPrefab;
+                if (netDef != null)
+                {
+                    return netDef;
+                }
+            }
+
+            if (dropCtrl != null && dropCtrl.TryResolveDrop(itemId, out ItemDefinition dropDef, out GameObject dropPrefab))
+            {
+                if (pickupPrefab == null) pickupPrefab = dropPrefab;
+                if (dropDef != null)
+                {
+                    return dropDef;
+                }
+            }
+
+            if (catalog != null)
+            {
+                ItemDefinition catDef = catalog.Find(itemId);
+                if (catDef != null)
+                {
+                    return catDef;
+                }
+            }
+
+            ItemDefinition[] allDefs = Resources.FindObjectsOfTypeAll<ItemDefinition>();
+            for (int i = 0; i < allDefs.Length; i++)
+            {
+                if (allDefs[i] != null && string.Equals(allDefs[i].Id, itemId, System.StringComparison.Ordinal))
+                {
+                    return allDefs[i];
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Spawns a saved pickup item on the Server near the spawn area (used when loading with fewer players than saved seats).
+        /// </summary>
+        public bool TrySpawnSavedPickupOnServer(string itemId, Vector3 spawnPos)
+        {
+            if (!IsServer || string.IsNullOrWhiteSpace(itemId))
+            {
+                return false;
+            }
+
+            string normalized = itemId.Trim();
+            GameObject prefab = null;
+
+            if (TryFindRegisteredItemPrefabById(normalized, out _, out GameObject netPrefab))
+            {
+                prefab = netPrefab;
+            }
+            else
+            {
+                ItemDropController dropCtrl = GetComponent<ItemDropController>();
+                if (dropCtrl != null && dropCtrl.TryResolveDrop(normalized, out _, out GameObject dropPrefab))
+                {
+                    prefab = dropPrefab;
+                }
+            }
+
+            if (prefab != null && IsRegisteredNetworkPrefab(prefab))
+            {
+                GameObject spawned = Instantiate(prefab, spawnPos, Quaternion.identity);
+                NetworkObject netObj = spawned.GetComponent<NetworkObject>();
+                if (netObj != null)
+                {
+                    netObj.Spawn(true);
+                }
+
+                spawned.GetComponent<NetworkItemSync>()?.SetLifecycleOnServer(NetworkItemLifecycle.FloorPickup);
+                return true;
+            }
+
+            // Fallback for non-networked pickup prefabs: spawn identically across Host and all Clients.
+            SpawnFallbackSavedPickupClientRpc(new FixedString32Bytes(normalized), spawnPos);
+            return true;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void SpawnFallbackSavedPickupClientRpc(FixedString32Bytes itemId, Vector3 dropPos)
+        {
+            var dropCtrl = GetComponent<ItemDropController>();
+            if (dropCtrl != null)
+            {
+                dropCtrl.SpawnRemoteDroppedItem(itemId.ToString(), dropPos, Quaternion.identity);
+            }
         }
 
         public void RequestDropNetworkItem(string itemId, Vector3 dropPos, Quaternion dropRot)

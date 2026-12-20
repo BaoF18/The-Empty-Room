@@ -25,14 +25,14 @@ public class LiveOrDieExitTrigger : MonoBehaviour
             }
 
             // Restore the pre-minigame inventory snapshot so InventoryPresistence loads the exact items on return.
-            if (PlayerPrefs.HasKey(SinkholeController.MinigameInventoryBackupKey))
+            if (TER.SaveSystem.SaveAccountScope.HasKey(SinkholeController.MinigameInventoryBackupKey))
             {
-                string savedInventoryJson = PlayerPrefs.GetString(SinkholeController.MinigameInventoryBackupKey, string.Empty);
+                string savedInventoryJson = TER.SaveSystem.SaveAccountScope.GetString(SinkholeController.MinigameInventoryBackupKey, string.Empty);
                 if (!string.IsNullOrWhiteSpace(savedInventoryJson))
                 {
-                    PlayerPrefs.SetString(SinkholeController.InventoryPersistenceKey, savedInventoryJson);
+                    TER.SaveSystem.SaveAccountScope.SetString(SinkholeController.InventoryPersistenceKey, savedInventoryJson);
                 }
-                PlayerPrefs.DeleteKey(SinkholeController.MinigameInventoryBackupKey);
+                TER.SaveSystem.SaveAccountScope.DeleteKey(SinkholeController.MinigameInventoryBackupKey);
             }
 
             // Set the transition flag to notify Level 0 of the player's return

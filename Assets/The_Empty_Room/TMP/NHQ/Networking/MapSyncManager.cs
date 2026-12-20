@@ -215,6 +215,12 @@ namespace TER.Generator
                 playerVis.SetLobbyState(false);
             }
 
+            if (IsServer && TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad)
+            {
+                ResolveSpawn(0, out Vector3 hostSpawnPos, out _);
+                TER.Networking.MultiplayerMatchSaveCoordinator.TryRestorePendingSaveOnServer(hostSpawnPos);
+            }
+
             // Notify CombatFloorDirector on Server that this machine has finished building map geometry & spawning players.
             float directorWait = 0f;
             while ((TER.Combat.CombatFloorDirector.Instance == null || !TER.Combat.CombatFloorDirector.Instance.IsSpawned) && directorWait < 5f)

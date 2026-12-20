@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TER.Items;
 using UnityEngine;
 
@@ -116,6 +117,115 @@ namespace TER.TicketSystem
         public static ActiveTicketStatus Failed(string message)
         {
             return new ActiveTicketStatus(false, false, string.Empty, message);
+        }
+    }
+
+    /// <summary>
+    /// Non-sensitive ticket summary returned by GET /api/tickets/my-tickets.
+    /// Intentionally excludes the secret redeem code.
+    /// </summary>
+    public sealed class TicketSummaryItem
+    {
+        public string Id { get; }
+        public string Source { get; }
+        public string SenderUsername { get; }
+        public string Status { get; }
+        public string CreatedAt { get; }
+
+        public TicketSummaryItem(string id, string source, string senderUsername, string status, string createdAt)
+        {
+            Id = id ?? string.Empty;
+            Source = source ?? string.Empty;
+            SenderUsername = senderUsername ?? string.Empty;
+            Status = status ?? string.Empty;
+            CreatedAt = createdAt ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Immutable status returned by <see cref="ITicketGateway.FetchMyTickets"/>.
+    /// Never exposes raw ticket codes.
+    /// </summary>
+    public sealed class MyTicketsStatus
+    {
+        public bool RequestSucceeded { get; }
+        public int AvailableCount { get; }
+        public IReadOnlyList<TicketSummaryItem> Tickets { get; }
+        public string Message { get; }
+        public long StatusCode { get; }
+        public bool IsUnauthorized => StatusCode == 401;
+
+        private MyTicketsStatus(
+            bool requestSucceeded,
+            int availableCount,
+            IReadOnlyList<TicketSummaryItem> tickets,
+            string message,
+            long statusCode)
+        {
+            RequestSucceeded = requestSucceeded;
+            AvailableCount = Mathf.Max(0, availableCount);
+            Tickets = tickets ?? Array.Empty<TicketSummaryItem>();
+            Message = message ?? string.Empty;
+            StatusCode = statusCode;
+        }
+
+        public static MyTicketsStatus Succeeded(
+            int availableCount,
+            IReadOnlyList<TicketSummaryItem> tickets = null,
+            string message = null,
+            long statusCode = 200)
+        {
+            return new MyTicketsStatus(true, availableCount, tickets, message, statusCode);
+        }
+
+        public static MyTicketsStatus Failed(string message, long statusCode = 0)
+        {
+            return new MyTicketsStatus(false, 0, Array.Empty<TicketSummaryItem>(), message, statusCode);
+        }
+    }
+
+    /// <summary>
+    /// Immutable result returned by <see cref="ITicketGateway.SendTicketToFriend"/>.
+    /// </summary>
+    public sealed class SendTicketResult
+    {
+        public bool Success { get; }
+        public int RemainingCount { get; }
+        public bool HasRemainingCount { get; }
+        public string Message { get; }
+        public long StatusCode { get; }
+        public bool IsUnauthorized => StatusCode == 401;
+
+        private SendTicketResult(
+            bool success,
+            int remainingCount,
+            bool hasRemainingCount,
+            string message,
+            long statusCode)
+        {
+            Success = success;
+            RemainingCount = Mathf.Max(0, remainingCount);
+            HasRemainingCount = hasRemainingCount;
+            Message = message ?? string.Empty;
+            StatusCode = statusCode;
+        }
+
+        public static SendTicketResult Succeeded(
+            string message = null,
+            int remainingCount = -1,
+            long statusCode = 200)
+        {
+            return new SendTicketResult(
+                true,
+                remainingCount >= 0 ? remainingCount : 0,
+                remainingCount >= 0,
+                string.IsNullOrWhiteSpace(message) ? "Đã tặng 1 thẻ quà tặng thành công!" : message,
+                statusCode);
+        }
+
+        public static SendTicketResult Failed(string message, long statusCode = 0)
+        {
+            return new SendTicketResult(false, 0, false, message, statusCode);
         }
     }
 

@@ -83,7 +83,7 @@ namespace TER.MiniGame.ParkingTV.Core
         private float nineTimer = 0f;
 
         public bool IsGameOpen => isGameOpen;
-        public bool IsCompleted => PlayerPrefs.GetInt(saveKey, 0) == 1;
+        public bool IsCompleted => TER.SaveSystem.SaveAccountScope.GetInt(saveKey, 0) == 1;
         public string ParkingPassword => parkingPassword;
 
         public event Action OnGameClosed;
@@ -332,7 +332,7 @@ namespace TER.MiniGame.ParkingTV.Core
         private void HandleParkingSuccess()
         {
             // 1. Lưu lại vào PlayerPrefs (chỉ cho phép đỗ thành công 1 lần duy nhất)
-            PlayerPrefs.SetInt(saveKey, 1);
+            TER.SaveSystem.SaveAccountScope.SetInt(saveKey, 1);
             PlayerPrefs.Save();
 
             // 2. Dừng nhạc nền & phát chuông chiến thắng
@@ -501,7 +501,7 @@ namespace TER.MiniGame.ParkingTV.Core
         /// </summary>
         public void ResetProgress()
         {
-            PlayerPrefs.DeleteKey(saveKey);
+            TER.SaveSystem.SaveAccountScope.DeleteKey(saveKey);
             PlayerPrefs.Save();
             Debug.Log("<color=yellow>[ParkingMiniGame] Đã reset tiến trình game đỗ xe.</color>");
         }

@@ -119,10 +119,10 @@ public class SinkholeController : MonoBehaviour
 
         if (rewardKey3Object != null) rewardKey3Object.SetActive(false);
 
-        if (PlayerPrefs.GetInt("DTH_RemoveStartingKeys", 0) == 1)
+        if (TER.SaveSystem.SaveAccountScope.GetInt("DTH_RemoveStartingKeys", 0) == 1)
         {
             RemoveStartingKeyPickups();
-            PlayerPrefs.DeleteKey("DTH_RemoveStartingKeys");
+            TER.SaveSystem.SaveAccountScope.DeleteKey("DTH_RemoveStartingKeys");
             PlayerPrefs.Save();
         }
 
@@ -345,11 +345,11 @@ public class SinkholeController : MonoBehaviour
 
         string json = payload.itemIds.Count > 0
             ? JsonUtility.ToJson(payload)
-            : PlayerPrefs.GetString(InventoryPersistenceKey, string.Empty);
+            : TER.SaveSystem.SaveAccountScope.GetString(InventoryPersistenceKey, string.Empty);
 
         if (!string.IsNullOrWhiteSpace(json))
         {
-            PlayerPrefs.SetString(MinigameInventoryBackupKey, json);
+            TER.SaveSystem.SaveAccountScope.SetString(MinigameInventoryBackupKey, json);
             PlayerPrefs.Save();
         }
     }

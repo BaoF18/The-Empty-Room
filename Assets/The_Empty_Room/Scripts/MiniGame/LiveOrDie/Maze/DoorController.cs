@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using TER.Interaction;
 using TER.Doors;
@@ -113,8 +113,8 @@ public class DoorController : MonoBehaviour, IInteractable
     {
 
         Debug.Log("<color=green>VICTORY: Correct exit door selected!</color>");
-        PlayerPrefs.SetInt("LiveOrDieWin", 1);
-        PlayerPrefs.SetInt("DTH_RemoveStartingKeys", 1);
+        TER.SaveSystem.SaveAccountScope.SetInt("LiveOrDieWin", 1);
+        TER.SaveSystem.SaveAccountScope.SetInt("DTH_RemoveStartingKeys", 1);
         PlayerPrefs.Save();
         // TODO: Trigger Victory Sequence
         if (gameManager != null)

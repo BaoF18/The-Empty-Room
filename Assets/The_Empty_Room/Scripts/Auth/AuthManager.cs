@@ -857,6 +857,10 @@ namespace TER.Auth
                 ApplyOwnedCharacters(null);
             }
 
+            // Clear any cross-account in-memory save/load state whenever a new session starts.
+            TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+
             StartHeartbeat();
         }
 
@@ -897,6 +901,8 @@ namespace TER.Auth
             _queuedOwnedItemsRefresh = false;
             _queuedOwnedItemsSuccess = null;
             _queuedOwnedItemsError = null;
+            TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             ApplyOwnedCharacters(null);
 
             if (deletePersisted)
@@ -1151,6 +1157,24 @@ namespace TER.Auth
             {
                 RefreshOwnedItems(queuedSuccess, queuedError);
             }
+        }
+
+        /// <summary>
+        /// Allows external authenticated API clients (Tickets, Friends, Store) to trigger the unified
+        /// single-session 401 revocation flow when the backend rejects the current JWT.
+        /// </summary>
+        public bool HandleUnauthorizedResponse(long statusCode, string reason = null)
+        {
+            if (!IsUnauthorized(statusCode, reason))
+            {
+                return false;
+            }
+
+            string finalReason = string.IsNullOrWhiteSpace(reason)
+                ? "Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại."
+                : reason.Trim();
+            HandleSessionRevoked(finalReason);
+            return true;
         }
 
         private void HandleSessionRevoked(string reason)

@@ -1,5 +1,6 @@
-﻿using UnityEngine;
+using UnityEngine;
 using TMPro; // Bắt buộc có để làm việc với TextMeshPro
+using TER.SaveSystem;
 
 public class SeedMenuHandler : MonoBehaviour
 {
@@ -14,10 +15,10 @@ public class SeedMenuHandler : MonoBehaviour
 
     private void Start()
     {
-        // Tự động load lại Seed cũ đã lưu trước đó (nếu có) lên khung nhập
-        if (PlayerPrefs.HasKey(SEED_KEY))
+        // Tự động load lại Seed cũ đã lưu trước đó (nếu có) lên khung nhập theo tài khoản hiện tại
+        if (SaveAccountScope.HasKey(SEED_KEY))
         {
-            int savedSeed = PlayerPrefs.GetInt(SEED_KEY);
+            int savedSeed = SaveAccountScope.GetInt(SEED_KEY);
             seedInputField.text = savedSeed.ToString();
         }
     }
@@ -33,7 +34,7 @@ public class SeedMenuHandler : MonoBehaviour
         if (string.IsNullOrEmpty(seedInputField.text))
         {
             int randomSeed = Random.Range(100000, 999999);
-            PlayerPrefs.SetInt(SEED_KEY, randomSeed);
+            SaveAccountScope.SetInt(SEED_KEY, randomSeed);
             Debug.Log($"[SeedManager] Khung trống -> Đã tạo Seed ngẫu nhiên: {randomSeed}");
         }
         else
@@ -41,7 +42,7 @@ public class SeedMenuHandler : MonoBehaviour
             // Ép kiểu chuỗi người chơi nhập thành số nguyên
             if (int.TryParse(seedInputField.text, out int parsedSeed))
             {
-                PlayerPrefs.SetInt(SEED_KEY, parsedSeed);
+                SaveAccountScope.SetInt(SEED_KEY, parsedSeed);
                 Debug.Log($"[SeedManager] Đã lưu Seed: {parsedSeed}");
             }
             else

@@ -100,7 +100,7 @@ namespace TER.MiniGame.SafeKeypad.Interaction
         private void Awake()
         {
             // Kiểm tra trạng thái đã lưu
-            if (PlayerPrefs.GetInt(saveKey, 0) == 1)
+            if (TER.SaveSystem.SaveAccountScope.GetInt(saveKey, 0) == 1)
             {
                 isUnlocked = true;
             }
@@ -246,7 +246,7 @@ namespace TER.MiniGame.SafeKeypad.Interaction
             isUnlocked = true;
 
             // 1. Lưu lại vào PlayerPrefs
-            PlayerPrefs.SetInt(saveKey, 1);
+            TER.SaveSystem.SaveAccountScope.SetInt(saveKey, 1);
             PlayerPrefs.Save();
 
             // 2. Phát âm thanh cơ khí mở chốt két sắt 3D
@@ -421,7 +421,7 @@ namespace TER.MiniGame.SafeKeypad.Interaction
         public void CheatResetSafe()
         {
             // 1. Xóa trạng thái trong PlayerPrefs
-            PlayerPrefs.DeleteKey(saveKey);
+            TER.SaveSystem.SaveAccountScope.DeleteKey(saveKey);
             PlayerPrefs.Save();
             isUnlocked = false;
 
@@ -484,7 +484,7 @@ namespace TER.MiniGame.SafeKeypad.Interaction
         [ContextMenu("Reset Safe Progress")]
         public void ResetSafeProgress()
         {
-            PlayerPrefs.DeleteKey(saveKey);
+            TER.SaveSystem.SaveAccountScope.DeleteKey(saveKey);
             PlayerPrefs.Save();
             isUnlocked = false;
             if (doorTransform != null)

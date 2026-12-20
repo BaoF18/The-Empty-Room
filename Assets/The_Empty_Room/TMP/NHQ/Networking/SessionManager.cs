@@ -1211,6 +1211,7 @@ namespace TER.Services
             allocatedLobbySlots.Clear();
             lobbySlotAllocatedAt.Clear();
             connectedAccountIds.Clear();
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             ResetRun();
             Time.timeScale = 1f;
             PlayerInteractionLock.ForceInterruptAll();
@@ -1513,10 +1514,42 @@ namespace TER.Services
                 HostChoseContinueSolo = false;
                 TryHookSceneManager();
 
-                // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.
-                TargetSeed = UnityEngine.Random.Range(10000, 99999);
+                string openingScene;
+                if (TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad)
+                {
+                    TER.SaveSystem.MultiplayerSaveData saved = TER.SaveSystem.MultiplayerLocalSaveSystem.PendingSaveData;
+                    SelectedDifficulty = Enum.IsDefined(typeof(GameDifficulty), saved.Difficulty)
+                        ? (GameDifficulty)saved.Difficulty
+                        : GameDifficulty.Easy;
+                    SelectedLevelCount = Mathf.Clamp(saved.RoundCount, 1, FloorRecipe.MaxRounds);
+                    SelectedSingleFloorIndex = saved.SingleFloorIndex;
+                    FloorIndex = Mathf.Clamp(saved.FloorIndex, 0, RoundCount - 1);
+                    TargetSeed = saved.MapSeed > 0 ? saved.MapSeed : UnityEngine.Random.Range(10000, 99999);
+                    RunTotalKills = Mathf.Max(0, saved.RunTotalKills);
+                    RunTotalTime = Mathf.Max(0f, saved.RunTotalTime);
+                    RunTeamCoins = Mathf.Max(0, saved.RunTeamCoins);
 
-                string openingScene = RollSceneForRound();
+                    BroadcastRoomConfig();
+
+                    if (!string.IsNullOrWhiteSpace(saved.SceneName) && Application.CanStreamedLevelBeLoaded(saved.SceneName))
+                    {
+                        openingScene = saved.SceneName;
+                        ActiveSceneName = openingScene;
+                    }
+                    else
+                    {
+                        openingScene = RollSceneForRound();
+                    }
+
+                    Debug.Log($"[Host] Loading saved room '{saved.RoomName}' -> scene '{openingScene}', seed={TargetSeed}, floor={FloorIndex + 1}/{RoundCount}.");
+                }
+                else
+                {
+                    // 1. Host tung xúc xắc chốt Seed. Seed giữ nguyên cho các tầng sau.
+                    TargetSeed = UnityEngine.Random.Range(10000, 99999);
+                    openingScene = RollSceneForRound();
+                }
+
                 FloorRecipe opening = CurrentRecipe();
                 Debug.Log($"[Host] Bắt đầu {openingScene} | procedural {IsProceduralScene(openingScene)} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
 

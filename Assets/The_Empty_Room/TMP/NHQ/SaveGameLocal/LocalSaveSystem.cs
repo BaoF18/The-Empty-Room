@@ -1,13 +1,17 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-using TER.Items;
+using TER.Flashlight;
 using TER.Generator;
+using TER.Items;
+using TER.SaveSystem;
 using PlayerInventory = TER.TDKHOA.Items.Inventory;
 
 namespace TER.TDKHOA.SaveSystem
@@ -15,10 +19,28 @@ namespace TER.TDKHOA.SaveSystem
     [Serializable]
     public class LocalSaveData
     {
+        public const int CurrentVersion = 3;
+
+        // Core v1 fields (preserved for backward compatibility and NUnit tests).
         public string SceneName;
         public int MapSeed;
         public Vector3 PlayerPosition;
         public List<string> InventoryItemIDs = new List<string>();
+
+        // Account ownership lock (Layer 2 anti-tamper / anti-copy across accounts).
+        public string ownerUserId;
+
+        // Extended v2/v3 metadata.
+        public int SaveVersion = CurrentVersion;
+        public float PlayerRotationY;
+        public bool HasPlayerRotation;
+        public float Health;
+        public bool HasHealth;
+        public float FlashlightCharge;
+        public bool HasFlashlightCharge;
+        public int SelectedSlot = -1;
+        public string SavedAtUtc;
+        public string PayloadChecksum;
     }
 
     public class LocalSaveSystem : MonoBehaviour
@@ -32,7 +54,7 @@ namespace TER.TDKHOA.SaveSystem
         [SerializeField] private InventoryCatalog inventoryCatalog;
         [SerializeField] private WorldGenerator worldGenerator;
 
-        private string SaveFilePath => Path.Combine(Application.persistentDataPath, saveFileName);
+        private string SaveFilePath => SaveAccountScope.GetSingleSaveFilePath(saveFileName);
 
         private readonly byte[] aesKey = new byte[] { 83, 71, 26, 58, 14, 99, 103, 11, 42, 67, 89, 45, 12, 44, 99, 78, 22, 56, 19, 87, 5, 23, 88, 44, 11, 22, 33, 44, 55, 66, 77, 88 };
         private readonly byte[] aesIV = new byte[] { 11, 22, 33, 44, 55, 66, 77, 88, 99, 10, 11, 12, 13, 14, 15, 16 };
@@ -41,9 +63,16 @@ namespace TER.TDKHOA.SaveSystem
         public static LocalSaveData PendingSaveData = null;
         public static bool LoadInventoryOnly = false;
 
-        // ==========================================
-        // LẮNG NGHE SỰ KIỆN KHI PLAYER ĐƯỢC SPAWN RA
-        // ==========================================
+        /// <summary>
+        /// Clears all static pending-load flags so starting a New Game never leaks LoadInventoryOnly or stale save data.
+        /// </summary>
+        public static void ResetPendingLoadState()
+        {
+            IsLoadingFromSave = false;
+            LoadInventoryOnly = false;
+            PendingSaveData = null;
+        }
+
         private void OnEnable()
         {
             TER.Player.Input.PlayerInputReader.OnLocalPlayerReady += BindLocalPlayer;
@@ -56,37 +85,34 @@ namespace TER.TDKHOA.SaveSystem
 
         private void BindLocalPlayer(TER.Player.Input.PlayerInputReader reader)
         {
+            if (reader == null)
+            {
+                return;
+            }
+
             playerTransform = reader.transform;
             playerInventory = reader.GetComponent<PlayerInventory>();
             inventoryCatalog = reader.GetComponent<InventoryCatalog>();
         }
-        // ==========================================
 
         private void Start()
         {
-            // Quét tìm ngay từ đầu cho các scene Offline (nhân vật đặt sẵn)
             AutoFindPlayerIfNeeded();
 
-            // Nếu có cờ chuyển scene từ thang máy hoặc load game
             if (IsLoadingFromSave)
             {
-                if (PendingSaveData == null && File.Exists(SaveFilePath))
+                if (PendingSaveData == null && TryReadAndValidateSave(out LocalSaveData loadedData))
                 {
-                    try
-                    {
-                        byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
-                        string json = DecryptAES(encryptedData);
-                        PendingSaveData = JsonUtility.FromJson<LocalSaveData>(json);
-                    }
-                    catch (Exception e)
-                    {
-                        Debug.LogError($"[LOCAL SAVE] Lỗi đọc file save ngầm khi đổi scene: {e.Message}");
-                    }
+                    PendingSaveData = loadedData;
                 }
 
                 if (PendingSaveData != null)
                 {
                     StartCoroutine(ApplySaveDataWithDelay());
+                }
+                else
+                {
+                    ResetPendingLoadState();
                 }
             }
         }
@@ -95,10 +121,13 @@ namespace TER.TDKHOA.SaveSystem
         {
             if (worldGenerator != null)
             {
-                while (worldGenerator.World == null)
+                float waited = 0f;
+                while (worldGenerator.World == null && waited < 10f)
                 {
+                    waited += Time.unscaledDeltaTime;
                     yield return null;
                 }
+
                 yield return null;
             }
             else
@@ -106,31 +135,232 @@ namespace TER.TDKHOA.SaveSystem
                 yield return new WaitForSeconds(0.5f);
             }
 
-            ApplyDataToPlayer(PendingSaveData, LoadInventoryOnly);
+            AutoFindPlayerIfNeeded();
 
-            IsLoadingFromSave = false;
-            LoadInventoryOnly = false;
-            PendingSaveData = null;
+            LocalSaveData dataToApply = PendingSaveData;
+            bool inventoryOnly = LoadInventoryOnly;
+            ResetPendingLoadState();
 
-            Debug.Log("<color=cyan>[LOCAL SAVE] Đã áp dụng dữ liệu Load Game thành công vào Scene mới!</color>");
+            if (dataToApply != null)
+            {
+                ApplyDataToPlayer(dataToApply, inventoryOnly);
+                Debug.Log("<color=cyan>[LOCAL SAVE] Đã áp dụng dữ liệu Load Game thành công vào Scene mới!</color>");
+            }
         }
 
         public bool HasValidSaveFile()
         {
-            if (!File.Exists(SaveFilePath))
+            return TryReadAndValidateSave(out _);
+        }
+
+        public void DeleteSaveFile()
+        {
+            ResetPendingLoadState();
+            DeleteFileWithTmp(SaveFilePath);
+        }
+
+        public static void ClearCompletedRunSave(string fileName = "gamesave.ter")
+        {
+            ResetPendingLoadState();
+            string path = SaveAccountScope.GetSingleSaveFilePath(fileName);
+            DeleteFileWithTmp(path);
+        }
+
+        public void UIButton_LoadGameFromMenu()
+        {
+            if (!TryReadAndValidateSave(out LocalSaveData data))
+            {
+                Debug.LogWarning("[LOCAL SAVE] Không tìm thấy file save hợp lệ cho tài khoản hiện tại để Load từ Menu.");
+                return;
+            }
+
+            PendingSaveData = data;
+            IsLoadingFromSave = true;
+            LoadInventoryOnly = false;
+
+            SaveAccountScope.SetInt("GameSeed", PendingSaveData.MapSeed);
+            PlayerPrefs.Save();
+            GameSceneManager.Load(PendingSaveData.SceneName);
+        }
+
+        public void UIButton_SaveGame()
+        {
+            AutoFindPlayerIfNeeded();
+            if (playerTransform == null || playerInventory == null)
+            {
+                return;
+            }
+
+            int currentSeed = (worldGenerator != null && worldGenerator.World != null)
+                ? worldGenerator.World.Seed
+                : SaveAccountScope.GetInt("GameSeed", 123456);
+
+            string currentOwner = SaveAccountScope.GetCurrentAccountKey();
+
+            var data = new LocalSaveData
+            {
+                SaveVersion = LocalSaveData.CurrentVersion,
+                ownerUserId = currentOwner,
+                SceneName = SceneManager.GetActiveScene().name,
+                MapSeed = currentSeed,
+                PlayerPosition = playerTransform.position,
+                PlayerRotationY = playerTransform.eulerAngles.y,
+                HasPlayerRotation = true,
+                SelectedSlot = playerInventory.SelectedSlot,
+                SavedAtUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
+            };
+
+            HealthComponent health = playerTransform.GetComponent<HealthComponent>();
+            if (health != null && !health.IsDead && health.CurrentHealth > 0f)
+            {
+                data.Health = health.CurrentHealth;
+                data.HasHealth = true;
+            }
+
+            FlashlightController flashlight = playerTransform.GetComponent<FlashlightController>();
+            if (flashlight != null)
+            {
+                data.FlashlightCharge = flashlight.Charge;
+                data.HasFlashlightCharge = true;
+            }
+
+            foreach (ItemDefinition item in playerInventory.Items)
+            {
+                if (item != null && !string.IsNullOrWhiteSpace(item.Id))
+                {
+                    data.InventoryItemIDs.Add(item.Id.Trim());
+                }
+            }
+
+            data.PayloadChecksum = ComputeChecksum(data);
+
+            try
+            {
+                string json = JsonUtility.ToJson(data);
+                byte[] encryptedData = EncryptAES(json);
+                WriteBytesAtomically(SaveFilePath, encryptedData);
+                Debug.Log($"<color=green>[LOCAL SAVE] Đã lưu game (atomic AES) tại: {SaveFilePath}</color>");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[LOCAL SAVE] Lỗi lưu game: {ex.Message}");
+            }
+        }
+
+        public void UIButton_QuickLoadInGame()
+        {
+            if (!TryReadAndValidateSave(out LocalSaveData data))
+            {
+                return;
+            }
+
+            PendingSaveData = data;
+            IsLoadingFromSave = true;
+            LoadInventoryOnly = false;
+
+            SaveAccountScope.SetInt("GameSeed", PendingSaveData.MapSeed);
+            PlayerPrefs.Save();
+            GameSceneManager.Load(SceneManager.GetActiveScene().name);
+        }
+
+        /// <summary>
+        /// Writes a Singleplayer save payload directly for the active account scope (used by tests and programmatic saves).
+        /// </summary>
+        public bool SaveDataForCurrentAccount(LocalSaveData data)
+        {
+            if (data == null || string.IsNullOrWhiteSpace(data.SceneName))
+            {
                 return false;
+            }
+
+            try
+            {
+                data.SaveVersion = LocalSaveData.CurrentVersion;
+                data.ownerUserId = SaveAccountScope.GetCurrentAccountKey();
+                if (data.InventoryItemIDs == null)
+                {
+                    data.InventoryItemIDs = new List<string>();
+                }
+
+                data.SavedAtUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+                data.PayloadChecksum = ComputeChecksum(data);
+
+                string json = JsonUtility.ToJson(data);
+                byte[] encryptedData = EncryptAES(json);
+                WriteBytesAtomically(SaveFilePath, encryptedData);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[LOCAL SAVE] Failed to write account-scoped save: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Attempts to read and validate the active account's Singleplayer save file.
+        /// Rejects legacy files without ownerUserId and files belonging to any other account.
+        /// </summary>
+        public bool TryLoadValidatedSave(out LocalSaveData data)
+        {
+            return TryReadAndValidateSave(out data);
+        }
+
+        private bool TryReadAndValidateSave(out LocalSaveData data)
+        {
+            data = null;
+            if (!File.Exists(SaveFilePath))
+            {
+                return false;
+            }
 
             try
             {
                 byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
                 if (encryptedData == null || encryptedData.Length == 0)
+                {
                     return false;
+                }
 
                 string json = DecryptAES(encryptedData);
-                LocalSaveData data = JsonUtility.FromJson<LocalSaveData>(json);
-                return data != null
-                    && !string.IsNullOrWhiteSpace(data.SceneName)
-                    && !string.Equals(data.SceneName, "TestUI", StringComparison.OrdinalIgnoreCase);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return false;
+                }
+
+                LocalSaveData parsed = JsonUtility.FromJson<LocalSaveData>(json);
+                if (parsed == null ||
+                    string.IsNullOrWhiteSpace(parsed.SceneName) ||
+                    string.Equals(parsed.SceneName, "TestUI", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                string currentOwner = SaveAccountScope.GetCurrentAccountKey();
+                if (string.IsNullOrWhiteSpace(parsed.ownerUserId) ||
+                    !string.Equals(parsed.ownerUserId, currentOwner, StringComparison.Ordinal))
+                {
+                    Debug.LogWarning($"[LOCAL SAVE] Rejected save file due to ownerUserId mismatch (expected '{currentOwner}').");
+                    return false;
+                }
+
+                if (parsed.InventoryItemIDs == null)
+                {
+                    parsed.InventoryItemIDs = new List<string>();
+                }
+
+                if (!string.IsNullOrWhiteSpace(parsed.PayloadChecksum))
+                {
+                    string expected = ComputeChecksum(parsed);
+                    if (!string.Equals(parsed.PayloadChecksum, expected, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Debug.LogWarning("[LOCAL SAVE] Checksum mismatch on local save file; ignoring corrupted save.");
+                        return false;
+                    }
+                }
+
+                data = parsed;
+                return true;
             }
             catch
             {
@@ -138,147 +368,110 @@ namespace TER.TDKHOA.SaveSystem
             }
         }
 
-        public void DeleteSaveFile()
-        {
-            IsLoadingFromSave = false;
-            LoadInventoryOnly = false;
-            PendingSaveData = null;
-
-            if (File.Exists(SaveFilePath))
-            {
-                try
-                {
-                    File.Delete(SaveFilePath);
-                    Debug.Log("<color=yellow>[LOCAL SAVE] Deleted completed-run save file.</color>");
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[LOCAL SAVE] Failed to delete save file: {e.Message}");
-                }
-            }
-        }
-
-        public static void ClearCompletedRunSave(string fileName = "gamesave.ter")
-        {
-            IsLoadingFromSave = false;
-            LoadInventoryOnly = false;
-            PendingSaveData = null;
-
-            string path = Path.Combine(Application.persistentDataPath, fileName);
-            if (File.Exists(path))
-            {
-                try
-                {
-                    File.Delete(path);
-                    Debug.Log("<color=yellow>[LOCAL SAVE] Cleared completed-run save file.</color>");
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[LOCAL SAVE] Failed to clear completed-run save file: {e.Message}");
-                }
-            }
-        }
-
-        public void UIButton_LoadGameFromMenu()
-        {
-            if (!File.Exists(SaveFilePath)) return;
-
-            try
-            {
-                byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
-                string json = DecryptAES(encryptedData);
-
-                PendingSaveData = JsonUtility.FromJson<LocalSaveData>(json);
-                IsLoadingFromSave = true;
-
-                PlayerPrefs.SetInt("GameSeed", PendingSaveData.MapSeed);
-                GameSceneManager.Load(PendingSaveData.SceneName);
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[LOCAL SAVE] Lỗi đọc file save từ Menu: {e.Message}");
-            }
-        }
-
-        public void UIButton_SaveGame()
-        {
-            AutoFindPlayerIfNeeded();
-            if (playerTransform == null || playerInventory == null) return;
-
-            int currentSeed = (worldGenerator != null && worldGenerator.World != null)
-                ? worldGenerator.World.Seed
-                : PlayerPrefs.GetInt("GameSeed", 123456);
-
-            LocalSaveData data = new LocalSaveData
-            {
-                SceneName = SceneManager.GetActiveScene().name,
-                MapSeed = currentSeed,
-                PlayerPosition = playerTransform.position
-            };
-
-            foreach (var item in playerInventory.Items)
-            {
-                if (item != null) data.InventoryItemIDs.Add(item.Id);
-            }
-
-            string json = JsonUtility.ToJson(data);
-            byte[] encryptedData = EncryptAES(json);
-            File.WriteAllBytes(SaveFilePath, encryptedData);
-
-            Debug.Log($"<color=green>[LOCAL SAVE] Đã lưu game tại: {SaveFilePath}</color>");
-        }
-
-        public void UIButton_QuickLoadInGame()
-        {
-            if (!File.Exists(SaveFilePath)) return;
-
-            try
-            {
-                byte[] encryptedData = File.ReadAllBytes(SaveFilePath);
-                string json = DecryptAES(encryptedData);
-
-                PendingSaveData = JsonUtility.FromJson<LocalSaveData>(json);
-                IsLoadingFromSave = true;
-
-                PlayerPrefs.SetInt("GameSeed", PendingSaveData.MapSeed);
-
-                GameSceneManager.Load(SceneManager.GetActiveScene().name);
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[LOCAL SAVE] Lỗi Quick Load: {e.Message}");
-            }
-        }
-
         private void ApplyDataToPlayer(LocalSaveData data, bool loadInventoryOnly = false)
         {
-            // NẾU CHỈ LOAD TÚI ĐỒ (ĐI THANG MÁY), BỎ QUA VIỆC ĐÈ VỊ TRÍ PLAYER
+            if (data == null)
+            {
+                return;
+            }
+
             if (!loadInventoryOnly && playerTransform != null)
             {
                 CharacterController cc = playerTransform.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
+
                 playerTransform.position = data.PlayerPosition;
+                if (data.HasPlayerRotation)
+                {
+                    Vector3 euler = playerTransform.eulerAngles;
+                    euler.y = data.PlayerRotationY;
+                    playerTransform.eulerAngles = euler;
+                }
+
+                Physics.SyncTransforms();
                 if (cc != null) cc.enabled = true;
+
+                if (data.HasHealth && data.Health > 0f)
+                {
+                    HealthComponent health = playerTransform.GetComponent<HealthComponent>();
+                    if (health != null)
+                    {
+                        health.ApplyNetworkHealth(data.Health);
+                    }
+                }
+
+                if (data.HasFlashlightCharge)
+                {
+                    FlashlightController flashlight = playerTransform.GetComponent<FlashlightController>();
+                    if (flashlight != null)
+                    {
+                        flashlight.SetCharge(data.FlashlightCharge);
+                    }
+                }
             }
             else
             {
                 Debug.Log("<color=cyan>[LOCAL SAVE] Giữ nguyên vị trí mặc định của Scene mới, tiến hành load túi đồ...</color>");
             }
 
-            // LUÔN LUÔN NẠP LẠI TÚI ĐỒ (INVENTORY)
-            if (playerInventory != null && inventoryCatalog != null)
+            if (playerInventory != null)
             {
                 playerInventory.ClearInventory();
-                foreach (string itemId in data.InventoryItemIDs)
+                if (data.InventoryItemIDs != null)
                 {
-                    ItemDefinition itemDef = inventoryCatalog.Find(itemId);
-                    if (itemDef != null) playerInventory.TryAdd(itemDef);
+                    for (int i = 0; i < data.InventoryItemIDs.Count; i++)
+                    {
+                        ItemDefinition itemDef = ResolveItemDefinition(data.InventoryItemIDs[i]);
+                        if (itemDef != null)
+                        {
+                            playerInventory.TryAdd(itemDef);
+                        }
+                    }
                 }
+
+                if (data.SelectedSlot >= 0 && data.SelectedSlot < playerInventory.Items.Count)
+                {
+                    playerInventory.SelectSlot(data.SelectedSlot);
+                }
+
                 var heldItemCtrl = playerInventory.GetComponent<TER.TDKHOA.Items.HeldItemController>();
                 if (heldItemCtrl != null) heldItemCtrl.PlayPickupAnimation();
             }
 
-            CleanupDuplicateWorldItems(data.InventoryItemIDs);
+            if (data.InventoryItemIDs != null)
+            {
+                CleanupDuplicateWorldItems(data.InventoryItemIDs);
+            }
+        }
+
+        private ItemDefinition ResolveItemDefinition(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return null;
+            }
+
+            string normalized = itemId.Trim();
+            if (inventoryCatalog != null)
+            {
+                ItemDefinition fromCatalog = inventoryCatalog.Find(normalized);
+                if (fromCatalog != null)
+                {
+                    return fromCatalog;
+                }
+            }
+
+            // Fallback lookup across loaded ItemDefinitions if an item was omitted from InventoryCatalog.
+            ItemDefinition[] allDefs = Resources.FindObjectsOfTypeAll<ItemDefinition>();
+            for (int i = 0; i < allDefs.Length; i++)
+            {
+                if (allDefs[i] != null && string.Equals(allDefs[i].Id, normalized, StringComparison.Ordinal))
+                {
+                    return allDefs[i];
+                }
+            }
+
+            return null;
         }
 
         private void CleanupDuplicateWorldItems(List<string> savedInventoryIds)
@@ -348,19 +541,139 @@ namespace TER.TDKHOA.SaveSystem
             }
         }
 
+        private static string ComputeChecksum(LocalSaveData data)
+        {
+            if (data == null)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder(256);
+            sb.Append(data.SaveVersion).Append('|')
+              .Append(data.ownerUserId ?? string.Empty).Append('|')
+              .Append(data.SceneName ?? string.Empty).Append('|')
+              .Append(data.MapSeed).Append('|')
+              .Append(data.PlayerPosition.x.ToString("R", CultureInfo.InvariantCulture)).Append(',')
+              .Append(data.PlayerPosition.y.ToString("R", CultureInfo.InvariantCulture)).Append(',')
+              .Append(data.PlayerPosition.z.ToString("R", CultureInfo.InvariantCulture)).Append('|')
+              .Append(data.PlayerRotationY.ToString("R", CultureInfo.InvariantCulture)).Append('|')
+              .Append(data.HasPlayerRotation).Append('|')
+              .Append(data.Health.ToString("R", CultureInfo.InvariantCulture)).Append('|')
+              .Append(data.HasHealth).Append('|')
+              .Append(data.FlashlightCharge.ToString("R", CultureInfo.InvariantCulture)).Append('|')
+              .Append(data.HasFlashlightCharge).Append('|')
+              .Append(data.SelectedSlot).Append('|');
+
+            if (data.InventoryItemIDs != null)
+            {
+                for (int i = 0; i < data.InventoryItemIDs.Count; i++)
+                {
+                    sb.Append(data.InventoryItemIDs[i] ?? string.Empty).Append(';');
+                }
+            }
+
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()));
+                var hex = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++)
+                {
+                    hex.Append(hash[i].ToString("x2"));
+                }
+
+                return hex.ToString();
+            }
+        }
+
+        private static void WriteBytesAtomically(string targetPath, byte[] bytes)
+        {
+            string directory = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string tempPath = targetPath + ".tmp";
+            string backupPath = targetPath + ".bak";
+
+            try
+            {
+                using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    fs.Write(bytes, 0, bytes.Length);
+                    fs.Flush(flushToDisk: true);
+                }
+
+                if (File.Exists(targetPath))
+                {
+                    try
+                    {
+                        File.Replace(tempPath, targetPath, backupPath, ignoreMetadataErrors: true);
+                        if (File.Exists(backupPath))
+                        {
+                            File.Delete(backupPath);
+                        }
+                    }
+                    catch
+                    {
+                        File.Copy(tempPath, targetPath, overwrite: true);
+                        File.Delete(tempPath);
+                    }
+                }
+                else
+                {
+                    File.Move(tempPath, targetPath);
+                }
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(tempPath)) File.Delete(tempPath);
+                }
+                catch
+                {
+                    // Ignore cleanup failure.
+                }
+
+                throw;
+            }
+        }
+
+        private static void DeleteFileWithTmp(string targetPath)
+        {
+            string[] candidates = { targetPath, targetPath + ".tmp", targetPath + ".bak" };
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                if (!File.Exists(candidates[i]))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    File.Delete(candidates[i]);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[LOCAL SAVE] Failed to delete file '{candidates[i]}': {e.Message}");
+                }
+            }
+        }
+
         private void AutoFindPlayerIfNeeded()
         {
-            // Nếu đã gán sẵn rồi thì không cần tìm lại
-            if (playerTransform != null && playerInventory != null) return;
+            if (playerTransform != null && playerInventory != null)
+            {
+                return;
+            }
 
-            // Quét tất cả các túi đồ (Inventory) đang có trong Scene
             var inventories = FindObjectsByType<PlayerInventory>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
             foreach (var inv in inventories)
             {
                 var netObj = inv.GetComponent<Unity.Netcode.NetworkObject>();
 
-                // Chấp nhận nếu chơi Offline (không có NetworkObject) HOẶC chơi Online và đây là nhân vật của mình (IsOwner)
                 if (netObj == null || (netObj.IsSpawned && netObj.IsOwner))
                 {
                     playerTransform = inv.transform;

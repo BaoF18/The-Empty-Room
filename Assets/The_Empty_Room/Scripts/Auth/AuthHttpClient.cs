@@ -102,6 +102,159 @@ namespace TER.Auth
         }
 
         /// <summary>
+        /// Sends a DELETE request with an optional Bearer token and parses the response into TResponse.
+        /// </summary>
+        public static IEnumerator DeleteJson<TResponse>(
+            string url,
+            Action<long, TResponse> onResponse,
+            Action<string> onError,
+            string bearerToken = null,
+            int timeoutSeconds = 10)
+        {
+            return SendRawRequest(
+                UnityWebRequest.kHttpVerbDELETE,
+                url,
+                null,
+                (statusCode, rawBody) =>
+                {
+                    if (string.IsNullOrWhiteSpace(rawBody))
+                    {
+                        onResponse?.Invoke(statusCode, default);
+                        return;
+                    }
+
+                    try
+                    {
+                        TResponse parsed = JsonUtility.FromJson<TResponse>(rawBody);
+                        onResponse?.Invoke(statusCode, parsed);
+                    }
+                    catch (Exception ex)
+                    {
+                        string parseErr = $"Failed to parse response: {ex.Message} (HTTP {statusCode})";
+                        Debug.LogError($"[AuthHttpClient] {parseErr}");
+                        onError?.Invoke(parseErr);
+                    }
+                },
+                onError,
+                bearerToken,
+                timeoutSeconds);
+        }
+
+        /// <summary>
+        /// Sends a GET request and returns the raw HTTP status code and response body string.
+        /// </summary>
+        public static IEnumerator GetRaw(
+            string url,
+            Action<long, string> onResponse,
+            Action<string> onError,
+            string bearerToken = null,
+            int timeoutSeconds = 10)
+        {
+            return SendRawRequest(
+                UnityWebRequest.kHttpVerbGET,
+                url,
+                null,
+                onResponse,
+                onError,
+                bearerToken,
+                timeoutSeconds);
+        }
+
+        /// <summary>
+        /// Sends a POST request with an optional JSON body and returns the raw HTTP status code and response body string.
+        /// </summary>
+        public static IEnumerator PostRaw(
+            string url,
+            string jsonBody,
+            Action<long, string> onResponse,
+            Action<string> onError,
+            string bearerToken = null,
+            int timeoutSeconds = 10)
+        {
+            return SendRawRequest(
+                UnityWebRequest.kHttpVerbPOST,
+                url,
+                jsonBody,
+                onResponse,
+                onError,
+                bearerToken,
+                timeoutSeconds);
+        }
+
+        /// <summary>
+        /// Sends a DELETE request and returns the raw HTTP status code and response body string.
+        /// </summary>
+        public static IEnumerator DeleteRaw(
+            string url,
+            Action<long, string> onResponse,
+            Action<string> onError,
+            string bearerToken = null,
+            int timeoutSeconds = 10)
+        {
+            return SendRawRequest(
+                UnityWebRequest.kHttpVerbDELETE,
+                url,
+                null,
+                onResponse,
+                onError,
+                bearerToken,
+                timeoutSeconds);
+        }
+
+        private static IEnumerator SendRawRequest(
+            string method,
+            string url,
+            string jsonBody,
+            Action<long, string> onResponse,
+            Action<string> onError,
+            string bearerToken,
+            int timeoutSeconds)
+        {
+            if (Application.internetReachability == NetworkReachability.NotReachable)
+            {
+                onError?.Invoke("Network Offline: Không có kết nối mạng.");
+                yield break;
+            }
+
+            using var request = new UnityWebRequest(url, method);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.timeout = Mathf.Clamp(timeoutSeconds, 3, 30);
+            request.SetRequestHeader("Accept", "application/json");
+
+            if (jsonBody != null)
+            {
+                byte[] payload = Encoding.UTF8.GetBytes(jsonBody);
+                request.uploadHandler = new UploadHandlerRaw(payload);
+                request.SetRequestHeader("Content-Type", "application/json");
+            }
+
+            if (!string.IsNullOrEmpty(bearerToken))
+            {
+                request.SetRequestHeader("Authorization", $"Bearer {bearerToken}");
+            }
+
+            yield return request.SendWebRequest();
+
+            string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
+#if UNITY_EDITOR
+            Debug.Log($"[AuthHttpClient] {method} {url} code {request.responseCode}. Response: {responseText}");
+#else
+            Debug.Log($"[AuthHttpClient] {method} {url} code {request.responseCode}.");
+#endif
+
+            if (request.result == UnityWebRequest.Result.ConnectionError ||
+                request.result == UnityWebRequest.Result.DataProcessingError)
+            {
+                string connErr = $"Network Connection Error: {request.error}";
+                Debug.LogError($"[AuthHttpClient] {connErr}");
+                onError?.Invoke(connErr);
+                yield break;
+            }
+
+            onResponse?.Invoke(request.responseCode, responseText);
+        }
+
+        /// <summary>
         /// Sends a synchronous POST request with a short timeout, intended for OnApplicationQuit cleanup.
         /// </summary>
         public static void PostJsonSync(string url, object body, string bearerToken = null, int timeoutMs = 2000)

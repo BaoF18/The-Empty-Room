@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using UnityEngine;
+using TER.Auth;
 using TER.TDKHOA.SaveSystem;
 
 public class ElevatorMenuController : MonoBehaviour
@@ -38,7 +39,37 @@ public class ElevatorMenuController : MonoBehaviour
         ShowMainScreen();
     }
 
+    private void OnEnable()
+    {
+        if (AuthManager.Instance != null)
+        {
+            AuthManager.Instance.OnLoginSuccess -= HandleAuthChanged;
+            AuthManager.Instance.OnLoginSuccess += HandleAuthChanged;
+            AuthManager.Instance.OnLoggedOut -= HandleAuthLoggedOut;
+            AuthManager.Instance.OnLoggedOut += HandleAuthLoggedOut;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (AuthManager.Instance != null)
+        {
+            AuthManager.Instance.OnLoginSuccess -= HandleAuthChanged;
+            AuthManager.Instance.OnLoggedOut -= HandleAuthLoggedOut;
+        }
+    }
+
     private void Start()
+    {
+        RefreshContinueButtonState();
+    }
+
+    private void HandleAuthChanged(AuthResponse _)
+    {
+        RefreshContinueButtonState();
+    }
+
+    private void HandleAuthLoggedOut()
     {
         RefreshContinueButtonState();
     }

@@ -151,11 +151,10 @@ namespace TER.MiniGame.Casino
             if (IsNetworkMode)
             {
                 currentCoins = CombatFloorDirector.Instance.teamCoins.Value;
-                PlayerPrefs.SetInt(playerPrefsKey, currentCoins);
             }
             else
             {
-                currentCoins = PlayerPrefs.GetInt(playerPrefsKey, 0);
+                currentCoins = TER.SaveSystem.SaveAccountScope.GetInt(playerPrefsKey, 0);
             }
 
             UpdateUI(currentCoins);

@@ -110,10 +110,18 @@ namespace TER.UI
             }
 
             // Nút chuyển Panel
-            openCreatePanel_Btn.onClick.AddListener(() => SwitchPanel(createRoomPanel));
+            openCreatePanel_Btn.onClick.AddListener(() =>
+            {
+                TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+                SwitchPanel(createRoomPanel);
+            });
             backToLobby_Btn.onClick.AddListener(() =>
             {
-                if (!isCreatingRoom) SwitchPanel(lobbyPanel);
+                if (!isCreatingRoom)
+                {
+                    TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+                    SwitchPanel(lobbyPanel);
+                }
             });
 
             // Nút Tạo / Join Code / Đăng xuất
@@ -157,6 +165,31 @@ namespace TER.UI
             if (stillInRoom)
             {
                 HandleJoinSuccess(roomName, roomCode);
+            }
+            else if (TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad)
+            {
+                TER.SaveSystem.MultiplayerSaveData pendingSave = TER.SaveSystem.MultiplayerLocalSaveSystem.PendingSaveData;
+                SwitchPanel(createRoomPanel);
+                if (floorPlane != null) floorPlane.SetActive(false);
+
+                if (roomName_Input != null && !string.IsNullOrWhiteSpace(pendingSave.RoomName))
+                {
+                    roomName_Input.text = pendingSave.RoomName;
+                }
+
+                if (password_Input != null)
+                {
+                    password_Input.text = string.Empty;
+                }
+
+                Services.SessionManager.SelectedDifficulty = System.Enum.IsDefined(typeof(Services.GameDifficulty), pendingSave.Difficulty)
+                    ? (Services.GameDifficulty)pendingSave.Difficulty
+                    : Services.GameDifficulty.Easy;
+                Services.SessionManager.SelectedLevelCount = Mathf.Clamp(pendingSave.RoundCount, 1, Services.FloorRecipe.MaxRounds);
+                Services.SessionManager.SelectedSingleFloorIndex = pendingSave.SingleFloorIndex;
+
+                string sceneLabel = TER.SaveSystem.MultiplayerLocalSaveSystem.FormatSceneDisplayLabel(pendingSave.SceneName);
+                HandleError($"Đang tải phòng đã lưu: {pendingSave.RoomName} ({sceneLabel}) — Tạo phòng để mời người chơi.");
             }
             else
             {
@@ -272,6 +305,7 @@ namespace TER.UI
             if (Services.SessionManager.IsSessionBusy || isLoggingOut)
                 return;
 
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             _ = Services.SessionManager.Instance.LeaveSessionAsync(null, returnToMultiplayerScene: false);
 
             if (floorPlane != null) floorPlane.SetActive(false); // Ẩn sàn
@@ -299,6 +333,7 @@ namespace TER.UI
             }
 
             isLoggingOut = true;
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             HideCreateRoomLoading();
             if (logout_Btn != null) logout_Btn.interactable = false;
             CancelInvoke(nameof(AutoRefreshLobby));
@@ -367,6 +402,7 @@ namespace TER.UI
                 return;
 
             isLoggingOut = true;
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             HideCreateRoomLoading();
             if (logout_Btn != null) logout_Btn.interactable = false;
             CancelInvoke(nameof(AutoRefreshLobby));

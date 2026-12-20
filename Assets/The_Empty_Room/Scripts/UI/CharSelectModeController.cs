@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using TER.Auth;
 using TER.Player.Character;
 using TER.Player.Core;
+using TER.SaveSystem;
 using TER.Services;
 using TER.Voice;
 using TMPro;
@@ -103,6 +104,7 @@ namespace TER.UI
         /// </summary>
         public void OnSelectRightModeClicked()
         {
+            MultiplayerLocalSaveSystem.ClearPendingLoad();
             LoadTargetScene(rightModeSceneName);
         }
 
@@ -179,7 +181,8 @@ namespace TER.UI
                     await Task.WhenAny(logoutDone.Task, Task.Delay(3000));
                 }
 
-                // 6. Reset local selected character to default to prevent skin bleed across different accounts.
+                // 6. Reset local selected character & clear any pending multiplayer save load.
+                MultiplayerLocalSaveSystem.ClearPendingLoad();
                 CharacterSelection.SelectedId = catalog != null
                     ? catalog.DefaultId
                     : CharacterSelection.DefaultId;

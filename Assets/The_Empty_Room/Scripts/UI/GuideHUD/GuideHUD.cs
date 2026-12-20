@@ -107,7 +107,7 @@ namespace TER.UI.Guide
                 return true;
 
             bool returning = PlayerPrefs.GetInt("IsReturningFromMinigame", 0) == 1
-                || PlayerPrefs.GetInt("LiveOrDieWin", 0) == 1
+                || TER.SaveSystem.SaveAccountScope.GetInt("LiveOrDieWin", 0) == 1
                 || PlayerPrefs.GetInt("Sinkhole_Cleared", 0) == 1;
 
             if (returning)

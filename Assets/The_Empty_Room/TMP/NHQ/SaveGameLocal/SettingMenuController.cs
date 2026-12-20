@@ -1,10 +1,12 @@
 using System.Collections;
+using TER.Networking;
 using TER.Player.Core;
 using TER.Player.Input;
 using TER.RunEnd;
 using TER.Services;
 using TER.TDKHOA.SaveSystem;
 using TER.TicketSystem;
+using TER.UI;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -166,6 +168,7 @@ namespace TER.TDKHOA.UI
             }
 
             HideQuitConfirm();
+            MultiplayerSaveSlotModal.TryClose();
             if (settingPanel != null) settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);
@@ -176,6 +179,12 @@ namespace TER.TDKHOA.UI
 
             if (settingPanel == null)
             {
+                return;
+            }
+
+            if (MultiplayerSaveSlotModal.TryClose())
+            {
+                PlayerInteractionLock.ConsumeEscape();
                 return;
             }
 
@@ -224,12 +233,28 @@ namespace TER.TDKHOA.UI
         }
 
         /// <summary>
-        /// Triggers a manual local save in singleplayer via LocalSaveSystem and displays brief confirmation feedback.
+        /// Triggers a manual local save: Singleplayer saves directly via LocalSaveSystem;
+        /// Multiplayer opens the 4-slot Host Save modal (Host-only).
         /// </summary>
         public void SaveGame()
         {
-            if (IsMultiplayerSession() || IsSaveRestrictedScene())
+            if (IsSaveRestrictedScene())
                 return;
+
+            if (IsMultiplayerSession())
+            {
+                if (!MultiplayerMatchSaveCoordinator.CanHostSaveCurrentMatch())
+                    return;
+
+                Canvas parentCanvas = settingPanel != null ? settingPanel.GetComponentInParent<Canvas>() : GetComponentInParent<Canvas>();
+                ResolveSaveButtonLabel();
+                TMP_FontAsset font = saveButtonLabel != null ? saveButtonLabel.font : null;
+                MultiplayerSaveSlotModal.Show(
+                    parentCanvas != null ? parentCanvas.transform : null,
+                    font,
+                    (_, __) => ShowSaveFeedback());
+                return;
+            }
 
             LocalSaveSystem saveSystem = ResolveSaveSystem();
             if (saveSystem == null)
@@ -426,9 +451,16 @@ namespace TER.TDKHOA.UI
             if (saveGameButton == null)
                 return;
 
-            bool canSave = !IsMultiplayerSession()
-                && !IsSaveRestrictedScene()
-                && ResolveSaveSystem() != null;
+            bool canSave;
+            if (IsMultiplayerSession())
+            {
+                canSave = !IsSaveRestrictedScene() && MultiplayerMatchSaveCoordinator.CanHostSaveCurrentMatch();
+            }
+            else
+            {
+                canSave = !IsSaveRestrictedScene() && ResolveSaveSystem() != null;
+            }
+
             saveGameButton.SetActive(canSave);
         }
 
@@ -661,6 +693,7 @@ namespace TER.TDKHOA.UI
             branchAcquiredLock = false;
 
             HideQuitConfirm();
+            MultiplayerSaveSlotModal.TryClose();
             if (settingPanel != null) settingPanel.SetActive(false);
             if (AudioPanel != null) AudioPanel.SetActive(false);
             if (controlPanel != null) controlPanel.SetActive(false);

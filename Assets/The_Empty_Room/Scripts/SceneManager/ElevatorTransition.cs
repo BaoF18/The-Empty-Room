@@ -346,9 +346,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             return;
 
         int playLiveOrDie = -1;
-        if (PlayerPrefs.HasKey("LiveOrDieWin"))
+        if (TER.SaveSystem.SaveAccountScope.HasKey("LiveOrDieWin"))
         {
-            playLiveOrDie = PlayerPrefs.GetInt("LiveOrDieWin", 0);
+            playLiveOrDie = TER.SaveSystem.SaveAccountScope.GetInt("LiveOrDieWin", 0);
         }
         else
         {
@@ -410,7 +410,7 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
     {
         // Delay clearing the flag by one frame so other Start() listeners can read it.
         yield return null;
-        PlayerPrefs.SetInt("LiveOrDieWin", 0);
+        TER.SaveSystem.SaveAccountScope.SetInt("LiveOrDieWin", 0);
     }
 
     public string Prompt

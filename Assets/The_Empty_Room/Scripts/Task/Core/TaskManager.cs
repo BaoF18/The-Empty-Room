@@ -66,7 +66,7 @@ namespace TER.TaskSystem
 
             if (persistProgress)
             {
-                currentTaskOrder = PlayerPrefs.GetInt(SAVE_KEY_TASK_ORDER, 0);
+                currentTaskOrder = TER.SaveSystem.SaveAccountScope.GetInt(SAVE_KEY_TASK_ORDER, 0);
             }
         }
 
@@ -133,7 +133,7 @@ namespace TER.TaskSystem
 
             if (persistProgress)
             {
-                PlayerPrefs.SetInt(SAVE_KEY_TASK_ORDER, currentTaskOrder);
+                TER.SaveSystem.SaveAccountScope.SetInt(SAVE_KEY_TASK_ORDER, currentTaskOrder);
                 PlayerPrefs.Save();
             }
 
@@ -223,7 +223,7 @@ namespace TER.TaskSystem
             currentTaskOrder = 0;
             activeTaskInstance = null;
             isCurrentTaskCompleted = false;
-            PlayerPrefs.DeleteKey(SAVE_KEY_TASK_ORDER);
+            TER.SaveSystem.SaveAccountScope.DeleteKey(SAVE_KEY_TASK_ORDER);
             PlayerPrefs.Save();
 
             if (initialTask != null)

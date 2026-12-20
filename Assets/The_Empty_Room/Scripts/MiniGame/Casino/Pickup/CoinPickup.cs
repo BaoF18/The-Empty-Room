@@ -81,10 +81,10 @@ namespace TER.MiniGame.Casino
 
             int rolledAmount = UnityEngine.Random.Range(minAmount, Mathf.Max(minAmount, maxAmount) + 1);
 
-            // 2. Lưu vào PlayerPrefs
-            int currentCoins = PlayerPrefs.GetInt(playerPrefsKey, 0);
+            // 2. Lưu vào PlayerPrefs (theo tài khoản hiện tại)
+            int currentCoins = TER.SaveSystem.SaveAccountScope.GetInt(playerPrefsKey, 0);
             int newTotalCoins = currentCoins + rolledAmount;
-            PlayerPrefs.SetInt(playerPrefsKey, newTotalCoins);
+            TER.SaveSystem.SaveAccountScope.SetInt(playerPrefsKey, newTotalCoins);
             PlayerPrefs.Save();
 
             // 3. Lấy Icon và Tên từ ItemDefinition

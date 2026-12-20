@@ -26,9 +26,10 @@ public class InventoryPresistence : MonoBehaviour
         public List<string> itemIds = new List<string>();
     }
 
-    private string StorageKey => string.IsNullOrWhiteSpace(storageKey)
-        ? DefaultStorageKey
-        : storageKey;
+    private string StorageKey => TER.SaveSystem.SaveAccountScope.ScopedPrefsKey(
+        string.IsNullOrWhiteSpace(storageKey)
+            ? DefaultStorageKey
+            : storageKey);
 
     private void Awake()
     {

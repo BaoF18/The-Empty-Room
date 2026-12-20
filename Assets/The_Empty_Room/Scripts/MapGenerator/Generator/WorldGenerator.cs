@@ -163,8 +163,8 @@ namespace TER.Generator
             }
 
             // 2. NẾU ĐANG CHƠI SINGLE-PLAYER (OFFLINE)
-            // Không có mạng -> Chạy luồng code độc lập y như cũ của ông
-            seed = PlayerPrefs.GetInt("GameSeed", 123456);
+            // Không có mạng -> Chạy luồng code độc lập theo scope tài khoản hiện tại
+            seed = TER.SaveSystem.SaveAccountScope.GetInt("GameSeed", 123456);
 
             StartCoroutine(SafeGenerateWorld()); // Hoặc gọi GenerateWorld(); tùy logic cũ của ông
         }

@@ -73,6 +73,58 @@ namespace TER.TicketSystem
             onCompleted?.Invoke(BuildSimulatedActiveStatus());
         }
 
+        public IEnumerator FetchMyTickets(
+            string bearerToken,
+            TicketRequestHandle requestHandle,
+            Action<MyTicketsStatus> onCompleted)
+        {
+            if (_scenario == MockTicketScenario.NetworkOffline)
+            {
+                onCompleted?.Invoke(MyTicketsStatus.Failed("[Mock] Thiết bị đang ngoại tuyến."));
+                yield break;
+            }
+
+            yield return WaitForSimulatedLatency(requestHandle, Mathf.Min(_simulatedDelaySeconds, 0.35f));
+
+            if (IsCancelled(requestHandle))
+            {
+                onCompleted?.Invoke(MyTicketsStatus.Failed("Đã hủy yêu cầu."));
+                yield break;
+            }
+
+            ActiveTicketStatus legacy = BuildSimulatedActiveStatus();
+            if (!legacy.RequestSucceeded)
+            {
+                onCompleted?.Invoke(MyTicketsStatus.Failed(legacy.Message));
+                yield break;
+            }
+
+            onCompleted?.Invoke(MyTicketsStatus.Succeeded(legacy.HasUnusedKey ? 1 : 0));
+        }
+
+        public IEnumerator SendTicketToFriend(
+            string bearerToken,
+            string friendUserId,
+            TicketRequestHandle requestHandle,
+            Action<SendTicketResult> onCompleted)
+        {
+            if (_scenario == MockTicketScenario.NetworkOffline)
+            {
+                onCompleted?.Invoke(SendTicketResult.Failed("[Mock] Thiết bị đang ngoại tuyến."));
+                yield break;
+            }
+
+            yield return WaitForSimulatedLatency(requestHandle, Mathf.Min(_simulatedDelaySeconds, 0.35f));
+
+            if (IsCancelled(requestHandle))
+            {
+                onCompleted?.Invoke(SendTicketResult.Failed("Đã hủy yêu cầu."));
+                yield break;
+            }
+
+            onCompleted?.Invoke(SendTicketResult.Succeeded("[Mock] Đã tặng 1 thẻ quà tặng.", 0));
+        }
+
         private TicketClaimResult BuildSimulatedClaimResult()
         {
             switch (_scenario)
