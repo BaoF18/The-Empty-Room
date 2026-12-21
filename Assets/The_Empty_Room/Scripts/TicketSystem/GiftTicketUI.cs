@@ -484,49 +484,19 @@ namespace TER.TicketSystem
             }
 
             string targetUrl = BuildStoreTargetUrl();
-            AuthManager auth = AuthManager.Instance;
-
-            if (auth == null || !auth.IsLoggedIn || string.IsNullOrWhiteSpace(auth.Token))
-            {
-                Application.OpenURL(targetUrl);
-                return;
-            }
-
-            _isOpeningStore = true;
-            SetOpenStoreButtonState(interactable: false, label: "Đang mở Store...");
-
-            bool hasCompleted = false;
-            _ssoTimeoutCoroutine = StartCoroutine(SsoTimeoutFallbackRoutine(() =>
-            {
-                if (hasCompleted)
-                    return;
-
-                hasCompleted = true;
-                FinishOpeningStore(targetUrl);
-            }));
-
-            auth.RequestStoreSsoCode(
-                ssoCode =>
+            WebStoreLauncher.OpenOrFocusStore(
+                configuredUrl: targetUrl,
+                useSsoAutoLogin: true,
+                preferDedicatedAppWindow: false,
+                onBusyStateChanged: busy =>
                 {
-                    if (hasCompleted)
+                    if (this == null)
                         return;
 
-                    hasCompleted = true;
-                    StopSsoTimeoutCoroutine();
-
-                    string separator = targetUrl.Contains("?") ? "&" : "?";
-                    string authenticatedUrl = $"{targetUrl}{separator}code={Uri.EscapeDataString(ssoCode)}";
-                    FinishOpeningStore(authenticatedUrl);
-                },
-                errorMessage =>
-                {
-                    if (hasCompleted)
-                        return;
-
-                    hasCompleted = true;
-                    StopSsoTimeoutCoroutine();
-                    Debug.LogWarning($"[GiftTicketUI] SSO handoff failed ({errorMessage}). Opening store URL directly.");
-                    FinishOpeningStore(targetUrl);
+                    _isOpeningStore = busy;
+                    SetOpenStoreButtonState(
+                        interactable: !busy,
+                        label: busy ? "Đang mở Store..." : "Mở Web Store");
                 });
         }
 

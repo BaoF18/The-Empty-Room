@@ -31,6 +31,13 @@ namespace TER.UI
         [Tooltip("When enabled, refreshes AuthManager owned item keys via GET /api/Users/me when the player returns focus to the game after opening the store.")]
         [SerializeField] private bool refreshProfileOnReturn = true;
 
+        [Header("Window Behavior (Windows Desktop)")]
+        [Tooltip("Optional: launches the store in a dedicated Edge/Chrome --app window so other browser tabs cannot hide the window title from focus detection. Falls back to default browser.")]
+        [SerializeField] private bool preferDedicatedAppWindow = false;
+
+        [Tooltip("Anti-spam click cooldown in seconds.")]
+        [SerializeField] private float clickCooldownSeconds = WebStoreLauncher.DefaultClickCooldownSeconds;
+
         private Button _boundButton;
         private bool _isOpening;
         private bool _wasInteractableBeforeOpen = true;
@@ -82,7 +89,7 @@ namespace TER.UI
         }
 
         /// <summary>
-        /// Opens the configured Web Store URL (with optional SSO code if logged in).
+        /// Opens the configured Web Store URL (or brings the already-open portal window to front for the same account).
         /// Safe to bind via Inspector OnClick or via autoBindButtonClick; duplicate same-frame invocations are ignored.
         /// </summary>
         public void OpenStoreUrl()
@@ -93,107 +100,41 @@ namespace TER.UI
             }
 
             _lastInvokeFrame = Time.frameCount;
-
-            string baseUrl = ResolveStoreUrl();
-            if (!TryValidateHttpUrl(baseUrl, out string validationError))
-            {
-                Debug.LogError($"[StoreUrlButton] Invalid store URL on '{name}': {validationError}", this);
-                return;
-            }
-
-            AuthManager auth = AuthManager.Instance;
-            bool canUseSso = useSsoAutoLogin
-                && auth != null
-                && auth.IsLoggedIn
-                && !string.IsNullOrEmpty(auth.Token);
-
-            if (!canUseSso)
-            {
-                LaunchUrl(baseUrl);
-                return;
-            }
-
             ResolveTargetButton();
-            _isOpening = true;
-            if (targetButton != null)
-            {
-                _wasInteractableBeforeOpen = targetButton.interactable;
-                targetButton.interactable = false;
-            }
 
-            auth.RequestStoreSsoCode(
-                code =>
+            WebStoreLauncher.OpenOrFocusStore(
+                configuredUrl: storeUrl,
+                useSsoAutoLogin: useSsoAutoLogin,
+                preferDedicatedAppWindow: preferDedicatedAppWindow,
+                cooldownSeconds: clickCooldownSeconds,
+                onLaunchedOrFocused: () =>
                 {
-                    if (this == null)
+                    if (this != null && refreshProfileOnReturn)
                     {
-                        return;
+                        _awaitingStoreReturn = true;
                     }
-
-                    CompleteOpening();
-
-                    if (string.IsNullOrWhiteSpace(code))
-                    {
-                        Debug.LogWarning("[StoreUrlButton] Received empty SSO code. Opening store URL without auto-login.", this);
-                        LaunchUrl(baseUrl);
-                        return;
-                    }
-
-                    string separator = baseUrl.Contains("?") ? "&" : "?";
-                    string ssoUrl = $"{baseUrl}{separator}code={Uri.EscapeDataString(code.Trim())}";
-                    LaunchUrl(ssoUrl);
                 },
-                errorMsg =>
+                onBusyStateChanged: busy =>
                 {
                     if (this == null)
                     {
                         return;
                     }
 
-                    CompleteOpening();
-                    Debug.LogWarning($"[StoreUrlButton] SSO code request failed ({errorMsg}). Falling back to direct store URL.", this);
-                    LaunchUrl(baseUrl);
+                    if (busy)
+                    {
+                        _isOpening = true;
+                        if (targetButton != null)
+                        {
+                            _wasInteractableBeforeOpen = targetButton.interactable;
+                            targetButton.interactable = false;
+                        }
+                    }
+                    else
+                    {
+                        CompleteOpening();
+                    }
                 });
-        }
-
-        private string ResolveStoreUrl()
-        {
-            string trimmed = storeUrl != null ? storeUrl.Trim() : string.Empty;
-            if (!string.IsNullOrEmpty(trimmed))
-            {
-                return trimmed;
-            }
-
-            string fallback = AuthConfig.WebsiteUrl;
-            return fallback != null ? fallback.Trim() : string.Empty;
-        }
-
-        private static bool TryValidateHttpUrl(string url, out string error)
-        {
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                error = "URL is empty and AuthConfig.WebsiteUrl fallback is unavailable.";
-                return false;
-            }
-
-            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri parsedUri) ||
-                (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
-            {
-                error = $"'{url}' must be an absolute URL starting with http:// or https://.";
-                return false;
-            }
-
-            error = null;
-            return true;
-        }
-
-        private void LaunchUrl(string url)
-        {
-            if (refreshProfileOnReturn)
-            {
-                _awaitingStoreReturn = true;
-            }
-
-            Application.OpenURL(url);
         }
 
         private void CompleteOpening()

@@ -481,52 +481,25 @@ namespace TER.UI
         }
 
         /// <summary>
-        /// Opens the Web Store in the system browser. When the player is logged in,
-        /// requests a single-use SSO code first so the store auto-authenticates the session.
+        /// Opens the Web Store in the system browser, or focuses the already-open Web Portal window
+        /// for the same logged-in account to avoid duplicate tabs and redundant SSO rotation.
         /// </summary>
         public void OnShopButtonClicked()
         {
             if (isOpeningShop || isLoggingOut)
                 return;
 
-            string baseUrl = string.IsNullOrWhiteSpace(storeUrl)
-                ? TER.Auth.AuthConfig.WebsiteUrl
-                : storeUrl.Trim();
-
-            if (string.IsNullOrWhiteSpace(baseUrl))
-            {
-                Debug.LogError("[MultiplayerUIManager] Store URL is empty.");
-                return;
-            }
-
-            if (TER.Auth.AuthManager.Instance == null ||
-                !TER.Auth.AuthManager.Instance.IsLoggedIn ||
-                string.IsNullOrEmpty(TER.Auth.AuthManager.Instance.Token))
-            {
-                Application.OpenURL(baseUrl);
-                return;
-            }
-
-            isOpeningShop = true;
-            if (shop_Btn != null) shop_Btn.interactable = false;
-
-            TER.Auth.AuthManager.Instance.RequestStoreSsoCode(
-                code =>
+            TER.Auth.WebStoreLauncher.OpenOrFocusStore(
+                configuredUrl: storeUrl,
+                useSsoAutoLogin: true,
+                preferDedicatedAppWindow: false,
+                onBusyStateChanged: busy =>
                 {
-                    isOpeningShop = false;
-                    if (this != null && shop_Btn != null) shop_Btn.interactable = true;
-
-                    string separator = baseUrl.Contains("?") ? "&" : "?";
-                    string targetUrl = $"{baseUrl}{separator}code={System.Uri.EscapeDataString(code)}";
-                    Application.OpenURL(targetUrl);
-                },
-                errorMsg =>
-                {
-                    isOpeningShop = false;
-                    if (this != null && shop_Btn != null) shop_Btn.interactable = true;
-
-                    Debug.LogWarning($"[MultiplayerUIManager] SSO code request failed ({errorMsg}). Opening store without auto-login.");
-                    Application.OpenURL(baseUrl);
+                    isOpeningShop = busy;
+                    if (this != null && shop_Btn != null)
+                    {
+                        shop_Btn.interactable = !busy;
+                    }
                 });
         }
 

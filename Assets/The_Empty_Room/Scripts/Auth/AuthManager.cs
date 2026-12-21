@@ -857,9 +857,10 @@ namespace TER.Auth
                 ApplyOwnedCharacters(null);
             }
 
-            // Clear any cross-account in-memory save/load state whenever a new session starts.
+            // Clear any cross-account in-memory save/load & tracked Web Store window state whenever a new session starts.
             TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
             TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+            WebStoreLauncher.ResetTrackedStoreSession();
 
             StartHeartbeat();
         }
@@ -903,6 +904,7 @@ namespace TER.Auth
             _queuedOwnedItemsError = null;
             TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
             TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+            WebStoreLauncher.ResetTrackedStoreSession();
             ApplyOwnedCharacters(null);
 
             if (deletePersisted)
