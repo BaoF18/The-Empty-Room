@@ -61,7 +61,8 @@ namespace TER.Generator
 
                     SpawnChunk(
                         chunk,
-                        floor.FloorIndex
+                        floor.FloorIndex,
+                        world.Seed
                     );
                 }
             }
@@ -73,7 +74,8 @@ namespace TER.Generator
 
         private void SpawnChunk(
             ChunkData chunk,
-            int floorIndex)
+            int floorIndex,
+            int worldSeed)
         {
             if (chunk.Grid == null)
                 return;
@@ -103,7 +105,8 @@ namespace TER.Generator
                 SpawnRoom(
                     room,
                     chunk,
-                    floorIndex
+                    floorIndex,
+                    worldSeed
                 );
             }
 
@@ -116,7 +119,8 @@ namespace TER.Generator
         private void SpawnRoom(
             RoomData room,
             ChunkData chunk,
-            int floorIndex)
+            int floorIndex,
+            int worldSeed)
         {
             StoryRoomDefinition definition =
                 room.StoryRoomDefinition;
@@ -397,6 +401,17 @@ namespace TER.Generator
 
             if (!definition.LockRotation)
             {
+                // Derive a deterministic per-room seed from worldSeed so Host and Clients
+                // always spawn StoryRooms (and nested ChestSpawn prefabs) at identical transforms.
+                int roomRotationSeed = unchecked(
+                    worldSeed
+                    ^ (floorIndex * 1000003)
+                    ^ (chunk.ChunkX * 73856093)
+                    ^ (chunk.ChunkY * 19349663)
+                    ^ (room.RoomId * 83492791)
+                );
+                System.Random rotationRandom = new System.Random(roomRotationSeed);
+
                 if (actualWidth == actualHeight)
                 {
                     //==============================================
@@ -404,7 +419,7 @@ namespace TER.Generator
                     //==============================================
 
                     rotationIndex =
-                        Random.Range(0, 4);
+                        rotationRandom.Next(0, 4);
                 }
                 else
                 {
@@ -420,7 +435,7 @@ namespace TER.Generator
                     //==============================================
 
                     rotationIndex =
-                        Random.Range(0, 2);
+                        rotationRandom.Next(0, 2);
                 }
             }
 
