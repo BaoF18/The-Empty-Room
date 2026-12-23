@@ -142,6 +142,18 @@ namespace TER.Generator
         public Transform FloorSpace =>
             floorBuilder != null ? floorBuilder.transform : transform;
 
+        public Transform FloorRoot =>
+            floorBuilder != null ? floorBuilder.transform : null;
+
+        public Transform WallRoot =>
+            wallBuilder != null ? wallBuilder.transform : null;
+
+        public Transform CeilingRoot =>
+            ceilingBuilder != null ? ceilingBuilder.transform : null;
+
+        public Transform StoryRoomRoot =>
+            storyRoomParent != null ? storyRoomParent : null;
+
         //==================================================
         // Unity
         //==================================================
