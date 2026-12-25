@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using TER.Auth;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -21,13 +22,100 @@ namespace TER.Social
         public string FriendshipId { get; }
         public string Username { get; }
         public bool IsOnline { get; }
+        public string LastSeenAt { get; }
+        public long? LastSeenSecondsAgo { get; }
+        public float FetchedRealtime { get; }
 
-        public FriendUserDto(string userId, string friendshipId, string username, bool isOnline)
+        public FriendUserDto(
+            string userId,
+            string friendshipId,
+            string username,
+            bool isOnline,
+            string lastSeenAt = null,
+            long? lastSeenSecondsAgo = null,
+            float fetchedRealtime = -1f)
         {
             UserId = userId ?? string.Empty;
             FriendshipId = friendshipId ?? string.Empty;
             Username = username ?? string.Empty;
             IsOnline = isOnline;
+            LastSeenAt = lastSeenAt ?? string.Empty;
+            LastSeenSecondsAgo = lastSeenSecondsAgo;
+            FetchedRealtime = fetchedRealtime;
+        }
+
+        /// <summary>
+        /// Computes elapsed seconds since last seen using server-provided lastSeenSecondsAgo
+        /// plus local monotonic elapsed time (immune to client clock skew), falling back to UTC ISO-8601 LastSeenAt.
+        /// </summary>
+        public long? GetEffectiveSecondsAgo()
+        {
+            if (IsOnline)
+            {
+                return 0L;
+            }
+
+            if (LastSeenSecondsAgo.HasValue)
+            {
+                long elapsedSinceFetch = FetchedRealtime >= 0f
+                    ? (long)Math.Max(0f, Time.realtimeSinceStartup - FetchedRealtime)
+                    : 0L;
+                return Math.Max(0L, LastSeenSecondsAgo.Value + elapsedSinceFetch);
+            }
+
+            if (!string.IsNullOrWhiteSpace(LastSeenAt) &&
+                DateTime.TryParse(
+                    LastSeenAt,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                    out DateTime parsedUtc))
+            {
+                long diffSeconds = (long)(DateTime.UtcNow - parsedUtc.ToUniversalTime()).TotalSeconds;
+                return Math.Max(0L, diffSeconds);
+            }
+
+            return null;
+        }
+
+        public string GetFormattedPresenceVi()
+        {
+            return FormatPresenceStatusVi(IsOnline, GetEffectiveSecondsAgo());
+        }
+
+        public static string FormatPresenceStatusVi(bool isOnline, long? secondsAgo)
+        {
+            if (isOnline)
+            {
+                return "Đang trực tuyến";
+            }
+
+            if (!secondsAgo.HasValue)
+            {
+                return "Ngoại tuyến";
+            }
+
+            long sec = Math.Max(0L, secondsAgo.Value);
+            if (sec < 60L)
+            {
+                return "Vừa truy cập";
+            }
+
+            if (sec < 3600L)
+            {
+                return $"{sec / 60L} phút trước";
+            }
+
+            if (sec < 86400L)
+            {
+                return $"{sec / 3600L} giờ trước";
+            }
+
+            if (sec < 2592000L)
+            {
+                return $"{sec / 86400L} ngày trước";
+            }
+
+            return $"{sec / 2592000L} tháng trước";
         }
     }
 
@@ -147,6 +235,7 @@ namespace TER.Social
 
                     List<object> rawList = ExtractArray(root, "friends", "items", "list");
                     var items = new List<FriendUserDto>();
+                    float fetchedRealtime = Time.realtimeSinceStartup;
                     if (rawList != null)
                     {
                         for (int i = 0; i < rawList.Count; i++)
@@ -168,10 +257,19 @@ namespace TER.Social
                             }
 
                             bool isOnline = ReadBool(row, nestedUser, "isOnline", "online", "isActive");
+                            string lastSeenAt = ReadString(row, nestedUser, "lastSeenAt", "lastSeenAtUtc", "lastActiveAt", "lastOnlineAt");
+                            long? lastSeenSecondsAgo = ReadNullableLong(row, nestedUser, "lastSeenSecondsAgo", "lastSeenSeconds", "secondsSinceLastSeen");
 
                             if (!string.IsNullOrWhiteSpace(userId) || !string.IsNullOrWhiteSpace(username))
                             {
-                                items.Add(new FriendUserDto(userId, friendshipId, username, isOnline));
+                                items.Add(new FriendUserDto(
+                                    userId,
+                                    friendshipId,
+                                    username,
+                                    isOnline,
+                                    lastSeenAt,
+                                    lastSeenSecondsAgo,
+                                    fetchedRealtime));
                             }
                         }
                     }
@@ -224,12 +322,12 @@ namespace TER.Social
                                 username = SimpleJson.GetString(senderObj, "username", "name", "displayName");
                             }
 
-                            bool isOnline = ReadBool(row, senderObj, "isOnline", "online", "isActive");
+                            // Privacy: never expose online status for pending (non-accepted) friend requests.
                             string createdAt = SimpleJson.GetString(row, "createdAt", "requestedAt");
 
                             if (!string.IsNullOrWhiteSpace(friendshipId) || !string.IsNullOrWhiteSpace(username))
                             {
-                                items.Add(new FriendRequestDto(friendshipId, fromUserId, username, isOnline, createdAt));
+                                items.Add(new FriendRequestDto(friendshipId, fromUserId, username, false, createdAt));
                             }
                         }
                     }
@@ -279,7 +377,7 @@ namespace TER.Social
                             string username = SimpleJson.GetString(row, "username", "name", "displayName");
                             string relationRaw = SimpleJson.GetString(row, "relationStatus", "friendshipStatus", "friendStatus", "status");
                             string friendshipId = SimpleJson.GetString(row, "friendshipId", "requestId");
-                            bool isOnline = ReadBool(row, null, "isOnline", "online", "isActive");
+                            // Privacy: never expose online presence on public search results.
                             FriendRelationStatus parsedRelation = ParseRelationStatus(relationRaw);
 
 #if UNITY_EDITOR
@@ -293,7 +391,7 @@ namespace TER.Social
                                     username,
                                     parsedRelation,
                                     friendshipId,
-                                    isOnline,
+                                    false,
                                     relationRaw));
                             }
                         }
@@ -552,6 +650,32 @@ namespace TER.Social
             }
 
             return false;
+        }
+
+        private static string ReadString(Dictionary<string, object> primary, Dictionary<string, object> fallback, params string[] keys)
+        {
+            string s1 = SimpleJson.GetString(primary, keys);
+            if (!string.IsNullOrWhiteSpace(s1))
+            {
+                return s1;
+            }
+
+            return SimpleJson.GetString(fallback, keys);
+        }
+
+        private static long? ReadNullableLong(Dictionary<string, object> primary, Dictionary<string, object> fallback, params string[] keys)
+        {
+            if (primary != null && SimpleJson.TryGetLong(primary, out long v1, keys))
+            {
+                return v1;
+            }
+
+            if (fallback != null && SimpleJson.TryGetLong(fallback, out long v2, keys))
+            {
+                return v2;
+            }
+
+            return null;
         }
 
         private static FriendRelationStatus ParseRelationStatus(string raw)
