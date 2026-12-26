@@ -448,6 +448,23 @@ MonoBehaviour:
   monitorRenderer: {fileID: 3904217613541068649}
   screenMaterialIndex: 3
   blackMaterial: {fileID: 2100000, guid: 4907662b899048e4d844ddb623537791, type: 2}
+  tutorialVideoClip: {fileID: 32900000, guid: 5cec4cddf5e4d6f44ac4feaaf341b4b0, type: 3}
+  tutorialVideoDisplay: {fileID: 0}
+  preGameCountdownSeconds: 3
+  allowSkipTutorial: 1
+  playTutorialOnlyOnce: 0
+  audioChannel: 2
+  sfxVolume: 1
+  tutorialVideoVolume: 0.85
+  redNodeFlashingClip: {fileID: 8300000, guid: 7e6c61fdac7c2214cbc1da60147c93cb, type: 3}
+  nodeConnectingClip: {fileID: 8300000, guid: f9ac5b98af266fa44847971e6f6aabdb, type: 3}
+  nodeWrongClip: {fileID: 8300000, guid: 2f2c27083856a864fb8ce2b6248a7480, type: 3}
+  nodeCompleteClip: {fileID: 8300000, guid: 33a1a3cf961a122448269c829f4028a9, type: 3}
+  connectBasePitch: 1
+  connectPitchStep: 0.055
+  connectMaxPitch: 2.05
+  completionScreenDelay: 0.4
+  completeClipStartOffset: 0.85
 --- !u!1001 &2688417454571018543
 PrefabInstance:
   m_ObjectHideFlags: 0
