@@ -35,6 +35,29 @@ namespace TER.UI
         [Header("Toast Duration")]
         [SerializeField] private float toastDurationSeconds = 2.6f;
 
+        [Header("Friend Presence Styling & Polling")]
+        [SerializeField] private Color onlineDotColor = new Color(0.29f, 0.87f, 0.50f, 1f);
+        [SerializeField] private Color offlineDotColor = new Color(0.45f, 0.47f, 0.50f, 1f);
+        [SerializeField] private float friendsPresenceRefreshIntervalSeconds = 30f;
+
+        [Header("Empty State Messages (Auto-Resolved If Unassigned)")]
+        [Tooltip("ScrollViewSearch/NotFoundMessage — shown when search results are empty and not loading.")]
+        [SerializeField] private GameObject searchNotFoundMessage;
+
+        [Tooltip("ScrollViewFriends/NotFoundMessage — shown when active Friends or Requests sub-tab is empty and not loading.")]
+        [SerializeField] private GameObject friendsNotFoundMessage;
+
+        [Tooltip("ScrollViewRoom/NotFoundMessage (1) — shown when the current account has 0 saved Multiplayer rooms.")]
+        [SerializeField] private GameObject roomNotFoundMessage;
+
+        [Tooltip("Optional override text for Friends tab when empty. Leave blank to keep the Inspector default text.")]
+        [SerializeField] private string friendsEmptyTextOverride = "";
+
+        [Tooltip("Optional override text for Requests tab when empty. Leave blank to keep the Inspector default text.")]
+        [SerializeField] private string requestsEmptyTextOverride = "";
+
+        private string _defaultFriendsNotFoundText = string.Empty;
+
         // Cached UI references auto-resolved from PanelRight hierarchy (zero manual wiring required).
         private TicketAmountBadgeView _ticketBadgeView;
 
@@ -56,6 +79,7 @@ namespace TER.UI
         private Button _friendConfirmNoBtn;
         private Button _subTabFriendsBtn;
         private Button _subTabRequestsBtn;
+        private Button _friendsCloseBtn;
         private GameObject _viewportFriends;
         private Transform _friendsContent;
         private GameObject _friendRowTemplate;
@@ -109,6 +133,7 @@ namespace TER.UI
         private Coroutine _friendsToastRoutine;
         private Coroutine _searchToastRoutine;
         private Coroutine _roomToastRoutine;
+        private Coroutine _friendsPresenceRefreshRoutine;
         private TicketRequestHandle _activeGiftHandle;
 
         private void Awake()
@@ -131,14 +156,19 @@ namespace TER.UI
 
         private void Start()
         {
-            // Keep initial empty/hidden popup states clean without altering closed default panels.
+            // Keep initial popup/toast states hidden and evaluate empty-state indicators immediately.
             HideAllPopupsAndToasts();
+            UpdateSearchEmptyIndicator();
             RefreshSavedRooms();
 
             if (AuthManager.Instance != null && AuthManager.Instance.IsLoggedIn)
             {
                 RefreshFriendsList();
                 RefreshIncomingRequests();
+            }
+            else
+            {
+                UpdateFriendsEmptyIndicator();
             }
         }
 
@@ -150,11 +180,13 @@ namespace TER.UI
                 AuthManager.Instance.OnLoggedOut -= HandleAuthLoggedOut;
             }
 
+            StopFriendsPresenceAutoRefresh();
             CancelActiveGiftRequest();
         }
 
         private void OnDestroy()
         {
+            StopFriendsPresenceAutoRefresh();
             UnbindStaticListeners();
             CancelActiveGiftRequest();
         }
@@ -184,6 +216,7 @@ namespace TER.UI
                 return;
             }
 
+            StopFriendsPresenceAutoRefresh();
             MultiplayerLocalSaveSystem.ClearPendingLoad();
             ClearRoomConfirmState();
             ClearFriendConfirmState();
@@ -192,8 +225,10 @@ namespace TER.UI
             ClearSpawnedRows(_spawnedFriendRows);
             ClearSpawnedRows(_spawnedRequestRows);
             ClearSpawnedRows(_spawnedSearchRows);
-            RefreshSavedRooms();
             HideAllPopupsAndToasts();
+            UpdateFriendsEmptyIndicator();
+            UpdateSearchEmptyIndicator();
+            RefreshSavedRooms();
         }
 
         // =========================================================================
@@ -214,11 +249,24 @@ namespace TER.UI
                 {
                     _scrollViewFriends = svFriends.gameObject;
                     _friendsHeaderText = FindTmp(svFriends, "Header");
-                    Transform nf = svFriends.Find("NotFoundMessage");
-                    if (nf != null)
+                    if (friendsNotFoundMessage != null)
                     {
-                        _friendsNotFoundObj = nf.gameObject;
-                        _friendsNotFoundText = nf.GetComponent<TMP_Text>();
+                        _friendsNotFoundObj = friendsNotFoundMessage;
+                    }
+                    else
+                    {
+                        Transform nf = svFriends.Find("NotFoundMessage");
+                        if (nf != null) _friendsNotFoundObj = nf.gameObject;
+                    }
+
+                    if (_friendsNotFoundObj != null)
+                    {
+                        _friendsNotFoundText = _friendsNotFoundObj.GetComponent<TMP_Text>();
+                        if (_friendsNotFoundText != null)
+                        {
+                            _defaultFriendsNotFoundText = _friendsNotFoundText.text ?? string.Empty;
+                            _friendsNotFoundText.raycastTarget = false;
+                        }
                     }
 
                     Transform toast = svFriends.Find("MesageTMP");
@@ -239,6 +287,7 @@ namespace TER.UI
 
                     _subTabFriendsBtn = FindButton(svFriends, "FriendTab");
                     _subTabRequestsBtn = FindButton(svFriends, "AddFriendTab");
+                    _friendsCloseBtn = FindButton(svFriends, "ButtonClose");
 
                     Transform vpFriends = svFriends.Find("ViewportFriends");
                     if (vpFriends != null)
@@ -259,11 +308,23 @@ namespace TER.UI
                 if (svSearch != null)
                 {
                     _scrollViewSearch = svSearch.gameObject;
-                    Transform nf = svSearch.Find("NotFoundMessage");
-                    if (nf != null)
+                    if (searchNotFoundMessage != null)
                     {
-                        _searchNotFoundObj = nf.gameObject;
-                        _searchNotFoundText = nf.GetComponent<TMP_Text>();
+                        _searchNotFoundObj = searchNotFoundMessage;
+                    }
+                    else
+                    {
+                        Transform nf = svSearch.Find("NotFoundMessage");
+                        if (nf != null) _searchNotFoundObj = nf.gameObject;
+                    }
+
+                    if (_searchNotFoundObj != null)
+                    {
+                        _searchNotFoundText = _searchNotFoundObj.GetComponent<TMP_Text>();
+                        if (_searchNotFoundText != null)
+                        {
+                            _searchNotFoundText.raycastTarget = false;
+                        }
                     }
 
                     Transform toast = svSearch.Find("MesageTMP");
@@ -292,10 +353,23 @@ namespace TER.UI
                 if (svRoom != null)
                 {
                     _scrollViewRoom = svRoom.gameObject;
-                    Transform nf = svRoom.Find("NotFoundMessage (1)") ?? svRoom.Find("NotFoundMessage");
-                    if (nf != null)
+                    if (roomNotFoundMessage != null)
                     {
-                        _roomNotFoundObj = nf.gameObject;
+                        _roomNotFoundObj = roomNotFoundMessage;
+                    }
+                    else
+                    {
+                        Transform nf = svRoom.Find("NotFoundMessage (1)") ?? svRoom.Find("NotFoundMessage");
+                        if (nf != null) _roomNotFoundObj = nf.gameObject;
+                    }
+
+                    if (_roomNotFoundObj != null)
+                    {
+                        TMP_Text roomNotFoundTmp = _roomNotFoundObj.GetComponent<TMP_Text>();
+                        if (roomNotFoundTmp != null)
+                        {
+                            roomNotFoundTmp.raycastTarget = false;
+                        }
                     }
 
                     Transform toast = svRoom.Find("MesageTMP");
@@ -316,6 +390,38 @@ namespace TER.UI
 
                     _roomContent = svRoom.Find("ViewportRoom/Content");
                 }
+            }
+
+            EnsureEmptyMessageLayering();
+        }
+
+        /// <summary>
+        /// Guarantees all 3 NotFoundMessage labels render above opaque Viewport backgrounds
+        /// and below confirmation popups and toast banners.
+        /// </summary>
+        private void EnsureEmptyMessageLayering()
+        {
+            PlaceMessageAboveViewports(_friendsNotFoundObj, _friendConfirmPopup, _friendsToastObj);
+            PlaceMessageAboveViewports(_searchNotFoundObj, null, _searchToastObj);
+            PlaceMessageAboveViewports(_roomNotFoundObj, _roomConfirmPopup, _roomToastObj);
+        }
+
+        private static void PlaceMessageAboveViewports(GameObject messageObj, GameObject confirmPopup, GameObject toastObj)
+        {
+            if (messageObj == null)
+            {
+                return;
+            }
+
+            messageObj.transform.SetAsLastSibling();
+            if (confirmPopup != null && confirmPopup.transform.parent == messageObj.transform.parent)
+            {
+                confirmPopup.transform.SetAsLastSibling();
+            }
+
+            if (toastObj != null && toastObj.transform.parent == messageObj.transform.parent)
+            {
+                toastObj.transform.SetAsLastSibling();
             }
         }
 
@@ -354,6 +460,7 @@ namespace TER.UI
 
             if (_subTabFriendsBtn != null) _subTabFriendsBtn.onClick.AddListener(OnSelectFriendsSubTab);
             if (_subTabRequestsBtn != null) _subTabRequestsBtn.onClick.AddListener(OnSelectRequestsSubTab);
+            if (_friendsCloseBtn != null) _friendsCloseBtn.onClick.AddListener(StopFriendsPresenceAutoRefresh);
 
             if (_friendConfirmYesBtn != null) _friendConfirmYesBtn.onClick.AddListener(OnFriendConfirmYesClicked);
             if (_friendConfirmNoBtn != null) _friendConfirmNoBtn.onClick.AddListener(ClearFriendConfirmState);
@@ -373,6 +480,7 @@ namespace TER.UI
 
             if (_subTabFriendsBtn != null) _subTabFriendsBtn.onClick.RemoveListener(OnSelectFriendsSubTab);
             if (_subTabRequestsBtn != null) _subTabRequestsBtn.onClick.RemoveListener(OnSelectRequestsSubTab);
+            if (_friendsCloseBtn != null) _friendsCloseBtn.onClick.RemoveListener(StopFriendsPresenceAutoRefresh);
 
             if (_friendConfirmYesBtn != null) _friendConfirmYesBtn.onClick.RemoveListener(OnFriendConfirmYesClicked);
             if (_friendConfirmNoBtn != null) _friendConfirmNoBtn.onClick.RemoveListener(ClearFriendConfirmState);
@@ -389,7 +497,6 @@ namespace TER.UI
             if (_friendConfirmPopup != null) _friendConfirmPopup.SetActive(false);
             if (_friendsToastObj != null) _friendsToastObj.SetActive(false);
             if (_searchToastObj != null) _searchToastObj.SetActive(false);
-            if (_searchNotFoundObj != null) _searchNotFoundObj.SetActive(false);
             if (_roomConfirmPopup != null) _roomConfirmPopup.SetActive(false);
             if (_roomToastObj != null) _roomToastObj.SetActive(false);
         }
@@ -403,10 +510,24 @@ namespace TER.UI
             if (_friendConfirmPopup != null) _friendConfirmPopup.SetActive(false);
             if (_roomConfirmPopup != null) _roomConfirmPopup.SetActive(false);
 
+            if (_scrollViewRequests != null)
+            {
+                _showingRequestsSubTab = _scrollViewRequests.activeSelf;
+            }
+
             _ticketBadgeView?.RefreshTicketAmount(forceRefresh: true);
             UpdateFriendsSubTabHeader();
             RefreshFriendsList();
             RefreshIncomingRequests();
+
+            if (!_showingRequestsSubTab)
+            {
+                StartFriendsPresenceAutoRefresh();
+            }
+            else
+            {
+                StopFriendsPresenceAutoRefresh();
+            }
         }
 
         private void OnSelectFriendsSubTab()
@@ -416,11 +537,13 @@ namespace TER.UI
             if (_friendConfirmPopup != null) _friendConfirmPopup.SetActive(false);
             UpdateFriendsSubTabHeader();
             RefreshFriendsList();
+            StartFriendsPresenceAutoRefresh();
         }
 
         private void OnSelectRequestsSubTab()
         {
             _showingRequestsSubTab = true;
+            StopFriendsPresenceAutoRefresh();
             ClearFriendConfirmState();
             if (_friendConfirmPopup != null) _friendConfirmPopup.SetActive(false);
             UpdateFriendsSubTabHeader();
@@ -429,8 +552,11 @@ namespace TER.UI
 
         private void OnSearchTabOpened()
         {
+            StopFriendsPresenceAutoRefresh();
             if (_friendConfirmPopup != null) _friendConfirmPopup.SetActive(false);
             if (_roomConfirmPopup != null) _roomConfirmPopup.SetActive(false);
+
+            UpdateSearchEmptyIndicator();
 
             if (_searchInput != null)
             {
@@ -440,6 +566,7 @@ namespace TER.UI
 
         private void OnRoomTabOpened()
         {
+            StopFriendsPresenceAutoRefresh();
             ClearRoomConfirmState();
             if (_friendConfirmPopup != null) _friendConfirmPopup.SetActive(false);
             if (_roomConfirmPopup != null) _roomConfirmPopup.SetActive(false);
@@ -470,7 +597,9 @@ namespace TER.UI
                 _friendsNotFoundObj.SetActive(empty);
                 if (empty && _friendsNotFoundText != null)
                 {
-                    _friendsNotFoundText.text = "Không có lời mời kết bạn nào...";
+                    _friendsNotFoundText.text = !string.IsNullOrWhiteSpace(requestsEmptyTextOverride)
+                        ? requestsEmptyTextOverride
+                        : _defaultFriendsNotFoundText;
                 }
             }
             else
@@ -479,15 +608,33 @@ namespace TER.UI
                 _friendsNotFoundObj.SetActive(empty);
                 if (empty && _friendsNotFoundText != null)
                 {
-                    _friendsNotFoundText.text = "Chưa có bạn bè nào...";
+                    _friendsNotFoundText.text = !string.IsNullOrWhiteSpace(friendsEmptyTextOverride)
+                        ? friendsEmptyTextOverride
+                        : _defaultFriendsNotFoundText;
                 }
             }
         }
 
+        private void UpdateSearchEmptyIndicator()
+        {
+            if (_searchNotFoundObj == null)
+            {
+                return;
+            }
+
+            bool shouldShow = !_isSearching && _spawnedSearchRows.Count == 0;
+            _searchNotFoundObj.SetActive(shouldShow);
+        }
+
         // =========================================================================
-        // 3. FRIENDS LIST + GIFT TICKET + UNFRIEND
+        // 3. FRIENDS LIST + PRESENCE + GIFT TICKET + UNFRIEND
         // =========================================================================
         public void RefreshFriendsList()
+        {
+            RefreshFriendsList(silent: false);
+        }
+
+        private void RefreshFriendsList(bool silent)
         {
             if (!isActiveAndEnabled || _isLoadingFriends)
             {
@@ -502,6 +649,11 @@ namespace TER.UI
             }
 
             _isLoadingFriends = true;
+            if (!silent)
+            {
+                UpdateFriendsEmptyIndicator();
+            }
+
             StartCoroutine(FriendsApiClient.GetFriends(result =>
             {
                 _isLoadingFriends = false;
@@ -512,7 +664,7 @@ namespace TER.UI
                     _cachedFriends = result.Items;
                     RenderFriendsList();
                 }
-                else
+                else if (!silent)
                 {
                     RenderFriendsList();
                     if (_scrollViewFriends != null && _scrollViewFriends.activeInHierarchy && result != null && !string.IsNullOrWhiteSpace(result.Message))
@@ -523,6 +675,48 @@ namespace TER.UI
             }));
         }
 
+        private void StartFriendsPresenceAutoRefresh()
+        {
+            StopFriendsPresenceAutoRefresh();
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
+            _friendsPresenceRefreshRoutine = StartCoroutine(FriendsPresenceAutoRefreshRoutine());
+        }
+
+        private void StopFriendsPresenceAutoRefresh()
+        {
+            if (_friendsPresenceRefreshRoutine != null)
+            {
+                StopCoroutine(_friendsPresenceRefreshRoutine);
+                _friendsPresenceRefreshRoutine = null;
+            }
+        }
+
+        private IEnumerator FriendsPresenceAutoRefreshRoutine()
+        {
+            float interval = Mathf.Max(10f, friendsPresenceRefreshIntervalSeconds);
+            while (isActiveAndEnabled)
+            {
+                yield return new WaitForSecondsRealtime(interval);
+
+                if (_scrollViewFriends == null ||
+                    !_scrollViewFriends.activeInHierarchy ||
+                    _showingRequestsSubTab ||
+                    AuthManager.Instance == null ||
+                    !AuthManager.Instance.IsLoggedIn)
+                {
+                    break;
+                }
+
+                RefreshFriendsList(silent: true);
+            }
+
+            _friendsPresenceRefreshRoutine = null;
+        }
+
         private void RenderFriendsList()
         {
             ClearSpawnedRows(_spawnedFriendRows);
@@ -531,6 +725,8 @@ namespace TER.UI
             {
                 return;
             }
+
+            _cachedFriends.Sort(CompareFriendsByPresence);
 
             for (int i = 0; i < _cachedFriends.Count; i++)
             {
@@ -543,13 +739,19 @@ namespace TER.UI
                 TMP_Text nameLabel = FindTmp(row.transform, "Friend") ?? row.GetComponentInChildren<TMP_Text>(true);
                 if (nameLabel != null)
                 {
-                    nameLabel.text = string.IsNullOrWhiteSpace(friend.Username) ? "Người chơi" : friend.Username;
+                    ApplyFriendPresenceText(nameLabel, friend);
                 }
 
                 Transform activeDot = row.transform.Find("Active");
                 if (activeDot != null)
                 {
-                    activeDot.gameObject.SetActive(friend.IsOnline);
+                    activeDot.gameObject.SetActive(true);
+                    Image dotImage = activeDot.GetComponent<Image>();
+                    if (dotImage != null)
+                    {
+                        dotImage.color = friend.IsOnline ? onlineDotColor : offlineDotColor;
+                        dotImage.raycastTarget = false;
+                    }
                 }
 
                 Transform doneObj = row.transform.Find("Done");
@@ -575,6 +777,69 @@ namespace TER.UI
             }
 
             UpdateFriendsEmptyIndicator();
+        }
+
+        private static int CompareFriendsByPresence(FriendUserDto a, FriendUserDto b)
+        {
+            if (ReferenceEquals(a, b)) return 0;
+            if (a == null) return 1;
+            if (b == null) return -1;
+
+            if (a.IsOnline != b.IsOnline)
+            {
+                return a.IsOnline ? -1 : 1;
+            }
+
+            if (!a.IsOnline)
+            {
+                long? secA = a.GetEffectiveSecondsAgo();
+                long? secB = b.GetEffectiveSecondsAgo();
+                if (secA.HasValue != secB.HasValue)
+                {
+                    return secA.HasValue ? -1 : 1;
+                }
+
+                if (secA.HasValue && secA.Value != secB.Value)
+                {
+                    return secA.Value.CompareTo(secB.Value);
+                }
+            }
+
+            return string.Compare(a.Username, b.Username, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void ApplyFriendPresenceText(TMP_Text label, FriendUserDto friend)
+        {
+            string rawName = string.IsNullOrWhiteSpace(friend.Username) ? "Người chơi" : friend.Username.Trim();
+            string safeName = EscapeRichText(rawName);
+            string statusText = friend.GetFormattedPresenceVi();
+            string statusHex = friend.IsOnline ? "#4ADE80" : "#9CA3AF";
+
+            // Keep two compact lines safely inside the existing 148.49x55.63 RectTransform without overlapping adjacent buttons.
+            label.richText = true;
+            label.enableAutoSizing = false;
+            if (label.fontSize > 19f)
+            {
+                label.fontSize = 19f;
+            }
+
+            label.lineSpacing = -6f;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+            label.verticalAlignment = VerticalAlignmentOptions.Middle;
+            label.raycastTarget = false;
+            label.text = $"<b>{safeName}</b>\n<size=72%><color={statusHex}>{statusText}</color></size>";
+        }
+
+        private static string EscapeRichText(string input)
+        {
+            if (string.IsNullOrEmpty(input))
+            {
+                return string.Empty;
+            }
+
+            // Insert a zero-width space after '<' so TMP renders literal angle brackets without parsing rich text tags.
+            return input.Replace("<", "<\u200B");
         }
 
         private void OnGiftTicketClicked(FriendUserDto friend)
@@ -764,6 +1029,7 @@ namespace TER.UI
             }
 
             _isLoadingRequests = true;
+            UpdateFriendsEmptyIndicator();
             StartCoroutine(FriendsApiClient.GetIncomingRequests(result =>
             {
                 _isLoadingRequests = false;
@@ -807,7 +1073,8 @@ namespace TER.UI
                 Transform activeDot = row.transform.Find("Active");
                 if (activeDot != null)
                 {
-                    activeDot.gameObject.SetActive(req.IsOnline);
+                    // Privacy: hide online status indicator for pending (non-accepted) friend requests.
+                    activeDot.gameObject.SetActive(false);
                 }
 
                 Button acceptBtn = FindButton(row.transform, "Accept");
@@ -926,7 +1193,7 @@ namespace TER.UI
 
             _isSearching = true;
             if (_searchSubmitBtn != null) _searchSubmitBtn.interactable = false;
-            if (_searchNotFoundObj != null) _searchNotFoundObj.SetActive(false);
+            UpdateSearchEmptyIndicator();
 
             StartCoroutine(FriendsApiClient.SearchUsers(query, result =>
             {
@@ -942,6 +1209,7 @@ namespace TER.UI
                 else
                 {
                     ClearSpawnedRows(_spawnedSearchRows);
+                    UpdateSearchEmptyIndicator();
                     ShowSearchToast(result != null && !string.IsNullOrWhiteSpace(result.Message)
                         ? result.Message
                         : "Không thể tìm kiếm người chơi.");
@@ -955,26 +1223,14 @@ namespace TER.UI
 
             if (_searchContent == null || _searchRowTemplate == null)
             {
+                UpdateSearchEmptyIndicator();
                 return;
             }
 
             if (results == null || results.Count == 0)
             {
-                if (_searchNotFoundObj != null)
-                {
-                    _searchNotFoundObj.SetActive(true);
-                    if (_searchNotFoundText != null)
-                    {
-                        _searchNotFoundText.text = "Không tìm thấy người chơi phù hợp...";
-                    }
-                }
-
+                UpdateSearchEmptyIndicator();
                 return;
-            }
-
-            if (_searchNotFoundObj != null)
-            {
-                _searchNotFoundObj.SetActive(false);
             }
 
             for (int i = 0; i < results.Count; i++)
@@ -996,7 +1252,8 @@ namespace TER.UI
                 Transform activeDot = row.transform.Find("Active");
                 if (activeDot != null)
                 {
-                    activeDot.gameObject.SetActive(user.IsOnline);
+                    // Privacy: hide online status indicator on public search results.
+                    activeDot.gameObject.SetActive(false);
                 }
 
                 Button addBtn = FindButton(row.transform, "AddButton");
@@ -1004,6 +1261,8 @@ namespace TER.UI
 
                 ApplySearchRowVisualAndBinding(row, user, user.RelationStatus, addBtn, doneObj);
             }
+
+            UpdateSearchEmptyIndicator();
         }
 
         private void ApplySearchRowVisualAndBinding(

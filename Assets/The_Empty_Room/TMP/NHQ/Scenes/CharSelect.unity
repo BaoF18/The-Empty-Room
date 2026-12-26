@@ -8014,7 +8014,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -10810,6 +10810,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TER.UI.CharSelectPanelRightController
   multiplayerSceneName: Multiplayer 1
   toastDurationSeconds: 2.6
+  searchNotFoundMessage: {fileID: 487553392}
+  friendsNotFoundMessage: {fileID: 1510489488}
+  roomNotFoundMessage: {fileID: 1421960329}
+  friendsEmptyTextOverride: 
+  requestsEmptyTextOverride: 
 --- !u!1 &642483590
 GameObject:
   m_ObjectHideFlags: 0
@@ -19512,12 +19517,12 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1421960330}
-  - {fileID: 701372541}
-  - {fileID: 1618041459}
   - {fileID: 1977270565}
   - {fileID: 205365709}
   - {fileID: 521537257}
+  - {fileID: 1421960330}
+  - {fileID: 701372541}
+  - {fileID: 1618041459}
   m_Father: {fileID: 1594270566}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -21847,7 +21852,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -24210,7 +24215,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -29386,13 +29391,13 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 487553393}
-  - {fileID: 2092074921}
   - {fileID: 323242326}
   - {fileID: 1053807700}
   - {fileID: 1340273834}
   - {fileID: 775962555}
   - {fileID: 1508986772}
+  - {fileID: 487553393}
+  - {fileID: 2092074921}
   m_Father: {fileID: 326531624}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -30768,15 +30773,15 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1510489489}
-  - {fileID: 1408759966}
-  - {fileID: 734746691}
   - {fileID: 125079671}
   - {fileID: 539470994}
   - {fileID: 1837050541}
   - {fileID: 223691800}
   - {fileID: 330389493}
   - {fileID: 860540540}
+  - {fileID: 1510489489}
+  - {fileID: 1408759966}
+  - {fileID: 734746691}
   m_Father: {fileID: 326531624}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
