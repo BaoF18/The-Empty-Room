@@ -10,9 +10,9 @@ using UnityEngine.UI;
 namespace TER.TicketSystem
 {
     /// <summary>
-    /// Modal ticket presentation panel displaying the static lore hint, dynamic gift code,
-    /// Copy Code button, Web Store SSO button, and server-synced 'My Ticket' viewer.
-    /// Automatically builds a clean default overlay Canvas if custom UI references are unassigned.
+    /// Modal ticket status panel opened from Settings ("View Ticket") displaying the player's
+    /// remaining unredeemed gift ticket count and a Web Store SSO button (never reveals raw secret codes).
+    /// Also hosts the optional inline login prompt when Single-Player sessions are not yet authenticated.
     /// </summary>
     public class GiftTicketUI : MonoBehaviour
     {
@@ -210,9 +210,9 @@ namespace TER.TicketSystem
 
             SetInlineLoginMode(false);
             SetHeaderAndHint(title, hint);
-            SetCodeDisplay("ĐANG TẢI...");
+            SetCodeDisplay("ĐANG KIỂM TRA...");
             SetStatusMessage(string.IsNullOrWhiteSpace(customStatusMessage)
-                ? "Đang kết nối máy chủ để xác thực vé của bạn. Nhấn ESC hoặc Hủy bất cứ lúc nào."
+                ? "Đang đồng bộ số lượng vé quà tặng với máy chủ. Nhấn ESC hoặc Hủy bất cứ lúc nào."
                 : customStatusMessage);
             SetActionButtons(showCopy: false, showStore: false);
             SetCloseButtonLabel("Hủy");
@@ -255,24 +255,54 @@ namespace TER.TicketSystem
             FocusUsernameInput();
         }
 
-        public void ShowClaimedCode(string title, string hint, string code, string statusMessage)
+        /// <summary>
+        /// Displays the player's remaining unredeemed gift ticket count without revealing any secret code.
+        /// </summary>
+        public void ShowTicketCountSummary(string title, string hint, int unusedTicketCount, string statusMessage)
         {
             ResetInlineLoginState();
             _cancelPendingRequestAction = null;
-            _displayedCode = code ?? string.Empty;
+            _displayedCode = string.Empty;
+
+            int clampedCount = Mathf.Max(0, unusedTicketCount);
+            bool hasUnusedTickets = clampedCount > 0;
 
             SetInlineLoginMode(false);
             SetHeaderAndHint(title, hint);
-            SetCodeDisplay(_displayedCode);
+            SetCodeDisplay($"CÒN {clampedCount} MÃ CHƯA ĐỔI");
             SetStatusMessage(
                 string.IsNullOrWhiteSpace(statusMessage)
-                    ? "Mã đã được lưu vào tài khoản của bạn. Hãy sao chép mã hoặc mở Web Store để đổi nhân vật."
+                    ? (hasUnusedTickets
+                        ? $"Bạn đang có {clampedCount} mã quà tặng chưa sử dụng. Hãy mở Web Store để đổi nhân vật."
+                        : "Bạn hiện chưa có mã quà tặng nào chưa sử dụng. Hãy tiêu diệt các thực thể hiếm để tìm vé.")
                     : statusMessage,
-                StatusMessageTone.Highlight);
-            SetActionButtons(showCopy: !string.IsNullOrWhiteSpace(_displayedCode), showStore: true);
+                hasUnusedTickets ? StatusMessageTone.Highlight : StatusMessageTone.Neutral);
+            SetActionButtons(showCopy: false, showStore: true);
             SetCloseButtonLabel("Đóng");
 
             OpenPanel();
+        }
+
+        /// <summary>
+        /// Closes the modal cleanly without invoking any pending cancellation callback.
+        /// Used after an inline login succeeds and control hands off to seamless gameplay dialogue.
+        /// </summary>
+        public void CloseSilently()
+        {
+            CancelActiveSyncRequest();
+            _cancelPendingRequestAction = null;
+            ClosePanel();
+        }
+
+        public void ShowClaimedCode(string title, string hint, string code, string statusMessage)
+        {
+            ShowTicketCountSummary(
+                title,
+                hint,
+                unusedTicketCount: 1,
+                statusMessage: string.IsNullOrWhiteSpace(statusMessage)
+                    ? "Bạn đang có 1 mã quà tặng chưa sử dụng. Hãy mở Web Store để đổi nhân vật."
+                    : statusMessage);
         }
 
         public void ShowAlreadyHoldingUnusedKey(
@@ -281,24 +311,13 @@ namespace TER.TicketSystem
             string existingCode,
             string warningMessage)
         {
-            ResetInlineLoginState();
-            _cancelPendingRequestAction = null;
-            _displayedCode = existingCode ?? string.Empty;
-
-            bool hasCode = !string.IsNullOrWhiteSpace(_displayedCode);
-
-            SetInlineLoginMode(false);
-            SetHeaderAndHint(title, hint);
-            SetCodeDisplay(hasCode ? _displayedCode : "ĐANG GIỮ MÃ CHƯA DÙNG");
-            SetStatusMessage(
-                string.IsNullOrWhiteSpace(warningMessage)
-                    ? "Bạn đang giữ một mã quà tặng chưa sử dụng. Hãy đổi trên Web Store trước khi nhặt vé mới."
-                    : warningMessage,
-                StatusMessageTone.Highlight);
-            SetActionButtons(showCopy: hasCode, showStore: true);
-            SetCloseButtonLabel("Đóng");
-
-            OpenPanel();
+            ShowTicketCountSummary(
+                title,
+                hint,
+                unusedTicketCount: 1,
+                statusMessage: string.IsNullOrWhiteSpace(warningMessage)
+                    ? "Bạn đang có 1 mã quà tặng chưa sử dụng. Hãy mở Web Store để đổi trước khi nhặt vé mới."
+                    : warningMessage);
         }
 
         public void ShowOutOfStockWithFallbackReward(
@@ -437,11 +456,13 @@ namespace TER.TicketSystem
             ITicketGateway gateway = settings.CreateGateway(userId);
             string bearerToken = TicketAuthSessionResolver.GetBearerToken();
 
+            // Query GET /api/tickets/my-tickets (with automatic fallback to /api/tickets/my-key)
+            // so Settings stays aligned with Web Portal and CharSelect ticket counts.
             _activeSyncCoroutine = StartCoroutine(
-                gateway.FetchActiveTicketKey(
+                gateway.FetchMyTickets(
                     bearerToken,
                     syncHandle,
-                    status => HandleActiveTicketSyncCompleted(status, userId, title, hint)));
+                    status => HandleMyTicketsSyncCompleted(status, userId, title, hint, settings.UseMockApi)));
         }
 
         /// <summary>
@@ -511,11 +532,12 @@ namespace TER.TicketSystem
             ClosePanel();
         }
 
-        private void HandleActiveTicketSyncCompleted(
-            ActiveTicketStatus status,
+        private void HandleMyTicketsSyncCompleted(
+            MyTicketsStatus status,
             string userId,
             string title,
-            string hint)
+            string hint,
+            bool isMockMode)
         {
             _activeSyncCoroutine = null;
             _activeSyncHandle = null;
@@ -523,68 +545,84 @@ namespace TER.TicketSystem
             if (!_isOpen)
                 return;
 
+            if (status != null && status.IsUnauthorized && !isMockMode)
+            {
+                AuthManager.Instance?.HandleUnauthorizedResponse(401, status.Message);
+                ShowRecoverableError(
+                    title,
+                    hint,
+                    string.IsNullOrWhiteSpace(status.Message)
+                        ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+                        : status.Message);
+                return;
+            }
+
             if (status != null && status.RequestSucceeded)
             {
-                if (status.HasUnusedKey)
+                int availableCount = Mathf.Max(0, status.AvailableCount);
+                if (availableCount > 0)
                 {
-                    TicketStorage.SaveClaimedCodeForUser(userId, status.Code);
-                    ShowClaimedCode(
+                    string marker = status.Tickets != null &&
+                                    status.Tickets.Count > 0 &&
+                                    !string.IsNullOrWhiteSpace(status.Tickets[0].Id)
+                        ? status.Tickets[0].Id
+                        : "CLAIMED_TICKET";
+
+                    TicketStorage.SaveClaimedCodeForUser(userId, marker);
+                    TicketAmountBadgeView.NotifyTicketCountChanged(userId, availableCount, isMockMode);
+                    ShowTicketCountSummary(
                         title,
                         hint,
-                        status.Code,
-                        "Đã xác nhận mã quà tặng chưa sử dụng. Hãy sao chép mã hoặc mở Web Store để đổi nhân vật.");
+                        unusedTicketCount: availableCount,
+                        statusMessage: $"Bạn đang có {availableCount} mã quà tặng chưa sử dụng. Hãy mở Web Store để đổi nhân vật hoặc tặng bạn bè.");
                 }
                 else
                 {
                     bool hadCachedCode = TicketStorage.TryLoadSavedCodeForUser(userId, out _);
                     TicketStorage.ClearSavedCodeForUser(userId);
+                    TicketAmountBadgeView.NotifyTicketCountChanged(userId, 0, isMockMode);
 
-                    // Refresh owned characters in case the player just redeemed their previous code on Web.
+                    // Refresh owned characters in case the player just redeemed their previous ticket on Web.
                     if (hadCachedCode && AuthManager.Instance != null && AuthManager.Instance.IsLoggedIn)
                     {
                         AuthManager.Instance.RefreshOwnedItems();
                     }
 
                     string emptyMessage = hadCachedCode
-                        ? "Mã quà tặng trước đó của bạn đã được đổi! Giờ bạn có thể săn vé quà tặng mới."
-                        : "Bạn chưa có mã quà tặng nào chưa sử dụng. Hãy tiêu diệt các thực thể hiếm để tìm vé.";
-                    ShowNoActiveTicketState(title, hint, emptyMessage);
+                        ? "Vé quà tặng trước đó của bạn đã được đổi hoặc tặng đi! Giờ bạn có thể săn vé quà tặng mới."
+                        : "Bạn hiện chưa có mã quà tặng nào chưa sử dụng. Hãy tiêu diệt các thực thể hiếm để tìm vé.";
+                    ShowTicketCountSummary(title, hint, unusedTicketCount: 0, statusMessage: emptyMessage);
                 }
 
                 return;
             }
 
             string offlineNotice = status != null && !string.IsNullOrWhiteSpace(status.Message)
-                ? $"{status.Message} Đang hiển thị mã đã lưu gần nhất."
-                : "Chế độ ngoại tuyến — đang hiển thị mã đã lưu gần nhất (chưa xác thực với máy chủ).";
+                ? $"{status.Message} Đang hiển thị trạng thái vé đã lưu gần nhất."
+                : "Chế độ ngoại tuyến — đang hiển thị trạng thái vé đã lưu gần nhất (chưa xác thực với máy chủ).";
             ShowOfflineOrLocalCachedTicket(userId, title, hint, offlineNotice);
         }
 
         private void ShowOfflineOrLocalCachedTicket(string userId, string title, string hint, string notice)
         {
-            if (TicketStorage.TryLoadSavedCodeForUser(userId, out string savedCode))
+            // Uses a discard out-parameter so the stored secret code is never read or exposed to the UI.
+            bool hasCachedTicket = TicketStorage.TryLoadSavedCodeForUser(userId, out _);
+            if (hasCachedTicket)
             {
-                ShowClaimedCode(title, hint, savedCode, notice);
+                ShowTicketCountSummary(title, hint, unusedTicketCount: 1, statusMessage: notice);
                 return;
             }
 
-            ShowNoActiveTicketState(title, hint, "Bạn chưa có mã quà tặng nào được lưu trên máy.");
+            ShowTicketCountSummary(
+                title,
+                hint,
+                unusedTicketCount: 0,
+                statusMessage: "Bạn chưa có mã quà tặng nào được lưu trên máy.");
         }
 
         private void ShowNoActiveTicketState(string title, string hint, string message)
         {
-            ResetInlineLoginState();
-            _cancelPendingRequestAction = null;
-            _displayedCode = string.Empty;
-
-            SetInlineLoginMode(false);
-            SetHeaderAndHint(title, hint);
-            SetCodeDisplay("CHƯA CÓ VÉ HIỆU LỰC");
-            SetStatusMessage(message);
-            SetActionButtons(showCopy: false, showStore: true);
-            SetCloseButtonLabel("Đóng");
-
-            OpenPanel();
+            ShowTicketCountSummary(title, hint, unusedTicketCount: 0, statusMessage: message);
         }
 
         private void SubmitInlineLoginCredentials()
@@ -942,7 +980,8 @@ namespace TER.TicketSystem
 
         private void SetActionButtons(bool showCopy, bool showStore)
         {
-            if (copyCodeButton != null) copyCodeButton.gameObject.SetActive(showCopy);
+            // Keep any legacy Copy Code button permanently hidden now that secret codes are never shown in UI.
+            if (copyCodeButton != null) copyCodeButton.gameObject.SetActive(false);
             if (openStoreButton != null) openStoreButton.gameObject.SetActive(showStore);
         }
 
@@ -1021,25 +1060,14 @@ namespace TER.TicketSystem
                 out submitLoginButtonLabel);
             submitLoginButton.gameObject.SetActive(false);
 
-            copyCodeButton = CreateLoginStyledButton(
-                contentColumn,
-                "CopyCodeButton",
-                "Sao chép mã",
-                theme.PrimaryButtonSprite,
-                556f,
-                70f,
-                26f,
-                highlightYellow: false,
-                out copyCodeButtonLabel);
-
             openStoreButton = CreateLoginStyledButton(
                 contentColumn,
                 "OpenStoreButton",
                 "Mở Web Store",
                 theme.PrimaryButtonSprite,
-                442f,
-                52f,
-                24f,
+                520f,
+                64f,
+                26f,
                 highlightYellow: true,
                 out openStoreButtonLabel);
 
@@ -1124,26 +1152,24 @@ namespace TER.TicketSystem
 
         private void BuildFolderCodeBox(Transform parent, TicketSystemSettings theme)
         {
-            GameObject codeBox = CreateUiObject("CodeBox", parent);
+            GameObject codeBox = CreateUiObject("TicketCountBox", parent);
             codeBox.GetComponent<RectTransform>().sizeDelta = new Vector2(560f, 118f);
             ApplyFolderBoxVisual(codeBox, theme.FolderFieldSprite);
             _codeBoxRoot = codeBox;
 
-            // Allow clicking anywhere on the code box as a quick copy shortcut.
-            Button codeBoxCopyShortcut = codeBox.AddComponent<Button>();
-            codeBoxCopyShortcut.transition = Selectable.Transition.None;
-            codeBoxCopyShortcut.onClick.AddListener(CopyDisplayedCodeToClipboard);
+            CreateFolderTabHeaderLabel(codeBox.transform, "SỐ LƯỢNG VÉ", 26f);
 
-            CreateFolderTabHeaderLabel(codeBox.transform, "MÃ QUÀ TẶNG", 26f);
-
-            GameObject valueArea = CreateUiObject("CodeValueArea", codeBox.transform);
+            GameObject valueArea = CreateUiObject("TicketCountValueArea", codeBox.transform);
             RectTransform valueAreaRect = valueArea.GetComponent<RectTransform>();
             valueAreaRect.anchorMin = Vector2.zero;
             valueAreaRect.anchorMax = Vector2.one;
             valueAreaRect.offsetMin = new Vector2(18f, 8f);
             valueAreaRect.offsetMax = new Vector2(-18f, -46f);
 
-            codeText = CreateTmpLabel(valueArea.transform, "CodeText", 34f, FontStyles.Bold, Color.white, 520f, 64f);
+            codeText = CreateTmpLabel(valueArea.transform, "TicketCountText", 32f, FontStyles.Bold, Color.white, 520f, 64f);
+            codeText.enableAutoSizing = true;
+            codeText.fontSizeMin = 20f;
+            codeText.fontSizeMax = 32f;
             StretchRect(codeText.rectTransform);
         }
 

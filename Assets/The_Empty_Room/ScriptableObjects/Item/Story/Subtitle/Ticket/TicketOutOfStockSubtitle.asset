@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4da29be070a81fd478308e1bdf415b47, type: 3}
+  m_Name: TicketOutOfStockSubtitle
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleSequenceDefinition
+  lines:
+  - text: "Kho m\u00E3 qu\u00E0 t\u1EB7ng hi\u1EC7n \u0111\u00E3 h\u1EBFt... nh\u01B0ng b\u1EA1n nh\u1EADn \u0111\u01B0\u1EE3c ph\u1EA7n qu\u00E0 ti\u1EBFp t\u1EBF thay th\u1EBF!"
+    voice: {fileID: 0}
+    charsPerSecond: 0
+    holdAfter: 1.5
+  defaultCharsPerSecond: 40
+  playOnce: 0
+  waitForVoice: 1

@@ -36,35 +36,68 @@ namespace TER.TicketSystem
 
     /// <summary>
     /// Immutable result returned by <see cref="ITicketGateway.ClaimTicketKey"/>.
+    /// Supports both code-less ticketId responses (current backend) and legacy code responses.
     /// </summary>
     public sealed class TicketClaimResult
     {
         public TicketClaimOutcome Outcome { get; }
         public string Code { get; }
+        public string TicketId { get; }
+        public int TotalOwnedTickets { get; }
         public string Message { get; }
 
         public bool HasCode => !string.IsNullOrWhiteSpace(Code);
+        public bool HasTicketId => !string.IsNullOrWhiteSpace(TicketId);
 
-        private TicketClaimResult(TicketClaimOutcome outcome, string code, string message)
+        private TicketClaimResult(
+            TicketClaimOutcome outcome,
+            string code,
+            string ticketId,
+            int totalOwnedTickets,
+            string message)
         {
             Outcome = outcome;
             Code = code ?? string.Empty;
+            TicketId = ticketId ?? string.Empty;
+            TotalOwnedTickets = Mathf.Max(0, totalOwnedTickets);
             Message = message ?? string.Empty;
         }
 
-        public static TicketClaimResult Succeeded(string code, string message = null)
+        /// <summary>
+        /// Returns a non-empty local storage marker (preferring the non-secret TicketId) for offline cache fallback.
+        /// </summary>
+        public string ResolveCacheMarker()
+        {
+            if (!string.IsNullOrWhiteSpace(TicketId)) return TicketId;
+            if (!string.IsNullOrWhiteSpace(Code)) return Code;
+            return "CLAIMED_TICKET";
+        }
+
+        public static TicketClaimResult Succeeded(
+            string code,
+            string message = null,
+            string ticketId = null,
+            int totalOwnedTickets = 1)
         {
             return new TicketClaimResult(
                 TicketClaimOutcome.Claimed,
                 code,
+                ticketId,
+                Mathf.Max(1, totalOwnedTickets),
                 string.IsNullOrWhiteSpace(message) ? "Nhận mã quà tặng thành công." : message);
         }
 
-        public static TicketClaimResult AlreadyHolding(string existingCode = null, string message = null)
+        public static TicketClaimResult AlreadyHolding(
+            string existingCode = null,
+            string message = null,
+            string ticketId = null,
+            int totalOwnedTickets = 1)
         {
             return new TicketClaimResult(
                 TicketClaimOutcome.AlreadyHoldingUnusedKey,
                 existingCode,
+                ticketId,
+                Mathf.Max(1, totalOwnedTickets),
                 string.IsNullOrWhiteSpace(message)
                     ? "Bạn đang có một mã quà tặng chưa sử dụng. Hãy đổi trên Web Store trước khi nhận mã mới."
                     : message);
@@ -75,6 +108,8 @@ namespace TER.TicketSystem
             return new TicketClaimResult(
                 TicketClaimOutcome.OutOfStock,
                 string.Empty,
+                string.Empty,
+                0,
                 string.IsNullOrWhiteSpace(message)
                     ? "Hiện đã hết mã quà tặng trong kho. Bạn nhận được phần quà tiếp tế thay thế!"
                     : message);
@@ -82,7 +117,7 @@ namespace TER.TicketSystem
 
         public static TicketClaimResult Failed(TicketClaimOutcome outcome, string message)
         {
-            return new TicketClaimResult(outcome, string.Empty, message);
+            return new TicketClaimResult(outcome, string.Empty, string.Empty, 0, message);
         }
     }
 
@@ -94,29 +129,51 @@ namespace TER.TicketSystem
         public bool RequestSucceeded { get; }
         public bool HasUnusedKey { get; }
         public string Code { get; }
+        public string TicketId { get; }
+        public int AvailableCount { get; }
         public string Message { get; }
 
-        private ActiveTicketStatus(bool requestSucceeded, bool hasUnusedKey, string code, string message)
+        private ActiveTicketStatus(
+            bool requestSucceeded,
+            bool hasUnusedKey,
+            string code,
+            string ticketId,
+            int availableCount,
+            string message)
         {
             RequestSucceeded = requestSucceeded;
             HasUnusedKey = hasUnusedKey;
             Code = code ?? string.Empty;
+            TicketId = ticketId ?? string.Empty;
+            AvailableCount = Mathf.Max(0, availableCount);
             Message = message ?? string.Empty;
         }
 
-        public static ActiveTicketStatus Active(string code)
+        public static ActiveTicketStatus Active(string code, string ticketId = null, int availableCount = 1)
         {
-            return new ActiveTicketStatus(true, true, code, "Đã tìm thấy mã quà tặng chưa sử dụng.");
+            return new ActiveTicketStatus(
+                true,
+                true,
+                code,
+                ticketId,
+                Mathf.Max(1, availableCount),
+                "Đã tìm thấy mã quà tặng chưa sử dụng.");
         }
 
         public static ActiveTicketStatus None()
         {
-            return new ActiveTicketStatus(true, false, string.Empty, "Bạn hiện chưa có mã quà tặng nào chưa sử dụng.");
+            return new ActiveTicketStatus(
+                true,
+                false,
+                string.Empty,
+                string.Empty,
+                0,
+                "Bạn hiện chưa có mã quà tặng nào chưa sử dụng.");
         }
 
         public static ActiveTicketStatus Failed(string message)
         {
-            return new ActiveTicketStatus(false, false, string.Empty, message);
+            return new ActiveTicketStatus(false, false, string.Empty, string.Empty, 0, message);
         }
     }
 
@@ -312,8 +369,9 @@ namespace TER.TicketSystem
     }
 
     /// <summary>
-    /// Flexible response DTO supporting both flat ({ status, code, message })
-    /// and envelope ({ success, status, message, data: { status, code, key } }) JSON payloads.
+    /// Flexible response DTO supporting both code-less ticketId responses
+    /// ({ success, message, data: { status, ticketId, hasKey, hasTicket, availableCount, totalOwnedTickets } })
+    /// and legacy code responses ({ status, code, key }).
     /// </summary>
     [Serializable]
     internal sealed class TicketApiResponseDto
@@ -322,6 +380,12 @@ namespace TER.TicketSystem
         public string status;
         public string code;
         public string key;
+        public string ticketId;
+        public bool hasKey;
+        public bool hasTicket;
+        public bool hasUnusedKey;
+        public int availableCount;
+        public int totalOwnedTickets;
         public string message;
         public string error;
         public TicketApiDataDto data;
@@ -332,6 +396,13 @@ namespace TER.TicketSystem
             if (!string.IsNullOrWhiteSpace(key)) return key.Trim();
             if (data != null && !string.IsNullOrWhiteSpace(data.code)) return data.code.Trim();
             if (data != null && !string.IsNullOrWhiteSpace(data.key)) return data.key.Trim();
+            return string.Empty;
+        }
+
+        public string ResolveTicketId()
+        {
+            if (!string.IsNullOrWhiteSpace(ticketId)) return ticketId.Trim();
+            if (data != null && !string.IsNullOrWhiteSpace(data.ticketId)) return data.ticketId.Trim();
             return string.Empty;
         }
 
@@ -349,6 +420,24 @@ namespace TER.TicketSystem
             if (data != null && !string.IsNullOrWhiteSpace(data.message)) return data.message.Trim();
             return string.Empty;
         }
+
+        public bool ResolveHasActiveTicket()
+        {
+            if (hasKey || hasTicket || hasUnusedKey || availableCount > 0 || totalOwnedTickets > 0)
+                return true;
+
+            return data != null &&
+                   (data.hasKey || data.hasTicket || data.hasUnusedKey || data.availableCount > 0 || data.totalOwnedTickets > 0);
+        }
+
+        public int ResolveAvailableCount()
+        {
+            if (data != null && data.availableCount > 0) return data.availableCount;
+            if (availableCount > 0) return availableCount;
+            if (data != null && data.totalOwnedTickets > 0) return data.totalOwnedTickets;
+            if (totalOwnedTickets > 0) return totalOwnedTickets;
+            return ResolveHasActiveTicket() ? 1 : 0;
+        }
     }
 
     [Serializable]
@@ -357,9 +446,13 @@ namespace TER.TicketSystem
         public string status;
         public string code;
         public string key;
+        public string ticketId;
         public string message;
         public bool hasKey;
+        public bool hasTicket;
         public bool hasUnusedKey;
+        public int availableCount;
+        public int totalOwnedTickets;
         public string claimedAt;
         public string targetItemKey;
     }
