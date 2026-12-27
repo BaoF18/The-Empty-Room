@@ -349,7 +349,9 @@ namespace TER.EnemyAI.Base
                 animatorParamsCached = false;
             }
 
-            if (animatorParamsCached || enemyAnimator.runtimeAnimatorController == null)
+            // Defer parameter caching while the child Animator is inactive (e.g. hidden 3D model),
+            // because Unity returns an empty parameter array on inactive Animators.
+            if (animatorParamsCached || enemyAnimator.runtimeAnimatorController == null || !enemyAnimator.isActiveAndEnabled)
             {
                 return;
             }
