@@ -21758,6 +21758,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1410305591}
   - component: {fileID: 1410305592}
+  - component: {fileID: 1410305595}
   m_Layer: 5
   m_Name: VolumeSection
   m_TagString: Untagged
@@ -21796,6 +21797,29 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1410305590}
   m_CullTransparentMesh: 1
+--- !u!114 &1410305595
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1410305590}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9c4e7b2d1f8453ea62b8c3f9041d5e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BGMVolumeSectionUI
+  detailSongPanel: {fileID: 1430413721}
+  songNameText: {fileID: 1453670089}
+  previousButton: {fileID: 1119883567}
+  nextButton: {fileID: 141849700}
+  closeButton: {fileID: 1942283175}
+  showMoreButton: {fileID: 284474165}
+  volumeButton: {fileID: 2126434351}
+  muteButton: {fileID: 1123457346}
+  fallbackPlaylist: {fileID: 11400000, guid: ce71de16747a5e44da225a4eeccc36e4, type: 2}
+  manualSwitchFadeDuration: 0.4
+  emptyTrackLabel: ...
 --- !u!1 &1421960329
 GameObject:
   m_ObjectHideFlags: 0
@@ -22044,7 +22068,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1430413722
 RectTransform:
   m_ObjectHideFlags: 0
