@@ -374,7 +374,7 @@ MonoBehaviour:
   blindingEyeLight: {fileID: 7056169774396560788}
   maxBlindingIntensity: 10000
   runAnimState: Running
-  jumpAttackAnimState: JumpAttack
+  jumpAttackAnimState: MonsterAttack
   dieAnimState: Die
   modelTrackingBone: {fileID: 7236382289404568146}
   spawnClip: {fileID: 8300000, guid: ad754f0c3b2dcb240ae0f45a081038bc, type: 3}
@@ -409,9 +409,13 @@ MonoBehaviour:
   spawnSearchAttempts: 16
   maxStareTriggerDistance: 32
   stareDotThreshold: 0.9
-  killDistance: 1.1
+  dormantAutoTransformDelay: 10
+  killDistance: 1.7
   jumpscarePlacementDistance: 1.4
   attackCooldown: 1.5
+  attackImpactDelay: 0.45
+  attackReachGrace: 0.9
+  attackTurnSpeed: 12
   damageDealer: {fileID: -31562478671696304}
   cameraShaker: {fileID: 0}
   shakeMethodName: StartShake
@@ -1123,7 +1127,7 @@ PrefabInstance:
       objectReference: {fileID: 9100000, guid: cb8cd4ef57da86844ab73aedf767de4f, type: 2}
     - target: {fileID: 2701866234629512797, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
       propertyPath: m_ApplyRootMotion
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4885620348859590539, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -1184,6 +1188,10 @@ PrefabInstance:
     - target: {fileID: 8706875893080612509, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
       propertyPath: m_Name
       value: ThePorcelainWretch
+      objectReference: {fileID: 0}
+    - target: {fileID: 8706875893080612509, guid: 56b4740418a903543831f3099e4a89a9, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

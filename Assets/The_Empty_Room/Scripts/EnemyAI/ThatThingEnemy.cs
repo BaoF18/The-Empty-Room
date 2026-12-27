@@ -136,8 +136,17 @@ namespace TER.EnemyAI
         [Tooltip("Distance in front of player to place the monster during the JumpAttack animation.")]
         public float jumpscarePlacementDistance = 1.4f;
 
-        [Tooltip("Brief cooldown after hitting the player before it can trigger JumpAttack again.")]
+        [Tooltip("Brief cooldown after hitting the player before it can trigger an attack again.")]
         public float attackCooldown = 1.5f;
+
+        [Tooltip("Delay (seconds) from starting the attack animation until melee damage is evaluated at the strike apex.")]
+        [Min(0.05f)] public float attackImpactDelay = 0.45f;
+
+        [Tooltip("Extra horizontal reach tolerance (meters) added to killDistance at strike impact for fair melee hits without camera lock.")]
+        [Min(0f)] public float attackReachGrace = 0.9f;
+
+        [Tooltip("Horizontal rotation speed while facing the player during a melee attack swing.")]
+        [Min(1f)] public float attackTurnSpeed = 12f;
 
         [Header("OOP Integrations")]
         public DamageDealer damageDealer;
@@ -189,11 +198,30 @@ namespace TER.EnemyAI
         private Dictionary<Renderer, Color> originalEmissions = new Dictionary<Renderer, Color>();
         private MaterialPropertyBlock propBlock;
 
+        private static readonly int ThatThingAnimAttackHash = Animator.StringToHash("Attack");
+        private static readonly int ThatThingAnimGotHitHash = Animator.StringToHash("GotHit");
+        private static readonly int ThatThingAnimIsStunnedHash = Animator.StringToHash("IsStunned");
+        private static readonly int ThatThingAnimDieHash = Animator.StringToHash("Die");
+        private static readonly int ThatThingAnimIsDeadHash = Animator.StringToHash("IsDead");
+
+        /// <summary>
+        /// Allows GotHit flinch feedback only when the 3D form is actively chasing or stunned (never mid-attack or hidden).
+        /// </summary>
+        protected override bool CanPlayHitReaction =>
+            currentState != EnemyState.Dead &&
+            !isHandlingDeath &&
+            (currentPhase == ThatThingPhase.ActiveChase || currentState == EnemyState.Stun);
+
         protected override void Awake()
         {
             base.Awake();
             mainCam = Camera.main;
             if (mainCam != null) originalFOV = mainCam.fieldOfView;
+
+            if (animator != null)
+            {
+                enemyAnimator = animator;
+            }
 
             if (mainAudioSource == null) mainAudioSource = GetComponent<AudioSource>();
             if (mainAudioSource != null) initialMainAudioVolume = Mathf.Clamp01(mainAudioSource.volume);
@@ -241,8 +269,10 @@ namespace TER.EnemyAI
                 case ThatThingPhase.ActiveChase:
                     ProcessActiveChase();
                     break;
-                case ThatThingPhase.Transforming:
                 case ThatThingPhase.Jumpscaring:
+                    RotateTowardsPlayerHorizontally(attackTurnSpeed);
+                    break;
+                case ThatThingPhase.Transforming:
                 case ThatThingPhase.Respawning:
                     break;
             }
@@ -467,7 +497,7 @@ namespace TER.EnemyAI
 
             Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(true);
-            if (animator != null) animator.Play(runAnimState);
+            SyncAndPrepare3DAnimatorForChase();
 
             IgnorePlayerCollision(true);
             StartChaseAudio();
@@ -551,6 +581,11 @@ namespace TER.EnemyAI
         private void ProcessActiveChase()
         {
             if (agent == null || !agent.isOnNavMesh) return;
+
+            if (currentState != EnemyState.Chasing)
+            {
+                ChangeState(EnemyState.Chasing);
+            }
 
             UpdateActiveChaseNavigation();
             FlickerMapLights();
@@ -733,6 +768,20 @@ namespace TER.EnemyAI
             }
         }
 
+        private void RotateTowardsPlayerHorizontally(float turnSpeed)
+        {
+            if (playerTransform == null)
+                return;
+
+            Vector3 lookDirection = playerTransform.position - transform.position;
+            lookDirection.y = 0f;
+            if (lookDirection.sqrMagnitude > 0.0001f)
+            {
+                Quaternion targetRotation = Quaternion.LookRotation(lookDirection);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * turnSpeed);
+            }
+        }
+
         /// <summary>
         /// Toggles both GameObject active state and child Renderer visibility on old2DModel
         /// because TheThing.prefab ships with MeshRenderer disabled by default.
@@ -756,98 +805,51 @@ namespace TER.EnemyAI
 
         private IEnumerator KillJumpscareSequence()
         {
-            if (IsPlayerUntargetable())
+            if (IsPlayerUntargetable() || currentState == EnemyState.Stun || currentState == EnemyState.Dead)
             {
                 activeAttackCoroutine = null;
                 yield break;
             }
 
-            Debug.Log("[ThatThing] Player caught! Initiating 3D JumpAttack (no zoom, continues chasing after).");
+            Debug.Log("[ThatThing] Player in melee range! Performing free-camera melee strike.");
 
-            if (agent != null)
+            if (agent != null && agent.enabled && agent.isOnNavMesh)
             {
                 agent.isStopped = true;
-                agent.enabled = false;
+                agent.ResetPath();
             }
 
-            Vector3 lockedPlayerPos = playerTransform.position;
-            Quaternion lockedPlayerRot = playerTransform.rotation;
-            Transform camPivot = mainCam != null ? mainCam.transform.parent : null;
-            Quaternion originalPivotLocalRot = camPivot != null ? camPivot.localRotation : Quaternion.identity;
+            FacePlayerHorizontally();
+            Sync3DAnimatorReference();
 
-            activeCamPivot = camPivot;
-            activeOriginalPivotLocalRot = originalPivotLocalRot;
-            activeLockedPlayerRot = lockedPlayerRot;
-            hasActiveJumpscarePose = true;
-
-            activeDisabledPlayerComponents = FreezePlayerCompletely();
-
-            Vector3 flatForward = mainCam != null ? mainCam.transform.forward : playerTransform.forward;
-            flatForward.y = 0f;
-            if (flatForward == Vector3.zero) flatForward = playerTransform.forward;
-            flatForward.Normalize();
-
-            Vector3 inFrontPos = lockedPlayerPos + flatForward * jumpscarePlacementDistance;
-            if (NavMesh.SamplePosition(inFrontPos, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+            if (animator != null && animator.isActiveAndEnabled)
             {
-                transform.position = new Vector3(inFrontPos.x, hit.position.y, inFrontPos.z);
-            }
-            else
-            {
-                transform.position = inFrontPos;
-            }
-
-            Vector3 lookAtPlayer = lockedPlayerPos - transform.position;
-            lookAtPlayer.y = 0;
-            if (lookAtPlayer != Vector3.zero) transform.rotation = Quaternion.LookRotation(lookAtPlayer);
-
-            if (animator != null)
-            {
-                animator.Play(jumpAttackAnimState);
-            }
-
-            // Track bone without changing camera FOV (no zoom)
-            Transform targetTrackingBone = modelTrackingBone != null ? modelTrackingBone : new3DModel.transform;
-            activeTrackingCoroutine = StartCoroutine(TrackBoneWithCamera(targetTrackingBone, lockedPlayerPos, zoomSpeed * 4f));
-
-            if (TER.PlayerSystems.CameraShakeController.Instance != null)
-            {
-                TER.PlayerSystems.CameraShakeController.Instance.PlayDamageShake();
+                if (HasAnimatorParameter(animator, ThatThingAnimAttackHash, AnimatorControllerParameterType.Trigger))
+                {
+                    animator.ResetTrigger(ThatThingAnimAttackHash);
+                    animator.SetTrigger(ThatThingAnimAttackHash);
+                }
+                else
+                {
+                    animator.CrossFadeInFixedTime(jumpAttackAnimState, 0.08f, 0, 0f);
+                }
             }
 
             PlayOneShotSFX(killVoiceClip);
 
-            float animDuration = 1.5f;
-            if (animator != null)
-            {
-                AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
-                if (stateInfo.IsName(jumpAttackAnimState) || animator.GetNextAnimatorStateInfo(0).IsName(jumpAttackAnimState))
-                {
-                    float length = animator.GetCurrentAnimatorClipInfo(0).Length > 0 ? animator.GetCurrentAnimatorClipInfo(0)[0].clip.length : 1.5f;
-                    animDuration = length;
-                }
-            }
+            float animDuration = ResolveMeleeAttackDuration();
+            float impactDelay = Mathf.Clamp(attackImpactDelay, 0.05f, animDuration);
 
-            yield return new WaitForSeconds(animDuration);
+            yield return new WaitForSeconds(impactDelay);
 
-            // Deal damage only if the player is still targetable (e.g. did not seal an exit elevator).
-            if (!IsPlayerUntargetable())
-            {
-                if (damageDealer != null)
-                {
-                    damageDealer.DealDamageTo(playerTransform.gameObject);
-                }
-                else
-                {
-                    playerTransform.SendMessage("TakeDamage", 9999f, SendMessageOptions.DontRequireReceiver);
-                    playerTransform.SendMessage("ApplyDamage", 9999f, SendMessageOptions.DontRequireReceiver);
-                }
-            }
+            TryDealMeleeStrikeDamage();
 
-            ReleaseJumpscareControl();
+            float remainingRecovery = Mathf.Max(0.15f, animDuration - impactDelay);
+            yield return new WaitForSeconds(remainingRecovery);
+
             activeAttackCoroutine = null;
 
-            // If this strike killed the player, halt chase effects cleanly while the Game Over screen is shown
+            // If this strike killed the player, halt chase effects cleanly while the Game Over screen is shown.
             if (IsPlayerDead())
             {
                 StopChaseAudio();
@@ -863,18 +865,91 @@ namespace TER.EnemyAI
                 yield break;
             }
 
-            // Do NOT disappear: immediately resume chasing & attacking the player
-            if (currentState != EnemyState.Dead && !isHandlingDeath)
+            // Resume chasing immediately after the melee swing if not dead or stunned.
+            if (currentState != EnemyState.Dead && currentState != EnemyState.Stun && !isHandlingDeath)
             {
                 attackCooldownTimer = attackCooldown;
 
-                if (animator != null) animator.Play(runAnimState);
-                ReactivateAgentOnNavMesh();
+                if (animator != null && animator.isActiveAndEnabled)
+                {
+                    animator.CrossFadeInFixedTime(runAnimState, 0.12f, 0);
+                }
+
+                if (agent != null && agent.enabled && agent.isOnNavMesh)
+                {
+                    agent.isStopped = false;
+                    ApplySpeedOverride();
+                }
+                else
+                {
+                    ReactivateAgentOnNavMesh();
+                }
 
                 IgnorePlayerCollision(true);
                 ResetChaseNavigationState();
                 ChangeState(EnemyState.Chasing);
                 TransitionToPhase(ThatThingPhase.ActiveChase);
+            }
+        }
+
+        private float ResolveMeleeAttackDuration()
+        {
+            const float fallbackDuration = 1.15f;
+            if (animator == null || animator.runtimeAnimatorController == null)
+                return fallbackDuration;
+
+            float effectiveSpeed = Mathf.Max(0.01f, Mathf.Abs(animator.speed));
+            AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
+            for (int i = 0; i < clips.Length; i++)
+            {
+                AnimationClip clip = clips[i];
+                if (clip != null && string.Equals(clip.name, jumpAttackAnimState, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Mathf.Clamp(clip.length / effectiveSpeed, 0.55f, 1.85f);
+                }
+            }
+
+            return fallbackDuration;
+        }
+
+        private void TryDealMeleeStrikeDamage()
+        {
+            if (IsPlayerUntargetable() || playerTransform == null)
+                return;
+
+            if (currentState == EnemyState.Stun || currentState == EnemyState.Dead || isHandlingDeath)
+                return;
+
+            float horizontalDistance = GetHorizontalDistance(transform.position, playerTransform.position);
+            if (horizontalDistance > killDistance + attackReachGrace)
+                return;
+
+            LayerMask losMask = ResolveSolidObstacleMask();
+            Vector3 origin = transform.position + Vector3.up * 1.4f;
+            Vector3 target = playerTransform.position + Vector3.up * 1.4f;
+            if (!HasBidirectionalLineOfSight(origin, target, losMask, transform, playerTransform))
+                return;
+
+            if (TER.PlayerSystems.CameraShakeController.Instance != null)
+            {
+                TER.PlayerSystems.CameraShakeController.Instance.PlayDamageShake();
+            }
+
+            if (damageDealer != null)
+            {
+                damageDealer.DealDamageTo(playerTransform.gameObject);
+            }
+            else
+            {
+                HealthComponent playerHealth = playerTransform.GetComponentInParent<HealthComponent>();
+                if (playerHealth != null)
+                {
+                    playerHealth.TakeDamage(35f, gameObject);
+                }
+                else
+                {
+                    playerTransform.SendMessage("TakeDamage", 35f, SendMessageOptions.DontRequireReceiver);
+                }
             }
         }
 
@@ -886,13 +961,13 @@ namespace TER.EnemyAI
                 activeTrackingCoroutine = null;
             }
 
-            if (TER.PlayerSystems.CameraShakeController.Instance != null)
-            {
-                TER.PlayerSystems.CameraShakeController.Instance.RestoreCameraToPlayer();
-            }
-
             if (hasActiveJumpscarePose)
             {
+                if (TER.PlayerSystems.CameraShakeController.Instance != null)
+                {
+                    TER.PlayerSystems.CameraShakeController.Instance.RestoreCameraToPlayer();
+                }
+
                 if (mainCam != null)
                 {
                     mainCam.transform.localRotation = Quaternion.identity;
@@ -1047,14 +1122,78 @@ namespace TER.EnemyAI
             if (animator == null)
                 return;
 
+            Sync3DAnimatorReference();
             animator.enabled = true;
             if (Mathf.Approximately(animator.speed, 0f))
             {
                 animator.speed = 1f;
             }
 
+            SetAnimatorBoolIfPresent(animator, ThatThingAnimIsStunnedHash, false);
+            SetAnimatorBoolIfPresent(animator, ThatThingAnimIsDeadHash, true);
+            ResetAnimatorTriggerIfPresent(animator, ThatThingAnimGotHitHash);
+            ResetAnimatorTriggerIfPresent(animator, ThatThingAnimAttackHash);
+
             animator.Play(dieAnimState, 0, 0f);
             animator.Update(0f);
+        }
+
+        private void Sync3DAnimatorReference()
+        {
+            if (animator == null && new3DModel != null)
+            {
+                animator = new3DModel.GetComponentInChildren<Animator>(true);
+            }
+
+            if (animator != null)
+            {
+                enemyAnimator = animator;
+                CacheAnimator();
+            }
+        }
+
+        private void SyncAndPrepare3DAnimatorForChase()
+        {
+            Sync3DAnimatorReference();
+            if (animator == null || !animator.isActiveAndEnabled)
+                return;
+
+            SetAnimatorBoolIfPresent(animator, ThatThingAnimIsDeadHash, false);
+            SetAnimatorBoolIfPresent(animator, ThatThingAnimIsStunnedHash, false);
+            ResetAnimatorTriggerIfPresent(animator, ThatThingAnimDieHash);
+            ResetAnimatorTriggerIfPresent(animator, ThatThingAnimGotHitHash);
+            ResetAnimatorTriggerIfPresent(animator, ThatThingAnimAttackHash);
+            animator.Play(runAnimState, 0, 0f);
+        }
+
+        private static bool HasAnimatorParameter(Animator targetAnimator, int nameHash, AnimatorControllerParameterType type)
+        {
+            if (targetAnimator == null || !targetAnimator.isActiveAndEnabled || targetAnimator.runtimeAnimatorController == null)
+                return false;
+
+            AnimatorControllerParameter[] parameters = targetAnimator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].nameHash == nameHash && parameters[i].type == type)
+                    return true;
+            }
+            return false;
+        }
+
+        private static void SetAnimatorBoolIfPresent(Animator targetAnimator, int nameHash, bool value)
+        {
+            if (HasAnimatorParameter(targetAnimator, nameHash, AnimatorControllerParameterType.Bool))
+            {
+                targetAnimator.SetBool(nameHash, value);
+            }
+        }
+
+        private static void ResetAnimatorTriggerIfPresent(Animator targetAnimator, int nameHash)
+        {
+            if (HasAnimatorParameter(targetAnimator, nameHash, AnimatorControllerParameterType.Trigger))
+            {
+                targetAnimator.ResetTrigger(nameHash);
+            }
         }
 
         private void HideAllModelsAndColliders()
@@ -1093,7 +1232,7 @@ namespace TER.EnemyAI
 
             Set2DModelVisible(false);
             if (new3DModel != null) new3DModel.SetActive(true);
-            if (animator != null) animator.Play(runAnimState);
+            SyncAndPrepare3DAnimatorForChase();
 
             StartChaseAudio();
             CacheMapLights();
@@ -1724,6 +1863,33 @@ namespace TER.EnemyAI
         #endregion
 
         #region EnemyBase Overrides
+
+        /// <summary>
+        /// Applies stun only while the 3D form is active (chasing or mid-attack),
+        /// aborting any in-progress melee swing cleanly and triggering both Stunned animation and stun stars VFX.
+        /// </summary>
+        public override void ApplyStun(float duration)
+        {
+            if (!IsServerOrOffline) return;
+            if (isHandlingDeath || currentState == EnemyState.Dead || (healthComponent != null && healthComponent.IsDead))
+                return;
+
+            bool canBeStunnedInCurrentPhase =
+                currentPhase == ThatThingPhase.ActiveChase ||
+                currentPhase == ThatThingPhase.Jumpscaring;
+
+            if (!canBeStunnedInCurrentPhase)
+                return;
+
+            if (currentPhase == ThatThingPhase.Jumpscaring || activeAttackCoroutine != null)
+            {
+                AbortActiveJumpscare();
+                TransitionToPhase(ThatThingPhase.ActiveChase);
+            }
+
+            Sync3DAnimatorReference();
+            base.ApplyStun(duration);
+        }
 
         protected override void OnPlayerSealedInExitElevator()
         {
