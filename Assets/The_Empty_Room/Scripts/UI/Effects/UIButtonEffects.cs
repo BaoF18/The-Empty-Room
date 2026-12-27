@@ -42,6 +42,20 @@ namespace TER.UI.Effects
             }
         }
 
+        private void OnEnable()
+        {
+            if (effects == null) return;
+
+            for (int i = 0; i < effects.Count; i++)
+            {
+                UIButtonEffectBase effect = effects[i];
+                if (effect != null && effect.IsEnabled)
+                {
+                    effect.OnEnable(this);
+                }
+            }
+        }
+
         private void OnDisable()
         {
             ResetAllEffects();
