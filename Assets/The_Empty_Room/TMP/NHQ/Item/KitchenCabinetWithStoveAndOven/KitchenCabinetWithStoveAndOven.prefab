@@ -24,9 +24,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2790646533303088462}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.00000005960465, y: -0.000000089406974, z: 0.70710677, w: -0.7071068}
-  m_LocalPosition: {x: 0.00958, y: 0.00675, z: -0.00954}
-  m_LocalScale: {x: 0.9372371, y: 1.147604, z: 0.9372371}
+  m_LocalRotation: {x: -0.73911744, y: 0.519936, z: 0.12421558, w: -0.40980795}
+  m_LocalPosition: {x: 0.0082283355, y: -0.0072970777, z: -0.007817876}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1045667928596373836}
@@ -151,6 +151,8 @@ MonoBehaviour:
   addToInventory: 1
   destroyOnPickup: 1
   pickupSubtitle: {fileID: 0}
+  showPickupNotification: 1
+  pickupAmount: 1
 --- !u!54 &6573417075264732945
 Rigidbody:
   m_ObjectHideFlags: 0
