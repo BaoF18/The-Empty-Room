@@ -117,6 +117,49 @@ namespace TER.Auth
             return false;
         }
 
+        public static bool TryGetLong(Dictionary<string, object> obj, out long result, params string[] keys)
+        {
+            result = 0L;
+            if (obj == null || keys == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (!TryGetValue(obj, keys[i], out object val) || val == null)
+                {
+                    continue;
+                }
+
+                if (val is long l)
+                {
+                    result = l;
+                    return true;
+                }
+
+                if (val is int iv)
+                {
+                    result = iv;
+                    return true;
+                }
+
+                if (val is double d)
+                {
+                    result = (long)Math.Round(d);
+                    return true;
+                }
+
+                if (val is string s && long.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed))
+                {
+                    result = parsed;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public static bool TryGetBool(Dictionary<string, object> obj, out bool result, params string[] keys)
         {
             result = false;
