@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4da29be070a81fd478308e1bdf415b47, type: 3}
+  m_Name: TicketAlreadyHoldingSubtitle
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Story.SubtitleSequenceDefinition
+  lines:
+  - text: "B\u1EA1n \u0111ang c\u00F3 s\u1EB5n m\u1ED9t m\u00E3 qu\u00E0 t\u1EB7ng ch\u01B0a s\u1EED d\u1EE5ng trong t\u00E0i kho\u1EA3n."
+    voice: {fileID: 0}
+    charsPerSecond: 0
+    holdAfter: 0.7
+  - text: "H\u00E3y truy c\u1EADp Web Store \u0111\u1EC3 \u0111\u1ED5i m\u00E3 hi\u1EC7n t\u1EA1i tr\u01B0\u1EDBc khi nh\u1EB7t th\u00EAm v\u00E9 m\u1EDBi."
+    voice: {fileID: 0}
+    charsPerSecond: 0
+    holdAfter: 1.5
+  defaultCharsPerSecond: 40
+  playOnce: 0
+  waitForVoice: 1

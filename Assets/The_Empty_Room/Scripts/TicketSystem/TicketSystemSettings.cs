@@ -1,4 +1,5 @@
 using TER.Auth;
+using TER.Story;
 using UnityEngine;
 
 namespace TER.TicketSystem
@@ -44,11 +45,21 @@ namespace TER.TicketSystem
         [SerializeField] private string storeRedeemPath = "";
 
         [Header("Default Ticket Copy")]
-        [SerializeField] private string defaultTicketTitle = "VÉ QUÀ TẶNG MÃ HÓA";
+        [SerializeField] private string defaultTicketTitle = "VÉ QUÀ TẶNG";
 
         [TextArea(3, 6)]
         [SerializeField] private string defaultStaticHint =
-            "Một tấm vé hiếm rơi ra từ thực thể dị thường. Hãy mang mã dùng 1 lần này lên Web Store để mở khóa một nhân vật đặc biệt trước khi các căn phòng dịch chuyển.";
+            "Vé quà tặng hiếm rơi ra từ thực thể dị thường. Hãy truy cập Web Store để đổi nhân vật đặc biệt cho tài khoản của bạn.";
+
+        [Header("Pickup Dialog Subtitles (ScriptableObjects)")]
+        [Tooltip("Subtitle sequence played when the player picks up a Gift Ticket and claims a new key.")]
+        [SerializeField] private SubtitleSequenceDefinition claimedSubtitle;
+
+        [Tooltip("Subtitle sequence played when the player already holds an unused key in their account.")]
+        [SerializeField] private SubtitleSequenceDefinition alreadyHoldingSubtitle;
+
+        [Tooltip("Subtitle sequence played when the backend key pool is out of stock and a fallback item is granted.")]
+        [SerializeField] private SubtitleSequenceDefinition outOfStockSubtitle;
 
         [Header("UI Visual Theme (Matches Multiplayer Login UI)")]
         [Tooltip("Full-screen backdrop sprite (BackgroundRoomMulti.png).")]
@@ -97,6 +108,9 @@ namespace TER.TicketSystem
         public string StoreRedeemPath => storeRedeemPath;
         public string DefaultTicketTitle => defaultTicketTitle;
         public string DefaultStaticHint => defaultStaticHint;
+        public SubtitleSequenceDefinition ClaimedSubtitle => claimedSubtitle;
+        public SubtitleSequenceDefinition AlreadyHoldingSubtitle => alreadyHoldingSubtitle;
+        public SubtitleSequenceDefinition OutOfStockSubtitle => outOfStockSubtitle;
         public Sprite PanelBackgroundSprite => panelBackgroundSprite;
         public Sprite HeaderBannerSprite => headerBannerSprite;
         public Sprite FolderFieldSprite => folderFieldSprite;

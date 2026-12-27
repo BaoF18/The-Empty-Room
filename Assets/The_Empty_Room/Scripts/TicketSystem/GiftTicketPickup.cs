@@ -1,5 +1,6 @@
 using TER.Interaction;
 using TER.Items;
+using TER.Story;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -7,8 +8,9 @@ namespace TER.TicketSystem
 {
     /// <summary>
     /// World interactable representing a dropped Gift Ticket.
-    /// Reads shared API settings from <see cref="TicketSystemSettings"/> (one checkbox switches
-    /// the entire project from Mock to Live API), handles all claim outcomes, and grants fallback items when out of stock.
+    /// When picked up, the ticket vanishes without entering the player's inventory, claims a key via
+    /// <see cref="ITicketGateway"/>, and plays a <see cref="SubtitleSequenceDefinition"/> dialogue
+    /// instructing the player to redeem their reward on the Web Store (or grants a fallback item if out of stock).
     /// </summary>
     public class GiftTicketPickup : MonoBehaviour, IInteractable
     {
@@ -16,13 +18,18 @@ namespace TER.TicketSystem
         [SerializeField] private TicketSystemSettings sharedSettings;
 
         [Header("Interaction Prompt")]
-        [SerializeField] private string interactPrompt = "Nhấn E — Kiểm tra Vé Quà Tặng";
+        [SerializeField] private string interactPrompt = "Ấn E – Nhặt vé quà tặng";
 
         [Header("Optional Local Text Override (Leave Blank To Use Shared Settings)")]
         [SerializeField] private string ticketTitleOverride = "";
 
         [TextArea(3, 5)]
         [SerializeField] private string staticHintOverride = "";
+
+        [Header("Optional Pickup Dialog Overrides (Leave Blank To Use Shared Settings)")]
+        [SerializeField] private SubtitleSequenceDefinition claimedSubtitleOverride;
+        [SerializeField] private SubtitleSequenceDefinition alreadyHoldingSubtitleOverride;
+        [SerializeField] private SubtitleSequenceDefinition outOfStockSubtitleOverride;
 
         [Header("Dependencies")]
         [SerializeField] private TicketFallbackRewardGranter fallbackRewardGranter;
@@ -32,8 +39,9 @@ namespace TER.TicketSystem
         private bool _isClaimInFlight;
         private Coroutine _activeClaimCoroutine;
         private TicketRequestHandle _activeRequestHandle;
+        private ItemDropBeaconVfx _dropBeaconVfx;
 
-        public string Prompt => _isClaimInFlight ? "Đang xác thực vé..." : interactPrompt;
+        public string Prompt => _isClaimInFlight ? "Đang nhặt vé..." : interactPrompt;
 
         private void Awake()
         {
@@ -47,16 +55,16 @@ namespace TER.TicketSystem
 
         private void EnsureDropBeaconVfxConfigured()
         {
-            ItemDropBeaconVfx dropVfx = GetComponent<ItemDropBeaconVfx>();
-            if (dropVfx == null)
+            _dropBeaconVfx = GetComponent<ItemDropBeaconVfx>();
+            if (_dropBeaconVfx == null)
             {
-                dropVfx = gameObject.AddComponent<ItemDropBeaconVfx>();
+                _dropBeaconVfx = gameObject.AddComponent<ItemDropBeaconVfx>();
             }
 
             TicketSystemSettings settings = ResolveSettings();
             if (settings != null && settings.CustomDropVfxPrefab != null)
             {
-                dropVfx.SetFallbackCustomVfxPrefab(settings.CustomDropVfxPrefab);
+                _dropBeaconVfx.SetFallbackCustomVfxPrefab(settings.CustomDropVfxPrefab);
             }
         }
 
@@ -80,67 +88,46 @@ namespace TER.TicketSystem
             if (!CanInteract(context))
                 return;
 
-            BeginTicketClaimFlow(context);
+            BeginTicketPickupFlow(context);
         }
 
-        private void BeginTicketClaimFlow(InteractionContext context)
+        private void BeginTicketPickupFlow(InteractionContext context)
         {
-            GiftTicketUI ticketUi = ResolveTicketUi(context.Player);
-            if (ticketUi == null)
-            {
-                Debug.LogWarning("[GiftTicketPickup] Could not locate or create GiftTicketUI on player.");
-                return;
-            }
-
             TicketSystemSettings settings = ResolveSettings();
-            string title = ResolveTicketTitle(settings);
-            string hint = ResolveStaticHint(settings);
 
             if (settings.UseMockApi || TicketAuthSessionResolver.IsAlreadySignedIn())
             {
-                ExecuteTicketClaimRequest(context, ticketUi, settings, title, hint);
+                ExecuteSeamlessTicketClaim(context, settings);
                 return;
             }
 
-            EnsureAuthenticatedBeforeClaiming(context, ticketUi, settings, title, hint);
+            EnsureAuthenticatedBeforeClaiming(context, settings);
         }
 
         private void EnsureAuthenticatedBeforeClaiming(
             InteractionContext context,
-            GiftTicketUI ticketUi,
-            TicketSystemSettings settings,
-            string title,
-            string hint)
+            TicketSystemSettings settings)
         {
             _isClaimInFlight = true;
             _activeRequestHandle = new TicketRequestHandle();
             TicketRequestHandle authHandle = _activeRequestHandle;
 
-            ticketUi.ShowLoadingState(
-                title,
-                hint,
-                CancelInFlightClaim,
-                "Đang kiểm tra phiên đăng nhập của bạn...");
-
             TicketAuthSessionResolver.TryRestoreSavedSessionIfAvailable(
                 settings.AutoRestoreSavedSession,
                 authHandle,
-                onReady: () => ExecuteTicketClaimRequest(context, ticketUi, settings, title, hint),
+                onReady: () => ExecuteSeamlessTicketClaim(context, settings),
                 onSignInRequired: reasonMessage =>
                 {
                     if (authHandle.IsCancelled)
                         return;
 
-                    HandleUnauthenticatedClaimAttempt(context, ticketUi, settings, title, hint, reasonMessage);
+                    HandleUnauthenticatedPickupAttempt(context, settings, reasonMessage);
                 });
         }
 
-        private void HandleUnauthenticatedClaimAttempt(
+        private void HandleUnauthenticatedPickupAttempt(
             InteractionContext context,
-            GiftTicketUI ticketUi,
             TicketSystemSettings settings,
-            string title,
-            string hint,
             string reasonMessage)
         {
             _isClaimInFlight = false;
@@ -148,15 +135,24 @@ namespace TER.TicketSystem
 
             if (!settings.AllowInlineLoginWhenUnauthenticated)
             {
-                string signInRequiredNotice = string.IsNullOrWhiteSpace(reasonMessage)
-                    ? "Vui lòng đăng nhập tài khoản trước khi nhận vé quà tặng này."
+                string signInNotice = string.IsNullOrWhiteSpace(reasonMessage)
+                    ? "Vui lòng đăng nhập tài khoản trước khi nhặt vé quà tặng này."
                     : reasonMessage;
-                ticketUi.ShowRecoverableError(title, hint, signInRequiredNotice);
+                StoryFeedback.Notify(context, signInNotice);
                 return;
             }
 
+            GiftTicketUI ticketUi = ResolveTicketUi(context.Player);
+            if (ticketUi == null)
+            {
+                StoryFeedback.Notify(context, "Vui lòng đăng nhập tài khoản trước khi nhặt vé quà tặng này.");
+                return;
+            }
+
+            string title = ResolveTicketTitle(settings);
+            string hint = ResolveStaticHint(settings);
             string promptMessage = string.IsNullOrWhiteSpace(reasonMessage)
-                ? "Đăng nhập tài khoản The Empty Room để nhận mã quà tặng vào tài khoản của bạn."
+                ? "Đăng nhập tài khoản The Empty Room để nhận vé quà tặng vào tài khoản của bạn."
                 : reasonMessage;
 
             ticketUi.ShowInlineLoginPrompt(
@@ -164,24 +160,28 @@ namespace TER.TicketSystem
                 hint,
                 promptMessage,
                 submitButtonLabel: "Đăng nhập & Nhận vé",
-                onLoginSucceeded: () => ExecuteTicketClaimRequest(context, ticketUi, settings, title, hint),
+                onLoginSucceeded: () =>
+                {
+                    ticketUi.CloseSilently();
+                    ExecuteSeamlessTicketClaim(context, settings);
+                },
                 onCancelled: CancelInFlightClaim);
         }
 
-        private void ExecuteTicketClaimRequest(
+        private void ExecuteSeamlessTicketClaim(
             InteractionContext context,
-            GiftTicketUI ticketUi,
-            TicketSystemSettings settings,
-            string title,
-            string hint)
+            TicketSystemSettings settings)
         {
             if (_hasBeenConsumed)
                 return;
 
             _isClaimInFlight = true;
             _activeRequestHandle = new TicketRequestHandle();
+            TicketRequestHandle claimHandle = _activeRequestHandle;
 
-            ticketUi.ShowLoadingState(title, hint, CancelInFlightClaim);
+            // Hide visuals and collider immediately so the ticket feels picked up instantaneously
+            // while keeping the GameObject active until the HTTP claim finishes.
+            SetTicketWorldPresentationVisible(false);
 
             ITicketGateway gateway = settings.CreateGateway(TicketAuthSessionResolver.GetCurrentUserId());
             string bearerToken = TicketAuthSessionResolver.GetBearerToken();
@@ -189,36 +189,41 @@ namespace TER.TicketSystem
             _activeClaimCoroutine = StartCoroutine(
                 gateway.ClaimTicketKey(
                     bearerToken,
-                    _activeRequestHandle,
-                    result => HandleClaimCompleted(result, context, ticketUi, title, hint)));
+                    claimHandle,
+                    result => HandleClaimCompleted(result, claimHandle, context, settings)));
         }
 
         private void HandleClaimCompleted(
             TicketClaimResult result,
+            TicketRequestHandle claimHandle,
             InteractionContext context,
-            GiftTicketUI ticketUi,
-            string title,
-            string hint)
+            TicketSystemSettings settings)
         {
+            if (claimHandle != _activeRequestHandle)
+                return;
+
             _isClaimInFlight = false;
             _activeClaimCoroutine = null;
             _activeRequestHandle = null;
 
             if (result == null || result.Outcome == TicketClaimOutcome.Cancelled)
+            {
+                SetTicketWorldPresentationVisible(true);
                 return;
+            }
 
             switch (result.Outcome)
             {
                 case TicketClaimOutcome.Claimed:
-                    HandleClaimSucceeded(result, ticketUi, title, hint);
+                    HandleClaimSucceeded(result, context, settings);
                     break;
 
                 case TicketClaimOutcome.AlreadyHoldingUnusedKey:
-                    HandleAlreadyHoldingUnusedKey(result, ticketUi, title, hint);
+                    HandleAlreadyHoldingUnusedKey(result, context, settings);
                     break;
 
                 case TicketClaimOutcome.OutOfStock:
-                    HandleOutOfStock(result, context, ticketUi, title, hint);
+                    HandleOutOfStock(result, context, settings);
                     break;
 
                 case TicketClaimOutcome.NotLoggedIn:
@@ -227,59 +232,121 @@ namespace TER.TicketSystem
                 case TicketClaimOutcome.RequestTimedOut:
                 case TicketClaimOutcome.ServerError:
                 default:
-                    // Keep the world ticket intact so the player can safely retry once reconnected.
-                    ticketUi.ShowRecoverableError(title, hint, result.Message);
+                    // Restore world ticket on transient errors so the player can safely retry once reconnected.
+                    SetTicketWorldPresentationVisible(true);
+                    StoryFeedback.Notify(
+                        context,
+                        string.IsNullOrWhiteSpace(result.Message)
+                            ? "Không thể kết nối máy chủ. Tờ vé vẫn còn nguyên — hãy thử lại nhé."
+                            : result.Message);
                     break;
             }
         }
 
         private void HandleClaimSucceeded(
             TicketClaimResult result,
-            GiftTicketUI ticketUi,
-            string title,
-            string hint)
+            InteractionContext context,
+            TicketSystemSettings settings)
         {
-            TicketStorage.SaveClaimedCodeForUser(TicketAuthSessionResolver.GetCurrentUserId(), result.Code);
-            ticketUi.ShowClaimedCode(title, hint, result.Code, result.Message);
+            string userId = TicketAuthSessionResolver.GetCurrentUserId();
+            TicketStorage.SaveClaimedCodeForUser(userId, result.ResolveCacheMarker());
+            TicketAmountBadgeView.NotifyTicketCountChanged(
+                userId,
+                Mathf.Max(1, result.TotalOwnedTickets),
+                settings.UseMockApi);
+
+            PlayPickupDialogOrNotice(
+                context,
+                ResolveClaimedSubtitle(settings),
+                "Bạn vừa nhặt được Vé Quà Tặng! Hãy truy cập Web Store để đổi phần thưởng.");
+
             ConsumeWorldTicket();
         }
 
         private void HandleAlreadyHoldingUnusedKey(
             TicketClaimResult result,
-            GiftTicketUI ticketUi,
-            string title,
-            string hint)
+            InteractionContext context,
+            TicketSystemSettings settings)
         {
             string userId = TicketAuthSessionResolver.GetCurrentUserId();
-            string codeToDisplay = result.Code;
+            TicketStorage.SaveClaimedCodeForUser(userId, result.ResolveCacheMarker());
+            TicketAmountBadgeView.NotifyTicketCountChanged(
+                userId,
+                Mathf.Max(1, result.TotalOwnedTickets),
+                settings.UseMockApi);
 
-            // Recover code if a previous claim succeeded on the server right as Wi-Fi dropped.
-            if (!string.IsNullOrWhiteSpace(codeToDisplay))
-            {
-                TicketStorage.SaveClaimedCodeForUser(userId, codeToDisplay);
-            }
-            else if (TicketStorage.TryLoadSavedCodeForUser(userId, out string cachedCode))
-            {
-                codeToDisplay = cachedCode;
-            }
+            // Keep the world ticket intact so the player does not waste an extra drop while holding an unused key.
+            SetTicketWorldPresentationVisible(true);
 
-            // Do not consume the world ticket so the player cannot waste or hoard extra keys.
-            ticketUi.ShowAlreadyHoldingUnusedKey(title, hint, codeToDisplay, result.Message);
+            PlayPickupDialogOrNotice(
+                context,
+                ResolveAlreadyHoldingSubtitle(settings),
+                "Bạn đang có sẵn 1 mã quà tặng chưa dùng. Hãy truy cập Web Store để đổi trước khi nhặt thêm.");
         }
 
         private void HandleOutOfStock(
             TicketClaimResult result,
             InteractionContext context,
-            GiftTicketUI ticketUi,
-            string title,
-            string hint)
+            TicketSystemSettings settings)
         {
             FallbackRewardGrantResult rewardResult = fallbackRewardGranter != null
                 ? fallbackRewardGranter.GrantRandomFallbackReward(context, transform.position)
                 : FallbackRewardGrantResult.None;
 
-            ticketUi.ShowOutOfStockWithFallbackReward(title, hint, result.Message, rewardResult);
+            SubtitleSequenceDefinition outOfStockDialog = ResolveOutOfStockSubtitle(settings);
+            if (outOfStockDialog != null)
+            {
+                StoryFeedback.Play(context, outOfStockDialog);
+            }
+            else
+            {
+                string fallbackNotice = rewardResult.WasGranted
+                    ? $"Kho mã quà tặng đã hết — bạn nhận được {rewardResult.DisplayName} thay thế!"
+                    : (string.IsNullOrWhiteSpace(result.Message) ? "Kho mã quà tặng hiện đã hết." : result.Message);
+                StoryFeedback.Notify(context, fallbackNotice);
+            }
+
             ConsumeWorldTicket();
+        }
+
+        private static void PlayPickupDialogOrNotice(
+            InteractionContext context,
+            SubtitleSequenceDefinition subtitleSequence,
+            string fallbackNotice)
+        {
+            if (subtitleSequence != null)
+            {
+                StoryFeedback.Play(context, subtitleSequence);
+                return;
+            }
+
+            StoryFeedback.Notify(context, fallbackNotice);
+        }
+
+        private void SetTicketWorldPresentationVisible(bool visible)
+        {
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(includeInactive: true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    renderers[i].enabled = visible;
+                }
+            }
+
+            Collider[] colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null)
+                {
+                    colliders[i].enabled = visible;
+                }
+            }
+
+            if (_dropBeaconVfx != null)
+            {
+                _dropBeaconVfx.enabled = visible;
+            }
         }
 
         private void CancelInFlightClaim()
@@ -297,6 +364,11 @@ namespace TER.TicketSystem
             }
 
             _isClaimInFlight = false;
+
+            if (!_hasBeenConsumed)
+            {
+                SetTicketWorldPresentationVisible(true);
+            }
         }
 
         private void ConsumeWorldTicket()
@@ -323,6 +395,23 @@ namespace TER.TicketSystem
         private TicketSystemSettings ResolveSettings()
         {
             return sharedSettings != null ? sharedSettings : TicketSystemSettings.LoadDefault();
+        }
+
+        private SubtitleSequenceDefinition ResolveClaimedSubtitle(TicketSystemSettings settings)
+        {
+            return claimedSubtitleOverride != null ? claimedSubtitleOverride : settings.ClaimedSubtitle;
+        }
+
+        private SubtitleSequenceDefinition ResolveAlreadyHoldingSubtitle(TicketSystemSettings settings)
+        {
+            return alreadyHoldingSubtitleOverride != null
+                ? alreadyHoldingSubtitleOverride
+                : settings.AlreadyHoldingSubtitle;
+        }
+
+        private SubtitleSequenceDefinition ResolveOutOfStockSubtitle(TicketSystemSettings settings)
+        {
+            return outOfStockSubtitleOverride != null ? outOfStockSubtitleOverride : settings.OutOfStockSubtitle;
         }
 
         private string ResolveTicketTitle(TicketSystemSettings settings)

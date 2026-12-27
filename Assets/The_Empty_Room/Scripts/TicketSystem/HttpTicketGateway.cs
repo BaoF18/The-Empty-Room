@@ -171,7 +171,8 @@ namespace TER.TicketSystem
                         return;
                     }
 
-                    onCompleted?.Invoke(MyTicketsStatus.Succeeded(legacy.HasUnusedKey ? 1 : 0));
+                    int fallbackCount = legacy.HasUnusedKey ? Mathf.Max(1, legacy.AvailableCount) : 0;
+                    onCompleted?.Invoke(MyTicketsStatus.Succeeded(fallbackCount));
                 });
         }
 
@@ -279,7 +280,9 @@ namespace TER.TicketSystem
             TicketApiResponseDto dto = TryParseDto(rawBody);
             string resolvedStatus = dto != null ? dto.ResolveStatus() : string.Empty;
             string resolvedCode = dto != null ? dto.ResolveCode() : string.Empty;
+            string resolvedTicketId = dto != null ? dto.ResolveTicketId() : string.Empty;
             string resolvedMessage = dto != null ? dto.ResolveMessage() : string.Empty;
+            int resolvedOwnedCount = dto != null ? dto.ResolveAvailableCount() : 0;
 
             if (statusCode == 401)
             {
@@ -301,7 +304,11 @@ namespace TER.TicketSystem
 
             if (IsAlreadyHoldingStatus(resolvedStatus) || statusCode == 409)
             {
-                return TicketClaimResult.AlreadyHolding(resolvedCode, resolvedMessage);
+                return TicketClaimResult.AlreadyHolding(
+                    resolvedCode,
+                    resolvedMessage,
+                    resolvedTicketId,
+                    Mathf.Max(1, resolvedOwnedCount));
             }
 
             if (IsOutOfStockStatus(resolvedStatus) || statusCode == 404 || statusCode == 410)
@@ -310,9 +317,16 @@ namespace TER.TicketSystem
             }
 
             bool isHttpSuccess = statusCode >= 200 && statusCode < 300;
-            if (isHttpSuccess && !string.IsNullOrWhiteSpace(resolvedCode))
+            bool hasClaimedConfirmation = IsClaimedStatus(resolvedStatus) ||
+                                          !string.IsNullOrWhiteSpace(resolvedTicketId) ||
+                                          !string.IsNullOrWhiteSpace(resolvedCode);
+            if (isHttpSuccess && hasClaimedConfirmation)
             {
-                return TicketClaimResult.Succeeded(resolvedCode, resolvedMessage);
+                return TicketClaimResult.Succeeded(
+                    resolvedCode,
+                    resolvedMessage,
+                    resolvedTicketId,
+                    Mathf.Max(1, resolvedOwnedCount));
             }
 
             string fallbackError = !string.IsNullOrWhiteSpace(resolvedMessage)
@@ -342,6 +356,7 @@ namespace TER.TicketSystem
             }
 
             string code = dto.ResolveCode();
+            string ticketId = dto.ResolveTicketId();
             string status = dto.ResolveStatus();
 
             if (IsNoKeyStatus(status))
@@ -349,8 +364,17 @@ namespace TER.TicketSystem
                 return ActiveTicketStatus.None();
             }
 
-            bool hasUnused = !string.IsNullOrWhiteSpace(code);
-            return hasUnused ? ActiveTicketStatus.Active(code) : ActiveTicketStatus.None();
+            bool hasUnused = dto.ResolveHasActiveTicket() ||
+                             IsAlreadyHoldingStatus(status) ||
+                             !string.IsNullOrWhiteSpace(ticketId) ||
+                             !string.IsNullOrWhiteSpace(code);
+            if (!hasUnused)
+            {
+                return ActiveTicketStatus.None();
+            }
+
+            int availableCount = Mathf.Max(1, dto.ResolveAvailableCount());
+            return ActiveTicketStatus.Active(code, ticketId, availableCount);
         }
 
         private static MyTicketsStatus MapMyTicketsResponse(UnityWebRequest request)
@@ -523,6 +547,13 @@ namespace TER.TicketSystem
             return SendTicketResult.Failed(
                 SimpleJson.ExtractErrorMessage(root, $"Lỗi máy chủ (HTTP {statusCode}). Vui lòng thử lại."),
                 statusCode);
+        }
+
+        private static bool IsClaimedStatus(string status)
+        {
+            return string.Equals(status, "CLAIMED", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(status, "SUCCESS", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsNoKeyStatus(string status)
