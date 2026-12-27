@@ -22,7 +22,10 @@ public class BGMPlaylistController : MonoBehaviour
     private AudioClip lastPlayedClip;
 
     private readonly List<BGMTrackEntry> playbackQueue = new List<BGMTrackEntry>();
+    private readonly List<BGMTrackEntry> playHistory = new List<BGMTrackEntry>();
+    private const int MaxHistoryEntries = 32;
     private int queueIndex;
+    private int historyIndex = -1;
 
     private bool isPaused;
     private bool isWaitingForDelay;
@@ -138,6 +141,8 @@ public class BGMPlaylistController : MonoBehaviour
         isPaused = false;
         isWaitingForDelay = false;
         delayRemaining = 0f;
+        playHistory.Clear();
+        historyIndex = -1;
 
         RebuildQueue(playlist, avoidImmediateRepeat: true);
         OnPlaylistChanged?.Invoke(currentPlaylist);
@@ -164,7 +169,9 @@ public class BGMPlaylistController : MonoBehaviour
         currentPlaylist = null;
         currentTrack = default;
         playbackQueue.Clear();
+        playHistory.Clear();
         queueIndex = 0;
+        historyIndex = -1;
         isPaused = false;
         isWaitingForDelay = false;
         delayRemaining = 0f;
@@ -229,6 +236,55 @@ public class BGMPlaylistController : MonoBehaviour
             : currentPlaylist.CrossfadeDuration;
 
         AdvanceToNextTrack(transitionDuration);
+    }
+
+    /// <summary>
+    /// Navigates back to the previously played track in history, or wraps to another track in the playlist.
+    /// </summary>
+    public void PreviousTrack(float fadeDurationOverride = -1f)
+    {
+        if (currentPlaylist == null)
+            return;
+
+        isPaused = false;
+        isWaitingForDelay = false;
+        delayRemaining = 0f;
+
+        float transitionDuration = fadeDurationOverride >= 0f
+            ? fadeDurationOverride
+            : currentPlaylist.CrossfadeDuration;
+
+        if (historyIndex > 0)
+        {
+            historyIndex--;
+            BGMTrackEntry previous = playHistory[historyIndex];
+            if (previous != null && previous.IsValid)
+            {
+                StartTrackOnNextDeck(previous, transitionDuration);
+                return;
+            }
+        }
+
+        // No earlier history yet: wrap to the previous valid track in the current queue if available.
+        if (playbackQueue.Count > 1)
+        {
+            int targetIndex = playbackQueue.Count - 1;
+            if (currentTrack != null && playbackQueue[targetIndex].clip == currentTrack.clip)
+                targetIndex = playbackQueue.Count - 2;
+
+            BGMTrackEntry wrapped = playbackQueue[targetIndex];
+            if (wrapped != null && wrapped.IsValid)
+            {
+                RecordHistoryEntry(wrapped);
+                StartTrackOnNextDeck(wrapped, transitionDuration);
+                return;
+            }
+        }
+
+        if (currentTrack != null && currentTrack.IsValid)
+        {
+            StartTrackOnNextDeck(currentTrack, transitionDuration);
+        }
     }
 
     public void Pause()
@@ -310,13 +366,45 @@ public class BGMPlaylistController : MonoBehaviour
         if (currentPlaylist == null)
             return;
 
+        // If user stepped backward via PreviousTrack, replay forward through history first.
+        if (historyIndex >= 0 && historyIndex < playHistory.Count - 1)
+        {
+            historyIndex++;
+            BGMTrackEntry forwardTrack = playHistory[historyIndex];
+            if (forwardTrack != null && forwardTrack.IsValid)
+            {
+                StartTrackOnNextDeck(forwardTrack, transitionDuration);
+                return;
+            }
+        }
+
         if (!TryDequeueNextTrack(out BGMTrackEntry nextTrack))
         {
             StopPlaylist(0f);
             return;
         }
 
+        RecordHistoryEntry(nextTrack);
         StartTrackOnNextDeck(nextTrack, transitionDuration);
+    }
+
+    private void RecordHistoryEntry(BGMTrackEntry track)
+    {
+        if (track == null || !track.IsValid)
+            return;
+
+        if (historyIndex >= 0 && historyIndex < playHistory.Count - 1)
+        {
+            playHistory.RemoveRange(historyIndex + 1, playHistory.Count - historyIndex - 1);
+        }
+
+        playHistory.Add(track);
+        if (playHistory.Count > MaxHistoryEntries)
+        {
+            playHistory.RemoveAt(0);
+        }
+
+        historyIndex = playHistory.Count - 1;
     }
 
     private bool TryDequeueNextTrack(out BGMTrackEntry track)
