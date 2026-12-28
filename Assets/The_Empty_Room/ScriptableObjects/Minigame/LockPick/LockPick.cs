@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class LockPick : MonoBehaviour
 {
@@ -18,6 +19,13 @@ public class LockPick : MonoBehaviour
     [Tooltip("Điều chỉnh góc này nếu model 3D bị quay ngang/ngược khi chạy")]
     public float rotationOffset = 0f;
 
+    [Header("Progress UI")]
+    [SerializeField] private Image progressFillImage;
+    [SerializeField] private Color turningColor = new Color(0.92f, 0.72f, 0.28f, 0.95f);
+    [SerializeField] private Color stuckColor = new Color(0.88f, 0.28f, 0.20f, 0.95f);
+    [SerializeField] private Color unlockedColor = new Color(0.35f, 0.85f, 0.45f, 1f);
+    [SerializeField] private float progressColorLerpSpeed = 12f;
+
     private float eulerAngle;
     private float unlockAngle;
     private Vector2 unlockRange;
@@ -28,6 +36,7 @@ public class LockPick : MonoBehaviour
     private bool isPlaying;
 
     public bool IsPlaying => isPlaying;
+    public float UnlockProgress { get; private set; }
 
     private void Start()
     {
@@ -68,6 +77,7 @@ public class LockPick : MonoBehaviour
         keyPressTime = 0f;
         movePick = true;
         enabled = false;
+        UpdateProgressUI(0f, false, false, immediate: true);
     }
 
     public void ResetLock()
@@ -78,6 +88,8 @@ public class LockPick : MonoBehaviour
 
         if (innerLock != null)
             innerLock.localRotation = Quaternion.identity;
+
+        UpdateProgressUI(0f, false, false, immediate: true);
     }
 
     private void HandlePickMovement()
@@ -137,16 +149,26 @@ public class LockPick : MonoBehaviour
         float lockLerp = Mathf.Lerp(currentZ, targetRotation, Time.deltaTime * lockSpeed);
         innerLock.localRotation = Quaternion.Euler(0, 0, lockLerp);
 
+        float progress = maxAngle > 0.0001f ? Mathf.Clamp01(Mathf.Abs(lockLerp) / maxAngle) : 0f;
+
         if (lockLerp < maxAllowedRotation - 1f)
+        {
+            UpdateProgressUI(progress, isStuck: false, isUnlocked: hasUnlocked);
             return;
+        }
 
         if (eulerAngle < unlockRange.y && eulerAngle > unlockRange.x)
         {
             if (keyPressTime > 0 && !hasUnlocked)
             {
                 hasUnlocked = true;
+                UpdateProgressUI(1f, isStuck: false, isUnlocked: true, immediate: true);
                 Debug.Log("Unlocked!");
                 Unlocked?.Invoke();
+            }
+            else
+            {
+                UpdateProgressUI(progress, isStuck: false, isUnlocked: hasUnlocked);
             }
 
             return;
@@ -154,8 +176,36 @@ public class LockPick : MonoBehaviour
 
         if (keyPressTime > 0)
         {
+            UpdateProgressUI(progress, isStuck: true, isUnlocked: false);
             float shake = UnityEngine.Random.Range(-1f, 1f) * (1 - accuracy) * 5f;
             transform.localRotation = Quaternion.Euler(0, 0, eulerAngle + rotationOffset + shake);
+        }
+        else
+        {
+            UpdateProgressUI(progress, isStuck: false, isUnlocked: hasUnlocked);
+        }
+    }
+
+    private void UpdateProgressUI(float normalizedProgress, bool isStuck, bool isUnlocked, bool immediate = false)
+    {
+        UnlockProgress = Mathf.Clamp01(normalizedProgress);
+
+        if (progressFillImage == null)
+            return;
+
+        progressFillImage.fillAmount = UnlockProgress;
+
+        Color targetColor = isUnlocked ? unlockedColor : (isStuck ? stuckColor : turningColor);
+        if (immediate)
+        {
+            progressFillImage.color = targetColor;
+        }
+        else
+        {
+            progressFillImage.color = Color.Lerp(
+                progressFillImage.color,
+                targetColor,
+                Time.deltaTime * progressColorLerpSpeed);
         }
     }
 }
