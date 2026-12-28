@@ -41,6 +41,10 @@ namespace TER.TDKHOA.SaveSystem
         public int SelectedSlot = -1;
         public string SavedAtUtc;
         public string PayloadChecksum;
+
+        // Singleplayer Pangea quiz anti-duplication session metadata.
+        public string SingleplayerPlaySessionId;
+        public List<string> UsedQuizQuestionIds = new List<string>();
     }
 
     public class LocalSaveSystem : MonoBehaviour
@@ -207,7 +211,9 @@ namespace TER.TDKHOA.SaveSystem
                 PlayerRotationY = playerTransform.eulerAngles.y,
                 HasPlayerRotation = true,
                 SelectedSlot = playerInventory.SelectedSlot,
-                SavedAtUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
+                SavedAtUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                SingleplayerPlaySessionId = TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.PlaySessionId,
+                UsedQuizQuestionIds = TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.GetUsedQuestionIdsSnapshot()
             };
 
             HealthComponent health = playerTransform.GetComponent<HealthComponent>();
@@ -441,6 +447,14 @@ namespace TER.TDKHOA.SaveSystem
             if (data.InventoryItemIDs != null)
             {
                 CleanupDuplicateWorldItems(data.InventoryItemIDs);
+            }
+
+            if (!string.IsNullOrWhiteSpace(data.SingleplayerPlaySessionId) ||
+                (data.UsedQuizQuestionIds != null && data.UsedQuizQuestionIds.Count > 0))
+            {
+                TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.RestoreFromSave(
+                    data.SingleplayerPlaySessionId,
+                    data.UsedQuizQuestionIds);
             }
         }
 

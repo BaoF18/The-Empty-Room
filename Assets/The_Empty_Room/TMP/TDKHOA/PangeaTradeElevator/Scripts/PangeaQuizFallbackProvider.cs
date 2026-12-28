@@ -40,8 +40,9 @@ namespace TER.TDKHOA.PangeaTrade
 
             if (result.Count < count)
             {
-                int remaining = count - result.Count;
-                List<TradeQuizItem> bankItems = PangeaOfflineQuizBank.GetRandomQuestions(count);
+                List<TradeQuizItem> bankItems = PangeaOfflineQuizBank.GetRandomQuestions(
+                    count,
+                    item => SingleplayerQuizSession.IsQuestionUsed(item.questionId, item.question));
                 for (int i = 0; i < bankItems.Count && result.Count < count; i++)
                 {
                     if (!ContainsQuestionText(result, bankItems[i].question))
@@ -51,6 +52,7 @@ namespace TER.TDKHOA.PangeaTrade
                 }
             }
 
+            SingleplayerQuizSession.MarkQuestionsUsed(result);
             return result;
         }
 
@@ -79,19 +81,33 @@ namespace TER.TDKHOA.PangeaTrade
             int count,
             List<TradeQuizItem> destination)
         {
-            // Prefer questions not picked in recent rounds; reset history once exhausted.
+            // Prefer questions not yet seen in the current Singleplayer run or recent fallback rounds.
             List<PangeaQuizQuestionSO> unpicked = new List<PangeaQuizQuestionSO>(validPool.Count);
             for (int i = 0; i < validPool.Count; i++)
             {
-                if (!recentlyPicked.Contains(validPool[i]))
+                if (!recentlyPicked.Contains(validPool[i]) &&
+                    !SingleplayerQuizSession.IsQuestionUsed(null, validPool[i].Question))
+                {
                     unpicked.Add(validPool[i]);
+                }
             }
 
             if (unpicked.Count < count && validPool.Count >= count)
             {
                 recentlyPicked.Clear();
                 unpicked.Clear();
-                unpicked.AddRange(validPool);
+                for (int i = 0; i < validPool.Count; i++)
+                {
+                    if (!SingleplayerQuizSession.IsQuestionUsed(null, validPool[i].Question))
+                    {
+                        unpicked.Add(validPool[i]);
+                    }
+                }
+
+                if (unpicked.Count == 0)
+                {
+                    unpicked.AddRange(validPool);
+                }
             }
 
             // Sample without replacement so no question is picked twice in the same quiz.

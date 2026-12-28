@@ -89,6 +89,7 @@ namespace TER.TDKHOA.PangeaTrade
         private TER.TDKHOA.Items.Inventory playerInventory;
         private Action<bool> onQuizCompletedCallback;
         private int quizSessionVersion;
+        private bool isFetchingQuiz;
         private IDisposable winCheat;
 
         private void Awake()
@@ -107,6 +108,7 @@ namespace TER.TDKHOA.PangeaTrade
             if (dialogueUI != null)
                 dialogueUI.Closed -= StopQuestionTimer;
             quizSessionVersion++;
+            isFetchingQuiz = false;
             StopFetchTimeout();
             StopQuestionTimer();
             ReleaseCheats();
@@ -168,6 +170,7 @@ namespace TER.TDKHOA.PangeaTrade
             onQuizCompletedCallback = onComplete;
 
             quizSessionVersion++;
+            isFetchingQuiz = false;
             StopQuestionTimer();
             StopFetchTimeout();
 
@@ -220,6 +223,11 @@ namespace TER.TDKHOA.PangeaTrade
 
         private void BeginQuizPackageFetch()
         {
+            if (isFetchingQuiz)
+            {
+                return;
+            }
+
             StopFetchTimeout();
 
             if (PangeaAIManager.Instance == null)
@@ -228,6 +236,7 @@ namespace TER.TDKHOA.PangeaTrade
                 return;
             }
 
+            isFetchingQuiz = true;
             bool fetchHandled = false;
             int sessionVersion = quizSessionVersion;
             float timeoutLimit = Mathf.Max(1f, PangeaAIManager.Instance.RequestTimeoutSeconds + fetchTimeoutBufferSeconds);
@@ -236,22 +245,25 @@ namespace TER.TDKHOA.PangeaTrade
             {
                 fetchTimeoutCoroutine = StartCoroutine(QuizFetchTimeoutRoutine(timeoutLimit, () =>
                 {
-                    if (fetchHandled || sessionVersion != quizSessionVersion || !IsQuizPlaying) return;
+                    if (this == null || fetchHandled || sessionVersion != quizSessionVersion || !IsQuizPlaying) return;
                     fetchHandled = true;
+                    isFetchingQuiz = false;
                     UseFallbackQuestions(QuizFetchFailureReason.Timeout);
                 }));
             }
 
-            // Ủy thác cho PangeaAIManager gọi Gemini AI
+            // Draw 3 non-duplicate questions from Backend MongoDB question_pool (POST /api/questions/draw).
             PangeaAIManager.Instance.GenerateTradeQuiz((questions, failureReason) =>
             {
-                if (fetchHandled || sessionVersion != quizSessionVersion || !IsQuizPlaying) return;
+                if (this == null || fetchHandled || sessionVersion != quizSessionVersion || !IsQuizPlaying) return;
                 fetchHandled = true;
+                isFetchingQuiz = false;
                 StopFetchTimeout();
 
                 if (failureReason == QuizFetchFailureReason.None && questions != null && questions.Count >= 3)
                 {
                     activeQuizQuestions = questions;
+                    SingleplayerQuizSession.MarkQuestionsUsed(activeQuizQuestions);
                     AskCurrentQuestion();
                 }
                 else
@@ -285,9 +297,17 @@ namespace TER.TDKHOA.PangeaTrade
             if (fallbackProvider == null)
                 fallbackProvider = GetComponent<PangeaQuizFallbackProvider>();
 
-            activeQuizQuestions = fallbackProvider != null
-                ? fallbackProvider.GetFallbackQuestions(reason, 3)
-                : PangeaOfflineQuizBank.GetRandomQuestions(3);
+            if (fallbackProvider != null)
+            {
+                activeQuizQuestions = fallbackProvider.GetFallbackQuestions(reason, 3);
+            }
+            else
+            {
+                activeQuizQuestions = PangeaOfflineQuizBank.GetRandomQuestions(
+                    3,
+                    item => SingleplayerQuizSession.IsQuestionUsed(item.questionId, item.question));
+                SingleplayerQuizSession.MarkQuestionsUsed(activeQuizQuestions);
+            }
 
             AskCurrentQuestion();
         }
@@ -439,6 +459,7 @@ namespace TER.TDKHOA.PangeaTrade
         private void EvaluateQuizOutcome()
         {
             quizSessionVersion++;
+            isFetchingQuiz = false;
             StopFetchTimeout();
             StopQuestionTimer();
             ReleaseCheats();
@@ -742,6 +763,7 @@ namespace TER.TDKHOA.PangeaTrade
         private void CloseDialogueAndEndQuiz(bool isWin)
         {
             quizSessionVersion++;
+            isFetchingQuiz = false;
             StopFetchTimeout();
             StopQuestionTimer();
             ReleaseCheats();
