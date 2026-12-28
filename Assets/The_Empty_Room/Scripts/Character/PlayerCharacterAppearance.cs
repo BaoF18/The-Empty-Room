@@ -36,7 +36,29 @@ namespace TER.Player.Character
         GameObject currentVisual;
         string appliedId = string.Empty;
 
+        public static event Action OnAnyCharacterAppearanceChanged;
         public event Action<string> AppearanceChanged;
+
+        /// <summary>
+        /// Returns the current character key synchronized for this player instance (falls back to default).
+        /// </summary>
+        public string SyncedCharacterKey
+        {
+            get
+            {
+                if (IsSpawned)
+                {
+                    string netId = netCharacterId.Value.ToString();
+                    if (!string.IsNullOrWhiteSpace(netId))
+                        return netId;
+                }
+
+                if (!string.IsNullOrWhiteSpace(appliedId))
+                    return appliedId;
+
+                return CharacterSelection.DefaultId;
+            }
+        }
 
         public static PlayerCharacterAppearance Local
         {
@@ -275,6 +297,7 @@ namespace TER.Player.Character
         void HandleCharacterChanged(FixedString32Bytes previousValue, FixedString32Bytes newValue)
         {
             ApplyCharacter(newValue.ToString());
+            OnAnyCharacterAppearanceChanged?.Invoke();
         }
 
         void ApplyCharacter(string characterId)

@@ -91,6 +91,11 @@ namespace TER.Player.Networking
         private readonly NetworkVariable<FixedString64Bytes> netDisplayName = new NetworkVariable<FixedString64Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        /// <summary>
+        /// Raised on the server/host whenever any player's replicated display name updates.
+        /// </summary>
+        public static event System.Action OnAnyPlayerDisplayNameChanged;
+
         [Header("Cấu hình Tối ưu Mạng")]
         [SerializeField] private float syncInterval = 0.05f; 
         [SerializeField] private float remoteLerpSpeed = 15f;
@@ -148,6 +153,7 @@ namespace TER.Player.Networking
 
             if (IsServer)
             {
+                netDisplayName.OnValueChanged += HandleDisplayNameChangedOnServer;
                 if (playerHealth != null)
                 {
                     playerHealth.isNetworkControlled = true;
@@ -195,6 +201,7 @@ namespace TER.Player.Networking
         {
             if (IsServer)
             {
+                netDisplayName.OnValueChanged -= HandleDisplayNameChangedOnServer;
                 if (playerHealth != null)
                 {
                     playerHealth.OnServerHealthModified -= HandleServerPlayerHealthModified;
@@ -221,6 +228,12 @@ namespace TER.Player.Networking
             {
                 netEquipment.OnValueChanged -= OnEquipmentChanged;
             }
+        }
+
+        private void HandleDisplayNameChangedOnServer(FixedString64Bytes previousValue, FixedString64Bytes newValue)
+        {
+            if (IsServer)
+                OnAnyPlayerDisplayNameChanged?.Invoke();
         }
 
         private void Update()
