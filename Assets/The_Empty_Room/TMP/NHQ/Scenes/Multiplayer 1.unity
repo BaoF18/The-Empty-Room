@@ -6948,6 +6948,7 @@ GameObject:
   m_Component:
   - component: {fileID: 876408447}
   - component: {fileID: 876408448}
+  - component: {fileID: 1999876401}
   m_Layer: 5
   m_Name: Friends
   m_TagString: Untagged
@@ -6984,6 +6985,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 876408446}
   m_CullTransparentMesh: 1
+--- !u!114 &1999876401
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 876408446}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4b8c1d2e3f4567890ab12cd34ef5603, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TER.UI.MultiplayerRoomFriendsUI
+  onlineDotColor: {r: 0.29, g: 0.87, b: 0.5, a: 1}
+  offlineDotColor: {r: 0.45, g: 0.47, b: 0.5, a: 1}
+  toastDurationSeconds: 2.6
 --- !u!1 &885894756
 GameObject:
   m_ObjectHideFlags: 0
