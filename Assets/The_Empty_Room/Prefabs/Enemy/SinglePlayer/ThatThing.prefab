@@ -351,7 +351,8 @@ MonoBehaviour:
   runAnimReferenceSpeed: 4.2
   minLocomotionAnimSpeed: 0.6
   maxLocomotionAnimSpeed: 2.3
-  hitClips: []
+  hitClips:
+  - {fileID: 8300000, guid: 550990334023b224385fcd115b336708, type: 3}
   deathClips: []
   hitAudioVolume: 1
   deathAudioVolume: 1
@@ -382,7 +383,7 @@ MonoBehaviour:
   runVoiceClip: {fileID: 8300000, guid: 22a4531c384bb4e4b98ba68031f05ab3, type: 3}
   chaseMusicClip: {fileID: 8300000, guid: 7d95067dea202ab46b0eea63409de468, type: 3}
   screamLoopClip: {fileID: 8300000, guid: 82ea84e96a90c23439eb334391556c01, type: 3}
-  killVoiceClip: {fileID: 8300000, guid: 7126b9bdc93637e4197962757d44f960, type: 3}
+  killVoiceClip: {fileID: 8300000, guid: 6caaaf48828b5a94e97d1d82eafa2544, type: 3}
   killDisappearClip: {fileID: 8300000, guid: 1d61845ce79cb074395f128172bb30e7, type: 3}
   deathClip: {fileID: 8300000, guid: e5217537446180942a1328a94bf79ff4, type: 3}
   knockbackClips:
@@ -410,7 +411,7 @@ MonoBehaviour:
   maxStareTriggerDistance: 32
   stareDotThreshold: 0.9
   dormantAutoTransformDelay: 10
-  killDistance: 1.7
+  killDistance: 2
   jumpscarePlacementDistance: 1.4
   attackCooldown: 1.5
   attackImpactDelay: 0.45
@@ -423,6 +424,10 @@ MonoBehaviour:
   knockbackRadius: 5
   knockbackForce: 30
   knockbackUpwardModifier: 3
+  enablePlayerKnockback: 1
+  playerKnockbackSpeed: 50
+  playerKnockbackUpwardSpeed: 3.5
+  playerKnockbackDuration: 0.65
   obstacleMask:
     serializedVersion: 2
     m_Bits: 0

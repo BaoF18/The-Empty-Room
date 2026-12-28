@@ -159,6 +159,19 @@ namespace TER.EnemyAI
         public float knockbackForce = 22f;
         public float knockbackUpwardModifier = 2.5f;
 
+        [Header("Phase 2: Player Knockback")]
+        [Tooltip("When enabled, landing a Phase 2 melee strike launches the player backward without requiring any extra script on the player.")]
+        public bool enablePlayerKnockback = true;
+
+        [Tooltip("Initial horizontal launch speed (m/s) applied to the player on a Phase 2 melee hit.")]
+        [Min(0f)] public float playerKnockbackSpeed = 18f;
+
+        [Tooltip("Brief upward lift speed (m/s) at the start of the player knockback arc.")]
+        [Min(0f)] public float playerKnockbackUpwardSpeed = 3.5f;
+
+        [Tooltip("Duration (seconds) over which the player knockback smoothly decays to zero.")]
+        [Min(0.05f)] public float playerKnockbackDuration = 0.35f;
+
         [Header("Map Interaction")]
         public LayerMask obstacleMask;
         public LayerMask lightLayer;
@@ -183,6 +196,7 @@ namespace TER.EnemyAI
         private Coroutine activeTransformationCoroutine;
         private Coroutine activeAttackCoroutine;
         private Coroutine activeTrackingCoroutine;
+        private Coroutine activePlayerKnockbackCoroutine;
         private NavMeshPath spawnValidationPath;
         private List<Component> activeDisabledPlayerComponents;
         private Transform activeCamPivot;
@@ -318,6 +332,7 @@ namespace TER.EnemyAI
             activeTransformationCoroutine = null;
             activeAttackCoroutine = null;
             activeTrackingCoroutine = null;
+            activePlayerKnockbackCoroutine = null;
             activeCamPivot = null;
             hasActiveJumpscarePose = false;
 
@@ -950,6 +965,94 @@ namespace TER.EnemyAI
                 {
                     playerTransform.SendMessage("TakeDamage", 35f, SendMessageOptions.DontRequireReceiver);
                 }
+            }
+
+            if (!IsPlayerDead() && !IsPlayerUntargetable())
+            {
+                ApplyPlayerKnockback();
+            }
+        }
+
+        private void ApplyPlayerKnockback()
+        {
+            if (!enablePlayerKnockback || playerKnockbackSpeed <= 0f || playerTransform == null)
+                return;
+
+            Vector3 knockbackDirection = ResolvePlayerKnockbackDirection();
+
+            CharacterController playerController =
+                playerTransform.GetComponent<CharacterController>() ??
+                playerTransform.GetComponentInParent<CharacterController>();
+
+            if (playerController != null && playerController.enabled)
+            {
+                StopActivePlayerKnockback();
+                activePlayerKnockbackCoroutine = StartCoroutine(
+                    DrivePlayerCharacterControllerKnockback(playerController, knockbackDirection));
+                return;
+            }
+
+            Rigidbody playerBody =
+                playerTransform.GetComponent<Rigidbody>() ??
+                playerTransform.GetComponentInParent<Rigidbody>();
+
+            if (playerBody != null && !playerBody.isKinematic)
+            {
+                Vector3 impulse = (knockbackDirection * playerKnockbackSpeed) + (Vector3.up * playerKnockbackUpwardSpeed);
+                playerBody.AddForce(impulse, ForceMode.Impulse);
+            }
+        }
+
+        private Vector3 ResolvePlayerKnockbackDirection()
+        {
+            Vector3 awayFromBoss = playerTransform.position - transform.position;
+            awayFromBoss.y = 0f;
+            if (awayFromBoss.sqrMagnitude > 0.0001f)
+                return awayFromBoss.normalized;
+
+            Vector3 bossForward = transform.forward;
+            bossForward.y = 0f;
+            return bossForward.sqrMagnitude > 0.0001f ? bossForward.normalized : Vector3.forward;
+        }
+
+        private IEnumerator DrivePlayerCharacterControllerKnockback(
+            CharacterController playerController,
+            Vector3 horizontalDirection)
+        {
+            float duration = Mathf.Max(0.05f, playerKnockbackDuration);
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                if (playerController == null || !playerController.enabled || IsPlayerDead() || IsPlayerUntargetable())
+                    break;
+
+                float progress = Mathf.Clamp01(elapsed / duration);
+                float horizontalDecay = (1f - progress) * (1f - progress);
+                Vector3 velocity = horizontalDirection * (playerKnockbackSpeed * horizontalDecay);
+
+                // Apply a short upward hop during the first half of the arc; PlayerMovementController gravity pulls the player back down.
+                if (playerKnockbackUpwardSpeed > 0f && progress < 0.5f)
+                {
+                    float liftDecay = 1f - (progress * 2f);
+                    velocity.y = playerKnockbackUpwardSpeed * liftDecay;
+                }
+
+                playerController.Move(velocity * Time.deltaTime);
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            activePlayerKnockbackCoroutine = null;
+        }
+
+        private void StopActivePlayerKnockback()
+        {
+            if (activePlayerKnockbackCoroutine != null)
+            {
+                StopCoroutine(activePlayerKnockbackCoroutine);
+                activePlayerKnockbackCoroutine = null;
             }
         }
 
@@ -1897,6 +2000,7 @@ namespace TER.EnemyAI
 
             bool wasJumpscaring = currentPhase == ThatThingPhase.Jumpscaring || activeAttackCoroutine != null;
             AbortActiveJumpscare();
+            StopActivePlayerKnockback();
             IgnorePlayerCollision(false);
 
             if (wasJumpscaring)
