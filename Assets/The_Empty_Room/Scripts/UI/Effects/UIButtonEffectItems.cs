@@ -24,6 +24,8 @@ namespace TER.UI.Effects
 
         public virtual void OnInit(UIButtonEffects owner) { }
 
+        public virtual void OnEnable(UIButtonEffects owner) { }
+
         public virtual void OnPointerEnter(UIButtonEffects owner) { }
 
         public virtual void OnPointerExit(UIButtonEffects owner) { }
@@ -473,6 +475,81 @@ namespace TER.UI.Effects
         private bool CanDeactivate(UIButtonEffects owner)
         {
             return toggleGameObjectActive && (owner == null || targetUI.gameObject != owner.gameObject);
+        }
+    }
+
+    /// <summary>
+    /// Slides a RectTransform up from below into its original anchoredPosition whenever the host UI is enabled (SetActive(true)).
+    /// </summary>
+    [Serializable]
+    public class SlideInFromBottomEffect : UIButtonEffectBase
+    {
+        [Tooltip("RectTransform to animate. Defaults to the UIButtonEffects GameObject.")]
+        [SerializeField] private RectTransform targetRect;
+        [Tooltip("Vertical distance (in UI pixels) below the original position where the slide starts.")]
+        [SerializeField, Min(0f)] private float slideDistance = 80f;
+        [SerializeField, Min(0f)] private float duration = 0.25f;
+
+        private Vector2 _originalAnchoredPos;
+        private bool _hasCapturedPos;
+
+        public override string DisplayName => "Slide In From Bottom (OnEnable)";
+
+        public override void OnInit(UIButtonEffects owner)
+        {
+            ResolveAndCapture(owner);
+        }
+
+        public override void OnEnable(UIButtonEffects owner)
+        {
+            ResolveAndCapture(owner);
+            if (targetRect == null) return;
+
+            Vector2 startPos = _originalAnchoredPos + new Vector2(0f, -slideDistance);
+            owner.RestartEffectCoroutine(
+                ref ActiveCoroutine,
+                UITextEffects.SlideRectTransform(targetRect, startPos, _originalAnchoredPos, duration, owner.UseUnscaledTime));
+        }
+
+        public override void OnReset(UIButtonEffects owner)
+        {
+            base.OnReset(owner);
+            if (targetRect != null && _hasCapturedPos)
+            {
+                targetRect.anchoredPosition = _originalAnchoredPos;
+            }
+        }
+
+        private void ResolveAndCapture(UIButtonEffects owner)
+        {
+            if (targetRect == null && owner != null)
+            {
+                targetRect = owner.GetComponent<RectTransform>();
+            }
+
+            if (targetRect != null && !_hasCapturedPos)
+            {
+                _originalAnchoredPos = targetRect.anchoredPosition;
+                _hasCapturedPos = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Plays a one-shot sound effect whenever the host UI is enabled (SetActive(true)).
+    /// </summary>
+    [Serializable]
+    public class EnableSoundEffect : UIButtonEffectBase
+    {
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip clip;
+        [SerializeField, Range(0f, 1f)] private float volume = 1f;
+
+        public override string DisplayName => "Enable Sound (OnEnable)";
+
+        public override void OnEnable(UIButtonEffects owner)
+        {
+            UITextEffects.PlaySound(audioSource, clip, volume);
         }
     }
 }

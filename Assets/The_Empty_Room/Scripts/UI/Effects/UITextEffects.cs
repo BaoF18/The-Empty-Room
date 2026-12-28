@@ -467,8 +467,41 @@ namespace TER.UI.Effects
         /// </summary>
         public static void PlaySound(AudioSource source, AudioClip clip, float volume = 1f)
         {
-            if (source == null || clip == null) return;
+            if (source == null || clip == null || !source.isActiveAndEnabled) return;
             source.PlayOneShot(clip, Mathf.Clamp01(volume));
+        }
+
+        /// <summary>
+        /// Smoothly slides a RectTransform's anchoredPosition from fromPos to toPos with an ease-out curve.
+        /// </summary>
+        public static IEnumerator SlideRectTransform(
+            RectTransform target,
+            Vector2 fromPos,
+            Vector2 toPos,
+            float duration,
+            bool useUnscaledTime = true)
+        {
+            if (target == null) yield break;
+
+            target.anchoredPosition = fromPos;
+
+            if (duration <= 0f)
+            {
+                target.anchoredPosition = toPos;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - Mathf.Pow(1f - t, 3f);
+                target.anchoredPosition = Vector2.LerpUnclamped(fromPos, toPos, eased);
+                yield return null;
+            }
+
+            target.anchoredPosition = toPos;
         }
     }
 }
