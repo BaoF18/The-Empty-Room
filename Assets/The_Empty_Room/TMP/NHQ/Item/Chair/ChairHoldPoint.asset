@@ -12,13 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eddd721d6e402744f9a6606b8ddb141a, type: 3}
   m_Name: ChairHoldPoint
   m_EditorClassIdentifier: Assembly-CSharp::TER.Items.ItemHoldProfile
-  HandMode: 1
+  HandMode: 0
   GripType: 4
-  PositionOffset: {x: 0.29, y: -0.09, z: 0.38}
+  PositionOffset: {x: 0.03, y: -1, z: 0.04}
   RotationOffset: {x: 3.99, y: 0, z: 0}
-  PitchFollowWeight: 1
-  WristRotationWeight: 0.918
-  RightElbowHintOffset: {x: 22.85, y: -1.06, z: -55.85}
+  PitchFollowWeight: 0.7
+  WristRotationWeight: 0.888
+  RightElbowHintOffset: {x: 21.7, y: -0.86, z: -59.1}
   LeftElbowHintOffset: {x: -28.34, y: -32.6, z: 217.4}
   LeftWristRotationWeight: 0
   EquipDuration: 0.22
