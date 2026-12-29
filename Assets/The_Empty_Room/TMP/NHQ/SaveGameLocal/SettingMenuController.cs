@@ -59,7 +59,7 @@ namespace TER.TDKHOA.UI
         [SerializeField] private TMP_Text multiplayerQuitWarningText;
 
         [Tooltip("Scene menu chính khi bấm Về menu.")]
-        [SerializeField] private string menuSceneName = "TestUI";
+        [SerializeField] private string menuSceneName = "CharSelect";
 
         private GameObject autoQuitWarningBanner;
         private TMP_Text autoQuitWarningLabel;

@@ -675,9 +675,10 @@ namespace TER.TDKHOA.PangeaTrade
 
             StopEscapeShake();
 
-            // 4. Auto-save for next level, or clear completed-run save when returning to TestUI so Continue cannot reload inside the exit cabin.
+            // 4. Auto-save for next level, or clear completed-run save when returning to a menu scene so Continue cannot reload inside the exit cabin.
             bool isRunCompleted = string.IsNullOrEmpty(destinationScene)
-                || string.Equals(destinationScene, "TestUI", System.StringComparison.OrdinalIgnoreCase);
+                || string.Equals(destinationScene, "TestUI", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(destinationScene, "CharSelect", System.StringComparison.OrdinalIgnoreCase);
             var saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
 
             if (isRunCompleted)
@@ -686,6 +687,9 @@ namespace TER.TDKHOA.PangeaTrade
                     saveSystem.DeleteSaveFile();
                 else
                     TER.TDKHOA.SaveSystem.LocalSaveSystem.ClearCompletedRunSave();
+
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
             }
             else if (saveSystem != null)
             {

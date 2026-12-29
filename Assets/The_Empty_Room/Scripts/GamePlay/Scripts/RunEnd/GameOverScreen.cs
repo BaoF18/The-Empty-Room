@@ -15,7 +15,7 @@ namespace TER.RunEnd
         [Tooltip("Dòng chữ lý do thua. Để trống nếu panel không cần đổi chữ.")]
         [SerializeField] private TMP_Text reasonText;
 
-        [SerializeField] private string menuSceneName = "Home";
+        [SerializeField] private string menuSceneName = "CharSelect";
 
         [Tooltip("Khóa đi và xoay camera khi panel hiện.")]
         [SerializeField] private bool lockPlayer = true;
