@@ -92,43 +92,43 @@ public class ElevatorMenuController : MonoBehaviour
 
     public void ShowMainScreen()
     {
-        mainScreen.SetActive(true);
+        if (mainScreen != null) mainScreen.SetActive(true);
 
-        tittle.SetActive(true);
-        loadingPannel.SetActive(false);
-        playSettings.SetActive(false);
+        if (tittle != null) tittle.SetActive(true);
+        if (loadingPannel != null) loadingPannel.SetActive(false);
+        if (playSettings != null) playSettings.SetActive(false);
 
-        playPanel.SetActive(true);
-        quitPanel.SetActive(true);
-        settingsPanel.SetActive(CanContinueGame());
+        if (playPanel != null) playPanel.SetActive(true);
+        if (quitPanel != null) quitPanel.SetActive(true);
+        if (settingsPanel != null) settingsPanel.SetActive(CanContinueGame());
         //Back button
-        backButton.SetActive(false);
+        if (backButton != null) backButton.SetActive(false);
     }
 
     public void ShowPlayPanel()
     {
-        mainScreen.SetActive(false);
+        if (mainScreen != null) mainScreen.SetActive(false);
 
-        tittle.SetActive(false);
-        playSettings.SetActive(true);
+        if (tittle != null) tittle.SetActive(false);
+        if (playSettings != null) playSettings.SetActive(true);
         //loadingPannel.SetActive(true);
 
-        playPanel.SetActive(true);
-        quitPanel.SetActive(false);
-        settingsPanel.SetActive(false);
+        if (playPanel != null) playPanel.SetActive(true);
+        if (quitPanel != null) quitPanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
         //Back button
-        backButton.SetActive(true);
+        if (backButton != null) backButton.SetActive(true);
     }
 
     public void ShowQuitPanel()
     {
-        mainScreen.SetActive(true);
+        if (mainScreen != null) mainScreen.SetActive(true);
 
-        tittle.SetActive(true);
+        if (tittle != null) tittle.SetActive(true);
 
-        playPanel.SetActive(false);
-        quitPanel.SetActive(true);
-        settingsPanel.SetActive(false);
+        if (playPanel != null) playPanel.SetActive(false);
+        if (quitPanel != null) quitPanel.SetActive(true);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
     }
 
     public void ShowLoadGamePanel()
