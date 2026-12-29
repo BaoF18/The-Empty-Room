@@ -337,7 +337,8 @@ namespace TER.TDKHOA.SaveSystem
                 LocalSaveData parsed = JsonUtility.FromJson<LocalSaveData>(json);
                 if (parsed == null ||
                     string.IsNullOrWhiteSpace(parsed.SceneName) ||
-                    string.Equals(parsed.SceneName, "TestUI", StringComparison.OrdinalIgnoreCase))
+                    string.Equals(parsed.SceneName, "TestUI", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(parsed.SceneName, "CharSelect", StringComparison.OrdinalIgnoreCase))
                 {
                     return false;
                 }

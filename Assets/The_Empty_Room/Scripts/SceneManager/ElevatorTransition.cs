@@ -652,9 +652,10 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
             // Prevent re-triggering the exit elevator while/after transitioning scenes.
             isUsed = true;
 
-            // Auto-save for next level, or clear completed-run save when returning to TestUI.
+            // Auto-save for next level, or clear completed-run save when returning to a menu scene.
             bool isRunCompleted = string.IsNullOrEmpty(targetSceneName)
-                || string.Equals(targetSceneName, "TestUI", System.StringComparison.OrdinalIgnoreCase);
+                || string.Equals(targetSceneName, "TestUI", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(targetSceneName, "CharSelect", System.StringComparison.OrdinalIgnoreCase);
             TER.TDKHOA.SaveSystem.LocalSaveSystem saveSystem = FindFirstObjectByType<TER.TDKHOA.SaveSystem.LocalSaveSystem>();
 
             if (isRunCompleted)
@@ -663,6 +664,9 @@ public class ElevatorTransition : MonoBehaviour, IInteractable
                     saveSystem.DeleteSaveFile();
                 else
                     TER.TDKHOA.SaveSystem.LocalSaveSystem.ClearCompletedRunSave();
+
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
             }
             else
             {

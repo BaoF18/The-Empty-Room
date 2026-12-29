@@ -128,7 +128,7 @@ public sealed class ElevatorDisplayConfig : ScriptableObject
         },
         new SceneTravelRoute
         {
-            targetSceneMatch = "TestUI",
+            targetSceneMatch = "CharSelect",
             headerText = "LEVEL 4 -> EXIT",
             directionLabel = "UP",
             startFloor = 4,
