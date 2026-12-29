@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f4e2c1a9b7d4e63a5f1c8d2e7b49a01, type: 3}
+  m_Name: SceneJumpCheatConfig
+  m_EditorClassIdentifier: Assembly-CSharp::TER.Cheats.SceneJumpCheatConfig
+  enableSceneJumpCheats: 1
+  allowDuringMultiplayer: 0
+  entries:
+  - cheatCode: login
+    sceneName: Home 1
+    unlockCursorOnLoad: 1
+    preserveInventoryOnLoad: 0
+  - cheatCode: selectchar
+    sceneName: CharSelect
+    unlockCursorOnLoad: 1
+    preserveInventoryOnLoad: 0
+  - cheatCode: menu
+    sceneName: TestUI
+    unlockCursorOnLoad: 1
+    preserveInventoryOnLoad: 0
+  - cheatCode: cutscene
+    sceneName: Part1
+    unlockCursorOnLoad: 1
+    preserveInventoryOnLoad: 0
+  - cheatCode: round1
+    sceneName: Level_29
+    unlockCursorOnLoad: 0
+    preserveInventoryOnLoad: 1
+  - cheatCode: round2
+    sceneName: DUNGTHEHOLE
+    unlockCursorOnLoad: 0
+    preserveInventoryOnLoad: 1
+  - cheatCode: round3
+    sceneName: DUNGTHEHOLE 1
+    unlockCursorOnLoad: 0
+    preserveInventoryOnLoad: 1
+  - cheatCode: liveordie
+    sceneName: LiveOrDie 1
+    unlockCursorOnLoad: 0
+    preserveInventoryOnLoad: 0
+  - cheatCode: gotomp
+    sceneName: Multiplayer 1
+    unlockCursorOnLoad: 1
+    preserveInventoryOnLoad: 0
