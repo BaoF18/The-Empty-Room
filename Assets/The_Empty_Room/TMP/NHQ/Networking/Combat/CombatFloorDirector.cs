@@ -76,7 +76,7 @@ namespace TER.Combat
         public static event Action<byte, int> OnCasinoSpinRejected;
         public static event Action<string, Vector3, int, int> OnCasinoRewardDroppedSynced;
 
-        [SerializeField] private float timeLimit = 240f;
+        [SerializeField] private float timeLimit = 360f;
 
         [Tooltip("Bật: thời gian và số kill lấy từ Round Rules trên SessionManager. Tắt: dùng timeLimit ở trên và số kill của spawner.")]
         [SerializeField] private bool useGddDifficultyConfig = true;

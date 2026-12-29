@@ -129,6 +129,68 @@ namespace TER.Services
         public Action<string, bool> OnRequirePassword;
 
         private ISession currentSession;
+        private string currentRoomPassword = string.Empty;
+        private bool currentRoomLoadedFromSave;
+        private DateTime? currentRoomCreatedAtUtc;
+        private DateTime? currentMatchStartedAtUtc;
+
+        /// <summary>
+        /// Looks up the authenticated backend UserId recorded for a connected client during ConnectionApproval.
+        /// </summary>
+        public bool TryGetHostAccountId(ulong clientId, out string accountId)
+        {
+            return connectedAccountIds.TryGetValue(clientId, out accountId);
+        }
+
+        /// <summary>
+        /// Reads host-authoritative room metadata for live monitoring without ever exposing the plain-text password.
+        /// </summary>
+        public bool TryGetHostRoomSnapshotMetadata(
+            out string roomId,
+            out string lobbyCode,
+            out string roomName,
+            out bool hasPassword,
+            out int maxPlayers,
+            out bool isLoadedFromSave,
+            out DateTime? createdAtUtc,
+            out DateTime? matchStartedAtUtc)
+        {
+            roomId = null;
+            lobbyCode = null;
+            roomName = null;
+            hasPassword = false;
+            maxPlayers = Mathf.Clamp(maxPlayersPerRoom, 1, 8);
+            isLoadedFromSave = currentRoomLoadedFromSave;
+            createdAtUtc = currentRoomCreatedAtUtc;
+            matchStartedAtUtc = currentMatchStartedAtUtc;
+
+            if (currentSession == null)
+                return false;
+
+            roomId = !string.IsNullOrWhiteSpace(currentSession.Id)
+                ? currentSession.Id
+                : currentSession.Code;
+
+            if (string.IsNullOrWhiteSpace(roomId))
+                return false;
+
+            lobbyCode = currentSession.Code ?? string.Empty;
+            roomName = currentSession.Name ?? string.Empty;
+            hasPassword = !string.IsNullOrEmpty(currentRoomPassword);
+            maxPlayers = Mathf.Clamp(currentSession.MaxPlayers > 0 ? currentSession.MaxPlayers : maxPlayersPerRoom, 1, 8);
+            isLoadedFromSave = currentRoomLoadedFromSave || TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad;
+            return true;
+        }
+
+        private string GetCurrentSessionRoomId()
+        {
+            if (currentSession == null)
+                return null;
+
+            return !string.IsNullOrWhiteSpace(currentSession.Id)
+                ? currentSession.Id
+                : currentSession.Code;
+        }
 
         private void Awake()
         {
@@ -349,6 +411,8 @@ namespace TER.Services
             RunKillsPerPlayer[clientId]++;
         }
 
+        public int MaxPlayersPerRoom => Mathf.Max(1, maxPlayersPerRoom);
+
         public bool TryGetCurrentRoom(out string roomName, out string roomCode)
         {
             if (currentSession == null)
@@ -361,6 +425,108 @@ namespace TER.Services
             roomName = currentSession.Name;
             roomCode = currentSession.Code;
             return true;
+        }
+
+        public int GetCurrentRoomPlayerCount()
+        {
+            int netCount = 0;
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                netCount = NetworkManager.Singleton.IsServer
+                    ? NetworkManager.Singleton.ConnectedClientsIds.Count
+                    : TER.Player.Visibility.PlayerVisibilityController.ActivePlayers.Count;
+            }
+
+            int cloudCount = (currentSession != null && currentSession.Players != null)
+                ? currentSession.Players.Count
+                : 0;
+
+            return Mathf.Max(1, Mathf.Max(netCount, cloudCount));
+        }
+
+        /// <summary>
+        /// Returns active Unity Lobby & Relay room metadata needed to invite a friend directly into this room.
+        /// </summary>
+        public bool TryGetCurrentRoomInviteInfo(
+            out string roomName,
+            out string lobbyCode,
+            out string sessionId,
+            out string roomPassword,
+            out int currentPlayers,
+            out int maxPlayers)
+        {
+            roomName = string.Empty;
+            lobbyCode = string.Empty;
+            sessionId = string.Empty;
+            roomPassword = string.Empty;
+            currentPlayers = 0;
+            maxPlayers = MaxPlayersPerRoom;
+
+            if (currentSession == null ||
+                isLeavingSession ||
+                IsMatchInProgress ||
+                NetworkManager.Singleton == null ||
+                !NetworkManager.Singleton.IsListening)
+            {
+                return false;
+            }
+
+            roomName = currentSession.Name ?? string.Empty;
+            lobbyCode = currentSession.Code ?? string.Empty;
+            sessionId = currentSession.Id ?? string.Empty;
+            roomPassword = currentRoomPassword ?? string.Empty;
+            currentPlayers = GetCurrentRoomPlayerCount();
+            maxPlayers = currentSession.MaxPlayers > 0 ? currentSession.MaxPlayers : MaxPlayersPerRoom;
+            return !string.IsNullOrWhiteSpace(lobbyCode) || !string.IsNullOrWhiteSpace(sessionId);
+        }
+
+        /// <summary>
+        /// Checks whether the specified friend is already present in the current Multiplayer room.
+        /// Works on both Host (by authoritative accountId) and Clients (by synced player names).
+        /// </summary>
+        public bool IsPlayerAlreadyInCurrentRoom(string userId, string username)
+        {
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                if (TER.Auth.AuthManager.Instance != null &&
+                    string.Equals(TER.Auth.AuthManager.Instance.UserId, userId.Trim(), StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                foreach (var kv in connectedAccountIds)
+                {
+                    if (string.Equals(kv.Value, userId.Trim(), StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(username))
+            {
+                return false;
+            }
+
+            string targetName = username.Trim();
+            var activePlayers = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;
+            for (int i = 0; i < activePlayers.Count; i++)
+            {
+                var p = activePlayers[i];
+                if (p == null) continue;
+                var sync = p.GetComponent<TER.Player.Networking.PlayerNetworkSync>();
+                if (sync != null)
+                {
+                    string syncedName = sync.GetDisplayNameForSave();
+                    if (!string.IsNullOrWhiteSpace(syncedName) &&
+                        string.Equals(syncedName.Trim(), targetName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private void TryHookNetworkLifecycle()
@@ -505,9 +671,14 @@ namespace TER.Services
 
         private void HandleClientConnectedForConfig(ulong clientId)
         {
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer && clientId != NetworkManager.Singleton.LocalClientId)
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
             {
-                SendRoomConfigToClient(clientId);
+                if (clientId != NetworkManager.Singleton.LocalClientId)
+                {
+                    SendRoomConfigToClient(clientId);
+                }
+
+                LiveRoomReporter.NotifyHostPlayerJoined(clientId);
             }
         }
 
@@ -617,6 +788,7 @@ namespace TER.Services
             if (nm != null && nm.IsServer)
             {
                 ReleasePlayerSlot(clientId);
+                LiveRoomReporter.NotifyHostPlayerLeft(clientId);
                 return;
             }
 
@@ -713,14 +885,22 @@ namespace TER.Services
             System.Collections.Generic.List<ulong> clientsTimedOut)
         {
             if (!IsMultiplayerLobbyScene(sceneName))
+            {
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                {
+                    LiveRoomReporter.NotifyHostRoomStateChanged(overrideSceneName: sceneName, forceInGame: true);
+                }
                 return;
+            }
 
             IsMatchInProgress = false;
             isStartingMatch = false;
+            currentMatchStartedAtUtc = null;
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
             {
                 ConfigureConnectionApprovalForHost();
                 _ = SetSessionMatchStateAsync(inGame: false);
+                LiveRoomReporter.NotifyHostRoomStateChanged(overrideSceneName: sceneName, forceInGame: false);
             }
 
             var list = TER.Player.Visibility.PlayerVisibilityController.ActivePlayers;
@@ -849,12 +1029,17 @@ namespace TER.Services
 
                 // Hàm này sẽ tự động khởi tạo Relay và gọi NetworkManager.Singleton.StartHost()
                 currentSession = await MultiplayerService.Instance.CreateSessionAsync(options);
+                currentRoomPassword = password ?? string.Empty;
+                currentRoomCreatedAtUtc = DateTime.UtcNow;
+                currentMatchStartedAtUtc = null;
+                currentRoomLoadedFromSave = TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad;
                 HookSessionEvents(currentSession);
                 Debug.Log($"[SessionManager] Tạo phòng thành công! Tên: {currentSession.Name}, Mã Code: {currentSession.Code}");
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(true) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
                 TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
+                LiveRoomReporter.NotifyHostRoomCreated();
             }
             catch (SessionException e)
             {
@@ -895,6 +1080,7 @@ namespace TER.Services
 
                 // Hàm này sẽ tự động tải Relay IP và gọi NetworkManager.Singleton.StartClient()
                 currentSession = await MultiplayerService.Instance.JoinSessionByCodeAsync(joinCode, joinOptions);
+                currentRoomPassword = password ?? string.Empty;
                 HookSessionEvents(currentSession);
 
                 if (isLeavingSession)
@@ -946,6 +1132,7 @@ namespace TER.Services
                 if (!string.IsNullOrEmpty(password)) joinOptions.Password = password;
 
                 currentSession = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, joinOptions);
+                currentRoomPassword = password ?? string.Empty;
                 HookSessionEvents(currentSession);
 
                 if (isLeavingSession)
@@ -1052,9 +1239,15 @@ namespace TER.Services
             {
                 bool wasHost = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
                     || (currentSession != null && currentSession.IsHost);
+                string closingRoomId = GetCurrentSessionRoomId();
 
                 string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
                 bool wasInMatch = IsMatchInProgress || !IsMultiplayerLobbyScene(activeScene);
+
+                if (wasHost)
+                {
+                    LiveRoomReporter.NotifyHostRoomClosed(closingRoomId, isApplicationQuit: false);
+                }
 
                 if (wasHost && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
                 {
@@ -1134,6 +1327,12 @@ namespace TER.Services
             {
                 bool wasHost = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
                     || (currentSession != null && currentSession.IsHost);
+                string closingRoomId = GetCurrentSessionRoomId();
+
+                if (wasHost)
+                {
+                    LiveRoomReporter.NotifyHostRoomClosed(closingRoomId, isApplicationQuit: true);
+                }
 
                 if (wasHost && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
                 {
@@ -1205,6 +1404,10 @@ namespace TER.Services
 
         private void CleanupLocalStateAfterDisconnect()
         {
+            currentRoomPassword = string.Empty;
+            currentRoomLoadedFromSave = false;
+            currentRoomCreatedAtUtc = null;
+            currentMatchStartedAtUtc = null;
             IsMatchInProgress = false;
             isStartingMatch = false;
             receivedHostCloseReason = null;
@@ -1554,6 +1757,13 @@ namespace TER.Services
                 Debug.Log($"[Host] Bắt đầu {openingScene} | procedural {IsProceduralScene(openingScene)} | {RoundCount} vòng | Seed gốc: {TargetSeed} | Vòng 1 chunk {opening.ChunkSize}, loop {opening.LoopChance:0.00}, {opening.KillQuota} kill.");
 
                 // 2. Chuyển liền mạch màn hình Loading sang chế độ đợi Netcode + MapSyncManager rồi kéo cả phòng sang tầng đầu.
+                currentMatchStartedAtUtc = DateTime.UtcNow;
+                if (TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad)
+                {
+                    currentRoomLoadedFromSave = true;
+                }
+                LiveRoomReporter.NotifyHostRoomStateChanged(overrideSceneName: openingScene, forceInGame: true);
+
                 GameSceneManager.BeginNetworkSceneTransition(openingScene, "Đang tải màn chơi...");
                 NetworkManager.Singleton.SceneManager.LoadScene(openingScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
             }

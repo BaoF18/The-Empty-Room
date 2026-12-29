@@ -61,8 +61,9 @@ namespace TER.SaveSystem
         /// </summary>
         public static void ResetAllGameProgress(bool resetCoins = false, int defaultCoinAmount = 30)
         {
-            // Clear any stale Singleplayer pending-load flags (e.g., LoadInventoryOnly) before starting a new run.
+            // Clear any stale Singleplayer pending-load flags (e.g., LoadInventoryOnly) and quiz session history before starting a new run.
             TER.TDKHOA.SaveSystem.LocalSaveSystem.ResetPendingLoadState();
+            TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.ResetForNewGame();
 
             ResetMinigameProgress();
 

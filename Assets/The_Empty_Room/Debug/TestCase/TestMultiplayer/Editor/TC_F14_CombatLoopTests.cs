@@ -98,8 +98,8 @@ namespace TER.Tests.Multiplayer
         }
 
         [Test]
-        [Description("[TC-095] Boundary: CombatFloorDirector switches Combat -> GoToElevator at exact kills == requiredKills; TimeOut at 240s (4 minutes)")]
-        public void TC095_CombatDirector_AdvancesPhaseOnKillTargetAnd240sTimeLimit()
+        [Description("[TC-095] Boundary: CombatFloorDirector switches Combat -> GoToElevator at exact kills == requiredKills; TimeOut at 360s (6 minutes)")]
+        public void TC095_CombatDirector_AdvancesPhaseOnKillTargetAnd360sTimeLimit()
         {
             const int requiredKills = 10;
 
@@ -114,7 +114,7 @@ namespace TER.Tests.Multiplayer
                 "Phase must switch to GoToElevator at exact 10/10 kills.");
 
             FloorRoundRules rules = FloorRoundRules.CreateDefault();
-            Assert.AreEqual(240f, rules.floorTimeLimitSeconds, 0.001f, "Floor time limit for GameOver(TimeOut) must be 240s (4 minutes).");
+            Assert.AreEqual(360f, rules.floorTimeLimitSeconds, 0.001f, "Floor time limit for GameOver(TimeOut) must be 360s (6 minutes).");
         }
 
         [Test]

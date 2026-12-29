@@ -269,10 +269,48 @@ namespace TER.TDKHOA.Pangea
             return "Không gian này không có lối rẽ ngẫu nhiên. Mọi thứ ngươi nhìn thấy đều là sự phản chiếu của chính tâm trí ngươi.";
         }
 
-        #region TRADE QUIZ GENERATION
+        #region TRADE QUIZ POOL DRAW (POST /api/questions/draw)
+
+        [Serializable]
+        private class DrawQuestionsRequestPayload
+        {
+            public int count;
+            public string playSessionId;
+            public List<string> excludeQuestionIds;
+        }
+
+        [Serializable]
+        private class DrawnQuestionItemPayload
+        {
+            public string questionId;
+            public string question;
+            public string[] options;
+            public int correctIndex;
+        }
+
+        [Serializable]
+        private class DrawQuestionsDataPayload
+        {
+            public List<DrawnQuestionItemPayload> questions;
+            public bool usedFallbackPool;
+            public long remainingAvailableCount;
+            public bool autoRefillTriggered;
+        }
+
+        [Serializable]
+        private class DrawQuestionsApiResponse
+        {
+            public bool success;
+            public string message;
+            public string errorCode;
+            public DrawQuestionsDataPayload data;
+        }
+
+        private bool isDrawingQuizFromPool;
 
         /// <summary>
-        /// Tạo 3 câu đố trắc nghiệm cho minigame Trade: gọi Gemini Flash API và tự parse JSON, có sẵn fallback offline.
+        /// Draws 3 non-duplicate trade quiz questions from the Backend MongoDB question pool
+        /// (POST /api/questions/draw), falling back cleanly to the offline bank if unavailable.
         /// </summary>
         public void GenerateTradeQuiz(Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>> onReady)
         {
@@ -284,34 +322,28 @@ namespace TER.TDKHOA.Pangea
                 }
                 else
                 {
-                    onReady?.Invoke(TER.TDKHOA.PangeaTrade.PangeaOfflineQuizBank.GetRandomQuestions(3));
+                    var fallback = TER.TDKHOA.PangeaTrade.PangeaOfflineQuizBank.GetRandomQuestions(
+                        3,
+                        item => TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.IsQuestionUsed(item.questionId, item.question));
+                    TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.MarkQuestionsUsed(fallback);
+                    onReady?.Invoke(fallback);
                 }
             });
         }
 
-        private const int MaxInvalidResponseRetries = 1;
-
         /// <summary>
-        /// Requests 3 trade quiz questions from Gemini via backend and reports any failure reason.
-        /// Retries once automatically when Gemini returns truncated or malformed JSON.
+        /// Draws 3 trade quiz questions immediately from Backend POST /api/questions/draw
+        /// using the current Singleplayer run's playSessionId and excludeQuestionIds.
+        /// Never triggers direct AI generation from the client.
         /// </summary>
         public void GenerateTradeQuiz(
             Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
         {
-            string basePrompt = !string.IsNullOrWhiteSpace(tradeQuizPrompt)
-                ? tradeQuizPrompt
-                : "Hãy tạo chính xác 3 câu đố ngắn bằng tiếng Việt...";
-
-            // Append strict formatting constraints at runtime so serialized prefab prompts also stay valid JSON.
-            string prompt = basePrompt +
-                "\nLưu ý quan trọng: Mỗi câu hỏi và đáp án phải ngắn gọn trên 1 dòng, tuyệt đối không xuống dòng hoặc dùng dấu ngoặc kép (\") bên trong nội dung chữ (hãy dùng dấu nháy đơn nếu cần). Chỉ trả về đúng mảng JSON hợp lệ gồm 3 phần tử.";
-
-            RequestTradeQuizAttempt(prompt, MaxInvalidResponseRetries, onCompleted);
+            DrawTradeQuizFromPool(3, onCompleted);
         }
 
-        private void RequestTradeQuizAttempt(
-            string prompt,
-            int remainingRetries,
+        public void DrawTradeQuizFromPool(
+            int count,
             Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
         {
             if (this == null || !isActiveAndEnabled)
@@ -320,149 +352,159 @@ namespace TER.TDKHOA.Pangea
                 return;
             }
 
-            StartCoroutine(CallBackendPangeaDetailedRoutine(
-                prompt,
-                null,
-                2048,
-                (success, reply, failureReason) =>
-                {
-                    if (!success)
-                    {
-                        if (failureReason == TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse && remainingRetries > 0)
-                        {
-                            Debug.LogWarning("[PANGEA AI] Invalid backend response for trade quiz; retrying once...");
-                            RequestTradeQuizAttempt(prompt, remainingRetries - 1, onCompleted);
-                            return;
-                        }
+            if (isDrawingQuizFromPool)
+            {
+                Debug.LogWarning("[PangeaQuizPool] Ignored duplicate quiz draw request while another draw is in flight.");
+                return;
+            }
 
-                        onCompleted?.Invoke(null, failureReason);
-                        return;
-                    }
-
-                    var questions = ParseQuizJson(reply);
-                    if (questions != null && questions.Count >= 3)
-                    {
-                        var selectedQuestions = questions.GetRange(0, 3);
-                        string modelLabel = !string.IsNullOrWhiteSpace(lastUsedModelName)
-                            ? lastUsedModelName
-                            : (config != null && !string.IsNullOrWhiteSpace(config.ModelName) ? config.ModelName : "gemini-flash-lite-latest");
-                        Debug.Log($"[PANGEA AI] Successfully fetched {selectedQuestions.Count} quiz questions from Gemini API (model={modelLabel}, endpoint={TER.Auth.AuthConfig.ApiBaseUrl}/api/Pangea/chat).");
-                        onCompleted?.Invoke(selectedQuestions, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
-                    }
-                    else if (remainingRetries > 0)
-                    {
-                        Debug.LogWarning("[PANGEA AI] Failed to parse Gemini quiz JSON; retrying once...");
-                        RequestTradeQuizAttempt(prompt, remainingRetries - 1, onCompleted);
-                    }
-                    else
-                    {
-                        Debug.LogWarning("[PANGEA AI] Lỗi parse JSON đố vui từ Gemini.");
-                        onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse);
-                    }
-                },
-                QuizJsonSystemPrompt,
-                0.4f));
+            StartCoroutine(DrawQuestionsFromPoolRoutine(Mathf.Clamp(count, 1, 10), onCompleted));
         }
 
-        private List<TER.TDKHOA.PangeaTrade.TradeQuizItem> ParseQuizJson(string rawReply)
+        private IEnumerator DrawQuestionsFromPoolRoutine(
+            int count,
+            Action<List<TER.TDKHOA.PangeaTrade.TradeQuizItem>, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason> onCompleted)
         {
+            if (Application.internetReachability == NetworkReachability.NotReachable)
+            {
+                Debug.LogWarning("[PangeaQuizPool] No internet connection detected; falling back to offline quiz bank.");
+                onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.NoInternet);
+                yield break;
+            }
+
+            string token = TER.Auth.AuthManager.Instance != null ? TER.Auth.AuthManager.Instance.Token : null;
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                Debug.Log("[PangeaQuizPool] Running Singleplayer without backend JWT session; using offline quiz bank.");
+                onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.AuthOrTokenError);
+                yield break;
+            }
+
+            isDrawingQuizFromPool = true;
+            string url = $"{TER.Auth.AuthConfig.ApiBaseUrl}/api/questions/draw";
+            int timeout = Mathf.Max(1, Mathf.RoundToInt(RequestTimeoutSeconds));
+
+            var requestPayload = new DrawQuestionsRequestPayload
+            {
+                count = count,
+                playSessionId = TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.PlaySessionId,
+                excludeQuestionIds = TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.GetUsedQuestionIdsSnapshot()
+            };
+
+            string requestJson = JsonUtility.ToJson(requestPayload);
+            byte[] bodyRaw = Encoding.UTF8.GetBytes(requestJson);
+
             try
             {
-                if (string.IsNullOrWhiteSpace(rawReply)) return null;
-
-                string cleaned = rawReply.Trim();
-                if (cleaned.StartsWith("```json", StringComparison.OrdinalIgnoreCase)) cleaned = cleaned.Substring(7);
-                else if (cleaned.StartsWith("```")) cleaned = cleaned.Substring(3);
-                if (cleaned.EndsWith("```")) cleaned = cleaned.Substring(0, cleaned.Length - 3);
-                cleaned = cleaned.Trim();
-
-                int startIdx = cleaned.IndexOf('[');
-                int endIdx = cleaned.LastIndexOf(']');
-                if (startIdx >= 0 && endIdx > startIdx)
+                using (UnityWebRequest webRequest = new UnityWebRequest(url, "POST"))
                 {
-                    cleaned = cleaned.Substring(startIdx, endIdx - startIdx + 1);
-                }
+                    webRequest.uploadHandler = new UploadHandlerRaw(bodyRaw);
+                    webRequest.downloadHandler = new DownloadHandlerBuffer();
+                    webRequest.SetRequestHeader("Content-Type", "application/json");
+                    webRequest.SetRequestHeader("Accept", "application/json");
+                    webRequest.SetRequestHeader("Authorization", $"Bearer {token}");
+                    webRequest.timeout = timeout;
 
-                cleaned = SanitizeJsonControlChars(cleaned);
+                    yield return webRequest.SendWebRequest();
 
-                string wrappedJson = "{\"questions\":" + cleaned + "}";
-                var pkg = JsonUtility.FromJson<TER.TDKHOA.PangeaTrade.TradeQuizPackage>(wrappedJson);
-                if (pkg != null && pkg.questions != null)
-                {
-                    var validQuestions = new List<TER.TDKHOA.PangeaTrade.TradeQuizItem>();
-                    for (int i = 0; i < pkg.questions.Count; i++)
+                    if (this == null)
                     {
-                        var item = pkg.questions[i];
-                        if (item == null || string.IsNullOrWhiteSpace(item.question) || item.options == null || item.options.Length < 2)
-                            continue;
-
-                        if (item.correctIndex < 0 || item.correctIndex >= item.options.Length)
-                            item.correctIndex = 0;
-
-                        validQuestions.Add(item);
+                        yield break;
                     }
 
-                    if (validQuestions.Count >= 3)
-                        return validQuestions;
+                    string responseText = webRequest.downloadHandler != null ? webRequest.downloadHandler.text : string.Empty;
+
+                    if (webRequest.result == UnityWebRequest.Result.Success && !string.IsNullOrWhiteSpace(responseText))
+                    {
+                        List<TER.TDKHOA.PangeaTrade.TradeQuizItem> validQuestions = ParseDrawnQuestionsResponse(
+                            responseText,
+                            out bool usedFallbackPool,
+                            out long remainingAvailable,
+                            out bool autoRefillTriggered);
+
+                        if (validQuestions != null && validQuestions.Count >= count)
+                        {
+                            var selected = validQuestions.GetRange(0, count);
+                            TER.TDKHOA.PangeaTrade.SingleplayerQuizSession.MarkQuestionsUsed(selected);
+
+                            Debug.Log(
+                                $"[PangeaQuizPool] Drew {selected.Count} question(s) from DB pool " +
+                                $"(session={requestPayload.playSessionId}, remainingAvailable={remainingAvailable}, " +
+                                $"autoRefillTriggered={autoRefillTriggered}, usedServerFallback={usedFallbackPool}).");
+
+                            onCompleted?.Invoke(selected, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.None);
+                            yield break;
+                        }
+
+                        Debug.LogWarning("[PangeaQuizPool] Draw response contained fewer valid questions than required; using offline fallback.");
+                        onCompleted?.Invoke(null, TER.TDKHOA.PangeaTrade.QuizFetchFailureReason.InvalidResponse);
+                        yield break;
+                    }
+
+                    var failureReason = ClassifyRequestFailure(webRequest);
+                    Debug.LogWarning($"[PangeaQuizPool] Draw API error ({webRequest.responseCode}, {failureReason}): {webRequest.error} | {responseText}");
+                    onCompleted?.Invoke(null, failureReason);
                 }
+            }
+            finally
+            {
+                isDrawingQuizFromPool = false;
+            }
+        }
+
+        private static List<TER.TDKHOA.PangeaTrade.TradeQuizItem> ParseDrawnQuestionsResponse(
+            string responseText,
+            out bool usedFallbackPool,
+            out long remainingAvailable,
+            out bool autoRefillTriggered)
+        {
+            usedFallbackPool = false;
+            remainingAvailable = 0;
+            autoRefillTriggered = false;
+
+            try
+            {
+                var parsed = JsonUtility.FromJson<DrawQuestionsApiResponse>(responseText);
+                if (parsed == null || !parsed.success || parsed.data == null || parsed.data.questions == null)
+                {
+                    return null;
+                }
+
+                usedFallbackPool = parsed.data.usedFallbackPool;
+                remainingAvailable = parsed.data.remainingAvailableCount;
+                autoRefillTriggered = parsed.data.autoRefillTriggered;
+
+                var validQuestions = new List<TER.TDKHOA.PangeaTrade.TradeQuizItem>(parsed.data.questions.Count);
+                for (int i = 0; i < parsed.data.questions.Count; i++)
+                {
+                    var item = parsed.data.questions[i];
+                    if (item == null ||
+                        string.IsNullOrWhiteSpace(item.question) ||
+                        item.options == null ||
+                        item.options.Length < 2)
+                    {
+                        continue;
+                    }
+
+                    int safeIndex = (item.correctIndex >= 0 && item.correctIndex < item.options.Length)
+                        ? item.correctIndex
+                        : 0;
+
+                    validQuestions.Add(new TER.TDKHOA.PangeaTrade.TradeQuizItem(
+                        item.question.Trim(),
+                        item.options,
+                        safeIndex,
+                        correctMask: null,
+                        questionId: item.questionId));
+                }
+
+                return validQuestions;
             }
             catch (Exception ex)
             {
-                string preview = rawReply != null && rawReply.Length > 400
-                    ? rawReply.Substring(0, 200) + " ... " + rawReply.Substring(rawReply.Length - 200)
-                    : rawReply;
-                Debug.LogWarning($"[PANGEA AI] Parse quiz exception: {ex.Message} | rawLen={(rawReply != null ? rawReply.Length : 0)} | raw={preview}");
+                Debug.LogWarning($"[PangeaQuizPool] Failed to parse /api/questions/draw response: {ex.Message}");
+                return null;
             }
-            return null;
-        }
-
-        private static string SanitizeJsonControlChars(string json)
-        {
-            var sb = new StringBuilder(json.Length);
-            bool inString = false;
-            bool escaped = false;
-
-            for (int i = 0; i < json.Length; i++)
-            {
-                char c = json[i];
-                if (inString)
-                {
-                    if (escaped)
-                    {
-                        sb.Append(c);
-                        escaped = false;
-                        continue;
-                    }
-
-                    if (c == '\\')
-                    {
-                        sb.Append(c);
-                        escaped = true;
-                        continue;
-                    }
-
-                    if (c == '"')
-                    {
-                        inString = false;
-                        sb.Append(c);
-                        continue;
-                    }
-
-                    if (c == '\r' || c == '\n' || c == '\t')
-                    {
-                        sb.Append(' ');
-                        continue;
-                    }
-                }
-                else if (c == '"')
-                {
-                    inString = true;
-                }
-
-                sb.Append(c);
-            }
-
-            return sb.ToString();
         }
 
         #endregion

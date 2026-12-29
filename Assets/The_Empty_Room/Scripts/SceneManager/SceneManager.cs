@@ -18,6 +18,8 @@ public class GameSceneManager : MonoBehaviour
 
     private bool isLoading;
     private bool isBusyOverlayActive;
+    private bool keepOverlayAfterSceneLoad;
+    private string keepOverlayStatusMessage;
     private string busyStatusMessage = "Đang tải...";
     private float currentProgress;
     private bool networkHooked;
@@ -140,6 +142,9 @@ public class GameSceneManager : MonoBehaviour
     /// </summary>
     public void HideBusyOverlay(float fadeOutSeconds = 0.15f)
     {
+        keepOverlayAfterSceneLoad = false;
+        keepOverlayStatusMessage = null;
+
         if (!isBusyOverlayActive && busyOverlayCoroutine == null)
             return;
 
@@ -263,6 +268,8 @@ public class GameSceneManager : MonoBehaviour
             return;
 
         StopBusyOverlayForSceneLoad();
+        keepOverlayAfterSceneLoad = false;
+        keepOverlayStatusMessage = null;
         isLoading = true;
         activeLoadCoroutine = StartCoroutine(LoadSceneRoutine(sceneName));
     }
@@ -272,6 +279,21 @@ public class GameSceneManager : MonoBehaviour
     /// and immediately starts loading the requested local scene.
     /// </summary>
     public void ForceLoadScene(string sceneName)
+    {
+        ForceLoadSceneInternal(sceneName, keepOverlay: false, overlayStatus: null);
+    }
+
+    /// <summary>
+    /// Loads the target scene while keeping the solid loading overlay opaque after activation,
+    /// handing off seamlessly to the busy overlay until the target scene calls <see cref="HideLoadingOverlay"/>.
+    /// Prevents intermediate panels (e.g. LobbyPanel) from flashing before auto-join finishes.
+    /// </summary>
+    public void ForceLoadSceneKeepingOverlay(string sceneName, string statusMessage = "Đang vào phòng...")
+    {
+        ForceLoadSceneInternal(sceneName, keepOverlay: true, overlayStatus: statusMessage);
+    }
+
+    private void ForceLoadSceneInternal(string sceneName, bool keepOverlay, string overlayStatus)
     {
         if (string.IsNullOrWhiteSpace(sceneName))
             return;
@@ -285,6 +307,8 @@ public class GameSceneManager : MonoBehaviour
 
         networkAsync = null;
         networkLoadFinished = false;
+        keepOverlayAfterSceneLoad = keepOverlay;
+        keepOverlayStatusMessage = overlayStatus;
         isLoading = true;
         activeLoadCoroutine = StartCoroutine(LoadSceneRoutine(sceneName));
     }
@@ -349,6 +373,20 @@ public class GameSceneManager : MonoBehaviour
         // SettleLoadedPlayer(player);
         RunRestart.Finish();
         yield return WaitForWorldReady();
+
+        if (keepOverlayAfterSceneLoad)
+        {
+            string handoffMessage = string.IsNullOrWhiteSpace(keepOverlayStatusMessage)
+                ? "Đang tải..."
+                : keepOverlayStatusMessage;
+            keepOverlayAfterSceneLoad = false;
+            keepOverlayStatusMessage = null;
+            activeLoadCoroutine = null;
+            isLoading = false;
+            ShowBusyOverlay(handoffMessage, fadeInSeconds: 0f);
+            yield break;
+        }
+
         yield return Fade(0f);
         activeLoadCoroutine = null;
         isLoading = false;

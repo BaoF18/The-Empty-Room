@@ -73,11 +73,15 @@ namespace TER.UI
         [Tooltip("Tùy chọn: Gắn panel loading riêng trong Scene nếu muốn; nếu để trống sẽ tự dùng màn hình loading sẵn có của GameSceneManager.")]
         [SerializeField] private GameObject createRoomLoadingOverlay;
 
+        [Header("--- ROOM FRIENDS INVITE UI (AUTO-RESOLVED) ---")]
+        [SerializeField] private MultiplayerRoomFriendsUI roomFriendsUI;
+
         private Coroutine errorHideRoutine;
         private bool isLoggingOut;
         private bool isCreatingRoom;
         private bool shownGlobalLoadingOverlay;
         private bool isOpeningShop;
+        private bool isAutoJoiningFromInvite;
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
         private string currentJoinTarget = "";
@@ -85,6 +89,20 @@ namespace TER.UI
 
         // BỘ NHỚ ĐỆM TÌM PHÒNG
         private List<ISessionInfo> cachedSessions = new List<ISessionInfo>();
+
+        private void Awake()
+        {
+            // When arriving via an accepted room invite, hide all intermediate Lobby UI before the first frame renders.
+            if (TER.Social.RoomInviteManager.HasPendingJoinInvite)
+            {
+                isAutoJoiningFromInvite = true;
+                if (lobbyPanel != null) lobbyPanel.SetActive(false);
+                if (createRoomPanel != null) createRoomPanel.SetActive(false);
+                if (insideRoomPanel != null) insideRoomPanel.SetActive(false);
+                if (passwordPopupPanel != null) passwordPopupPanel.SetActive(false);
+                if (floorPlane != null) floorPlane.SetActive(false);
+            }
+        }
 
         private async void Start()
         {
@@ -162,9 +180,58 @@ namespace TER.UI
                 && NetworkManager.Singleton.IsListening
                 && Services.SessionManager.Instance.TryGetCurrentRoom(out roomName, out roomCode);
 
+            if (roomFriendsUI == null)
+            {
+                roomFriendsUI = GetComponentInChildren<MultiplayerRoomFriendsUI>(true)
+                    ?? FindFirstObjectByType<MultiplayerRoomFriendsUI>(FindObjectsInactive.Include);
+            }
+
             if (stillInRoom)
             {
                 HandleJoinSuccess(roomName, roomCode);
+            }
+            else if (TER.Social.RoomInviteManager.TryConsumePendingJoinInvite(out TER.Social.RoomInviteDto pendingInvite))
+            {
+                TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+                if (lobbyPanel != null) lobbyPanel.SetActive(false);
+                if (createRoomPanel != null) createRoomPanel.SetActive(false);
+                if (insideRoomPanel != null) insideRoomPanel.SetActive(false);
+                if (floorPlane != null) floorPlane.SetActive(false);
+
+                if (pendingInvite.IsExpired)
+                {
+                    isAutoJoiningFromInvite = false;
+                    SwitchPanel(lobbyPanel);
+                    shownGlobalLoadingOverlay = true;
+                    HandleError($"Lời mời từ {pendingInvite.InviterUsername} đã hết hạn.");
+                    Services.SessionManager.Instance.RefreshSessionListAsync();
+                }
+                else if (Services.SessionManager.Instance == null || !pendingInvite.HasJoinTarget)
+                {
+                    isAutoJoiningFromInvite = false;
+                    SwitchPanel(lobbyPanel);
+                    shownGlobalLoadingOverlay = true;
+                    HandleError("Không thể tham gia phòng được mời (thiếu mã phòng).");
+                    Services.SessionManager.Instance?.RefreshSessionListAsync();
+                }
+                else
+                {
+                    isAutoJoiningFromInvite = true;
+                    // Keep the full-screen GameSceneManager loading overlay opaque (never reveal LobbyPanel underneath).
+                    isCreatingRoom = true;
+                    SetCreateRoomInputsInteractable(false);
+                    shownGlobalLoadingOverlay = true;
+                    GameSceneManager.ShowLoadingOverlay($"Đang vào phòng của {pendingInvite.InviterUsername}...");
+
+                    if (!string.IsNullOrWhiteSpace(pendingInvite.LobbyCode))
+                    {
+                        Services.SessionManager.Instance.JoinSessionByCodeAsync(pendingInvite.LobbyCode, pendingInvite.RoomPassword ?? string.Empty);
+                    }
+                    else
+                    {
+                        Services.SessionManager.Instance.JoinSessionByIdAsync(pendingInvite.SessionId, pendingInvite.RoomPassword ?? string.Empty);
+                    }
+                }
             }
             else if (TER.SaveSystem.MultiplayerLocalSaveSystem.HasPendingLoad)
             {
@@ -242,6 +309,7 @@ namespace TER.UI
 
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost)
             {
+                roomFriendsUI?.CloseFriendsPanel();
                 if (UnityEngine.EventSystems.EventSystem.current != null)
                     UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
 
@@ -285,6 +353,7 @@ namespace TER.UI
             if (this == null || isLoggingOut)
                 return;
 
+            isAutoJoiningFromInvite = false;
             HideCreateRoomLoading();
             if (passwordPopupPanel != null)
                 passwordPopupPanel.SetActive(false);
@@ -333,6 +402,8 @@ namespace TER.UI
             }
 
             isLoggingOut = true;
+            roomFriendsUI?.SetInRoomState(false);
+            TER.Social.RoomInviteManager.ClearPendingJoinInvite();
             TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             HideCreateRoomLoading();
             if (logout_Btn != null) logout_Btn.interactable = false;
@@ -402,6 +473,8 @@ namespace TER.UI
                 return;
 
             isLoggingOut = true;
+            roomFriendsUI?.SetInRoomState(false);
+            TER.Social.RoomInviteManager.ClearPendingJoinInvite();
             TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
             HideCreateRoomLoading();
             if (logout_Btn != null) logout_Btn.interactable = false;
@@ -591,6 +664,12 @@ namespace TER.UI
 
         private void ShowPasswordPopup(string target, bool isCode)
         {
+            if (isAutoJoiningFromInvite)
+            {
+                isAutoJoiningFromInvite = false;
+                SwitchPanel(lobbyPanel);
+            }
+
             HideCreateRoomLoading();
             currentJoinTarget = target;
             isJoiningByCode = isCode;
@@ -705,6 +784,7 @@ namespace TER.UI
 
         private void HandleJoinSuccess(string roomName, string roomCode)
         {
+            isAutoJoiningFromInvite = false;
             passwordPopupPanel.SetActive(false);
             if (floorPlane != null) floorPlane.SetActive(true);
 
@@ -722,6 +802,13 @@ namespace TER.UI
 
         private void HandleError(string errorMsg)
         {
+            if (isAutoJoiningFromInvite)
+            {
+                isAutoJoiningFromInvite = false;
+                SwitchPanel(lobbyPanel);
+                Services.SessionManager.Instance?.RefreshSessionListAsync();
+            }
+
             HideCreateRoomLoading();
             Debug.LogError($"[UI] Server báo lỗi: {errorMsg}");
             if (errorNotification_Text != null)
@@ -878,6 +965,8 @@ namespace TER.UI
             createRoomPanel.SetActive(false);
             insideRoomPanel.SetActive(false);
             activePanel.SetActive(true);
+
+            roomFriendsUI?.SetInRoomState(activePanel == insideRoomPanel);
 
             if (activePanel == lobbyPanel)
             {
