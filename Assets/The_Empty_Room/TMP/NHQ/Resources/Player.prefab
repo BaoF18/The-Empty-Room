@@ -1610,6 +1610,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6555144017268597425}
+  - component: {fileID: 7242969392545209593}
   m_Layer: 6
   m_Name: CameraMotionPivot
   m_TagString: Untagged
@@ -1634,6 +1635,19 @@ Transform:
   - {fileID: 264270918680419306}
   m_Father: {fileID: 3531582589352855770}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7242969392545209593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7651037749138083076}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62080001d920ac7469ea0b0f7677b142, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraNoisePlane
+  targetPlane: {fileID: 8640808645168101164}
 --- !u!1 &7775170450674405404
 GameObject:
   m_ObjectHideFlags: 0
@@ -1963,7 +1977,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3097685864
+  GlobalObjectIdHash: 2577873685
   InScenePlacedSourceGlobalObjectIdHash: 2577873685
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
