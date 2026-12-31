@@ -254,7 +254,7 @@ RectTransform:
   m_GameObject: {fileID: 1100669445405218364}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 2.0365884, y: 2.0365884, z: 2.0365884}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7578968521741390581}
@@ -262,8 +262,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -24.699951, y: -90}
-  m_SizeDelta: {x: 76.1265, y: 75.4955}
+  m_AnchoredPosition: {x: -36, y: -47}
+  m_SizeDelta: {x: 117, y: 41.6}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &8300864612411523278
 CanvasRenderer:
@@ -286,14 +286,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.19607843, g: 0.19607843, b: 0.19607843, a: 0.78431374}
-  m_RaycastTarget: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 0.92}
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -1611170402, guid: bfeab217a5c9652478884a006ae005b4, type: 3}
+  m_Sprite: {fileID: -1879086161, guid: d1dcbe73db043a64ea86dd880ab73631, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1809,20 +1809,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -1611170402, guid: bfeab217a5c9652478884a006ae005b4, type: 3}
-  m_Type: 3
-  m_PreserveAspect: 0
+  m_Sprite: {fileID: -632707225, guid: d1dcbe73db043a64ea86dd880ab73631, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
-  m_FillMethod: 1
+  m_FillMethod: 0
   m_FillAmount: 1
   m_FillClockwise: 1
-  m_FillOrigin: 0
+  m_FillOrigin: 1
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
 --- !u!114 &5226315710376568789
@@ -1839,6 +1839,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HealthBarUI
   healthFillImage: {fileID: 3441684213037492857}
   rootCanvasGroup: {fileID: 0}
+  enableBatteryFillMode: 1
+  useDiscreteBatterySegments: 1
+  drainFromLeft: 1
+  segmentCutoffs:
+  - 0.2521
+  - 0.4876
+  - 0.7402
+  slantOffset: 0.0986
+  enableLowHealthWarning: 1
+  lowHealthThreshold: 0.25
+  normalFillColor: {r: 1, g: 1, b: 1, a: 1}
+  lowHealthColor: {r: 0.95, g: 0.2, b: 0.2, a: 1}
+  lowHealthBlinkSpeed: 4.5
   enableStealthVisibility: 0
   maxVisibilityDistance: 5
   lookThreshold: 0.7
@@ -2685,14 +2698,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3566494361
+  GlobalObjectIdHash: 1601719599
   InScenePlacedSourceGlobalObjectIdHash: 3566494361
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 0
+  m_InScenePlaced: 1
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
