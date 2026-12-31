@@ -45,6 +45,8 @@ namespace TER.TDKHOA.Items
         private Inventory inventory;
         private InventoryCatalog inventoryCatalog;
         private ItemDropController dropController;
+        private TER.Player.Core.PlayerMovementController movementController;
+        private TER.Player.Survival.PlayerSurvivalState survivalState;
         private GameObject heldObject;
         private Transform gripTarget;
         private Transform leftGripTarget;
@@ -149,9 +151,12 @@ namespace TER.TDKHOA.Items
 
             return ResolvedHoldConfig.AutoCalculate(ItemHoldStyle.Auto, 0.3f, physicalSize);
         }
+        public bool IsSuppressedByDowned =>
+            (movementController != null && movementController.IsDowned)
+            || (survivalState != null && !survivalState.IsAlive);
         public bool IsHolding => heldObject != null;
         public GameObject HeldObject => heldObject;
-        public string HeldItemId => isActiveAndEnabled && heldObject != null &&
+        public string HeldItemId => !IsSuppressedByDowned && isActiveAndEnabled && heldObject != null &&
             heldObject.activeInHierarchy && !IsPickingUp && !IsDropping &&
             inventory != null && inventory.SelectedItem != null &&
             inventory.SelectedItem.Id == displayedItemId ? displayedItemId : string.Empty;
@@ -172,7 +177,7 @@ namespace TER.TDKHOA.Items
 
         public void PlayPickupAnimation()
         {
-            if (IsDropping) return;
+            if (IsDropping || IsSuppressedByDowned) return;
             if (!isActiveAndEnabled || holdAnimator == null || !holdAnimator.isActiveAndEnabled || pickupLayerIndex < 0) return;
 
             pickupPending = true;
@@ -189,6 +194,8 @@ namespace TER.TDKHOA.Items
             inventory = GetComponent<Inventory>();
             inventoryCatalog = GetComponent<InventoryCatalog>();
             dropController = GetComponent<ItemDropController>();
+            movementController = GetComponent<TER.Player.Core.PlayerMovementController>();
+            survivalState = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
             RefreshAnimatorBindings(GetComponentInChildren<Animator>());
             EnsureHoldPoint();
             EnsureLookTransform();
@@ -243,6 +250,18 @@ namespace TER.TDKHOA.Items
 
         private void Update()
         {
+            if (IsSuppressedByDowned)
+            {
+                pickupPending = false;
+                if (!string.IsNullOrEmpty(displayedItemId) || heldObject != null)
+                    Show(string.Empty);
+                if (holdAnimator != null && holdLayerIndex >= 0)
+                    holdAnimator.SetLayerWeight(holdLayerIndex, 0f);
+                if (hasGripTypeParameter && holdAnimator != null && holdAnimator.isActiveAndEnabled)
+                    holdAnimator.SetInteger(gripTypeParameterHash, (int)GripPoseType.Default);
+                return;
+            }
+
             if (pickupPending)
             {
                 bool enteredPickup = holdAnimator != null && holdAnimator.runtimeAnimatorController != null && pickupLayerIndex >= 0
