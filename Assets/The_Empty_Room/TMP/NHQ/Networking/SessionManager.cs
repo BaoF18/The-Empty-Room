@@ -197,6 +197,41 @@ namespace TER.Services
                 : currentSession.Code;
         }
 
+        /// <summary>
+        /// Builds a stable, immutable Vivox voice channel identifier for a Unity Multiplayer Session.
+        /// Prefers Session.Id (then Session.Code) over the player-typed room display name so Host and
+        /// all Clients always join the exact same Vivox channel regardless of Vietnamese accents or symbols.
+        /// </summary>
+        public static string BuildVoiceChannelName(ISession session)
+        {
+            if (session == null)
+                return string.Empty;
+
+            return BuildVoiceChannelName(session.Id, session.Code, session.Name);
+        }
+
+        /// <summary>
+        /// Deterministic voice channel builder usable by both runtime SessionManager and unit tests.
+        /// </summary>
+        public static string BuildVoiceChannelName(string sessionId, string sessionCode, string fallbackRoomName = null)
+        {
+            string rawChannel;
+            if (!string.IsNullOrWhiteSpace(sessionId))
+            {
+                rawChannel = "ter_room_" + sessionId.Trim();
+            }
+            else if (!string.IsNullOrWhiteSpace(sessionCode))
+            {
+                rawChannel = "ter_room_" + sessionCode.Trim();
+            }
+            else
+            {
+                rawChannel = fallbackRoomName ?? string.Empty;
+            }
+
+            return TER.Voice.VivoxManager.SanitizeChannelName(rawChannel);
+        }
+
         private void Awake()
         {
             if (_instance != null && _instance != this)
@@ -1043,7 +1078,7 @@ namespace TER.Services
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(true) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
+                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(BuildVoiceChannelName(currentSession));
                 LiveRoomReporter.NotifyHostRoomCreated();
             }
             catch (SessionException e)
@@ -1102,7 +1137,7 @@ namespace TER.Services
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
+                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(BuildVoiceChannelName(currentSession));
             }
             catch (SessionException e)
             {
@@ -1154,7 +1189,7 @@ namespace TER.Services
 
                 // KHÔNG GỌI THỦ CÔNG StartNetcode(false) NỮA
                 OnJoinSuccess?.Invoke(currentSession.Name, currentSession.Code);
-                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(currentSession.Name);
+                TER.Voice.VivoxManager.Instance?.JoinPositionalChannel(BuildVoiceChannelName(currentSession));
             }
             catch (SessionException e)
             {
