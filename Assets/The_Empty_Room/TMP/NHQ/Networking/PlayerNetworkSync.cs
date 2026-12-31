@@ -263,11 +263,13 @@ namespace TER.Player.Networking
         private void UpdateOwnerSync()
         {
             // Kiểm tra thay đổi Trang bị (Cầm đồ, Đèn pin, Radar) -> Gửi ngay khi đổi
+            bool suppressHeld = (movement != null && movement.IsDowned)
+                || (heldItemController != null && heldItemController.IsSuppressedByDowned);
             EquipmentSyncData currentEquip = new EquipmentSyncData
             {
-                HeldItemId = heldItemController != null ? heldItemController.DisplayedItemId : string.Empty,
-                FlashlightOn = flashlightController != null && flashlightController.IsOn,
-                RadarOn = radarSystem != null && radarSystem.IsRadarActive
+                HeldItemId = !suppressHeld && heldItemController != null ? heldItemController.DisplayedItemId : string.Empty,
+                FlashlightOn = !suppressHeld && flashlightController != null && flashlightController.IsOn,
+                RadarOn = !suppressHeld && radarSystem != null && radarSystem.IsRadarActive
             };
 
             if (!currentEquip.Equals(netEquipment.Value))

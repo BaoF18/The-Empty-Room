@@ -63,6 +63,8 @@ namespace TER.Player.Survival
         PlayerItemConsumer itemConsumer;
         PlayerSpectatorController spectatorController;
         CharacterController characterController;
+        TER.TDKHOA.Items.Inventory hotbarInventory;
+        HeldItemController heldItemController;
         CapsuleCollider reviveTrigger;
         float bleedAccum;
         float bleedAnchor;
@@ -105,6 +107,8 @@ namespace TER.Player.Survival
             itemConsumer = GetComponent<PlayerItemConsumer>();
             spectatorController = GetComponent<PlayerSpectatorController>();
             characterController = GetComponent<CharacterController>();
+            hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+            heldItemController = GetComponent<HeldItemController>();
 
             // Arm downed interception early in multiplayer so first-frame hits cannot bypass Downed state.
             if (healthComponent != null && NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
@@ -517,6 +521,8 @@ namespace TER.Player.Survival
 
                 visibilityController?.ApplyVisibility();
                 SetMeleeEnabled(IsOwner && !inLobby);
+                if (IsOwner)
+                    hotbarInventory?.RestoreHeldItemAfterRevive();
                 return;
             }
 
@@ -530,6 +536,7 @@ namespace TER.Player.Survival
                 }
 
                 InterruptItemConsumptionSafe();
+                StashAndClearHeldItem();
                 SetOwnerToolsEnabled(false);
                 SetMeleeEnabled(false);
                 return;
@@ -547,12 +554,26 @@ namespace TER.Player.Survival
                 characterController.enabled = false;
 
             InterruptItemConsumptionSafe();
+            StashAndClearHeldItem();
             SetOwnerToolsEnabled(false);
             SetMeleeEnabled(false);
             HideRenderers();
 
             if (IsOwner && !inLobby && spectatorController != null)
                 spectatorController.EnterSpectatorMode();
+        }
+
+        void StashAndClearHeldItem()
+        {
+            if (hotbarInventory == null)
+                hotbarInventory = GetComponent<TER.TDKHOA.Items.Inventory>();
+            if (heldItemController == null)
+                heldItemController = GetComponent<HeldItemController>();
+
+            if (IsOwner)
+                hotbarInventory?.StashHeldItemForDowned();
+
+            heldItemController?.ClearHeldImmediate();
         }
 
         void InterruptItemConsumptionSafe()
