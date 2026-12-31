@@ -49,3 +49,10 @@
 ## 8. Code Comments
 - When creating or modifying code files, always write any added or updated code comments in clear, concise, professional English.
 - Avoid unnecessary comments and do not rewrite unrelated existing comments outside the task scope.
+
+## 9. UML 2 & Visual Paradigm Diagrams
+- When auditing or updating an existing diagram, reference the old diagram only to compare business logic against the live codebase; discard non-standard or optional legacy visual elements instead of preserving them.
+- Strictly follow standard UML 2 and Visual Paradigm notation (e.g., Initial/Final nodes, empty Decision diamonds with `[guard]` on outgoing edges, single-direction open arrows for Activity/State/Screen flows).
+- Omit non-mandatory elements (such as Mermaid-style grouping boxes or optional `<<screen>>`/`<<modal>>` stereotypes on Screen Flow diagrams) unless explicitly requested.
+- Keep diagram node labels concise (short screen, state, or symbol names only); keep detailed explanations in SDD tables rather than inside diagram boxes.
+- For `.drawio` files, avoid hardcoding Light-Mode fills (`#FFFFFF`, `#F8FAFC`) or mismatched text/line colors; use theme-adaptive defaults (`fillColor=none` for frames and `labelBackgroundColor=default`) so diagrams remain readable in both Dark Mode and PNG exports.
