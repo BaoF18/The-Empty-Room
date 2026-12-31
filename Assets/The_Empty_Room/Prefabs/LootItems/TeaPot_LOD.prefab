@@ -105,8 +105,6 @@ GameObject:
   - component: {fileID: 5873884470119560916}
   - component: {fileID: 194508552526767772}
   - component: {fileID: 828707854360047765}
-  - component: {fileID: 4278125167225479965}
-  - component: {fileID: 6585374602348036334}
   m_Layer: 0
   m_Name: TeaPot_LOD
   m_TagString: Untagged
@@ -215,52 +213,6 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!114 &4278125167225479965
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3346252023989475666}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 4244039470
-  InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
-  DeferredDespawnTick: 0
-  Ownership: 1
-  AlwaysReplicateAsRoot: 0
-  SynchronizeTransform: 1
-  m_InScenePlaced: 0
-  ActiveSceneSynchronization: 0
-  SceneMigrationSynchronization: 1
-  SpawnWithObservers: 1
-  DontDestroyWithOwner: 0
-  AutoObjectParentSync: 1
-  SyncOwnerTransformWhenParented: 1
-  AllowOwnerToParent: 0
---- !u!114 &6585374602348036334
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3346252023989475666}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cbc64e11463589d4c853349b4702517b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TER.Items.Network.NetworkItemSync
-  ShowTopMostFoldoutHeaderGroup: 1
-  activeSyncInterval: 0.05
-  clientLerpSpeed: 18
-  snapDistanceThreshold: 4
-  genericImpactVfxPrefab: {fileID: 0}
-  genericImpactClip: {fileID: 0}
-  vfxDestroyDelay: 3
 --- !u!1 &6255070620485524998
 GameObject:
   m_ObjectHideFlags: 0
