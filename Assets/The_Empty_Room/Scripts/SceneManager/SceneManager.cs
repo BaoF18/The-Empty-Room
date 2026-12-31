@@ -12,6 +12,11 @@ public class GameSceneManager : MonoBehaviour
 {
     public static GameSceneManager Instance { get; private set; }
 
+    /// <summary>
+    /// True while a scene transition or full-screen busy loading overlay is active.
+    /// </summary>
+    public bool IsBusyOrLoading => isLoading || isBusyOverlayActive;
+
     [SerializeField] private CanvasGroup fadeCanvasGroup;
     [SerializeField] private float fadeDuration = 1.0f;
     [SerializeField] private float minimumVisibleTime = 0.5f;

@@ -130,6 +130,11 @@ namespace TER.Services
 
         private ISession currentSession;
         private string currentRoomPassword = string.Empty;
+
+        /// <summary>
+        /// True while the local player is currently joined to or hosting an active Unity Cloud Session.
+        /// </summary>
+        public bool HasActiveSession => currentSession != null;
         private bool currentRoomLoadedFromSave;
         private DateTime? currentRoomCreatedAtUtc;
         private DateTime? currentMatchStartedAtUtc;

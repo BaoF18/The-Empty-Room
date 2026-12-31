@@ -82,6 +82,161 @@ namespace TER.UI
         private bool shownGlobalLoadingOverlay;
         private bool isOpeningShop;
         private bool isAutoJoiningFromInvite;
+        private bool isSessionEventsBound;
+        private System.Threading.Tasks.Task<bool> ugsReadyTask;
+
+        /// <summary>
+        /// Returns true ONLY when the player is on LobbyPanel or CreateRoomPanel in Multiplayer 1,
+        /// is not inside any room/session, and is not currently creating/joining/exiting.
+        /// </summary>
+        public bool CanDisplayRoomInvitePopup()
+        {
+            if (this == null || !isActiveAndEnabled || !isSessionEventsBound || isLoggingOut || isCreatingRoom || isAutoJoiningFromInvite)
+            {
+                return false;
+            }
+
+            if (Services.SessionManager.IsSessionBusy)
+            {
+                return false;
+            }
+
+            if (insideRoomPanel != null && insideRoomPanel.activeInHierarchy)
+            {
+                return false;
+            }
+
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            {
+                return false;
+            }
+
+            if (Services.SessionManager.Instance != null && Services.SessionManager.Instance.HasActiveSession)
+            {
+                return false;
+            }
+
+            bool onLobby = lobbyPanel != null && lobbyPanel.activeInHierarchy;
+            bool onCreateRoom = createRoomPanel != null && createRoomPanel.activeInHierarchy;
+            return onLobby || onCreateRoom;
+        }
+
+        /// <summary>
+        /// Accepts a real-time room invitation directly from LobbyPanel or CreateRoomPanel
+        /// without reloading the Multiplayer 1 scene.
+        /// </summary>
+        public bool TryAcceptRoomInviteInPlace(TER.Social.RoomInviteDto invite)
+        {
+            if (invite == null || !CanDisplayRoomInvitePopup())
+            {
+                return false;
+            }
+
+            if (invite.IsExpired)
+            {
+                HandleError($"Lời mời từ {invite.InviterUsername} đã hết hạn.");
+                return false;
+            }
+
+            if (!invite.HasJoinTarget || Services.SessionManager.Instance == null)
+            {
+                HandleError("Không thể tham gia phòng được mời (thiếu mã phòng).");
+                return false;
+            }
+
+            TER.SaveSystem.MultiplayerLocalSaveSystem.ClearPendingLoad();
+            TER.Social.RoomInviteManager.ClearPendingJoinInvite();
+            TER.Social.RoomInviteManager.Instance?.DismissActivePopupInvite(notifyServerDecline: false);
+
+            if (passwordPopupPanel != null) passwordPopupPanel.SetActive(false);
+            if (disconnectNoticePanel != null) disconnectNoticePanel.SetActive(false);
+            if (createRoomPanel != null) createRoomPanel.SetActive(false);
+
+            _ = JoinInvitedRoomInPlaceAsync(invite);
+            return true;
+        }
+
+        private async System.Threading.Tasks.Task JoinInvitedRoomInPlaceAsync(TER.Social.RoomInviteDto invite)
+        {
+            isAutoJoiningFromInvite = true;
+            ShowCreateRoomLoading($"Đang vào phòng của {invite.InviterUsername}...");
+
+            try
+            {
+                bool cloudReady = await EnsureUnityServicesReadyAsync();
+                if (this == null || isLoggingOut)
+                {
+                    return;
+                }
+
+                if (!cloudReady || Services.SessionManager.Instance == null)
+                {
+                    HandleError("Hệ thống Unity Services chưa sẵn sàng. Vui lòng thử lại!");
+                    return;
+                }
+
+                if (invite.IsExpired)
+                {
+                    HandleError($"Lời mời từ {invite.InviterUsername} đã hết hạn.");
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(invite.LobbyCode))
+                {
+                    Services.SessionManager.Instance.JoinSessionByCodeAsync(invite.LobbyCode, invite.RoomPassword ?? string.Empty);
+                }
+                else
+                {
+                    Services.SessionManager.Instance.JoinSessionByIdAsync(invite.SessionId, invite.RoomPassword ?? string.Empty);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[MultiplayerUIManager] Lỗi khi tham gia phòng được mời: {ex.Message}");
+                if (this != null && !isLoggingOut)
+                {
+                    HandleError("Không thể tham gia phòng được mời. Vui lòng thử lại!");
+                }
+            }
+        }
+
+        private System.Threading.Tasks.Task<bool> EnsureUnityServicesReadyAsync()
+        {
+            bool isSignedIn = Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Initialized
+                && Unity.Services.Authentication.AuthenticationService.Instance != null
+                && Unity.Services.Authentication.AuthenticationService.Instance.IsSignedIn;
+            if (isSignedIn)
+            {
+                return System.Threading.Tasks.Task.FromResult(true);
+            }
+
+            if (ugsReadyTask != null && !ugsReadyTask.IsCompleted)
+            {
+                return ugsReadyTask;
+            }
+
+            ugsReadyTask = InitializeUnityServicesInternalAsync();
+            return ugsReadyTask;
+        }
+
+        private async System.Threading.Tasks.Task<bool> InitializeUnityServicesInternalAsync()
+        {
+            if (Services.UnityServicesManager.Instance == null)
+            {
+                return false;
+            }
+
+            string displayName = (TER.Auth.AuthManager.Instance != null && !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
+                ? TER.Auth.AuthManager.Instance.Username.Trim()
+                : "EditorTester";
+
+            await Services.UnityServicesManager.Instance.InitializeAndSignInAsync(displayName);
+            RefreshLoggedInPlayerNameUI();
+
+            return Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Initialized
+                && Unity.Services.Authentication.AuthenticationService.Instance != null
+                && Unity.Services.Authentication.AuthenticationService.Instance.IsSignedIn;
+        }
 
         // BIẾN LƯU TRỮ TRẠNG THÁI JOIN
         private string currentJoinTarget = "";
@@ -116,16 +271,7 @@ namespace TER.UI
             }
 
             // Tự động khởi tạo hoặc đăng nhập lại Unity Services nếu chưa SignIn (hỗ trợ cả sau khi Logout -> Login tài khoản mới)
-            bool needsCloudSignIn = Unity.Services.Core.UnityServices.State == Unity.Services.Core.ServicesInitializationState.Uninitialized
-                || !Unity.Services.Authentication.AuthenticationService.Instance.IsSignedIn;
-            if (needsCloudSignIn && Services.UnityServicesManager.Instance != null)
-            {
-                string displayName = (TER.Auth.AuthManager.Instance != null && !string.IsNullOrWhiteSpace(TER.Auth.AuthManager.Instance.Username))
-                    ? TER.Auth.AuthManager.Instance.Username.Trim()
-                    : "EditorTester";
-                await Services.UnityServicesManager.Instance.InitializeAndSignInAsync(displayName);
-                RefreshLoggedInPlayerNameUI();
-            }
+            await EnsureUnityServicesReadyAsync();
 
             // Nút chuyển Panel
             openCreatePanel_Btn.onClick.AddListener(() =>
@@ -165,6 +311,7 @@ namespace TER.UI
             Services.SessionManager.Instance.OnSessionListUpdated += CacheAndRenderRoomList;
             Services.SessionManager.Instance.OnRequirePassword += ShowPasswordPopup;
             Services.SessionManager.OnDisconnectedFromSession += HandleDisconnectedFromSession;
+            isSessionEventsBound = true;
 
             passwordPopupPanel.SetActive(false);
             if (createRoomLoadingOverlay != null)

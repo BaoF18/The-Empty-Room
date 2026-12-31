@@ -35,6 +35,11 @@ namespace TER.UI.Effects
         public virtual void OnPointerUp(UIButtonEffects owner, PointerEventData eventData) { }
 
         /// <summary>
+        /// Rebinds sound effects to a persistent AudioSource when a UI template is moved to a DontDestroyOnLoad overlay.
+        /// </summary>
+        public virtual void RebindAudioSource(AudioSource source) { }
+
+        /// <summary>
         /// Stops this effect's coroutine and restores its idle visual state.
         /// </summary>
         public virtual void OnReset(UIButtonEffects owner)
@@ -279,6 +284,11 @@ namespace TER.UI.Effects
         {
             UITextEffects.PlaySound(audioSource, clip, volume);
         }
+
+        public override void RebindAudioSource(AudioSource source)
+        {
+            if (source != null) audioSource = source;
+        }
     }
 
     /// <summary>
@@ -297,6 +307,11 @@ namespace TER.UI.Effects
         {
             if (eventData.button != PointerEventData.InputButton.Left) return;
             UITextEffects.PlaySound(audioSource, clip, volume);
+        }
+
+        public override void RebindAudioSource(AudioSource source)
+        {
+            if (source != null) audioSource = source;
         }
     }
 
@@ -550,6 +565,11 @@ namespace TER.UI.Effects
         public override void OnEnable(UIButtonEffects owner)
         {
             UITextEffects.PlaySound(audioSource, clip, volume);
+        }
+
+        public override void RebindAudioSource(AudioSource source)
+        {
+            if (source != null) audioSource = source;
         }
     }
 }

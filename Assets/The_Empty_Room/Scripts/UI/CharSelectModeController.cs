@@ -50,8 +50,20 @@ namespace TER.UI
 
         private bool _isTransitioning;
 
+        /// <summary>
+        /// True while CharSelectModeController is actively signing out or transitioning to another scene.
+        /// </summary>
+        public static bool IsAnyTransitioning { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticTransitionFlag()
+        {
+            IsAnyTransitioning = false;
+        }
+
         private void Awake()
         {
+            IsAnyTransitioning = false;
             AutoResolveReferences();
         }
 
@@ -69,6 +81,11 @@ namespace TER.UI
 
         private void OnDestroy()
         {
+            if (_isTransitioning)
+            {
+                IsAnyTransitioning = false;
+            }
+
             if (selectLeftButton != null)
             {
                 selectLeftButton.onClick.RemoveListener(OnSelectLeftModeClicked);
@@ -130,7 +147,9 @@ namespace TER.UI
             }
 
             _isTransitioning = true;
+            IsAnyTransitioning = true;
             SetModeButtonsInteractable(false);
+            TER.Social.RoomInviteManager.Instance?.DismissActivePopupInvite(notifyServerDecline: false);
 
             if (previewRenderer != null)
             {
@@ -212,6 +231,7 @@ namespace TER.UI
                 }
 
                 _isTransitioning = false;
+                IsAnyTransitioning = false;
                 SetModeButtonsInteractable(true);
             }
         }
@@ -237,7 +257,9 @@ namespace TER.UI
             }
 
             _isTransitioning = true;
+            IsAnyTransitioning = true;
             SetModeButtonsInteractable(false);
+            TER.Social.RoomInviteManager.Instance?.DismissActivePopupInvite(notifyServerDecline: false);
 
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
