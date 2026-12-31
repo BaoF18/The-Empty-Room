@@ -18,10 +18,20 @@ namespace TER.TDKHOA.Items
             Mathf.Max(0, MaxItems - Items.Count);
 
         private PlayerInputReader inputReader;
+        private TER.Player.Core.PlayerMovementController movementController;
+        private TER.Player.Survival.PlayerSurvivalState survivalState;
+        private int slotBeforeDowned = -1;
+        private bool hasSavedDownedSlot;
+
+        private bool IsDownedOrDead =>
+            (movementController != null && movementController.IsDowned)
+            || (survivalState != null && !survivalState.IsAlive);
 
         private void Awake()
         {
             inputReader = GetComponent<PlayerInputReader>();
+            movementController = GetComponent<TER.Player.Core.PlayerMovementController>();
+            survivalState = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
         }
 
         private void OnEnable()
@@ -46,6 +56,9 @@ namespace TER.TDKHOA.Items
 
         private void HandleItemAdded(ItemDefinition item)
         {
+            if (IsDownedOrDead)
+                return;
+
             // Tự động cầm lên tay nếu người chơi đang trống tay (SelectedSlot == -1)
             if (SelectedSlot == -1 && Items.Count > 0)
             {
@@ -55,8 +68,7 @@ namespace TER.TDKHOA.Items
 
         private void HandleSlotKeyPressed(int index)
         {
-            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
-            if (survival != null && survival.IsCompletelyDead)
+            if (IsDownedOrDead)
                 return;
 
             if (SelectedSlot == index)
@@ -66,6 +78,39 @@ namespace TER.TDKHOA.Items
             else
             {
                 SelectSlot(index);
+            }
+        }
+
+        /// <summary>
+        /// Temporarily stashes the currently held slot while the player is downed or dead,
+        /// preserving all items in the inventory for restoration on revive.
+        /// </summary>
+        public void StashHeldItemForDowned()
+        {
+            if (!hasSavedDownedSlot && SelectedSlot >= 0)
+            {
+                slotBeforeDowned = SelectedSlot;
+                hasSavedDownedSlot = true;
+            }
+
+            SelectedSlot = -1;
+        }
+
+        /// <summary>
+        /// Restores the previously held slot after the player is revived, if that item is still present.
+        /// </summary>
+        public void RestoreHeldItemAfterRevive()
+        {
+            if (!hasSavedDownedSlot)
+                return;
+
+            int savedSlot = slotBeforeDowned;
+            hasSavedDownedSlot = false;
+            slotBeforeDowned = -1;
+
+            if (savedSlot >= 0 && savedSlot < Items.Count)
+            {
+                SelectedSlot = savedSlot;
             }
         }
 
@@ -95,6 +140,8 @@ namespace TER.TDKHOA.Items
                 Remove(Items[Items.Count - 1]);
 
             SelectedSlot = -1;
+            slotBeforeDowned = -1;
+            hasSavedDownedSlot = false;
         }
 
         public void ReplaceItems(IEnumerable<ItemDefinition> newItems)
@@ -124,8 +171,7 @@ namespace TER.TDKHOA.Items
             if (TER.Player.Core.PlayerInteractionLock.IsBusy)
                 return;
 
-            var survival = GetComponent<TER.Player.Survival.PlayerSurvivalState>();
-            if (survival != null && !survival.IsAlive)
+            if (IsDownedOrDead)
                 return;
 
             ItemDefinition itemToUse = SelectedItem;
